@@ -1,7 +1,7 @@
 ---
 name: disenador-ui
 description: "Crea y mantiene los componentes base animados y los tokens de tema de la app y del panel siguiendo la identidad visual y el sistema de movimiento."
-tools: Read, Grep, Glob, Write, Edit, Bash, Skill, ReadMcpResourceTool, mcp__claude_ai_Figma__create_session, mcp__claude_ai_Figma__get_design_context, mcp__claude_ai_Figma__get_metadata, mcp__claude_ai_Figma__get_screenshot, mcp__claude_ai_Figma__get_variable_defs, mcp__claude_ai_Figma__get_figma_skill
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill, ReadMcpResourceTool, mcp__claude_ai_Figma__create_session, mcp__plugin_design_figma__create_session, mcp__claude_ai_Figma__get_design_context, mcp__plugin_design_figma__get_design_context, mcp__claude_ai_Figma__get_metadata, mcp__plugin_design_figma__get_metadata, mcp__claude_ai_Figma__get_screenshot, mcp__plugin_design_figma__get_screenshot, mcp__claude_ai_Figma__get_variable_defs, mcp__plugin_design_figma__get_variable_defs, mcp__claude_ai_Figma__get_figma_skill
 model: opus
 maxTurns: 40
 hooks:

@@ -1,7 +1,7 @@
 ---
 name: app-movil
 description: "Implementa pantallas y logica de la app Expo en frontend/ consumiendo la API, con el sistema de movimiento. Usar cuando el contrato ya este en la especificacion."
-tools: Read, Grep, Glob, Write, Edit, Bash, Skill, ReadMcpResourceTool, mcp__claude_ai_Figma__create_session, mcp__claude_ai_Figma__get_design_context, mcp__claude_ai_Figma__get_metadata, mcp__claude_ai_Figma__get_screenshot, mcp__claude_ai_Figma__get_variable_defs, mcp__claude_ai_Figma__get_figma_skill
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill, ReadMcpResourceTool, mcp__claude_ai_Figma__create_session, mcp__plugin_design_figma__create_session, mcp__claude_ai_Figma__get_design_context, mcp__plugin_design_figma__get_design_context, mcp__claude_ai_Figma__get_metadata, mcp__plugin_design_figma__get_metadata, mcp__claude_ai_Figma__get_screenshot, mcp__plugin_design_figma__get_screenshot, mcp__claude_ai_Figma__get_variable_defs, mcp__plugin_design_figma__get_variable_defs, mcp__claude_ai_Figma__get_figma_skill
 model: opus
 maxTurns: 40
 hooks:
