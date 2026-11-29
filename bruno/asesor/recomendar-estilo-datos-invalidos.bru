@@ -1,0 +1,28 @@
+meta {
+  name: Recomendar estilo sin imagen
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/asesor-estilo
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  nota: sin foto
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  SEG-14. Solo se acepta un archivo en el campo imagen, JPEG o PNG por contenido y de hasta 5 MB, sin otros campos. Necesita consentimiento y consultas disponibles: esas reglas se revisan antes que el archivo.
+}

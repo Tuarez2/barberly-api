@@ -1,0 +1,281 @@
+// Doble de ProveedorAsesorEstilo, imagenes de prueba y fabrica de ConsultaEstilo (T5.3, §8.7,
+// docs/especificaciones/asesor.md). Nunca llama a Gemini: delega en ProveedorSimulado o responde lo
+// que la prueba le pida. Se instala con el mismo patron de EnvioNotificaciones.
+//
+// Contrato esperado en src/compartido/proveedores-ia/ (lo crea asesor-ia):
+//   src/compartido/proveedores-ia/proveedor.ts
+//     interface ServicioCatalogoAsesor { id: string; nombre: string; descripcion?: string; etiquetasEstilo?: string }
+//     interface EntradaAsesorEstilo { imagen: Buffer; tipoMime: 'image/jpeg' | 'image/png'; catalogo: ServicioCatalogoAsesor[] }
+//     interface RasgosAsesorEstilo { formaRostro: string; tipoCabello: string; largoCabello: string; notas?: string }
+//     interface SalidaAsesorEstilo { imagenUtil: boolean; rasgos: RasgosAsesorEstilo; recomendaciones: { servicioId: string; motivo: string }[] }
+//     interface ProveedorAsesorEstilo { analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo> }
+//     proveedorAsesorEstilo(), fijarProveedorAsesorEstilo(proveedor), restaurarProveedorAsesorEstilo()
+//   src/compartido/proveedores-ia/proveedor-simulado.ts
+//     class ProveedorSimulado implements ProveedorAsesorEstilo (determinista: imagenUtil true y los
+//     primeros servicios del catalogo, hasta 3)
+//   src/compartido/configuracion.ts: IA_LIMITE_DIARIO (5) e IA_TIEMPO_MAXIMO_MS (15000), leidos en
+//   cada consulta para que las pruebas puedan cambiarlos en caliente.
+import { crc32, deflateSync } from 'node:zlib';
+
+import {
+  type EntradaAsesorEstilo,
+  fijarProveedorAsesorEstilo,
+  type ProveedorAsesorEstilo,
+  restaurarProveedorAsesorEstilo,
+  type SalidaAsesorEstilo,
+} from '../compartido/proveedores-ia/proveedor';
+import { ProveedorSimulado } from '../compartido/proveedores-ia/proveedor-simulado';
+import { baseDatos } from '../compartido/base-datos';
+import { idPrueba } from './fabricas';
+
+// ---------------------------------------------------------------------------------------------
+// Imagenes. El relleno repite MARCA_ROSTRO para poder buscar su contenido en logs, base y disco.
+
+export const MARCA_ROSTRO = 'ROSTRO-PRIVADO-b4rb3rly-7f3a9c';
+export const UN_MB = 1024 * 1024;
+export const CINCO_MB = 5 * UN_MB;
+
+// JPEG real de 8x8 (Pillow, calidad 80).
+const JPEG_BASE = Buffer.from(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDiKKKK8A9o/9k=',
+  'base64',
+);
+const COM_MAXIMO = 0xffff + 2; // FF FE + longitud (2 bytes) + 65533 de datos
+
+const relleno = (bytes: number) => Buffer.alloc(bytes, MARCA_ROSTRO, 'latin1');
+
+// JPEG valido de exactamente `bytes`: segmentos de comentario (COM) con la marca tras el SOI.
+export function jpegDePrueba(bytes = 4096): Buffer {
+  let resto = bytes - JPEG_BASE.length;
+  if (resto < 4)
+    throw new Error(`Un JPEG de prueba necesita al menos ${JPEG_BASE.length + 4} bytes`);
+  const segmentos: Buffer[] = [];
+  while (resto > 0) {
+    let total = Math.min(resto, COM_MAXIMO);
+    if (resto - total > 0 && resto - total < 4) total -= 4;
+    const cabecera = Buffer.from([0xff, 0xfe, 0, 0]);
+    cabecera.writeUInt16BE(total - 2, 2);
+    segmentos.push(cabecera, relleno(total - 4));
+    resto -= total;
+  }
+  return Buffer.concat([JPEG_BASE.subarray(0, 2), ...segmentos, JPEG_BASE.subarray(2)]);
+}
+
+function trozoPng(tipo: string, datos: Buffer): Buffer {
+  const longitud = Buffer.alloc(4);
+  longitud.writeUInt32BE(datos.length);
+  const cuerpo = Buffer.concat([Buffer.from(tipo, 'latin1'), datos]);
+  const control = Buffer.alloc(4);
+  control.writeUInt32BE(crc32(cuerpo) >>> 0);
+  return Buffer.concat([longitud, cuerpo, control]);
+}
+
+// PNG valido de 1x1 de exactamente `bytes`: un trozo privado y auxiliar (prVt) con la marca.
+export function pngDePrueba(bytes = 4096): Buffer {
+  const firma = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const cabecera = Buffer.alloc(13);
+  cabecera.writeUInt32BE(1, 0);
+  cabecera.writeUInt32BE(1, 4);
+  cabecera.set([8, 2, 0, 0, 0], 8); // 8 bits, RGB, sin entrelazado
+  const ihdr = trozoPng('IHDR', cabecera);
+  const idat = trozoPng('IDAT', deflateSync(Buffer.from([0, 120, 80, 40])));
+  const iend = trozoPng('IEND', Buffer.alloc(0));
+  const datosRelleno = bytes - (firma.length + ihdr.length + idat.length + iend.length + 12);
+  if (datosRelleno < 0) throw new Error('Tamano de PNG de prueba demasiado pequeno');
+  return Buffer.concat([firma, ihdr, trozoPng('prVt', relleno(datosRelleno)), idat, iend]);
+}
+
+// GIF de 1x1 seguido de la marca.
+export function gifDePrueba(): Buffer {
+  return Buffer.concat([
+    Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+    relleno(2048),
+  ]);
+}
+
+// PDF (se envia con nombre .jpg y tipo image/jpeg para probar la verificacion por contenido).
+export function pdfDePrueba(): Buffer {
+  return Buffer.concat([
+    Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n% ', 'latin1'),
+    relleno(2048),
+    Buffer.from('\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n', 'latin1'),
+  ]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Salidas del proveedor
+
+export const RASGOS_PRUEBA = {
+  formaRostro: 'ovalado',
+  tipoCabello: 'liso',
+  largoCabello: 'corto',
+  notas: 'Frente amplia y cejas marcadas',
+} as const;
+
+export const motivoDePrueba = (indice: number) => `Encaja con tu rostro ovalado (${indice + 1})`;
+
+export function salidaDePrueba(
+  servicioIds: string[],
+  cambios: Partial<SalidaAsesorEstilo> = {},
+): SalidaAsesorEstilo {
+  return {
+    imagenUtil: true,
+    rasgos: { ...RASGOS_PRUEBA },
+    recomendaciones: servicioIds.map((servicioId, indice) => ({
+      servicioId,
+      motivo: motivoDePrueba(indice),
+    })),
+    ...cambios,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Doble
+
+export interface LlamadaAsesor {
+  imagen: Buffer;
+  tipoMime: string;
+  catalogo: EntradaAsesorEstilo['catalogo'];
+}
+
+type Comportamiento =
+  | { tipo: 'simulado' }
+  | { tipo: 'salida'; salida: unknown }
+  | { tipo: 'rechazo'; mensaje: string }
+  | { tipo: 'excepcion'; mensaje: string }
+  | { tipo: 'colgado' };
+
+const PAUSA_MS = 10;
+const ESPERA_MAXIMA_MS = 3_000;
+const dormir = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
+
+class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
+  readonly llamadas: LlamadaAsesor[] = [];
+  private comportamiento: Comportamiento = { tipo: 'simulado' };
+  private pausa: Promise<void> | null = null;
+  private soltarPausa: (() => void) | null = null;
+  private readonly simulado = new ProveedorSimulado();
+
+  // No es async: 'excepcion' lanza antes de devolver la promesa.
+  analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo> {
+    this.llamadas.push({
+      imagen: Buffer.from(entrada.imagen),
+      tipoMime: entrada.tipoMime,
+      catalogo: structuredClone(entrada.catalogo),
+    });
+    const comportamiento = this.comportamiento;
+    if (comportamiento.tipo === 'excepcion') throw new Error(comportamiento.mensaje);
+    const resultado = (): Promise<SalidaAsesorEstilo> => {
+      switch (comportamiento.tipo) {
+        case 'simulado':
+          return this.simulado.analizar(entrada);
+        case 'salida':
+          return Promise.resolve(structuredClone(comportamiento.salida) as SalidaAsesorEstilo);
+        case 'rechazo':
+          return Promise.reject(new Error(comportamiento.mensaje));
+        case 'colgado':
+          return new Promise<SalidaAsesorEstilo>(() => undefined);
+      }
+    };
+    return this.pausa ? this.pausa.then(resultado) : resultado();
+  }
+
+  // Delega en ProveedorSimulado (por defecto).
+  simular(): void {
+    this.comportamiento = { tipo: 'simulado' };
+  }
+
+  // Devuelve tal cual lo que se le pase, aunque no cumpla el esquema.
+  responder(salida: unknown): void {
+    this.comportamiento = { tipo: 'salida', salida };
+  }
+
+  fallar(fallo: 'rechazo' | 'excepcion', mensaje = 'Proveedor de IA simulado caido'): void {
+    this.comportamiento = { tipo: fallo, mensaje };
+  }
+
+  // Nunca responde (para el tiempo maximo).
+  colgar(): void {
+    this.comportamiento = { tipo: 'colgado' };
+  }
+
+  // Las llamadas siguientes esperan a liberar() antes de responder.
+  pausar(): void {
+    this.pausa = new Promise((resolver) => {
+      this.soltarPausa = resolver;
+    });
+  }
+
+  liberar(): void {
+    this.soltarPausa?.();
+    this.pausa = null;
+    this.soltarPausa = null;
+  }
+
+  async esperarLlamadas(cantidad: number): Promise<void> {
+    const limite = Date.now() + ESPERA_MAXIMA_MS;
+    while (this.llamadas.length < cantidad && Date.now() < limite) await dormir(PAUSA_MS);
+    if (this.llamadas.length < cantidad) {
+      throw new Error(
+        `ProveedorAsesorEstilo recibio ${this.llamadas.length} llamadas; se esperaban ${cantidad}`,
+      );
+    }
+  }
+
+  reiniciar(): void {
+    this.liberar();
+    this.llamadas.length = 0;
+    this.comportamiento = { tipo: 'simulado' };
+  }
+}
+
+export const proveedorAsesorDePrueba = new ProveedorAsesorDePrueba();
+
+export function instalarProveedorAsesorDePrueba(): void {
+  proveedorAsesorDePrueba.reiniciar();
+  contadorConsultas = 0;
+  fijarProveedorAsesorEstilo(proveedorAsesorDePrueba);
+}
+
+// El ProveedorSimulado de produccion, sin doble en medio (PO-11).
+export function instalarProveedorSimulado(): void {
+  fijarProveedorAsesorEstilo(new ProveedorSimulado());
+}
+
+export function desinstalarProveedorAsesorDePrueba(): void {
+  proveedorAsesorDePrueba.reiniciar();
+  restaurarProveedorAsesorEstilo();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fabrica de ConsultaEstilo (para llenar el limite diario sin pasar por la API)
+
+let contadorConsultas = 0;
+
+interface DatosConsultaEstilo {
+  usuarioId: string;
+  barberiaId: string;
+  creadoEn: Date;
+  recomendaciones?: { servicioId: string; motivo: string }[];
+}
+
+export async function crearConsultaEstiloDePrueba(datos: DatosConsultaEstilo) {
+  contadorConsultas += 1;
+  return baseDatos.consultaEstilo.create({
+    data: {
+      id: idPrueba(900_000 + contadorConsultas),
+      usuarioId: datos.usuarioId,
+      barberiaId: datos.barberiaId,
+      rasgos: { ...RASGOS_PRUEBA },
+      recomendaciones: datos.recomendaciones ?? [],
+      creadoEn: datos.creadoEn,
+    },
+  });
+}
+
+export async function crearConsultasEstiloDePrueba(
+  cantidad: number,
+  datos: DatosConsultaEstilo,
+): Promise<void> {
+  for (let n = 0; n < cantidad; n += 1) await crearConsultaEstiloDePrueba(datos);
+}
