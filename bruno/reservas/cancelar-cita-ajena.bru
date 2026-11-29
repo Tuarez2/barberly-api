@@ -1,0 +1,24 @@
+meta {
+  name: Cancelar una cita ajena o inexistente
+  type: http
+  seq: 21
+}
+
+patch {
+  url: {{urlBase}}/citas/00000000-0000-4000-8000-999999999999/cancelar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  PO-06, SEG-02. La cita de otro usuario o de otra barbería, una inexistente o un id que no es UUID responden el mismo NO_ENCONTRADO, sin revelar que existe. En esta etapa también para el propietario y el barbero de la barbería de la cita (cancelan en la etapa 4). La propiedad se revisa antes que el estado y el plazo.
+}

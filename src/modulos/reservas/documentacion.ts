@@ -1,5 +1,5 @@
 // Rutas de reservas para OpenAPI (§10.7). T3.2: disponibilidad (RES-03, RES-04). T3.3: POST /citas.
-// T3.4: GET /citas/mias y GET /citas/{id} (RES-07 a RES-09).
+// T3.4: GET /citas/mias y GET /citas/{id} (RES-07 a RES-09). T3.5: PATCH /citas/{id}/cancelar (RES-10).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -7,6 +7,7 @@ import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion
 import {
   esquemaConsultaDiasDisponibles,
   esquemaConsultaDisponibilidad,
+  esquemaCancelarCitaDoc,
   esquemaConsultaMisCitas,
   esquemaCrearCitaDoc,
   esquemaRespuestaCitaDoc,
@@ -151,6 +152,39 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
       401: ERROR_SESION,
       404: respuestaError(
         'NO_ENCONTRADO: cita inexistente, de otro usuario (también para el personal de la barbería en esta etapa) o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/citas/{id}/cancelar',
+    tags: ['reservas'],
+    summary: 'Cancelar una cita propia (RES-10)',
+    description:
+      'Solo el cliente dueño de la cita (B y P en la etapa 4). Cuerpo opcional `{ motivo? }`: se recorta, máximo 200 caracteres y sin caracteres de control; vacío = `null`. Orden: propiedad (404), estado PENDIENTE o CONFIRMADA (RN-16) y plazo: `iniciaEn − ahora ≥ minutosMinCancelacion` de la barbería de la cita, límite exacto incluido (RN-13). Una sola actualización condicionada en transacción y un solo registro de auditoría aunque lleguen varias solicitudes a la vez (RN-17). Guarda `canceladaPorId`, `canceladaEn` y `motivoCancelacion`; el horario queda libre al instante (RN-15). Responde la `<cita>` ya CANCELADA.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosCita,
+      body: {
+        required: false,
+        content: { 'application/json': { schema: esquemaCancelarCitaDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La cita cancelada',
+        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError(
+        'NO_ENCONTRADO: cita inexistente, de otro usuario (también para el personal de la barbería en esta etapa) o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
+      ),
+      409: respuestaError(
+        'TRANSICION_INVALIDA: la cita ya está CANCELADA, COMPLETADA o AUSENTE (RN-16, PO-09). CANCELACION_TARDIA: faltan menos de `minutosMinCancelacion` para el inicio o ya empezó; `detalles.telefono` trae el teléfono de la barbería (RN-13, PO-08)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: `motivo` que no es texto, de más de 200 caracteres o con caracteres de control o de formato, o campo extra',
       ),
     },
   });

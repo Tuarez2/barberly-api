@@ -11,6 +11,7 @@ Disponibilidad, creación de citas, Mis citas y cancelación por el cliente (reb
 | POST   | /api/v1/citas                             | Pub | 201 (200 con clave repetida) | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401, NO_ENCONTRADO 404, RECURSO_INACTIVO 409, SERVICIO_NO_OFRECIDO 422, HORARIO_PASADO 422, ANTICIPACION_INSUFICIENTE 422, FECHA_DEMASIADO_LEJANA 422, FUERA_DE_HORARIO 422, BARBERO_NO_DISPONIBLE 409, HORARIO_OCUPADO 409, CRUCE_DEL_CLIENTE 409, LIMITE_DE_CITAS 409 | T3.3  |
 | GET    | /api/v1/citas/mias                        | C   | 200                          | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                                                                                                                                                                                     | T3.4  |
 | GET    | /api/v1/citas/:id                         | C   | 200                          | NO_ENCONTRADO 404, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                                                                                                                                                                                       | T3.4  |
+| PATCH  | /api/v1/citas/:id/cancelar                | C   | 200                          | NO_ENCONTRADO 404, TRANSICION_INVALIDA 409, CANCELACION_TARDIA 409, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                                                                                                                 | T3.5  |
 
 Las dos rutas de disponibilidad viven en `rutas.ts` de este módulo y se montan en `/barberias` junto a las de `barberias` (no se pisan). Orden por solicitud: `autenticar` (401) → consulta (422) → barbería, servicio y barbero (404, 409, 422). Sin `contextoBarberia`: cualquier usuario autenticado entra, sin membresía (§2.3).
 
@@ -134,6 +135,31 @@ Cualquiera disponible: de los candidatos que pueden atender, el de menos citas a
 - `estado` repetido dentro de la lista (`CONFIRMADA,CONFIRMADA`) se acepta y cuenta una vez.
 - `desde` y `hasta` aceptan cualquier desfase además de `Z`, como `iniciaEn` de POST /citas.
 
+## Cancelar (T3.5, RES-10, HU-RES-02)
+
+`PATCH /citas/:id/cancelar`. Orden: `autenticar` (401) → cuerpo (422) → servicio: propiedad (404, PO-06) → estado (409 TRANSICION_INVALIDA, RN-16) → plazo (409 CANCELACION_TARDIA, RN-13). Propiedad = `clienteId` del usuario autenticado; el personal de la barbería de la cita recibe NO_ENCONTRADO aquí (B y P cancelan con motivo en la etapa 4). Id que no es UUID: NO_ENCONTRADO.
+
+### Cuerpo
+
+`esquemaCancelarCita` de `src/compartido/contrato.ts` (estricto: campo extra → DATOS_INVALIDOS). Sin cuerpo = `{}`.
+
+| Campo    | Regla                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `motivo` | Texto opcional, se recorta, máximo 200 (`MAXIMO_MOTIVO_CANCELACION`), sin caracteres de control ni de formato; vacío = `null` |
+
+### Flujo
+
+1. Transacción READ COMMITTED (10 s): lee la cita por `id` y `clienteId` y valida propiedad, estado y plazo con `ahora()`: `iniciaEn − ahora ≥ minutosMinCancelacion` de la barbería de la cita (límite exacto incluido; ya empezada = CANCELACION_TARDIA con `detalles.telefono` de esa barbería).
+2. Una sola actualización condicionada (`id`, `clienteId`, estado PENDIENTE o CONFIRMADA y plazo): guarda `estado` CANCELADA, `canceladaPorId` (el cliente), `canceladaEn` y `motivoCancelacion` (RN-17). Si no cambia filas (otra solicitud la canceló antes), relee la cita para dar el error correcto (NO_ENCONTRADO o TRANSICION_INVALIDA).
+3. Audita `CITA_CANCELADA` con el cliente como actor y la barbería de la cita (`antes`/`despues` con estado, quién y cuándo). De varias solicitudes simultáneas solo una actualiza: un 200, las demás TRANSICION_INVALIDA y un solo registro.
+4. Responde 200 `{ "datos": <cita> }` ya CANCELADA, con `puedeCancelar` falso. El horario queda libre al instante (RN-15): la CANCELADA no cuenta para la disponibilidad ni para `ex_citas_barbero_sin_cruce`.
+
+### Decisiones (para el PR)
+
+- La auditoría no guarda el texto del motivo (queda en la cita).
+- La foto de referencia se suelta al cancelar y se borraría tras el commit; RES-14 y AlmacenArchivos aún no existen.
+- "Un solo aviso" de la especificación: las notificaciones (NOT) aún no existen; al agregarlas se envían solo cuando la actualización condicionada cambió la fila.
+
 ## Pruebas
 
-`mis-citas.prueba.ts`: GET /citas/mias (orden D3, filtros, paginación, resumida, SEG-05, validación, sesión) y GET /citas/:id (completa, cancelada, `puedeCancelar` D4, PO-06, id no UUID). `disponibilidad.prueba.ts`: forma de la respuesta, casos límite de la skill (hueco exacto, cierre, anticipación mínima exacta, PENDIENTE vencida y vigente, bloqueos de barbero y de toda la barbería, cita a las 20:00 locales), RN-05 con horario propio y general, D5 (domingo, ventana por fecha local, Europe/Madrid), Cualquiera disponible, `/dias`, validación de la consulta, sesión, visibilidad (D7), aislamiento (SEG-02), D-33, solo lectura, RNF-01 (5 barberos y 1.000 citas en menos de 1 s) y documentación. `crear-cita.prueba.ts`: POST /citas (PO-01 a PO-05, RN-02 a RN-12, RN-34, idempotencia D2, Cualquiera disponible, D-31, SEG-02, D7, D-33, N3, orden de §8.5, cuerpo, sesión, concurrencia real y documentación). Bruno: `bruno/reservas/` (el entorno `local` trae `barberiaId`, `servicioId` y `barberoId` de las semillas).
+`mis-citas.prueba.ts`: GET /citas/mias (orden D3, filtros, paginación, resumida, SEG-05, validación, sesión) y GET /citas/:id (completa, cancelada, `puedeCancelar` D4, PO-06, id no UUID). `disponibilidad.prueba.ts`: forma de la respuesta, casos límite de la skill (hueco exacto, cierre, anticipación mínima exacta, PENDIENTE vencida y vigente, bloqueos de barbero y de toda la barbería, cita a las 20:00 locales), RN-05 con horario propio y general, D5 (domingo, ventana por fecha local, Europe/Madrid), Cualquiera disponible, `/dias`, validación de la consulta, sesión, visibilidad (D7), aislamiento (SEG-02), D-33, solo lectura, RNF-01 (5 barberos y 1.000 citas en menos de 1 s) y documentación. `cancelar-cita.prueba.ts`: PATCH /citas/:id/cancelar (PO-08 en el límite exacto y a 119 min, RN-13 con la barbería de la cita, PENDIENTE, ya empezada, PO-09 y estados finales, orden propiedad → estado → plazo, motivo y cuerpo, RN-15 con nueva reserva, RN-17 quién, cuándo y motivo, auditoría única con solicitudes simultáneas, PO-06 con otra barbería y el personal, sesión y documentación). `crear-cita.prueba.ts`: POST /citas (PO-01 a PO-05, RN-02 a RN-12, RN-34, idempotencia D2, Cualquiera disponible, D-31, SEG-02, D7, D-33, N3, orden de §8.5, cuerpo, sesión, concurrencia real y documentación). Bruno: `bruno/reservas/` (cancelar usa `citaId` de "Mis citas próximas" y `citaTardiaId` a mano; el entorno `local` trae `barberiaId`, `servicioId` y `barberoId` de las semillas).

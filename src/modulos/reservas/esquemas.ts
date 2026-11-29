@@ -1,7 +1,8 @@
 // Esquemas de reservas: T3.2 (disponibilidad, RES-03, RES-04), T3.3 (POST /citas, RES-06) y T3.4
-// (GET /citas/mias y GET /citas/:id, RES-07 a RES-09).
+// (GET /citas/mias y GET /citas/:id, RES-07 a RES-09) y T3.5 (PATCH /citas/:id/cancelar, RES-10).
 // La validacion vive en el contrato comun (la app usa los mismos).
 import {
+  esquemaCancelarCita,
   esquemaCrearCita,
   esquemaRespuestaCita,
   esquemaRespuestaDiasDisponibles,
@@ -10,6 +11,7 @@ import {
 } from '../../compartido/contrato';
 
 export {
+  esquemaCancelarCita,
   esquemaConsultaDiasDisponibles,
   esquemaConsultaDisponibilidad,
   esquemaConsultaMisCitas,
@@ -23,6 +25,7 @@ export type {
   ConsultaDisponibilidad,
   DiaDisponible,
   Disponibilidad,
+  EntradaCancelarCita,
   EntradaCrearCita,
   HorarioDisponible,
   RespuestaCita,
@@ -43,3 +46,4 @@ export const esquemaRespuestaCitaDoc = esquemaRespuestaCita.meta({ id: 'Respuest
 export const esquemaRespuestaMisCitasDoc = esquemaRespuestaMisCitas.meta({
   id: 'RespuestaMisCitas',
 });
+export const esquemaCancelarCitaDoc = esquemaCancelarCita.meta({ id: 'EntradaCancelarCita' });

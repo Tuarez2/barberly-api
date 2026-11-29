@@ -1,0 +1,25 @@
+meta {
+  name: Cancelar una cita fuera de plazo
+  type: http
+  seq: 20
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaTardiaId}}/cancelar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.codigo: eq CANCELACION_TARDIA
+  res.body.error.detalles.telefono: isString
+}
+
+docs {
+  RN-13, PO-08. Pon en `citaTardiaId` (variable de la colección) una cita propia PENDIENTE o CONFIRMADA que empiece en menos de `minutosMinCancelacion` (120 en las semillas) o que ya empezó; por ejemplo, una creada con "Crear cita" a menos de 2 h. Responde CANCELACION_TARDIA con el teléfono de la barbería de la cita en `detalles.telefono` para llamarla; la cita sigue igual.
+}

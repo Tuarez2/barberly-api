@@ -6,6 +6,8 @@
 // Creacion (RES-06, RN-01 a RN-12, RN-34, PO-01 a PO-05, D-19): patron de la skill
 // reservas-concurrencia y orden de §8.5, con el mismo calculo de jornada, bloqueos y citas.
 // Mis citas y detalle (T3.4, RES-07 a RES-09, SEG-05, PO-06): siempre filtradas por clienteId.
+// Cancelar (T3.5, RES-10, RN-13, RN-15 a RN-17, PO-06, PO-08, PO-09): una sola actualizacion
+// condicionada en transaccion, con un solo registro de auditoria aunque lleguen varias a la vez.
 import { DateTime, IANAZone } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
@@ -23,6 +25,7 @@ import type {
   ConsultaDisponibilidad,
   DiaDisponible,
   Disponibilidad,
+  EntradaCancelarCita,
   EntradaCrearCita,
   RespuestaMisCitas,
 } from './esquemas';
@@ -869,10 +872,10 @@ async function reservarEnTransaccion(
   return { fila, creada: true, fotosVencidas, instante };
 }
 
-// Tras el commit se borran las fotos de referencia de las PENDIENTE canceladas (skill
+// Tras el commit se borran las fotos de referencia de las citas canceladas (skill
 // almacen-archivos). AlmacenArchivos y la foto de referencia (RES-14) aun no existen: hoy ninguna
 // cita trae foto. Al implementarlas, borrar aqui cada clave sin bloquear la respuesta.
-function eliminarFotosVencidas(claves: string[]): void {
+function eliminarFotosReferencia(claves: string[]): void {
   void claves;
 }
 
@@ -911,7 +914,7 @@ export async function crearCita(clienteId: string, entrada: EntradaCrearCita): P
           timeout: 10_000,
         },
       );
-      eliminarFotosVencidas(resultado.fotosVencidas);
+      eliminarFotosReferencia(resultado.fotosVencidas);
       return { cita: aCita(resultado.fila, resultado.instante), creada: resultado.creada };
     } catch (error) {
       // D-19: la restriccion de respaldo vio un cruce que la logica no detecto.
@@ -1008,4 +1011,127 @@ export async function detalleCita(clienteId: string, id: string): Promise<Cita> 
   });
   if (!fila) throw noEncontrado('No encontramos esa cita');
   return aCita(fila, ahora());
+}
+
+// ---------------------------------------------------------------------------------------------
+// PATCH /citas/:id/cancelar (T3.5, RES-10, HU-RES-02, RN-13, RN-15, RN-16, RN-17, PO-06, PO-08,
+// PO-09). En esta rebanada solo el cliente duenio (B y P con motivo en la etapa 4).
+
+// Lo minimo para decidir si se puede cancelar.
+const SELECCION_CANCELACION = {
+  estado: true,
+  iniciaEn: true,
+  barberiaId: true,
+  archivoFotoReferencia: true,
+  barberia: { select: { telefono: true, minutosMinCancelacion: true } },
+} satisfies Prisma.CitaSelect;
+
+type FilaCancelacion = Prisma.CitaGetPayload<{ select: typeof SELECCION_CANCELACION }>;
+
+// Orden: propiedad (NO_ENCONTRADO), estado no final (TRANSICION_INVALIDA, RN-16) y plazo
+// (CANCELACION_TARDIA con el telefono de la barberia, RN-13: el limite exacto vale).
+function validarCancelacion(
+  fila: FilaCancelacion | null,
+  instante: Date,
+): asserts fila is FilaCancelacion {
+  if (!fila) throw noEncontrado('No encontramos esa cita');
+  if (!ESTADOS_ACTIVOS.includes(fila.estado)) {
+    throw new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esta cita ya no se puede cancelar');
+  }
+  const limite = fila.iniciaEn.getTime() - fila.barberia.minutosMinCancelacion * MS_MINUTO;
+  if (instante.getTime() > limite) {
+    throw new ErrorNegocio(
+      'CANCELACION_TARDIA',
+      409,
+      'Pasó el tiempo límite para cancelar en línea; llama a la barbería',
+      { telefono: fila.barberia.telefono },
+    );
+  }
+}
+
+interface CitaCancelada {
+  fila: FilaCita;
+  instante: Date;
+  fotoReferencia: string | null;
+}
+
+async function cancelarEnTransaccion(
+  tx: Prisma.TransactionClient,
+  clienteId: string,
+  id: string,
+  motivo: string | null,
+): Promise<CitaCancelada> {
+  const propia = { id, clienteId };
+  const instante = ahora();
+  const actual = await tx.cita.findFirst({ where: propia, select: SELECCION_CANCELACION });
+  validarCancelacion(actual, instante);
+
+  // Una sola actualizacion condicionada (RN-17): de varias simultaneas solo una cambia la fila; las
+  // demas esperan su bloqueo, vuelven a evaluar el where y no actualizan nada.
+  const { count } = await tx.cita.updateMany({
+    where: {
+      ...propia,
+      estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
+      iniciaEn: {
+        gte: new Date(instante.getTime() + actual.barberia.minutosMinCancelacion * MS_MINUTO),
+      },
+    },
+    data: {
+      estado: 'CANCELADA',
+      canceladaPorId: clienteId,
+      canceladaEn: instante,
+      motivoCancelacion: motivo,
+      // Estado final: la foto de referencia se suelta aqui y se borra tras el commit.
+      archivoFotoReferencia: null,
+    },
+  });
+  if (count === 0) {
+    // Otra solicitud la cambio entre la lectura y la actualizacion: se relee para el error correcto.
+    const releida = await tx.cita.findFirst({ where: propia, select: SELECCION_CANCELACION });
+    validarCancelacion(releida, instante);
+    throw new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esta cita ya no se puede cancelar');
+  }
+
+  // CU-08, §11.7: cita cancelada (usuario, cita, barberia, fecha y hora). Sin el motivo del cliente.
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: actual.barberiaId,
+      actorId: clienteId,
+      accion: 'CITA_CANCELADA',
+      tipoEntidad: 'Cita',
+      entidadId: id,
+      antes: { estado: actual.estado },
+      despues: {
+        estado: 'CANCELADA',
+        canceladaPorId: clienteId,
+        canceladaEn: instante.toISOString(),
+      },
+    },
+  });
+
+  const fila = await tx.cita.findFirstOrThrow({ where: propia, select: SELECCION_CITA });
+  return { fila, instante, fotoReferencia: actual.archivoFotoReferencia };
+}
+
+// RES-10. Libera el horario al instante (RN-15): la cita CANCELADA ya no ocupa
+// ex_citas_barbero_sin_cruce ni la disponibilidad.
+export async function cancelarCita(
+  clienteId: string,
+  id: string,
+  entrada: EntradaCancelarCita,
+): Promise<Cita> {
+  const resultado = esquemaUuid.safeParse(id);
+  if (!resultado.success) throw noEncontrado('No encontramos esa cita');
+  const motivo = entrada.motivo === undefined || entrada.motivo === '' ? null : entrada.motivo;
+
+  const cancelada = await baseDatos.$transaction(
+    (tx) => cancelarEnTransaccion(tx, clienteId, resultado.data.toLowerCase(), motivo),
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      maxWait: 10_000,
+      timeout: 10_000,
+    },
+  );
+  eliminarFotosReferencia(cancelada.fotoReferencia === null ? [] : [cancelada.fotoReferencia]);
+  return aCita(cancelada.fila, cancelada.instante);
 }

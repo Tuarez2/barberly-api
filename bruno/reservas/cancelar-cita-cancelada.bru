@@ -1,0 +1,24 @@
+meta {
+  name: Cancelar una cita ya cancelada
+  type: http
+  seq: 19
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaId}}/cancelar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.codigo: eq TRANSICION_INVALIDA
+}
+
+docs {
+  RN-16, PO-09. Ejecuta antes "Cancelar una cita". CANCELADA, COMPLETADA y AUSENTE son finales: responde TRANSICION_INVALIDA y la cita no cambia. El estado se revisa antes que el plazo (una CANCELADA fuera de plazo también da TRANSICION_INVALIDA). Varias cancelaciones simultáneas: una 200 y las demás TRANSICION_INVALIDA, con un solo registro de auditoría.
+}

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
+  esquemaCancelarCita,
   esquemaConsultaDiasDisponibles,
   esquemaConsultaDisponibilidad,
   esquemaConsultaMisCitas,
@@ -50,3 +51,13 @@ rutasCitas.get(
 // RES-09 (C; B y P en la etapa 4): autenticar (401) → propiedad en el servicio (404, PO-06). El id
 // que no es UUID responde NO_ENCONTRADO, no DATOS_INVALIDOS.
 rutasCitas.get('/:id', autenticar, controlador.detalleCita);
+
+// RES-10 (C; B y P en la etapa 4): autenticar (401) → validar el cuerpo (422) → servicio:
+// propiedad (404, PO-06), estado (409 TRANSICION_INVALIDA, RN-16) y plazo (409 CANCELACION_TARDIA,
+// RN-13). El id que no es UUID responde NO_ENCONTRADO.
+rutasCitas.patch(
+  '/:id/cancelar',
+  autenticar,
+  validar(esquemaCancelarCita),
+  controlador.cancelarCita,
+);
