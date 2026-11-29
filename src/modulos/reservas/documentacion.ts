@@ -1,4 +1,5 @@
 // Rutas de reservas para OpenAPI (§10.7). T3.2: disponibilidad (RES-03, RES-04). T3.3: POST /citas.
+// T3.4: GET /citas/mias y GET /citas/{id} (RES-07 a RES-09).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -6,14 +7,20 @@ import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion
 import {
   esquemaConsultaDiasDisponibles,
   esquemaConsultaDisponibilidad,
+  esquemaConsultaMisCitas,
   esquemaCrearCitaDoc,
   esquemaRespuestaCitaDoc,
   esquemaRespuestaDiasDisponiblesDoc,
   esquemaRespuestaDisponibilidadDoc,
+  esquemaRespuestaMisCitasDoc,
 } from './esquemas';
 
 const parametrosBarberia = z.object({
   id: z.string().meta({ description: 'Id de la barbería (UUID); otro texto responde 404' }),
+});
+
+const parametrosCita = z.object({
+  id: z.string().meta({ description: 'Id de la cita (UUID); otro texto responde 404' }),
 });
 
 const ALGORITMO =
@@ -102,6 +109,48 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
       ),
       422: respuestaError(
         'DATOS_INVALIDOS: campo extra o faltante, ids que no son UUID, `iniciaEn` sin hora o zona o fuera del bloque de 15 minutos (RN-10), notas de más de 200 caracteres. SERVICIO_NO_OFRECIDO (RN-23). HORARIO_PASADO, ANTICIPACION_INSUFICIENTE (RN-06), FECHA_DEMASIADO_LEJANA (RN-07). FUERA_DE_HORARIO: no cabe en el horario de la barbería y del barbero o toca una pausa (RN-05)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/citas/mias',
+    tags: ['reservas'],
+    summary: 'Mis citas: próximas e historial (RES-07, RES-08)',
+    description:
+      'Solo las citas del usuario autenticado como cliente, de cualquier barbería (SEG-05); el personal no ve aquí las de sus clientes. `estado`: uno o varios separados por coma. `desde` y `hasta` filtran `iniciaEn` (ISO 8601 con zona, inclusive). Orden `iniciaEn` ascendente si todos los estados pedidos son PENDIENTE o CONFIRMADA; si no, o sin `estado`, descendente (D3); empate por id. Próximas = `estado=PENDIENTE,CONFIRMADA&desde=<ahora>`; historial = `estado=COMPLETADA,CANCELADA,AUSENTE`. `<cita resumida>`: sin `notas`, sin `direccion` de la barbería y sin datos de cancelación; trae `puedeCancelar` (D4).',
+    security: SEGURIDAD_BEARER,
+    request: { query: esquemaConsultaMisCitas },
+    responses: {
+      200: {
+        description: 'Página de citas del cliente con `meta.total`',
+        content: { 'application/json': { schema: esquemaRespuestaMisCitasDoc } },
+      },
+      401: ERROR_SESION,
+      422: respuestaError(
+        'DATOS_INVALIDOS: `estado` vacío, en minúsculas o con un estado inexistente, `desde` o `hasta` que no son ISO 8601 con zona, `pagina` < 1, `limite` fuera de 1 a 50 o parámetro desconocido',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/citas/{id}',
+    tags: ['reservas'],
+    summary: 'Detalle de una cita (RES-09)',
+    description:
+      'Solo el cliente dueño de la cita (B y P en la etapa 4). `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar`: PENDIENTE o CONFIRMADA y faltan al menos `minutosMinCancelacion` de su barbería para el inicio, con el límite exacto incluido (D4, RN-13).',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosCita },
+    responses: {
+      200: {
+        description: 'La cita',
+        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError(
+        'NO_ENCONTRADO: cita inexistente, de otro usuario (también para el personal de la barbería en esta etapa) o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
       ),
     },
   });

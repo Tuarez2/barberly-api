@@ -4,10 +4,12 @@ import { ErrorNegocio } from '../../compartido/errores';
 import type {
   ConsultaDiasDisponibles,
   ConsultaDisponibilidad,
+  ConsultaMisCitas,
   EntradaCrearCita,
   RespuestaCita,
   RespuestaDiasDisponibles,
   RespuestaDisponibilidad,
+  RespuestaMisCitas,
 } from './esquemas';
 import * as servicio from './servicio';
 
@@ -46,4 +48,18 @@ export async function crearCita(req: Request, res: Response<RespuestaCita>): Pro
     req.validado as EntradaCrearCita,
   );
   res.status(creada ? 201 : 200).json({ datos: cita });
+}
+
+// RES-07, RES-08: citas del usuario autenticado como cliente, con meta de paginacion.
+export async function misCitas(req: Request, res: Response<RespuestaMisCitas>): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const { datos, meta } = await servicio.misCitas(req.usuario.id, req.validado as ConsultaMisCitas);
+  res.status(200).json({ datos, meta });
+}
+
+// RES-09: detalle de una cita propia; ajena o inexistente → NO_ENCONTRADO (PO-06).
+export async function detalleCita(req: Request, res: Response<RespuestaCita>): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.detalleCita(req.usuario.id, idRuta(req));
+  res.status(200).json({ datos });
 }

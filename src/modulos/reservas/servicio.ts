@@ -5,6 +5,7 @@
 // rango para todos los candidatos); el resto se calcula en memoria, nunca una consulta por dia o barbero.
 // Creacion (RES-06, RN-01 a RN-12, RN-34, PO-01 a PO-05, D-19): patron de la skill
 // reservas-concurrencia y orden de §8.5, con el mismo calculo de jornada, bloqueos y citas.
+// Mis citas y detalle (T3.4, RES-07 a RES-09, SEG-05, PO-06): siempre filtradas por clienteId.
 import { DateTime, IANAZone } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
@@ -16,11 +17,14 @@ import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import type {
   Cita,
+  CitaResumida,
   ConsultaDiasDisponibles,
+  ConsultaMisCitas,
   ConsultaDisponibilidad,
   DiaDisponible,
   Disponibilidad,
   EntradaCrearCita,
+  RespuestaMisCitas,
 } from './esquemas';
 
 // Consultas fuera (baseDatos) o dentro de una transaccion (tx).
@@ -924,4 +928,84 @@ export async function crearCita(clienteId: string, entrada: EntradaCrearCita): P
       throw error;
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /citas/mias y GET /citas/:id (T3.4, RES-07, RES-08, RES-09, HU-RES-03, SEG-05, PO-06).
+
+const ESTADOS_ACTIVOS: readonly string[] = ['PENDIENTE', 'CONFIRMADA'];
+
+// <cita resumida>: <cita> sin notas, direccion ni datos de cancelacion.
+function aCitaResumida(fila: FilaCita, instante: Date): CitaResumida {
+  const cita = aCita(fila, instante);
+  return {
+    id: cita.id,
+    estado: cita.estado,
+    iniciaEn: cita.iniciaEn,
+    terminaEn: cita.terminaEn,
+    duracionReserva: cita.duracionReserva,
+    precioReserva: cita.precioReserva,
+    anticipoVenceEn: cita.anticipoVenceEn,
+    barberia: {
+      id: cita.barberia.id,
+      nombre: cita.barberia.nombre,
+      telefono: cita.barberia.telefono,
+    },
+    servicio: cita.servicio,
+    barbero: cita.barbero,
+    puedeCancelar: cita.puedeCancelar,
+  };
+}
+
+// RES-07, RES-08, D3. Solo citas del usuario autenticado como cliente, de cualquier barberia
+// (SEG-05). Ascendente si todos los estados pedidos son activos; si no, o sin estado, descendente.
+// Empate por id para que la paginacion sea estable.
+export async function misCitas(
+  clienteId: string,
+  consulta: ConsultaMisCitas,
+): Promise<RespuestaMisCitas> {
+  const { estado, desde, hasta, pagina, limite } = consulta;
+  const where: Prisma.CitaWhereInput = {
+    clienteId,
+    ...(estado ? { estado: { in: estado } } : {}),
+    ...(desde || hasta
+      ? {
+          iniciaEn: {
+            ...(desde ? { gte: new Date(desde) } : {}),
+            ...(hasta ? { lte: new Date(hasta) } : {}),
+          },
+        }
+      : {}),
+  };
+  const direccion: Prisma.SortOrder =
+    estado && estado.every((valor) => ESTADOS_ACTIVOS.includes(valor)) ? 'asc' : 'desc';
+
+  const [total, filas] = await Promise.all([
+    baseDatos.cita.count({ where }),
+    baseDatos.cita.findMany({
+      where,
+      orderBy: [{ iniciaEn: direccion }, { id: direccion }],
+      skip: (pagina - 1) * limite,
+      take: limite,
+      select: SELECCION_CITA,
+    }),
+  ]);
+  const instante = ahora();
+  return {
+    datos: filas.map((fila) => aCitaResumida(fila, instante)),
+    meta: { pagina, limite, total },
+  };
+}
+
+// RES-09, PO-06. Cita ajena, inexistente o con id que no es UUID: el mismo NO_ENCONTRADO, sin
+// revelar que existe. En esta rebanada solo el cliente duenio (B y P en la etapa 4).
+export async function detalleCita(clienteId: string, id: string): Promise<Cita> {
+  const resultado = esquemaUuid.safeParse(id);
+  if (!resultado.success) throw noEncontrado('No encontramos esa cita');
+  const fila = await baseDatos.cita.findFirst({
+    where: { id: resultado.data.toLowerCase(), clienteId },
+    select: SELECCION_CITA,
+  });
+  if (!fila) throw noEncontrado('No encontramos esa cita');
+  return aCita(fila, ahora());
 }

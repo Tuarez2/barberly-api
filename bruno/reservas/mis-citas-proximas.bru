@@ -1,0 +1,43 @@
+meta {
+  name: Mis citas próximas
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{urlBase}}/citas/mias?estado=PENDIENTE,CONFIRMADA&desde={{ahora}}
+  body: none
+  auth: bearer
+}
+
+params:query {
+  estado: PENDIENTE,CONFIRMADA
+  desde: {{ahora}}
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+script:pre-request {
+  bru.setVar("ahora", new Date().toISOString());
+}
+
+script:post-response {
+  // Guarda la primera para "Detalle de una cita" (ejecuta antes "Crear cita").
+  if (res.status === 200 && res.body.datos.length > 0) {
+    bru.setVar("citaId", res.body.datos[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+  res.body.meta.pagina: eq 1
+  res.body.meta.limite: eq 10
+  res.body.meta.total: isNumber
+}
+
+docs {
+  RES-07, HU-RES-03, D3. Ejecuta antes autenticacion/Iniciar sesión. Solo las citas del usuario autenticado como cliente (SEG-05), por `iniciaEn` ascendente. `<cita resumida>`: sin `notas`, `direccion` ni datos de cancelación; con `puedeCancelar` y el teléfono de la barbería (D4).
+}

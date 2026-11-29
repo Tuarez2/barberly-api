@@ -59,8 +59,8 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
 | Reserva 3 Fecha y hora (horario ocupado 22:1589) | 9:160 | (cliente)/barberias/[id]/reserva/fecha-hora |
 | Reserva 4 Resumen | 9:298 | (cliente)/barberias/[id]/reserva/resumen |
 | Reserva exitosa | 9:351 | (cliente)/barberias/[id]/reserva/exito |
-| Mis citas Próximas (vacío 22:1565) / Historial | 10:339 / 10:396 | (cliente)/citas |
-| Detalle de cita (cancelar 11:440, fuera de plazo 11:485, cancelada 11:531) | 11:387 | (cliente)/citas/[id] |
+| Mis citas Próximas (sin citas 71:657) / Historial | 71:509 / 71:567 | (cliente)/citas |
+| Detalle de cita (hoja de cancelar 72:641, fuera de plazo 72:696, cancelada 72:751) | 72:590 | (cliente)/citas/[id] |
 
 ## Criterios de aceptación
 Cada criterio debe poder escribirse como una prueba, con valores concretos.
@@ -94,7 +94,7 @@ Menores (Decidido, se anota en el PR):
 - D1: forma de GET /disponibilidad (no definida en el DERCAS): la propuesta del contrato arriba.
 - D2: respuesta ante una `claveIdempotencia` (UUID) repetida: 200 con la cita existente, aunque el cuerpo difiera; ver el contrato de POST /citas.
 - D3: orden y filtros de Mis citas no definidos: lo propuesto arriba.
-- D4: `puedeCancelar` (inicio − ahora ≥ minutosMinCancelacion y estado activo) y el teléfono de la barbería los necesitan las pantallas 11:485 y 11:440; no están en §10.
+- D4: `puedeCancelar` (inicio − ahora ≥ minutosMinCancelacion y estado activo) y el teléfono de la barbería los necesitan las pantallas 72:696 y 72:641; no están en §10.
 - D5: `diaSemana` 0 = domingo (Luxon `weekday` % 7); bloques de 15 min en horas de reloj (:00, :15, :30, :45); `diasMaxAnticipacion` por fecha local (hoy local + N días).
 - D6: inicio fuera del bloque de 15 minutos: DATOS_INVALIDOS (ya en docs/reglas.md Dudas 1). BARBERO_NO_DISPONIBLE también cubre el cierre de toda la barbería.
 - D7: reservar o consultar disponibilidad de una barbería inactiva o no publicada: NO_ENCONTRADO para todos, miembros incluidos (la excepción de D-32 es solo para ver el detalle). Con `anticipoActivo` verdadero la cita nace PENDIENTE; antes de la etapa 5 nadie puede activarlo.
