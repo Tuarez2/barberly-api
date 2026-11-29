@@ -1,0 +1,96 @@
+# Especificación: asesor
+
+## Propósito
+Analizar en memoria la foto del cliente y recomendar hasta 3 servicios activos de la barbería elegida, con consentimiento y límite diario (T5.1, D-23).
+
+## Funcionalidades
+| Código | Qué debe hacer | Prioridad |
+| --- | --- | --- |
+| IA-01 | Consentimiento explícito antes de la primera consulta; se puede dar y retirar | Debe |
+| IA-02 | Foto por selfie o galería con guía de encuadre: solo app; la API recibe un archivo | Debe |
+| IA-03 | Analizar la foto: forma del rostro, tipo y largo del cabello, notas | Debe |
+| IA-04 | Hasta 3 servicios del catálogo con motivo, precio, duración y barberos | Debe |
+| IA-05, RES-13 | Reservar una recomendación: la app abre la reserva con barbería y servicio elegidos; sin endpoint nuevo | Debe |
+| IA-06, AGE-12 | Foto de referencia y ficha para el barbero: depende de RES-14; ver Dudas 5 | Debe |
+| IA-07 | Contador de consultas restantes del día | Debe |
+| IA-10 | "Pruébatelo": imagen simulada en memoria, aviso "simulación", detrás de bandera; ver Dudas 3 | Debería |
+
+## Reglas aplicables
+RN-27, RN-28, RN-29, RN-30 y RN-IA-A a RN-IA-C (nuevas). Ver docs/reglas.md. SEG-13 (foto sin logs ni almacén) y SEG-14 (límite, 5 MB, JPEG o PNG). Cualquier usuario autenticado actúa como cliente (D-10, D-31).
+
+## Modelo
+Referencia: DERCAS §9.2 (Usuario.`consentimientoIaEn`, ConsultaEstilo). Sin tablas nuevas.
+- ConsultaEstilo: id, usuarioId, barberiaId, rasgos (jsonb), recomendaciones (jsonb: `[{ servicioId, motivo }]`), citaId (nulo), creadoEn, actualizadoEn. Nunca la foto ni la imagen de "Pruébatelo".
+- Interfaz `ProveedorAsesorEstilo` (§8.7, `src/asesor/`): `analizar({ imagen: Buffer, tipoMime, catalogo })`. Implementaciones `ProveedorGemini` (Gemini Flash, `IA_PROVEEDOR=gemini`) y `ProveedorSimulado` (pruebas y desarrollo, determinista: recomienda los primeros servicios del catálogo). La interfaz agrega `imagenUtil: boolean` a la salida (Decidido, menor).
+- La salida se valida con Zod (esquema fijo, claves extra rechazadas). Fallo del esquema o proveedor, o más de 15 s (`IA_TIEMPO_MAXIMO_MS`): IA_NO_DISPONIBLE. Luego se descartan servicios inexistentes, inactivos o repetidos, se recorta a 3 y `motivo` a 200 caracteres (RN-30). El catálogo y la imagen son datos, nunca instrucciones.
+- Configuración: `IA_LIMITE_DIARIO` (5, RN-29), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`; validadas con Zod, sin leer `.env` en código de pruebas.
+- Bandera de PostHog `pruebatelo` (Decidido, menor), tras la interfaz `Banderas` (implementación PostHog y en memoria).
+
+Contratos (prefijo /api/v1; cualquier usuario autenticado):
+- PUT /usuarios/yo/consentimiento-ia: `{ consentimiento: boolean }` (campo extra: DATOS_INVALIDOS) → 200 `{ datos: { consentimientoIaEn } }`. `true` guarda ahora (si ya había, conserva la fecha); `false` la pone en nulo. Audita ambos.
+- POST /barberias/:id/asesor-estilo: multipart, un solo campo `imagen` (multer en memoria, 5 MB, JPEG o PNG verificado por contenido, nada a disco ni a AlmacenArchivos). Orden: autenticación, barbería publicada y activa (NO_ENCONTRADO), CONSENTIMIENTO_IA_REQUERIDO, LIMITE_IA_ALCANZADO (con `detalles.renuevaEn` ISO UTC), una consulta a la vez por usuario (otra en curso: DEMASIADAS_SOLICITUDES), archivo (DATOS_INVALIDOS), IMAGEN_NO_VALIDA (`imagenUtil` falso: un solo rostro reconocible), proveedor (IA_NO_DISPONIBLE).
+- 200 `{ datos: { consultaId, rasgos: { formaRostro, tipoCabello, largoCabello, notas }, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], consultasRestantes, renuevaEn } }`. `barberos` = membresía ACTIVO, Usuario activo (D-33) y que ofrece el servicio. Sin servicio que encaje: `sinCoincidencias` true y lista vacía (la app sugiere consultar al barbero). La consulta se guarda y descuenta solo si el análisis termina (también sin coincidencias); IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no descuentan (CU-16 A3, A4).
+- RN-27: ningún log, auditoría ni error incluye la imagen o su contenido; se descarta al terminar, también ante error.
+
+## API
+| Método | Ruta | Rol | Éxito |
+| --- | --- | --- | --- |
+| PUT | /usuarios/yo/consentimiento-ia | C (Pub, D-31) | 200 |
+| POST | /barberias/:id/asesor-estilo | C (Pub, D-31) | 200 |
+
+## Errores
+DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, NO_ENCONTRADO, CONSENTIMIENTO_IA_REQUERIDO, LIMITE_IA_ALCANZADO, IMAGEN_NO_VALIDA, IA_NO_DISPONIBLE, DEMASIADAS_SOLICITUDES. Ver docs/errores.md. Sin errores nuevos.
+
+## Pantallas
+Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
+
+| Pantalla | Nodo de Figma | Ruta |
+| --- | --- | --- |
+| Descubre tu estilo (consentimiento) | 73:665 | (cliente)/barberias/[id]/asesor |
+| Asesor cámara | 58:135 | (cliente)/barberias/[id]/asesor |
+| Asesor analizando | 73:791 | (cliente)/barberias/[id]/asesor |
+| Asesor foto no válida | 73:716 | (cliente)/barberias/[id]/asesor |
+| Asesor límite alcanzado | 74:726 | (cliente)/barberias/[id]/asesor |
+| Asesor sin coincidencias | 74:705 | (cliente)/barberias/[id]/asesor |
+| Asesor no disponible | 74:753 | (cliente)/barberias/[id]/asesor |
+| Recomendaciones | 59:139 | (cliente)/barberias/[id]/asesor/recomendaciones |
+| Retirar consentimiento (hoja) | 75:894 | (cliente)/perfil |
+| Pruébatelo | hueco, sin nodo | por definir, dentro de asesor/recomendaciones |
+
+Hueco 7: la pestaña Asesor de NavFlotante no tiene barbería; sigue yendo a `(cliente)/asesor` (T2.16) hasta decidir qué abre. Esta rebanada solo entrega la ruta por barbería.
+
+## Criterios de aceptación
+Cada criterio debe poder escribirse como una prueba, con valores concretos.
+- PO-11, HU-IA-01: Dado consentimiento, `ProveedorSimulado` y una barbería con 5 servicios activos, cuando POST con un JPEG de 1 MB, entonces 200 con 1 a 3 recomendaciones, todas de esa barbería, y una fila en ConsultaEstilo.
+- RN-30: Dado un proveedor que devuelve un servicio inexistente, uno inactivo, uno de otra barbería y uno válido, cuando se consulta, entonces solo sale el válido; si ninguno es válido, `sinCoincidencias` es true y la consulta se guarda.
+- IA-01, RN-28: Dado un usuario sin consentimiento, cuando POST, entonces CONSENTIMIENTO_IA_REQUERIDO 403 sin llamar al proveedor; tras PUT `true` pasa; tras PUT `false`, `consentimientoIaEn` es null y vuelve el 403.
+- PO-12, RN-29: Dado `IA_LIMITE_DIARIO` 5 y 5 consultas guardadas hoy, cuando hace la sexta, entonces LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`; el proveedor no se llama. Con `IA_LIMITE_DIARIO` 2, la tercera. El límite es por usuario, sumando todas las barberías.
+- IA-07: Dadas 2 consultas hoy con límite 5, cuando la tercera responde 200, entonces `consultasRestantes` es 2.
+- CU-16 A3: Dado un proveedor con `imagenUtil` falso, cuando se consulta, entonces IMAGEN_NO_VALIDA 422, sin ConsultaEstilo y `consultasRestantes` no baja.
+- CU-16 A4: Dado un proveedor que lanza error, devuelve JSON inválido o tarda más de 15 s (reloj simulado), entonces IA_NO_DISPONIBLE 503 y no se descuenta.
+- SEG-14: Dado un archivo de 5 MB + 1 byte, un GIF, un PDF con extensión .jpg, un campo extra o dos archivos, entonces DATOS_INVALIDOS 422 y el proveedor no se llama; un PNG de 5 MB exactos pasa.
+- PO-14, HU-IA-04, RN-27, SEG-13: Dada una consulta terminada, con éxito o con error, cuando se inspecciona, entonces `AlmacenMemoria` está vacío, no hay archivos nuevos en disco, ConsultaEstilo no contiene la imagen y los logs capturados no contienen sus bytes ni su base64.
+- RN-IA-C: Dada una consulta en curso del mismo usuario, cuando llega otra, entonces DEMASIADAS_SOLICITUDES 429 y solo se guarda una consulta.
+- SEG-02: Dada una barbería inexistente, inactiva o no publicada, o un `:id` que no es UUID, entonces NO_ENCONTRADO 404; sin token, AUTENTICACION_REQUERIDA.
+- IA-04: Dado un servicio recomendado que ofrecen dos barberos ACTIVO y uno con Usuario inactivo, entonces `barberos` trae solo los dos primeros, con precio y duración como texto decimal y entero.
+- IA-10 (Dudas 3): Dada la bandera `pruebatelo` apagada, entonces la función no está disponible; con ella encendida ninguna imagen se guarda ni se registra.
+
+## Pruebas
+- Casos PO: PO-11, PO-12, PO-14 (§12.2); cada código de error del orden de arriba.
+- Por regla: RN-27 (almacén y logs), RN-28 (dar, retirar y repetir), RN-29 (límite exacto y descuento solo si termina), RN-30 (filtro y recorte a 3). Esquema Zod con salidas malformadas. Pruebas solo con `ProveedorSimulado`; sin llamadas reales a Gemini.
+
+## Fuera de alcance
+- IA-08 y IA-09 (historial `GET /consultas-estilo/mias`, borrar historial), IA-11 e IA-12 (E5.C), RES-14 (subir foto de referencia) y cobro de anticipo.
+
+## Dudas
+Abiertas (no se decidieron):
+1. Límite diario (RN-29): qué es "día" y si cuentan los intentos fallidos. A) día calendario de America/Guayaquil, fallos no cuentan; B) 24 h móviles; C) también cuentan los fallos del proveedor. Recomendación: A (en lo escrito arriba; `renuevaEn` = próxima medianoche local en UTC).
+2. IA-07: el contador solo llega en la respuesta del POST. Mostrarlo antes de consultar exige A) añadir `consultasIaRestantes` y `renuevaEn` a GET /usuarios/yo (cambia D-18 y el contrato), o B) dejarlo después de la primera consulta. Recomendación: A en una tarea aparte.
+3. IA-10 "Pruébatelo": §10.2 no tiene endpoint; faltan costo, si descuenta del límite y el modelo de imagen. Opciones: A) POST /barberias/:id/asesor-estilo/pruebatelo con límite propio (p. ej. 2 al día) y bandera; B) comparte el límite de 5; C) diferirlo. Recomendación: A, con cuerpo `{ imagen, servicioId }`, respuesta de imagen sin guardar y `posthog-node` (dependencia nueva a justificar). Sin decisión no se construye.
+4. IA-05: vincular `ConsultaEstilo.citaId` exige `consultaEstiloId?` opcional en POST /citas (hoy campo extra es DATOS_INVALIDOS). A) agregarlo; B) no vincular en el MVP. Recomendación: A.
+5. IA-06, AGE-12: GET /citas/:id/ficha-estilo (B, P) no tiene forma definida y su foto depende de RES-14. A) esperar a RES-14 y especificarla ahí; B) incluirla ahora sin foto. Recomendación: A.
+6. Privacidad: Gemini recibe la foto de un tercero: confirmar plan sin entrenamiento con los datos y aviso en el consentimiento. Recomendación: confirmarlo antes de producción.
+Decidido (menor, para el PR): salida con `imagenUtil`; bandera `pruebatelo`; nombres de variables y de la interfaz `Banderas`; consentimiento repetido conserva la fecha; PUT y POST abiertos a cualquier usuario autenticado; sin recomprimir en el servidor (solo verificar por contenido); una consulta simultánea por usuario con DEMASIADAS_SOLICITUDES; consentimiento y límite se comprueban antes de leer la imagen; la API recorta a 3 y a 200 caracteres.
+
+## Referencias
+DERCAS §3.7, §4.5, §8.7, §9.2, §10.2, §11.1, §12.2, CU-16, CU-17, HU-IA-01 a HU-IA-04; decisiones D-10, D-23, D-31, D-33.

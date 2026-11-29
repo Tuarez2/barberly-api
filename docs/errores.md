@@ -28,8 +28,8 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | ULTIMO_PROPIETARIO | 409 | Se intenta desactivar o quitar al último propietario activo (CU-20 A3, D-08) |
 | DEMASIADAS_SOLICITUDES | 429 | Demasiados intentos |
 | CONSENTIMIENTO_IA_REQUERIDO | 403 | Falta el consentimiento para usar el asesor |
-| LIMITE_IA_ALCANZADO | 429 | Se alcanzó el límite diario de consultas al asesor |
-| IA_NO_DISPONIBLE | 503 | El servicio de IA falló o no respondió a tiempo |
+| LIMITE_IA_ALCANZADO | 429 | Se alcanzó el límite diario de consultas al asesor; `detalles.renuevaEn` trae cuándo se renueva |
+| IA_NO_DISPONIBLE | 503 | El servicio de IA falló, devolvió un JSON inválido o no respondió en 15 s; no descuenta la consulta |
 | IMAGEN_NO_VALIDA | 422 | La foto no muestra un solo rostro reconocible |
 | PAGO_YA_REGISTRADO | 409 | La cita ya tiene un pago registrado |
 | ANTICIPO_VENCIDO | 409 | Venció el plazo para pagar el anticipo |

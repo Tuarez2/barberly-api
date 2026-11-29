@@ -103,6 +103,16 @@ Sin RN en el DERCAS (§15.1); reglas añadidas por D-30.
 | RN-NOT-A | Los avisos de cita se envían tras confirmar la transacción y su fallo no afecta la cita. | — |
 | RN-NOT-B | Quien cancela una cita no recibe su propio aviso. | — |
 
+## Asesor de estilo (D-23, T5.1)
+
+Reglas añadidas al especificar el asesor (docs/especificaciones/asesor.md).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-IA-A | Solo cuenta para el límite diario (RN-29) una consulta que termina y se guarda, también sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no la descuentan. | — |
+| RN-IA-B | Ni la foto ni la imagen de "Pruébatelo" se escriben en disco, almacén, base de datos, logs ni auditoría (RN-27); se descartan al terminar, también ante error. | — |
+| RN-IA-C | Un usuario tiene una sola consulta al asesor en curso; otra simultánea se rechaza. | DEMASIADAS_SOLICITUDES |
+
 ## Dudas
 
 1. RN-10: §8.5 no valida un inicio fuera del bloque de 15 minutos; se usa DATOS_INVALIDOS (anotado en RN-10; verificado: el DERCAS no asocia código a RN-10, y RN-26 incluye los cierres de toda la barbería por ADM-07).
