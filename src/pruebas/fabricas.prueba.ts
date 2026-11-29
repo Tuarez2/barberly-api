@@ -50,8 +50,10 @@ describe('Fabricas de prueba (T1.3)', () => {
       where: { id: IDS_PRUEBA.cliente },
     });
 
-    expect(cliente.claveHash).not.toBe(CLAVE_PRUEBA);
-    await expect(bcrypt.compare(CLAVE_PRUEBA, cliente.claveHash)).resolves.toBe(true);
+    const { claveHash } = cliente;
+    if (claveHash === null) throw new Error('Se esperaba claveHash');
+    expect(claveHash).not.toBe(CLAVE_PRUEBA);
+    await expect(bcrypt.compare(CLAVE_PRUEBA, claveHash)).resolves.toBe(true);
   });
 
   it('crearCitaDePrueba congela precio y duracion del servicio (RN-02, RN-03)', async () => {
