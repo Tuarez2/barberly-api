@@ -66,8 +66,13 @@ interface DatosUsuario {
   id?: string;
   nombre?: string;
   correo: string;
-  telefono?: string;
+  // null: usuario creado por Firebase que aun no completa su perfil (D-40).
+  telefono?: string | null;
   activo?: boolean;
+  // D-40: vinculado con una cuenta de Firebase. Por defecto, sin vincular.
+  firebaseUid?: string | null;
+  // D-40: falso para un usuario sin clave propia (claveHash nulo). Por defecto, con CLAVE_PRUEBA.
+  conClave?: boolean;
 }
 
 export async function crearUsuarioDePrueba(datos: DatosUsuario) {
@@ -76,8 +81,9 @@ export async function crearUsuarioDePrueba(datos: DatosUsuario) {
       id: datos.id ?? siguienteId(),
       nombre: datos.nombre ?? 'Usuario de prueba',
       correo: datos.correo.toLowerCase(),
-      telefono: datos.telefono ?? '0991234567',
-      claveHash: await hashClavePrueba(),
+      telefono: datos.telefono === undefined ? '0991234567' : datos.telefono,
+      firebaseUid: datos.firebaseUid ?? null,
+      claveHash: (datos.conClave ?? true) ? await hashClavePrueba() : null,
       activo: datos.activo ?? true,
     },
   });

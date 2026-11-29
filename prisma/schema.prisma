@@ -59,8 +59,9 @@ model Usuario {
   id                 String    @id @default(uuid()) @db.Uuid
   nombre             String    @db.VarChar(80)
   correo             String    @unique @db.VarChar(120)
-  telefono           String    @db.VarChar(20)
-  claveHash          String    @db.VarChar(100)
+  firebaseUid        String?   @unique @db.VarChar(128)
+  telefono           String?   @db.VarChar(20)
+  claveHash          String?   @db.VarChar(100)
   activo             Boolean   @default(true)
   consentimientoIaEn DateTime? @db.Timestamptz(3)
   creadoEn           DateTime  @default(now()) @db.Timestamptz(3)

@@ -6,7 +6,9 @@ import type {
   DatosRecuperarClave,
   DatosRenovacion,
   DatosSesion,
+  DatosSesionFirebase,
   EntradaCambioClave,
+  EntradaCanjeFirebase,
   EntradaEdicionPerfil,
   EntradaInicioSesion,
   EntradaRecuperarClave,
@@ -45,6 +47,15 @@ export async function iniciarSesion(
   res: Response<RespuestaExito<DatosSesion>>,
 ): Promise<void> {
   const datos = await servicio.iniciarSesion(req.validado as EntradaInicioSesion);
+  res.status(200).json({ datos });
+}
+
+// D-40: canje del ID token de Firebase; 200 porque puede vincular o reusar un usuario existente.
+export async function canjearFirebase(
+  req: Request,
+  res: Response<RespuestaExito<DatosSesionFirebase>>,
+): Promise<void> {
+  const datos = await servicio.canjearFirebase(req.validado as EntradaCanjeFirebase);
   res.status(200).json({ datos });
 }
 
