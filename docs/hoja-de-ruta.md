@@ -106,8 +106,8 @@ Demo: selfie, análisis, tres cortes del catálogo, "Pruébatelo" y reservar con
 | T5.6 | Ficha de estilo y receta del corte para el barbero, junto con RES-14 (D-38) | AGE-12, IA-06, HU-IA-03, RES-14 | `feat/asesor-ficha-estilo` | T5.3, RES-14 | pendiente |
 | T1.26 | Decisión D-40 y especificación del acceso con Firebase | AUT-01, AUT-02, AUT-06, AUT-07, D-40 | `docs/acceso-firebase` | — | hecha |
 | T1.27 | API: POST /autenticacion/firebase, migración (firebaseUid, claveHash y telefono opcionales) y `perfilCompleto` | AUT-01, AUT-02, D-40 | `feat/autenticacion-firebase` | T1.26 | hecha |
-| T1.28 | App: acceso con Firebase y Google, Verifica tu correo y Completa tu perfil | AUT-01, AUT-02, AUT-07, D-40 | `feat/movil-acceso-firebase` | T1.27 | pendiente |
-| T1.29 | Panel: acceso con Firebase y Google | AUT-01, AUT-02, D-40 | `feat/panel-acceso-firebase` | T1.27 | pendiente |
+| T1.28 | App: acceso con Firebase y Google, Verifica tu correo y Completa tu perfil | AUT-01, AUT-02, AUT-07, D-40 | `feat/movil-acceso-firebase` | T1.27 | hecha |
+| T1.29 | Panel: acceso con Firebase y Google | AUT-01, AUT-02, D-40 | `feat/panel-acceso-firebase` | T1.27 | hecha |
 | T1.30 | API, app y panel: retirar la autenticación con clave propia sin uso | AUT-06, AUT-07, D-40 | `chore/retirar-clave-propia` | T1.28, T1.29 | pendiente |
 
 ## Etapa 4 (semanas 7 y 8). Operación del barbero y del propietario
