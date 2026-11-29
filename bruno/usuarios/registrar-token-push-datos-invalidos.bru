@@ -1,0 +1,31 @@
+meta {
+  name: Registrar token push con datos inválidos
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{urlBase}}/usuarios/yo/token-push
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "token": "abc",
+    "plataforma": "WEB"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  NOT-03. El token debe tener el formato ExponentPushToken[...] o ExpoPushToken[...] y la plataforma ser ANDROID o IOS.
+}

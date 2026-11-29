@@ -1,0 +1,30 @@
+meta {
+  name: Registrar token push
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{urlBase}}/usuarios/yo/token-push
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "token": "ExponentPushToken[bruno-prueba]",
+    "plataforma": "ANDROID"
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  NOT-03, D-30. Ejecuta antes autenticacion/Iniciar sesión. Repetirlo no crea otra fila: renueva ultimoUsoEn. Máximo 10 dispositivos activos por usuario.
+}

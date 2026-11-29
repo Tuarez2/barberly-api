@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { registrarAutenticacion } from '../modulos/autenticacion/documentacion';
 import { registrarBarberias } from '../modulos/barberias/documentacion';
+import { registrarNotificaciones } from '../modulos/notificaciones/documentacion';
 import { registrarReservas } from '../modulos/reservas/documentacion';
 
 export type RegistrarDocumentacion = (registro: OpenAPIRegistry) => void;
@@ -74,6 +75,7 @@ const MODULOS: RegistrarDocumentacion[] = [
   registrarAutenticacion,
   registrarBarberias,
   registrarReservas,
+  registrarNotificaciones,
 ];
 
 export function generarDocumentacion() {

@@ -29,6 +29,9 @@ const esquemaConfiguracion = z.object({
   RESTABLECIMIENTO_LIMITE_POR_IP: z.coerce.number().int().min(1).default(10),
   // D-15: proxies propios delante de la API (0 en desarrollo; 1 en Railway, Render o un VPS con Nginx).
   PROXIES_CONFIABLES: z.coerce.number().int().min(0).max(5).default(0),
+  // D-21: token de acceso de Expo Push Service. Sin el (o fuera de produccion), los avisos push
+  // quedan en memoria y en el log.
+  EXPO_ACCESS_TOKEN: z.string().optional(),
 });
 
 export type Configuracion = z.infer<typeof esquemaConfiguracion>;
