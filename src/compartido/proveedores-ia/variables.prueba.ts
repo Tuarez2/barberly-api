@@ -1,0 +1,80 @@
+// Variables del asesor de estilo (T5.3, asesor.md Configuracion; RN-29, D-23, D-39). Se carga
+// src/compartido/configuracion.ts de nuevo con un entorno inventado: nunca se lee .env ni sus valores.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// Lo minimo que exige el esquema, con valores falsos (no se conecta a nada).
+const ENTORNO_MINIMO = {
+  DATABASE_URL: 'postgresql://prueba:prueba@localhost:5432/no_existe',
+  JWT_SECRETO: 'secreto-de-prueba-de-al-menos-32-caracteres',
+  ALMACEN_TIPO: 'memoria',
+  EXPO_ACCESS_TOKEN: undefined,
+};
+
+function fijarEntorno(variables: Record<string, string | undefined>): void {
+  for (const [nombre, valor] of Object.entries({ ...ENTORNO_MINIMO, ...variables })) {
+    vi.stubEnv(nombre, valor);
+  }
+}
+
+async function cargarConfiguracion() {
+  vi.resetModules();
+  const modulo = await import('../configuracion');
+  return modulo.configuracion;
+}
+
+// Si carga, el fallo solo muestra el proveedor elegido, nunca el resto de la configuracion.
+async function errorAlCargar(): Promise<string> {
+  try {
+    const configuracion = await cargarConfiguracion();
+    return `cargo con IA_PROVEEDOR=${configuracion.IA_PROVEEDOR}`;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
+
+describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
+  it('fuera de produccion, sin IA_PROVEEDOR usa simulado y los valores por defecto (RN-29)', async () => {
+    fijarEntorno({
+      NODE_ENV: 'development',
+      IA_PROVEEDOR: undefined,
+      IA_LIMITE_DIARIO: undefined,
+      IA_TIEMPO_MAXIMO_MS: undefined,
+      GEMINI_API_KEY: undefined,
+    });
+
+    const configuracion = await cargarConfiguracion();
+
+    expect(configuracion.IA_PROVEEDOR).toBe('simulado');
+    expect(configuracion.IA_LIMITE_DIARIO).toBe(5);
+    expect(configuracion.IA_TIEMPO_MAXIMO_MS).toBe(15_000);
+  });
+
+  it('en produccion con IA_PROVEEDOR=gemini y GEMINI_API_KEY la configuracion carga', async () => {
+    fijarEntorno({
+      NODE_ENV: 'production',
+      IA_PROVEEDOR: 'gemini',
+      GEMINI_API_KEY: 'clave-falsa-de-prueba',
+    });
+
+    const configuracion = await cargarConfiguracion();
+
+    expect(configuracion.IA_PROVEEDOR).toBe('gemini');
+  });
+
+  it('D-39: en produccion con IA_PROVEEDOR=gemini y sin GEMINI_API_KEY la validacion falla', async () => {
+    fijarEntorno({ NODE_ENV: 'production', IA_PROVEEDOR: 'gemini', GEMINI_API_KEY: undefined });
+
+    expect(await errorAlCargar()).toMatch(/^Variables de entorno invalidas: .*GEMINI_API_KEY/);
+  });
+
+  it('D-23: en produccion sin IA_PROVEEDOR la validacion falla (no cae en simulado sin avisar)', async () => {
+    fijarEntorno({ NODE_ENV: 'production', IA_PROVEEDOR: undefined, GEMINI_API_KEY: undefined });
+
+    expect(await errorAlCargar()).toMatch(/^Variables de entorno invalidas: .*IA_PROVEEDOR/);
+  });
+});

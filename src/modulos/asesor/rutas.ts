@@ -15,3 +15,11 @@ rutasConsentimientoIa.put(
   validar(esquemaConsentimientoIa),
   controlador.cambiarConsentimientoIa,
 );
+
+// Se monta en /barberias junto a rutasBarberias y rutasDisponibilidad (no se pisan). T5.3 (Pub,
+// D-31): cualquier usuario autenticado. autenticar (401) → controlador: barberia (404),
+// consentimiento (403), limite diario (429), consulta en curso (429), archivo multipart (422) y
+// proveedor (422, 503). Sin validar(): el cuerpo es multipart y lo revisa leerImagen.
+export const rutasAsesorEstilo = Router();
+
+rutasAsesorEstilo.post('/:id/asesor-estilo', autenticar, controlador.recomendarEstilo);
