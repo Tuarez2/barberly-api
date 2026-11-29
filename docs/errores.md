@@ -9,9 +9,10 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | TOKEN_VENCIDO | 401 | El token de acceso venció |
 | ACCESO_DENEGADO | 403 | El rol no permite la acción |
 | NO_ENCONTRADO | 404 | Recurso inexistente o de otra barbería |
-| CORREO_REGISTRADO | 409 | Ya existe una cuenta con ese correo |
-| CREDENCIALES_INVALIDAS | 401 | Correo o contraseña incorrectos |
-| CODIGO_INVALIDO | 422 | El código de recuperación venció, ya se usó o superó 5 intentos (D-01) |
+| CORREO_REGISTRADO | 409 | El correo ya está vinculado con otra cuenta de Firebase (D-40) |
+| CORREO_NO_VERIFICADO | 403 | El ID token de Firebase no trae el correo verificado (D-40) |
+| CREDENCIALES_INVALIDAS | 401 | Sin uso desde D-40 (era: correo o contraseña incorrectos) |
+| CODIGO_INVALIDO | 422 | Sin uso desde D-40 (era: código de recuperación inválido, D-01) |
 | HORARIO_OCUPADO | 409 | El horario ya fue reservado |
 | HORARIO_PASADO | 422 | El horario ya pasó |
 | ANTICIPACION_INSUFICIENTE | 422 | No cumple la anticipación mínima |

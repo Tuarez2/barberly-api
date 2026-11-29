@@ -5,18 +5,18 @@ Los nodos son los de la página **App 2.0** (nodo 51:2179), que reemplaza al dis
 Para ver una pantalla: herramienta de Figma `get_design_context` o `get_screenshot` con el nodo indicado.
 Las variantes ("con errores", "vacío", "(hoja)"...) son estados de la misma ruta, no rutas nuevas.
 Las rutas de la app son relativas a la carpeta de Expo Router, las del panel a la raíz del sitio, y los endpoints van bajo `/api/v1` (DERCAS §10.2). Una ruta repetida entre grupos (`citas/[id]`, `perfil`) se enlaza siempre con su grupo en el `href`.
-Las pantallas comunes de §10.5 (Editar perfil, Cambiar contraseña, Invitaciones, Cambiar de barbería o rol) figuran en `(cliente)` y se reutilizan en `(barbero)`. El propietario usa el panel web (D-10); en la app solo ve el aviso para ir al panel.
+Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barbería o rol; Cambiar contraseña se retira con D-40) figuran en `(cliente)` y se reutilizan en `(barbero)`. El propietario usa el panel web (D-10); en la app solo ve el aviso para ir al panel.
 
 ## Acceso
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |
 | --- | --- | --- | --- |
-| Inicio de sesión | 67:172 | `(autenticacion)/iniciar-sesion` | `POST /autenticacion/iniciar-sesion` |
-| Inicio de sesión credenciales inválidas | 67:201 | `(autenticacion)/iniciar-sesion` | `POST /autenticacion/iniciar-sesion` |
-| Inicio de sesión demasiados intentos | 67:251 | `(autenticacion)/iniciar-sesion` | `POST /autenticacion/iniciar-sesion` |
-| Registro | 67:286 | `(autenticacion)/registro` | `POST /autenticacion/registro` |
-| Registro con errores | 67:324 | `(autenticacion)/registro` | `POST /autenticacion/registro` |
-| Bienvenida | 54:18 | `(autenticacion)/bienvenida` | — |
+| Inicio de sesión | 67:172 | `(autenticacion)/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Inicio de sesión credenciales inválidas | 67:201 | `(autenticacion)/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Inicio de sesión demasiados intentos (`auth/too-many-requests` de Firebase o DEMASIADAS_SOLICITUDES del canje) | 67:251 | `(autenticacion)/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Registro | 67:286 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Registro con errores | 67:324 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Bienvenida (con "Continuar con Google") | 54:18 | `(autenticacion)/bienvenida` | Firebase y `POST /autenticacion/firebase` (D-40) |
 
 ## Cliente
 
@@ -40,7 +40,6 @@ Las pantallas comunes de §10.5 (Editar perfil, Cambiar contraseña, Invitacione
 | Detalle de cita cancelada | 72:751 | `(cliente)/citas/[id]` | `GET /citas/:id` |
 | Perfil | 75:745 | `(cliente)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` |
 | Editar perfil | 75:831 | `(cliente)/perfil/editar` | `PATCH /usuarios/yo` |
-| Cambiar contraseña | 75:864 | `(cliente)/perfil/clave` | `PATCH /usuarios/yo/clave` |
 | Pago del anticipo | 70:488 | `(cliente)/citas/[id]/anticipo` | `POST /citas/:id/anticipo` |
 | Anticipo vencido | 72:804 | `(cliente)/citas/[id]/anticipo` | `GET /citas/:id` |
 | Explorar sin resultados | 76:949 | `(cliente)/explorar` | `GET /barberias` |
@@ -85,13 +84,12 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 
 | Pantalla | Nodo | Ruta del panel | Endpoints |
 | --- | --- | --- | --- |
-| Inicio de sesión | 67:172 | `/iniciar-sesion` | `POST /autenticacion/iniciar-sesion` |
-| Registro | 67:286 | `/registro` | `POST /autenticacion/registro` |
+| Inicio de sesión | 67:172 | `/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Registro | 67:286 | `/registro` | Firebase y `POST /autenticacion/firebase` (D-40) |
 | Sin acceso (usuario sin membresía de propietario) | — | `/sin-acceso` | `GET /usuarios/yo` |
 | Registrar barbería | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
 | Editar perfil | 75:831 | `/perfil/editar` | `PATCH /usuarios/yo` |
-| Cambiar contraseña | 75:864 | `/perfil/clave` | `PATCH /usuarios/yo/clave` |
 | Resumen | 17:990 | `/resumen` | `GET /barberias/:id/estadisticas`, `GET /barberias/:id/agenda` |
 | Agenda | 17:1068 | `/agenda` | `GET /barberias/:id/agenda` |
 | Detalle de cita | 17:1190 | `/citas/:id` | `GET /citas/:id`, `GET /citas/:id/ficha-estilo`, `PATCH /citas/:id/estado` |
@@ -136,7 +134,7 @@ Pantallas con diseño que §10.2 todavía no cubre. No se inventan rutas: se dec
 2. Leer horarios: no hay `GET` de horarios (Horarios, Editar día, Mi disponibilidad).
 3. Servicios inactivos: `GET /barberias/:id/servicios` solo devuelve activos, y el propietario necesita verlos para reactivarlos (Servicios).
 4. Registrar cita del barbero: §10.5 la incluye, pero Figma solo tiene el nodo de Propietario (23:1981). Se reutiliza ese diseño en `(barbero)/citas/nueva` con `POST /barberias/:id/citas`.
-5. Recuperar la contraseña (AUT-07, D-01): no hay nodo en Figma para pedir el código ni para restablecer la clave con `POST /autenticacion/recuperar-clave` y `POST /autenticacion/restablecer-clave`. Se diseña, o se arma con CampoTexto y Boton, antes de construirla.
+5. Recuperar la contraseña con sendPasswordResetEmail, Verifica tu correo y Completa tu perfil (D-40): no hay nodo en Figma; se arman con CampoTexto, Boton y los componentes App 2.0 existentes.
 6. Panel web (D-10): Figma solo tiene el diseño móvil del propietario. Falta el diseño de escritorio (menú lateral, tablas y gráficos) con los mismos tokens de `docs/identidad-visual.md`, y la pantalla Sin acceso.
 
 ## Componentes (marco "Componentes 2.0", nodo 53:4)
