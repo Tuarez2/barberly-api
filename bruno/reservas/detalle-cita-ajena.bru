@@ -1,0 +1,24 @@
+meta {
+  name: Detalle de una cita ajena o inexistente
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{urlBase}}/citas/00000000-0000-4000-8000-999999999999
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  PO-06, SEG-05. La cita de otro usuario, una inexistente o un id que no es UUID responden el mismo NO_ENCONTRADO, sin revelar que existe (también para el personal de la barbería en esta etapa).
+}

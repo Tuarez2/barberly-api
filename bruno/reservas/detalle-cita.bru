@@ -1,0 +1,26 @@
+meta {
+  name: Detalle de una cita
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{urlBase}}/citas/{{citaId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.id: eq {{citaId}}
+  res.body.datos.puedeCancelar: isBoolean
+  res.body.datos.barberia.telefono: isString
+}
+
+docs {
+  RES-09, D4. Ejecuta antes "Mis citas próximas" (guarda `citaId`). `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar` (activa y faltan al menos `minutosMinCancelacion`, exacto incluido, RN-13).
+}

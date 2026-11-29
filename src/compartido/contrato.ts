@@ -628,3 +628,61 @@ export type Cita = z.infer<typeof esquemaCita>;
 export const esquemaRespuestaCita = z.object({ datos: esquemaCita });
 
 export type RespuestaCita = z.infer<typeof esquemaRespuestaCita>;
+
+// <cita resumida> de GET /citas/mias (RES-07, RES-08): <cita> sin notas, sin direccion de la
+// barberia ni datos de cancelacion.
+export const esquemaCitaResumida = esquemaCita
+  .omit({ notas: true, canceladaEn: true, motivoCancelacion: true })
+  .extend({
+    barberia: z.object({ id: z.uuid(), nombre: z.string(), telefono: z.string() }),
+  });
+
+export type CitaResumida = z.infer<typeof esquemaCitaResumida>;
+
+// Mis citas, GET /citas/mias (RES-07, RES-08, D3). estado: uno o varios de ESTADOS_CITA separados
+// por coma, en mayusculas; desde y hasta filtran iniciaEn (ISO 8601 con zona, inclusive). Orden:
+// iniciaEn ascendente si todos los estados pedidos son PENDIENTE o CONFIRMADA; si no (o sin
+// estado), descendente. Proximas = estado=PENDIENTE,CONFIRMADA&desde=<ahora>; historial =
+// estado=COMPLETADA,CANCELADA,AUSENTE.
+const ALTERNATIVAS_ESTADO_CITA = ESTADOS_CITA.join('|');
+const FORMATO_ESTADOS_CITA = new RegExp(
+  `^(${ALTERNATIVAS_ESTADO_CITA})(,(${ALTERNATIVAS_ESTADO_CITA}))*$`,
+);
+
+const esquemaInstanteConsulta = (campo: string) =>
+  z.iso.datetime({ offset: true, error: `${campo} debe ser fecha y hora ISO 8601 con zona` });
+
+export const esquemaConsultaMisCitas = z.strictObject(
+  {
+    estado: z
+      .string({ error: 'estado debe ser texto' })
+      .regex(
+        FORMATO_ESTADOS_CITA,
+        `estado admite uno o varios de ${ESTADOS_CITA.join(', ')} separados por coma`,
+      )
+      .transform((valor) => [...new Set(valor.split(','))] as EstadoCita[])
+      .optional(),
+    desde: esquemaInstanteConsulta('desde').optional(),
+    hasta: esquemaInstanteConsulta('hasta').optional(),
+    ...esquemaPaginacion.shape,
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los filtros de tus citas',
+  },
+);
+
+export type ConsultaMisCitas = z.infer<typeof esquemaConsultaMisCitas>;
+
+export const esquemaRespuestaMisCitas = z.object({
+  datos: z.array(esquemaCitaResumida),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaMisCitas = z.infer<typeof esquemaRespuestaMisCitas>;

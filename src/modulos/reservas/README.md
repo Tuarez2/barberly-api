@@ -9,6 +9,8 @@ Disponibilidad, creación de citas, Mis citas y cancelación por el cliente (reb
 | GET    | /api/v1/barberias/:id/disponibilidad      | Pub | 200                          | NO_ENCONTRADO 404, RECURSO_INACTIVO 409, SERVICIO_NO_OFRECIDO 422, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                                                                                                                  | T3.2  |
 | GET    | /api/v1/barberias/:id/disponibilidad/dias | Pub | 200                          | NO_ENCONTRADO 404, RECURSO_INACTIVO 409, SERVICIO_NO_OFRECIDO 422, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                                                                                                                  | T3.2  |
 | POST   | /api/v1/citas                             | Pub | 201 (200 con clave repetida) | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401, NO_ENCONTRADO 404, RECURSO_INACTIVO 409, SERVICIO_NO_OFRECIDO 422, HORARIO_PASADO 422, ANTICIPACION_INSUFICIENTE 422, FECHA_DEMASIADO_LEJANA 422, FUERA_DE_HORARIO 422, BARBERO_NO_DISPONIBLE 409, HORARIO_OCUPADO 409, CRUCE_DEL_CLIENTE 409, LIMITE_DE_CITAS 409 | T3.3  |
+| GET    | /api/v1/citas/mias                        | C   | 200                          | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                                                                                                                                                                                     | T3.4  |
+| GET    | /api/v1/citas/:id                         | C   | 200                          | NO_ENCONTRADO 404, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                                                                                                                                                                                       | T3.4  |
 
 Las dos rutas de disponibilidad viven en `rutas.ts` de este módulo y se montan en `/barberias` junto a las de `barberias` (no se pisan). Orden por solicitud: `autenticar` (401) → consulta (422) → barbería, servicio y barbero (404, 409, 422). Sin `contextoBarberia`: cualquier usuario autenticado entra, sin membresía (§2.3).
 
@@ -105,6 +107,33 @@ Cualquiera disponible: de los candidatos que pueden atender, el de menos citas a
 - `claveIdempotencia` se guarda en minúsculas.
 - Las fotos de referencia de las PENDIENTE canceladas se borrarían tras el commit; AlmacenArchivos y RES-14 aún no existen, así que hoy no hay nada que borrar.
 
+## Mis citas y detalle (T3.4, RES-07 a RES-09)
+
+`GET /citas/mias` va antes de `GET /citas/:id` en `rutas.ts` para que `mias` no se tome como id. Cualquier usuario autenticado ve solo sus citas como cliente, de cualquier barbería (SEG-05); el personal no ve aquí las de sus clientes. Orden: `autenticar` (401) → consulta (422, solo en `/mias`) → servicio filtrado por `clienteId`.
+
+### Consulta de `/mias`
+
+`esquemaConsultaMisCitas` de `src/compartido/contrato.ts` (estricto: parámetro extra → DATOS_INVALIDOS).
+
+| Parámetro         | Regla                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `estado`          | Uno o varios de PENDIENTE, CONFIRMADA, COMPLETADA, CANCELADA, AUSENTE separados por coma; mayúsculas; vacío es inválido |
+| `desde` / `hasta` | ISO 8601 con zona; filtran `iniciaEn` inclusive                                                                         |
+| `pagina`          | Entero ≥ 1, por defecto 1                                                                                               |
+| `limite`          | Entero de 1 a 50, por defecto 10                                                                                        |
+
+### Respuestas
+
+- `GET /citas/mias` → `{ "datos": [<cita resumida>], "meta": { "pagina", "limite", "total" } }`. `<cita resumida>` = `<cita>` sin `notas`, sin `barberia.direccion` y sin `canceladaEn` ni `motivoCancelacion`; trae `puedeCancelar` y `barberia { id, nombre, telefono }`. Orden (D3): `iniciaEn` ascendente si todos los estados pedidos son PENDIENTE o CONFIRMADA; si no, o sin `estado`, descendente; empate por id. Próximas = `estado=PENDIENTE,CONFIRMADA&desde=<ahora>`; historial = `estado=COMPLETADA,CANCELADA,AUSENTE`.
+- `GET /citas/:id` → `{ "datos": <cita> }` completa. Cita de otro usuario, inexistente o id que no es UUID: el mismo NO_ENCONTRADO (PO-06). B y P llegan en la etapa 4.
+- `puedeCancelar` (D4, RN-13): PENDIENTE o CONFIRMADA y `iniciaEn − ahora() ≥ minutosMinCancelacion` de la barbería de la cita (el límite exacto vale).
+
+### Decisiones (para el PR)
+
+- `desde` posterior a `hasta` no es error: lista vacía.
+- `estado` repetido dentro de la lista (`CONFIRMADA,CONFIRMADA`) se acepta y cuenta una vez.
+- `desde` y `hasta` aceptan cualquier desfase además de `Z`, como `iniciaEn` de POST /citas.
+
 ## Pruebas
 
-`disponibilidad.prueba.ts`: forma de la respuesta, casos límite de la skill (hueco exacto, cierre, anticipación mínima exacta, PENDIENTE vencida y vigente, bloqueos de barbero y de toda la barbería, cita a las 20:00 locales), RN-05 con horario propio y general, D5 (domingo, ventana por fecha local, Europe/Madrid), Cualquiera disponible, `/dias`, validación de la consulta, sesión, visibilidad (D7), aislamiento (SEG-02), D-33, solo lectura, RNF-01 (5 barberos y 1.000 citas en menos de 1 s) y documentación. `crear-cita.prueba.ts`: POST /citas (PO-01 a PO-05, RN-02 a RN-12, RN-34, idempotencia D2, Cualquiera disponible, D-31, SEG-02, D7, D-33, N3, orden de §8.5, cuerpo, sesión, concurrencia real y documentación). Bruno: `bruno/reservas/` (el entorno `local` trae `barberiaId`, `servicioId` y `barberoId` de las semillas).
+`mis-citas.prueba.ts`: GET /citas/mias (orden D3, filtros, paginación, resumida, SEG-05, validación, sesión) y GET /citas/:id (completa, cancelada, `puedeCancelar` D4, PO-06, id no UUID). `disponibilidad.prueba.ts`: forma de la respuesta, casos límite de la skill (hueco exacto, cierre, anticipación mínima exacta, PENDIENTE vencida y vigente, bloqueos de barbero y de toda la barbería, cita a las 20:00 locales), RN-05 con horario propio y general, D5 (domingo, ventana por fecha local, Europe/Madrid), Cualquiera disponible, `/dias`, validación de la consulta, sesión, visibilidad (D7), aislamiento (SEG-02), D-33, solo lectura, RNF-01 (5 barberos y 1.000 citas en menos de 1 s) y documentación. `crear-cita.prueba.ts`: POST /citas (PO-01 a PO-05, RN-02 a RN-12, RN-34, idempotencia D2, Cualquiera disponible, D-31, SEG-02, D7, D-33, N3, orden de §8.5, cuerpo, sesión, concurrencia real y documentación). Bruno: `bruno/reservas/` (el entorno `local` trae `barberiaId`, `servicioId` y `barberoId` de las semillas).

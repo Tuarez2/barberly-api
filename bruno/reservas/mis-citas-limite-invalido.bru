@@ -1,0 +1,29 @@
+meta {
+  name: Mis citas con limite mayor que 50
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{urlBase}}/citas/mias?limite=51
+  body: none
+  auth: bearer
+}
+
+params:query {
+  limite: 51
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+  res.body.error.detalles: isArray
+}
+
+docs {
+  `limite` de 1 a 50 (§10.1). También DATOS_INVALIDOS: `estado` vacío, en minúsculas o inexistente, `desde`/`hasta` que no son ISO 8601 con zona, `pagina` < 1 o un parámetro desconocido.
+}

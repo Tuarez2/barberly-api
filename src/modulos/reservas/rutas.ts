@@ -5,6 +5,7 @@ import * as controlador from './controlador';
 import {
   esquemaConsultaDiasDisponibles,
   esquemaConsultaDisponibilidad,
+  esquemaConsultaMisCitas,
   esquemaCrearCita,
 } from './esquemas';
 
@@ -35,3 +36,17 @@ export const rutasCitas = Router();
 // autenticar (401) → validar el cuerpo (422) → servicio: idempotencia (200), barberia, servicio y
 // barbero (404, 409, 422) y la transaccion con bloqueo (§8.5, skill reservas-concurrencia).
 rutasCitas.post('/', autenticar, validar(esquemaCrearCita), controlador.crearCita);
+
+// RES-07, RES-08 (C): cualquier usuario autenticado ve sus propias citas como cliente (SEG-05).
+// autenticar (401) → validar la consulta (422) → servicio filtra por clienteId. Va antes de /:id
+// para que "mias" no se tome como un id.
+rutasCitas.get(
+  '/mias',
+  autenticar,
+  validar(esquemaConsultaMisCitas, 'query'),
+  controlador.misCitas,
+);
+
+// RES-09 (C; B y P en la etapa 4): autenticar (401) → propiedad en el servicio (404, PO-06). El id
+// que no es UUID responde NO_ENCONTRADO, no DATOS_INVALIDOS.
+rutasCitas.get('/:id', autenticar, controlador.detalleCita);
