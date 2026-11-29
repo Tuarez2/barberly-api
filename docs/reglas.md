@@ -54,7 +54,7 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 | --- | --- | --- |
 | RN-27 | La foto del rostro se procesa en memoria y se descarta; solo se guarda la recomendación. | — |
 | RN-28 | Antes de la primera consulta hay consentimiento explícito; se guarda su fecha (`consentimientoIaEn`) y puede retirarse. | CONSENTIMIENTO_IA_REQUERIDO |
-| RN-29 | Cada cliente tiene un límite de consultas diarias (propuesta: 5), configurable en el servidor. | LIMITE_IA_ALCANZADO |
+| RN-29 | Cada cliente tiene un límite de consultas diarias (propuesta: 5), configurable en el servidor. El día es el día calendario de America/Guayaquil y suma todas las barberías (D-34); "Pruébatelo" tiene su propio límite de 2 (D-36). | LIMITE_IA_ALCANZADO |
 | RN-30 | Solo recomienda servicios activos de la barbería elegida (máximo 3); si ninguno encaja, lo indica y sugiere consultar al barbero. | — |
 | RN-31 | Una cita admite como máximo una foto de referencia; una segunda reemplaza a la anterior, que se elimina, y la foto se elimina al llegar a un estado final. | — |
 
@@ -102,6 +102,16 @@ Sin RN en el DERCAS (§15.1); reglas añadidas por D-30.
 | --- | --- | --- |
 | RN-NOT-A | Los avisos de cita se envían tras confirmar la transacción y su fallo no afecta la cita. | — |
 | RN-NOT-B | Quien cancela una cita no recibe su propio aviso. | — |
+
+## Asesor de estilo (D-23, T5.1)
+
+Reglas añadidas al especificar el asesor (docs/especificaciones/asesor.md).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-IA-A | Solo cuenta para el límite diario (RN-29) una consulta que termina y se guarda, también sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no la descuentan. | — |
+| RN-IA-B | Ni la foto ni la imagen de "Pruébatelo" se escriben en disco, almacén, base de datos, logs ni auditoría (RN-27); se descartan al terminar, también ante error. | — |
+| RN-IA-C | Un usuario tiene una sola consulta al asesor en curso; otra simultánea se rechaza. | DEMASIADAS_SOLICITUDES |
 
 ## Dudas
 
