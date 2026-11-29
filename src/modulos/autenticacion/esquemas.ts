@@ -1,8 +1,9 @@
-// Esquemas de entrada y salida de autenticacion (§11.4, D-14, D-16, D-17, D-18). La validacion vive en el contrato comun.
+// Esquemas de entrada y salida de autenticacion (§11.4, D-14, D-16, D-17, D-18, D-40). La validacion vive en el contrato comun.
 import { z } from 'zod';
 
 import {
   esquemaCambioClave,
+  esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaInicioSesion,
   esquemaRecuperarClave,
@@ -14,6 +15,7 @@ import {
 
 export {
   esquemaCambioClave,
+  esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaInicioSesion,
   esquemaRecuperarClave,
@@ -25,7 +27,9 @@ export type {
   DatosRecuperarClave,
   DatosRenovacion,
   DatosSesion,
+  DatosSesionFirebase,
   EntradaCambioClave,
+  EntradaCanjeFirebase,
   EntradaEdicionPerfil,
   EntradaInicioSesion,
   EntradaRecuperarClave,
@@ -33,6 +37,7 @@ export type {
   EntradaRestablecerClave,
   EntradaTokenSesion,
   PerfilUsuario,
+  UsuarioFirebase,
   UsuarioSesion,
 } from '../../compartido/contrato';
 
@@ -49,8 +54,29 @@ const esquemaUsuarioSesion = z.object({
   id: z.uuid(),
   nombre: z.string(),
   correo: z.email(),
-  telefono: z.string().meta({ example: '+593991234567' }),
+  telefono: z
+    .string()
+    .nullable()
+    .meta({ example: '+593991234567', description: 'Nulo si aún no completa su perfil (D-40)' }),
 });
+
+const esquemaPerfilCompleto = z
+  .boolean()
+  .meta({ description: 'Verdadero si el teléfono no es nulo; si no, "Completa tu perfil" (D-40)' });
+
+export const esquemaRespuestaSesionFirebase = z
+  .object({
+    datos: z.object({
+      usuario: esquemaUsuarioSesion.extend({ perfilCompleto: esquemaPerfilCompleto }),
+      tokenAcceso: z
+        .string()
+        .meta({ description: 'JWT; dura TOKEN_ACCESO_MINUTOS, 15 por defecto (D-03)' }),
+      tokenRenovacion: z
+        .string()
+        .meta({ description: 'Token opaco; dura TOKEN_RENOVACION_DIAS, 30 por defecto (D-03)' }),
+    }),
+  })
+  .meta({ id: 'RespuestaSesionFirebase' });
 
 export const esquemaRespuestaSesion = z
   .object({
@@ -83,7 +109,8 @@ export const esquemaRespuestaPerfil = z
       id: z.uuid(),
       nombre: z.string(),
       correo: z.email(),
-      telefono: z.string(),
+      telefono: z.string().nullable(),
+      perfilCompleto: esquemaPerfilCompleto,
       consentimientoIaEn: z.iso
         .datetime()
         .nullable()

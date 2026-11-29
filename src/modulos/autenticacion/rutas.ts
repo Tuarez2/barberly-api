@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   limitarCambioClave,
+  limitarCanjeFirebasePorIp,
   limitarInicioPorCuenta,
   limitarInicioPorIp,
   limitarRecuperacionPorCorreo,
@@ -13,6 +14,7 @@ import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaCambioClave,
+  esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaInicioSesion,
   esquemaRecuperarClave,
@@ -38,6 +40,14 @@ rutasAutenticacion.post(
   validar(esquemaInicioSesion),
   limitarInicioPorCuenta,
   controlador.iniciarSesion,
+);
+
+// D-40, D-15: limite por IP (429, cuenta todas) → validar (422) → servicio (verifyIdToken).
+rutasAutenticacion.post(
+  '/firebase',
+  limitarCanjeFirebasePorIp,
+  validar(esquemaCanjeFirebase),
+  controlador.canjearFirebase,
 );
 
 // D-17: el token de renovacion tiene 256 bits; basta el limite general de app.ts.

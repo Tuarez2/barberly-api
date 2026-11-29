@@ -1,20 +1,53 @@
 # Módulo autenticacion
 
-Registro, sesiones, perfil e invitaciones. Especificación: `docs/especificaciones/autenticacion.md`.
+Acceso con Firebase (D-40), registro, sesiones, perfil e invitaciones. Especificación: `docs/especificaciones/autenticacion.md`.
 
 ## Endpoints
 
-| Método | Ruta                                    | Rol     | Éxito | Errores                                                                                                                     | Tarea |
-| ------ | --------------------------------------- | ------- | ----- | --------------------------------------------------------------------------------------------------------------------------- | ----- |
-| POST   | /api/v1/autenticacion/registro          | Pública | 201   | DATOS_INVALIDOS 422, CORREO_REGISTRADO 409, DEMASIADAS_SOLICITUDES 429                                                      | T1.5  |
-| POST   | /api/v1/autenticacion/iniciar-sesion    | Pública | 200   | DATOS_INVALIDOS 422, CREDENCIALES_INVALIDAS 401, DEMASIADAS_SOLICITUDES 429                                                 | T1.6  |
-| POST   | /api/v1/autenticacion/renovar           | Pública | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401                                                                            | T1.7  |
-| POST   | /api/v1/autenticacion/cerrar-sesion     | Pub     | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                         | T1.7  |
-| GET    | /api/v1/usuarios/yo                     | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                              | T1.8  |
-| PATCH  | /api/v1/usuarios/yo                     | Pub     | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                         | T1.13 |
-| PATCH  | /api/v1/usuarios/yo/clave               | Pub     | 204   | DATOS_INVALIDOS 422, CREDENCIALES_INVALIDAS 401, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401, DEMASIADAS_SOLICITUDES 429 | T1.13 |
-| POST   | /api/v1/autenticacion/recuperar-clave   | Pública | 202   | DATOS_INVALIDOS 422, DEMASIADAS_SOLICITUDES 429                                                                             | T1.15 |
-| POST   | /api/v1/autenticacion/restablecer-clave | Pública | 204   | DATOS_INVALIDOS 422, CODIGO_INVALIDO 422, DEMASIADAS_SOLICITUDES 429                                                        | T1.15 |
+| Método | Ruta                                    | Rol     | Éxito | Errores                                                                                                                       | Tarea |
+| ------ | --------------------------------------- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------------------- | ----- |
+| POST   | /api/v1/autenticacion/firebase          | Pública | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, CORREO_NO_VERIFICADO 403, CORREO_REGISTRADO 409, DEMASIADAS_SOLICITUDES 429 | T1.27 |
+| POST   | /api/v1/autenticacion/registro          | Pública | 201   | DATOS_INVALIDOS 422, CORREO_REGISTRADO 409, DEMASIADAS_SOLICITUDES 429                                                        | T1.5  |
+| POST   | /api/v1/autenticacion/iniciar-sesion    | Pública | 200   | DATOS_INVALIDOS 422, CREDENCIALES_INVALIDAS 401, DEMASIADAS_SOLICITUDES 429                                                   | T1.6  |
+| POST   | /api/v1/autenticacion/renovar           | Pública | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401                                                                              | T1.7  |
+| POST   | /api/v1/autenticacion/cerrar-sesion     | Pub     | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                           | T1.7  |
+| GET    | /api/v1/usuarios/yo                     | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T1.8  |
+| PATCH  | /api/v1/usuarios/yo                     | Pub     | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                           | T1.13 |
+| PATCH  | /api/v1/usuarios/yo/clave               | Pub     | 204   | DATOS_INVALIDOS 422, CREDENCIALES_INVALIDAS 401, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401, DEMASIADAS_SOLICITUDES 429   | T1.13 |
+| POST   | /api/v1/autenticacion/recuperar-clave   | Pública | 202   | DATOS_INVALIDOS 422, DEMASIADAS_SOLICITUDES 429                                                                               | T1.15 |
+| POST   | /api/v1/autenticacion/restablecer-clave | Pública | 204   | DATOS_INVALIDOS 422, CODIGO_INVALIDO 422, DEMASIADAS_SOLICITUDES 429                                                          | T1.15 |
+
+### POST /autenticacion/firebase (AUT-01, AUT-02, D-40)
+
+Pública. Cuerpo `{ "idToken": "…", "dispositivo": "Pixel 7" }`, sin campos extra; `idToken` no vacío de hasta 4096 caracteres (`esquemaCanjeFirebase` del contrato). Responde 200:
+
+```json
+{
+  "datos": {
+    "usuario": {
+      "id": "…",
+      "nombre": "Ana Pérez",
+      "correo": "ana@correo.ec",
+      "telefono": null,
+      "perfilCompleto": false
+    },
+    "tokenAcceso": "…",
+    "tokenRenovacion": "…"
+  }
+}
+```
+
+- `VerificadorFirebase` (`src/compartido/verificador-firebase.ts`): interfaz con `verificarIdToken(idToken)`. La real usa firebase-admin `verifyIdToken` con `initializeApp({ projectId: FIREBASE_PROYECTO_ID })`, sin cuenta de servicio: las claves públicas de Google bastan para la firma. Por eso no se consulta la revocación (`checkRevoked` exige credenciales). Las pruebas la reemplazan con `fijarVerificadorFirebase` y `restaurarVerificadorFirebase`.
+- Token rechazado por cualquier causa: `AUTENTICACION_REQUERIDA` 401, sin distinguir (D-02). Sin correo o con `email_verified` falso: `CORREO_NO_VERIFICADO` 403, sin crear ni vincular nada.
+- Si falla la verificación misma (red, claves públicas de Google), también responde `AUTENTICACION_REQUERIDA` 401 y el log registra solo el código de firebase-admin (`codigoFirebase`), nunca el token, el uid ni el mensaje (`FalloVerificadorFirebase`).
+- Correo del token de más de 120 caracteres: `DATOS_INVALIDOS` 422 (detalle en `idToken`), sin tocar la base (§11.4).
+- Orden: busca por `firebaseUid`; si no, por el correo en minúsculas: un usuario sin `firebaseUid` queda vinculado (conserva id, citas y membresías); con otro `firebaseUid`, `CORREO_REGISTRADO` 409. Si no existe, lo crea con el nombre del token o la parte local del correo (sin caracteres de control, recortado a 80; con menos de 2, "Usuario"), teléfono y `claveHash` nulos.
+- Usuario inactivo, hallado por uid o por correo: `AUTENTICACION_REQUERIDA` 401 y no se vincula (D-05).
+- Dos canjes simultáneos del mismo usuario: la vinculación solo se aplica si sigue sin `firebaseUid` y la creación la decide el índice único (P2002); el perdedor vuelve a buscar una vez, así que los dos responden 200 con el mismo id y abren su propia sesión.
+- `perfilCompleto` es verdadero cuando el teléfono no es nulo; si es falso, la app muestra "Completa tu perfil" (PATCH /usuarios/yo).
+- El `idToken` y el uid nunca van a logs ni a auditoría (RNF-17); `firebaseUid` nunca sale en una respuesta.
+- Límite (D-15): `FIREBASE_CANJE_LIMITE_POR_IP` (20) canjes por IP por hora, antes de validar y contando todos, también los rechazados. Está en `src/compartido/limites.ts`, en memoria.
+- Un usuario sin clave propia que usa iniciar-sesion recibe `CREDENCIALES_INVALIDAS`: se compara contra el hash de relleno, con el mismo tiempo.
 
 ### POST /autenticacion/registro (AUT-01, HU-AUT-01)
 
@@ -92,6 +125,7 @@ Exige el token de acceso. Responde:
     "nombre": "Ana Pérez",
     "correo": "ana@correo.ec",
     "telefono": "+593991234567",
+    "perfilCompleto": true,
     "consentimientoIaEn": null,
     "membresias": [
       {
@@ -106,6 +140,7 @@ Exige el token de acceso. Responde:
 ```
 
 - Solo membresías ACTIVO de barberías activas, ordenadas por el nombre de la barbería. Las INVITADO van por `/invitaciones/mias`; un cliente recibe la lista vacía.
+- `perfilCompleto` es verdadero si `telefono` no es nulo (D-40); un usuario creado por Firebase empieza con `telefono` null.
 - `barberoId` es el PerfilBarbero (§10.1), solo con rol BARBERO; si no, `null`. `consentimientoIaEn` es la fecha del consentimiento del asesor (RN-28) o `null`.
 - La app elige la interfaz del rol con esta lista y el panel muestra Sin acceso si no hay ninguna PROPIETARIO (D-10).
 
@@ -151,4 +186,4 @@ Pública. Cuerpo `{ "correo": "…", "codigo": "123456", "claveNueva": "…" }`;
 
 ## Pruebas
 
-`autenticacion.prueba.ts`: criterios de HU-AUT-01 y HU-AUT-02 (lo que toca a la API), cada validación de §11.4 con sus límites, el registro simultáneo con el mismo correo, el límite por IP, la IP detrás de un proxy (D-15), el límite de inicios fallidos por cuenta, por IP y en el tiempo (D-16), la rotación, la carrera entre renovaciones y el cierre de sesión (D-17), y el perfil con sus membresías (D-18). `perfil.prueba.ts`: editar el perfil (AUT-05) y cambiar la contraseña con su límite por usuario (AUT-06, D-16). `recuperar-clave.prueba.ts`: recuperar y restablecer la contraseña, los límites por correo y por IP, los intentos y el uso único con solicitudes simultáneas (AUT-07, D-01). Los middlewares se prueban en `src/compartido/middleware/middleware.prueba.ts`, también con la otra barbería. Bruno: `bruno/autenticacion/` y `bruno/usuarios/`.
+`firebase.prueba.ts`: el canje de Firebase con el verificador simulado (`src/pruebas/verificador-firebase.ts`): creación, vinculación, errores, límite por IP, concurrencia, `perfilCompleto` y que el idToken no se registra (D-40). `autenticacion.prueba.ts`: criterios de HU-AUT-01 y HU-AUT-02 (lo que toca a la API), cada validación de §11.4 con sus límites, el registro simultáneo con el mismo correo, el límite por IP, la IP detrás de un proxy (D-15), el límite de inicios fallidos por cuenta, por IP y en el tiempo (D-16), la rotación, la carrera entre renovaciones y el cierre de sesión (D-17), y el perfil con sus membresías (D-18). `perfil.prueba.ts`: editar el perfil (AUT-05) y cambiar la contraseña con su límite por usuario (AUT-06, D-16). `recuperar-clave.prueba.ts`: recuperar y restablecer la contraseña, los límites por correo y por IP, los intentos y el uso único con solicitudes simultáneas (AUT-07, D-01). Los middlewares se prueban en `src/compartido/middleware/middleware.prueba.ts`, también con la otra barbería. Bruno: `bruno/autenticacion/` y `bruno/usuarios/`.

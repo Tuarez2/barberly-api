@@ -30,6 +30,14 @@ const esquemaConfiguracion = z
     RECUPERACION_LIMITE_POR_IP: z.coerce.number().int().min(1).default(5),
     // AUT-07: solicitudes de restablecer-clave por IP por hora, tambien las rechazadas.
     RESTABLECIMIENTO_LIMITE_POR_IP: z.coerce.number().int().min(1).default(10),
+    // D-40: proyecto de Firebase Authentication. verifyIdToken solo necesita el projectId (es
+    // publico, va en la app): sin cuenta de servicio ni credenciales.
+    FIREBASE_PROYECTO_ID: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/)
+      .default('barberly-f9a2b'),
+    // D-40, D-15: canjes de POST /autenticacion/firebase por IP por hora, tambien los rechazados.
+    FIREBASE_CANJE_LIMITE_POR_IP: z.coerce.number().int().min(1).default(20),
     // D-15: proxies propios delante de la API (0 en desarrollo; 1 en Railway, Render o un VPS con Nginx).
     PROXIES_CONFIABLES: z.coerce.number().int().min(0).max(5).default(0),
     // D-21: token de acceso de Expo Push Service. Sin el (o fuera de produccion), los avisos push

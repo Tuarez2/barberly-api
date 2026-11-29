@@ -1,0 +1,26 @@
+meta {
+  name: Canjear ID token de Firebase inválido
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{urlBase}}/autenticacion/firebase
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "idToken": "no-es-un-id-token"
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.body.error.codigo: eq AUTENTICACION_REQUERIDA
+}
+
+docs {
+  D-40, D-02. Mal formado, vencido, de otro proyecto o de un usuario inactivo responden lo mismo, sin distinguir la causa (D-05). Cuenta para el límite por IP.
+}

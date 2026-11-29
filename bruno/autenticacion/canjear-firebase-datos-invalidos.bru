@@ -1,0 +1,28 @@
+meta {
+  name: Canjear ID token de Firebase con datos inválidos
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{urlBase}}/autenticacion/firebase
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "idToken": "",
+    "clave": "Barberly2026"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+  res.body.error.detalles: isArray
+}
+
+docs {
+  D-40. `idToken` texto no vacío de hasta 4096 caracteres; un campo extra también es DATOS_INVALIDOS. No llama a Firebase.
+}
