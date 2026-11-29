@@ -8,6 +8,7 @@
 // Mis citas y detalle (T3.4, RES-07 a RES-09, SEG-05, PO-06): siempre filtradas por clienteId.
 // Cancelar (T3.5, RES-10, RN-13, RN-15 a RN-17, PO-06, PO-08, PO-09): una sola actualizacion
 // condicionada en transaccion, con un solo registro de auditoria aunque lleguen varias a la vez.
+// Avisos push (T2.14, NOT-02, RN-NOT-A): crear y cancelar avisan tras el commit, sin esperar.
 import { DateTime, IANAZone } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
@@ -17,6 +18,7 @@ import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/er
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
+import { avisarCita } from '../notificaciones/servicio';
 import type {
   Cita,
   CitaResumida,
@@ -580,7 +582,7 @@ interface Solicitud {
 interface Resultado {
   fila: FilaCita;
   creada: boolean;
-  fotosVencidas: string[];
+  vencidas: Vencidas;
   instante: Date;
 }
 
@@ -657,12 +659,18 @@ function validarFecha(barberia: Barberia, inicio: Date, instante: Date): void {
 
 // Paso 2 de la skill: cancela las PENDIENTE vencidas de los barberos ya bloqueados (RN-34, §8.5),
 // porque siguen ocupando ex_citas_barbero_sin_cruce. canceladaPorId nulo = Sistema; auditadas como
-// anticipo vencido (§11.7). Devuelve las claves de sus fotos de referencia para borrarlas tras el commit.
+// anticipo vencido (§11.7). Devuelve sus ids, para avisar tras el commit (NOT-02, RN-NOT-A), y las
+// claves de sus fotos de referencia para borrarlas tras el commit.
+interface Vencidas {
+  ids: string[];
+  fotos: string[];
+}
+
 async function cancelarVencidas(
   tx: Prisma.TransactionClient,
   barberos: string[],
   instante: Date,
-): Promise<string[]> {
+): Promise<Vencidas> {
   const vencidas = {
     perfilBarberoId: { in: barberos },
     estado: 'PENDIENTE' as const,
@@ -672,7 +680,7 @@ async function cancelarVencidas(
     where: vencidas,
     select: { id: true, archivoFotoReferencia: true },
   });
-  if (filas.length === 0) return [];
+  if (filas.length === 0) return { ids: [], fotos: [] };
   // Solo las que esta actualizacion cambio (el proceso programado podria cancelarlas a la vez).
   const canceladas = await tx.cita.updateManyAndReturn({
     where: { ...vencidas, id: { in: filas.map((fila) => fila.id) } },
@@ -684,7 +692,7 @@ async function cancelarVencidas(
     },
     select: { id: true, barberiaId: true, anticipoVenceEn: true },
   });
-  if (canceladas.length === 0) return [];
+  if (canceladas.length === 0) return { ids: [], fotos: [] };
   await tx.registroAuditoria.createMany({
     data: canceladas.map((cita) => ({
       barberiaId: cita.barberiaId,
@@ -701,9 +709,10 @@ async function cancelarVencidas(
     })),
   });
   const ids = new Set(canceladas.map((cita) => cita.id));
-  return filas
+  const fotos = filas
     .filter((fila) => ids.has(fila.id))
     .flatMap((fila) => (fila.archivoFotoReferencia === null ? [] : [fila.archivoFotoReferencia]));
+  return { ids: [...ids], fotos };
 }
 
 // CU-07 A3: de los candidatos que pueden atender, el de menos citas activas que empiezan ese dia
@@ -793,13 +802,13 @@ async function reservarEnTransaccion(
   // La hora de las reglas se toma despues de esperar el bloqueo, en cada intento.
   const instante = ahora();
   // 2. Cancelar sus PENDIENTE vencidas (RN-34).
-  const fotosVencidas = await cancelarVencidas(tx, bloqueados, instante);
+  const vencidas = await cancelarVencidas(tx, bloqueados, instante);
   // 3. Bloquear al cliente, siempre despues de los barberos (sin interbloqueos).
   await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${clienteId}::uuid FOR UPDATE`;
 
   // D2: otra solicitud con la misma clave pudo terminar mientras esperabamos el bloqueo: 200.
   const repetida = await buscarPorClave(tx, clienteId, clave);
-  if (repetida) return { fila: repetida, creada: false, fotosVencidas, instante };
+  if (repetida) return { fila: repetida, creada: false, vencidas, instante };
 
   // 4. Revalidar con lecturas actuales, en el orden de §8.5. Pasos 3 y 4: barberia, servicio y
   // barbero releidos con tx (precio, duracion, anticipo, limites y membresias vigentes). Solo
@@ -869,7 +878,7 @@ async function reservarEnTransaccion(
     },
   });
 
-  return { fila, creada: true, fotosVencidas, instante };
+  return { fila, creada: true, vencidas, instante };
 }
 
 // Tras el commit se borran las fotos de referencia de las citas canceladas (skill
@@ -914,7 +923,11 @@ export async function crearCita(clienteId: string, entrada: EntradaCrearCita): P
           timeout: 10_000,
         },
       );
-      eliminarFotosReferencia(resultado.fotosVencidas);
+      eliminarFotosReferencia(resultado.vencidas.fotos);
+      // NOT-02, RN-NOT-A: tras el commit y sin esperar. Las vencidas (RN-34) avisan aunque la clave
+      // estuviera repetida, porque su cancelacion si se confirmo.
+      for (const vencidaId of resultado.vencidas.ids) avisarCita('CITA_CANCELADA', vencidaId);
+      if (resultado.creada) avisarCita('CITA_CREADA', resultado.fila.id);
       return { cita: aCita(resultado.fila, resultado.instante), creada: resultado.creada };
     } catch (error) {
       // D-19: la restriccion de respaldo vio un cruce que la logica no detecto.
@@ -1133,5 +1146,7 @@ export async function cancelarCita(
     },
   );
   eliminarFotosReferencia(cancelada.fotoReferencia === null ? [] : [cancelada.fotoReferencia]);
+  // NOT-02, RN-NOT-B: tras el commit y sin esperar; no avisa al cliente que cancelo.
+  avisarCita('CITA_CANCELADA', cancelada.fila.id);
   return aCita(cancelada.fila, cancelada.instante);
 }

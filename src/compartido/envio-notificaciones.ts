@@ -1,0 +1,161 @@
+// Envio de avisos push detras de una interfaz propia (D-21, D-30), igual que EnvioCorreo.
+// Implementaciones: Expo Push Service (produccion con EXPO_ACCESS_TOKEN) y en memoria (desarrollo,
+// pruebas y sin credenciales). Las pruebas la reemplazan con fijarEnvioNotificaciones().
+// Ningun log incluye los tokens de los dispositivos.
+import { z } from 'zod';
+
+import { configuracion } from './configuracion';
+import { registro } from './registro';
+
+export type TipoAvisoPush = 'CITA_CREADA' | 'CITA_CANCELADA';
+
+// Solo tipo y citaId: nunca telefono, correo ni notas (NOT-02).
+export interface DatosAvisoPush {
+  tipo: TipoAvisoPush;
+  citaId: string;
+}
+
+export interface AvisoPush {
+  titulo: string;
+  cuerpo: string;
+  datos: DatosAvisoPush;
+}
+
+export interface ResultadoEnvioPush {
+  // Los que Expo responde DeviceNotRegistered; el servicio los marca activo falso.
+  tokensInvalidos: string[];
+}
+
+export interface EnvioNotificaciones {
+  enviar(tokens: string[], aviso: AvisoPush): Promise<ResultadoEnvioPush>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Expo Push Service: https://docs.expo.dev/push-notifications/sending-notifications/
+
+const URL_EXPO = 'https://exp.host/--/api/v2/push/send';
+const LOTE_EXPO = 100; // maximo de mensajes por solicitud
+const ESPERA_EXPO_MS = 10_000;
+
+// Un ticket por mensaje, en el mismo orden.
+const esquemaRespuestaExpo = z.object({
+  data: z.array(
+    z.object({
+      status: z.string(),
+      details: z.object({ error: z.string().optional() }).optional(),
+    }),
+  ),
+});
+
+async function enviarLoteExpo(
+  tokenAcceso: string,
+  lote: string[],
+  aviso: AvisoPush,
+): Promise<string[]> {
+  const respuesta = await fetch(URL_EXPO, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenAcceso}`,
+    },
+    body: JSON.stringify(
+      lote.map((to) => ({
+        to,
+        title: aviso.titulo,
+        body: aviso.cuerpo,
+        data: aviso.datos,
+        sound: 'default',
+      })),
+    ),
+    signal: AbortSignal.timeout(ESPERA_EXPO_MS),
+  });
+  // Sin el cuerpo en el error: podria repetir los tokens.
+  if (!respuesta.ok) throw new Error(`Expo Push respondió ${respuesta.status}`);
+  const tickets = esquemaRespuestaExpo.safeParse(await respuesta.json());
+  if (!tickets.success) throw new Error('Expo Push respondió en un formato inesperado');
+  return tickets.data.data.flatMap((ticket, indice) => {
+    const token = lote[indice];
+    return ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered' && token
+      ? [token]
+      : [];
+  });
+}
+
+function crearEnvioExpo(tokenAcceso: string): EnvioNotificaciones {
+  return {
+    async enviar(tokens, aviso) {
+      const tokensInvalidos: string[] = [];
+      for (let inicio = 0; inicio < tokens.length; inicio += LOTE_EXPO) {
+        const lote = tokens.slice(inicio, inicio + LOTE_EXPO);
+        // Un lote fallido no impide los demas.
+        try {
+          tokensInvalidos.push(...(await enviarLoteExpo(tokenAcceso, lote, aviso)));
+        } catch (error) {
+          registro.error(
+            {
+              mensajes: lote.length,
+              tipo: aviso.datos.tipo,
+              citaId: aviso.datos.citaId,
+              error: error instanceof Error ? error.message : 'desconocido',
+            },
+            'No se pudo enviar un lote de avisos push a Expo',
+          );
+        }
+      }
+      return { tokensInvalidos };
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// En memoria: guarda los ultimos avisos (sin tokens) y los registra en el log.
+
+const MAXIMO_EN_MEMORIA = 100;
+
+export interface AvisoEnMemoria {
+  destinos: number;
+  aviso: AvisoPush;
+}
+
+const avisosEnMemoria: AvisoEnMemoria[] = [];
+
+export function avisosGuardadosEnMemoria(): readonly AvisoEnMemoria[] {
+  return avisosEnMemoria;
+}
+
+const envioEnMemoria: EnvioNotificaciones = {
+  enviar(tokens, aviso) {
+    avisosEnMemoria.push({ destinos: tokens.length, aviso: structuredClone(aviso) });
+    if (avisosEnMemoria.length > MAXIMO_EN_MEMORIA) avisosEnMemoria.shift();
+    registro.info({ destinos: tokens.length, aviso }, 'Aviso push en memoria (sin Expo)');
+    return Promise.resolve({ tokensInvalidos: [] });
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+
+let envioExpo: { tokenAcceso: string; envio: EnvioNotificaciones } | null = null;
+
+function envioPorDefecto(): EnvioNotificaciones {
+  const tokenAcceso = configuracion.EXPO_ACCESS_TOKEN;
+  if (configuracion.NODE_ENV !== 'production' || !tokenAcceso) return envioEnMemoria;
+  if (envioExpo?.tokenAcceso !== tokenAcceso) {
+    envioExpo = { tokenAcceso, envio: crearEnvioExpo(tokenAcceso) };
+  }
+  return envioExpo.envio;
+}
+
+let envioFijado: EnvioNotificaciones | null = null;
+
+export function envioNotificaciones(): EnvioNotificaciones {
+  return envioFijado ?? envioPorDefecto();
+}
+
+export function fijarEnvioNotificaciones(envio: EnvioNotificaciones): void {
+  envioFijado = envio;
+}
+
+export function restaurarEnvioNotificaciones(): void {
+  envioFijado = null;
+}

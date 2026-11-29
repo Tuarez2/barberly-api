@@ -4,7 +4,7 @@
 import bcrypt from 'bcryptjs';
 
 import { baseDatos } from '../compartido/base-datos';
-import type { EstadoCita } from '../generado/prisma/client';
+import type { EstadoCita, PlataformaPush } from '../generado/prisma/client';
 
 export function idPrueba(numero: number): string {
   return `00000000-0000-4000-8000-${numero.toString().padStart(12, '0')}`;
@@ -57,6 +57,7 @@ export async function limpiarBase(): Promise<void> {
   await baseDatos.membresia.deleteMany();
   await baseDatos.codigoRecuperacion.deleteMany();
   await baseDatos.tokenRenovacion.deleteMany();
+  await baseDatos.dispositivoPush.deleteMany();
   await baseDatos.barberia.deleteMany();
   await baseDatos.usuario.deleteMany();
 }
@@ -228,6 +229,28 @@ export async function crearCitaDePrueba(datos: DatosCita) {
       duracionReserva: servicio.duracionMinutos,
       estado: datos.estado ?? 'CONFIRMADA',
       anticipoVenceEn: datos.anticipoVenceEn ?? null,
+    },
+  });
+}
+
+interface DatosDispositivoPush {
+  usuarioId: string;
+  token: string;
+  plataforma?: PlataformaPush;
+  activo?: boolean;
+  ultimoUsoEn?: Date;
+}
+
+// Un DispositivoPush (D-30) creado directo en la base, sin pasar por PUT /usuarios/yo/token-push.
+export async function crearDispositivoPushDePrueba(datos: DatosDispositivoPush) {
+  return baseDatos.dispositivoPush.create({
+    data: {
+      id: siguienteId(),
+      usuarioId: datos.usuarioId,
+      token: datos.token,
+      plataforma: datos.plataforma ?? 'ANDROID',
+      activo: datos.activo ?? true,
+      ultimoUsoEn: datos.ultimoUsoEn ?? new Date(),
     },
   });
 }

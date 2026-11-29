@@ -1,0 +1,29 @@
+meta {
+  name: Borrar token push
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{urlBase}}/usuarios/yo/token-push
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "token": "ExponentPushToken[bruno-prueba]"
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  NOT-03. La app lo llama antes de cerrar sesión. También responde 204 sin cambios si el token no existe o es de otro usuario.
+}
