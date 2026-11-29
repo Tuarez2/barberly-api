@@ -60,6 +60,9 @@ Demo: un compañero reserva desde su teléfono en una barbería sembrada, sin cr
 | E2.B | `funcionalidad/explorar` | T2.8, T2.9, T2.12, T2.13 | HU-BUS-01 a HU-BUS-03 |
 | E2.C | `funcionalidad/reservar` | T3.2, T3.3, T3.7, T3.8 | HU-RES-01, HU-RES-04 |
 | E2.D | `funcionalidad/mis-citas-push` | T3.4, T3.5, T3.9, T2.14 | HU-RES-02, HU-RES-03, NOT-02, NOT-03 |
+| E2.E | `feat/movil-app2-componentes` | T2.15 | Rediseño App 2.0: tema y componentes (D-26) |
+| E2.F | `feat/movil-app2-explorar` | T2.16 | Rediseño App 2.0: Explorar y Detalle de barbería |
+| E2.G | `feat/movil-app2-reserva` | T3.10 | Rediseño App 2.0: flujo de Reserva |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -76,6 +79,9 @@ Demo: un compañero reserva desde su teléfono en una barbería sembrada, sin cr
 | T3.5 | API: cancelar cita del cliente | RES-10, RN-13, RN-15, RN-17, HU-RES-02, PO-08 | `feat/reservas-cancelar` | T3.4 | pendiente |
 | T3.9 | App: mis citas, detalle y cancelar | RES-07 a RES-10 | `feat/movil-mis-citas` | T3.5 | pendiente |
 | T2.14 | API y app: token push, EnvioNotificaciones y avisos de cita creada o cancelada | NOT-02, NOT-03, D-21 | `feat/notificaciones-push` | T3.3 | pendiente |
+| T2.15 | App: rediseño App 2.0, fuentes, iconos y componentes (Boton, Campo, EncabezadoPaso, OpcionTarjeta, ChipHora, TarjetaBarberia, NavFlotante, NavBarbero), solo interfaz | D-26 | `feat/movil-app2-componentes` | T3.8 | hecha |
+| T2.16 | App: rediseño App 2.0 de Explorar, Sin resultados y Detalle de barbería, solo interfaz | BUS-01, BUS-02, BUS-05 a BUS-08, D-26 | `feat/movil-app2-explorar` | T2.15 | hecha |
+| T3.10 | App: rediseño App 2.0 del flujo de Reserva (servicio, barbero, fecha y hora, resumen y éxito), solo interfaz | RES-01 a RES-06, D-26 | `feat/movil-app2-reserva` | T2.16 | hecha |
 
 ## Etapa 3 (semanas 5 y 6). Asesor de estilo con IA
 

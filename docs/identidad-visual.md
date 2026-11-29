@@ -64,11 +64,42 @@ Modo claro por defecto, modo oscuro derivado. Contrastes calculados con la fórm
 
 Fraunces solo para títulos cortos y momentos de marca. Nunca en párrafos, botones ni cifras de datos.
 
+**App 2.0** (Figma, página "App 2.0", nodo 51:2179). Suma estos estilos a los de arriba:
+
+| Estilo | Fuente | Tamaño / interlineado |
+|---|---|---|
+| `tituloPantalla` | Fraunces 600, espaciado −0.64 px; la palabra destacada en Fraunces 600 cursiva | 32 / 34 |
+| `tituloDetalle` | Fraunces 600, espaciado −0.64 px (nombre en el detalle de barbería) | 32 / 36 |
+| `tituloSeccion` | Fraunces 600, espaciado −0.2 px | 20 / 26 |
+| `tituloEstado` | Fraunces 600, espaciado −0.22 px, números tabulares (estados vacíos y totales) | 22 / 28 |
+| `tituloTarjeta` | Fraunces 600 | 18 / 24 |
+| `cuerpoMedio` | DM Sans 400 | 15 / 20 |
+| `textoChicoMedio` | DM Sans 500 | 14 / 20 |
+| `textoChicoFuerte` | DM Sans 600 | 14 / 20 |
+| `bloque` | DM Sans 700, mayúsculas, espaciado 1.32 px | 11 / 14 |
+| `numeroDia` | Fraunces 600, números tabulares | 22 / 28 |
+| `tituloTicket` | Fraunces 600, espaciado −0.26 px, números tabulares | 26 / 32 |
+| `tituloCelebracion` | Fraunces 600, espaciado −0.8 px (Cita lista) | 40 / 48 |
+| `enlace` | DM Sans 700 | 15 / 20 |
+| `inicial` | Fraunces 600 (inicial del avatar) | 20 / 26 |
+| `opcion` | DM Sans 700 | 16 / 21 |
+| `hora` | DM Sans 600, números tabulares | 16 / 21 |
+| `pestana` | DM Sans 600 | 14 / 18 |
+| `pestanaBarbero` | DM Sans 600 | 15 / 20 |
+| `detalle` | DM Sans 400 | 13 / 17 |
+| `detalleFuerte` | DM Sans 600 | 13 / 17 |
+| `ayuda` | DM Sans 500 | 12 / 16 |
+| `ayudaFuerte` | DM Sans 600 | 12 / 16 |
+
+En la App 2.0 el precio de una opción y los totales de la barra inferior van en Fraunces 600 con números tabulares: son momentos de marca, no cifras de tablas.
+
 ## 4. Forma y espacio
 
 - **Espaciado** (base 4): `espacio1` 4 · `espacio2` 8 · `espacio3` 12 · `espacio4` 16 · `espacio5` 24 · `espacio6` 32 · `espacio7` 48.
 - **Radios:** `radioChico` 8 (campos, chips) · `radioBoton` 12 · `radioTarjeta` 16 · `radioTotal` 999 (avatares, etiquetas).
-- **Sin sombras difusas.** La separación se logra con borde de 1 px (`colorBorde`) y con el cambio entre fondo y superficie, como en una pieza impresa. Solo la hoja inferior (bottom sheet) lleva una sombra suave: `sombraHoja`, negro al 12 %, desplazada −4 px en vertical, con 16 px de desenfoque.
+- **Espacios de la App 2.0:** `espacioIcono` 6 (entre icono y texto, y entre etiqueta y campo) · `espacioCompacto` 10 (dentro del buscador, del campo y de la barra inferior) · `espacioOpcion` 14 (dentro de opciones y avisos).
+- **Radios de la App 2.0:** los campos usan `radioTarjeta` 16 · `radioHora` 14 (chips de hora) · `radioOpcion` 20 (opciones y tarjetas de barbería) · `radioTicket` 22 (resumen y ticket) · `radioPestana` 24 y `radioNav` 32 (navegación del barbero).
+- **Sin sombras difusas.** La separación se logra con borde de 1 px (`colorBorde`) y con el cambio entre fondo y superficie, como en una pieza impresa. Solo la hoja inferior (bottom sheet) lleva una sombra suave: `sombraHoja`, negro al 12 %, desplazada −4 px en vertical, con 16 px de desenfoque. La App 2.0 suma `sombraNav` para la navegación flotante del cliente: `colorTinta` al 28 %, desplazada 12 px hacia abajo, con 14 px de desenfoque.
 - **Íconos:** set lineal (Lucide o Phosphor), trazo de 1.75 px, esquinas redondeadas. Sin emojis como íconos.
 - **Fotos:** cortes y barberías reales, con luz natural. Nada de fotos de stock con modelos posando.
 
@@ -91,7 +122,7 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 
 ## 6. El corte en la app (máximo tres usos)
 
-1. **Cabecera de Explorar:** filete diagonal rojo fino bajo el saludo.
+1. **Portada del detalle de barbería** (App 2.0, 56:192): el filo rojo sobre el corte de 9° de la portada. Antes iba bajo el saludo de Explorar, que en la App 2.0 ya no lo lleva.
 2. **Confirmación de cita:** la pantalla de "Cita lista" lleva el corte cruzando el título.
 3. **Carga:** una línea diagonal que atraviesa el espacio mientras se espera.
 
@@ -110,7 +141,7 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 | `resorteFirme` | amortiguación 20, rigidez 320 | Botones y chips al presionar |
 | `escalonado` | 40 ms entre elementos | Listas que entran en cascada |
 
-- **El corte animado:** la diagonal de 9° se dibuja de izquierda a derecha en el splash, en la confirmación de cita y en la carga. Son los mismos tres usos de la sección 6, ahora en movimiento.
+- **El corte animado:** la diagonal de 9° se dibuja de izquierda a derecha en el splash, en la portada del detalle de barbería, en la confirmación de cita y en la carga. Son los usos de la sección 6, ahora en movimiento.
 - **Presionar:** los botones bajan a escala 0,97 con `resorteFirme` y dan respuesta háptica ligera; confirmar una cita da respuesta háptica de éxito.
 - **Entradas:** desvanecer y subir 8 px; nunca rebotes exagerados ni giros.
 - **Carga:** esqueletos con un brillo suave en lugar de spinners.
