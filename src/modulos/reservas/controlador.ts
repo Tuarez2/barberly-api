@@ -5,6 +5,7 @@ import type {
   ConsultaDiasDisponibles,
   ConsultaDisponibilidad,
   ConsultaMisCitas,
+  EntradaCancelarCita,
   EntradaCrearCita,
   RespuestaCita,
   RespuestaDiasDisponibles,
@@ -61,5 +62,16 @@ export async function misCitas(req: Request, res: Response<RespuestaMisCitas>): 
 export async function detalleCita(req: Request, res: Response<RespuestaCita>): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const datos = await servicio.detalleCita(req.usuario.id, idRuta(req));
+  res.status(200).json({ datos });
+}
+
+// RES-10: el cliente cancela su cita; responde la cita ya CANCELADA.
+export async function cancelarCita(req: Request, res: Response<RespuestaCita>): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.cancelarCita(
+    req.usuario.id,
+    idRuta(req),
+    req.validado as EntradaCancelarCita,
+  );
   res.status(200).json({ datos });
 }

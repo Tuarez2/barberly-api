@@ -1,0 +1,32 @@
+meta {
+  name: Cancelar una cita con un motivo inválido
+  type: http
+  seq: 22
+}
+
+patch {
+  url: {{urlBase}}/citas/00000000-0000-4000-8000-999999999999/cancelar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "motivo": 5,
+    "estado": "CANCELADA"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+  res.body.error.detalles: isArray
+}
+
+docs {
+  RN-17. El cuerpo se valida antes de buscar la cita. También DATOS_INVALIDOS: `motivo` de más de 200 caracteres (tras recortar) o con caracteres de control o de formato, o cualquier campo extra.
+}

@@ -629,6 +629,34 @@ export const esquemaRespuestaCita = z.object({ datos: esquemaCita });
 
 export type RespuestaCita = z.infer<typeof esquemaRespuestaCita>;
 
+// Cancelar cita, PATCH /citas/:id/cancelar (RES-10, RN-13, RN-17). motivo opcional: se recorta,
+// maximo 200, sin caracteres de control ni de formato; vacio = sin motivo (null). Sin cuerpo = {}.
+export const MAXIMO_MOTIVO_CANCELACION = 200;
+
+export const esquemaCancelarCita = z
+  .strictObject(
+    {
+      motivo: z
+        .string({ error: 'El motivo debe ser texto' })
+        .trim()
+        .max(
+          MAXIMO_MOTIVO_CANCELACION,
+          `El motivo debe tener como máximo ${MAXIMO_MOTIVO_CANCELACION} caracteres`,
+        )
+        .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control')
+        .optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa el motivo de la cancelación',
+    },
+  )
+  .default({});
+
+export type EntradaCancelarCita = z.infer<typeof esquemaCancelarCita>;
+
 // <cita resumida> de GET /citas/mias (RES-07, RES-08): <cita> sin notas, sin direccion de la
 // barberia ni datos de cancelacion.
 export const esquemaCitaResumida = esquemaCita

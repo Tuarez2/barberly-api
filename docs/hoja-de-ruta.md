@@ -76,7 +76,7 @@ Demo: un compañero reserva desde su teléfono en una barbería sembrada, sin cr
 | T3.7 | App: reserva pasos 1 y 2 (servicio y barbero) | RES-01, RES-02 | `feat/movil-reserva-servicio-barbero` | T3.2 | hecha |
 | T3.8 | App: fecha y hora, resumen y éxito (pantalla estrella, D-26) | RES-03 a RES-06 | `feat/movil-reserva-confirmar` | T3.3, T3.7 | hecha |
 | T3.4 | API: mis citas, historial y detalle | RES-07 a RES-09, SEG-05, HU-RES-03 | `feat/reservas-mis-citas` | T3.3 | hecha |
-| T3.5 | API: cancelar cita del cliente | RES-10, RN-13, RN-15, RN-17, HU-RES-02, PO-08 | `feat/reservas-cancelar` | T3.4 | pendiente |
+| T3.5 | API: cancelar cita del cliente | RES-10, RN-13, RN-15, RN-17, HU-RES-02, PO-08 | `feat/reservas-cancelar` | T3.4 | hecha |
 | T3.9 | App: mis citas, detalle y cancelar | RES-07 a RES-10 | `feat/movil-mis-citas` | T3.5 | pendiente |
 | T2.14 | API y app: token push, EnvioNotificaciones y avisos de cita creada o cancelada | NOT-02, NOT-03, D-21 | `feat/notificaciones-push` | T3.3 | pendiente |
 | T2.15 | App: rediseño App 2.0, fuentes, iconos y componentes (Boton, Campo, EncabezadoPaso, OpcionTarjeta, ChipHora, TarjetaBarberia, NavFlotante, NavBarbero), solo interfaz | D-26 | `feat/movil-app2-componentes` | T3.8 | hecha |
