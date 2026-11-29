@@ -99,8 +99,8 @@ Demo: selfie, análisis, tres cortes del catálogo, "Pruébatelo" y reservar con
 | T5.2 | Consentimiento (API y app) | IA-01, RN-28 | `feat/asesor-consentimiento` | T5.1 | hecha |
 | T5.3 | API: recomendación con la foto en memoria y límite diario | IA-03, IA-04, IA-07, RN-27, RN-29, RN-30, SEG-13, SEG-14, PO-11, PO-12, PO-14 | `feat/asesor-recomendar` | T5.2 | hecha |
 | T5.4 | App: cámara con guía de encuadre, animación de análisis y compresión (pantalla estrella, D-26) | IA-02 | `feat/movil-asesor-captura` | T5.2 | hecha |
-| T5.5 | App: recomendaciones y reservar el corte | IA-04, IA-05, RES-13, HU-IA-02 | `feat/movil-asesor-recomendaciones` | T5.3, T5.4 | pendiente |
-| T5.8 | API y app: contador de consultas en GET /usuarios/yo y `consultaEstiloId` en POST /citas | IA-07, IA-05, D-35, D-37 | `feat/asesor-contador` | T5.3 | pendiente |
+| T5.5 | App: recomendaciones y reservar el corte | IA-04, IA-05, RES-13, HU-IA-02 | `feat/movil-asesor-recomendaciones` | T5.3, T5.4 | hecha |
+| T5.8 | API y app: contador de consultas en GET /usuarios/yo y `consultaEstiloId` en POST /citas | IA-07, IA-05, D-35, D-37 | `feat/asesor-contador` | T5.3 | hecha |
 | T5.7 | API y app: "Pruébatelo" con imagen generada en memoria y deslizador antes/después | IA-10, RN-27, D-23 | `feat/asesor-pruebatelo` | T5.3 | pendiente |
 | T5.6 | Ficha de estilo y receta del corte para el barbero, junto con RES-14 (D-38) | AGE-12, IA-06, HU-IA-03, RES-14 | `feat/asesor-ficha-estilo` | T5.3, RES-14 | pendiente |
 

@@ -222,6 +222,10 @@ export interface MembresiaUsuario {
 export interface PerfilUsuario extends UsuarioSesion {
   consentimientoIaEn: string | null;
   membresias: MembresiaUsuario[];
+  // D-35, IA-07: consultas al asesor que le quedan hoy (sin bajar de 0) y la proxima medianoche
+  // de America/Guayaquil en ISO UTC (D-34).
+  consultasIaRestantes: number;
+  renuevaEn: string;
 }
 
 // D-17: lo devuelve renovar.
@@ -579,6 +583,8 @@ export const esquemaCrearCita = z.strictObject(
       .regex(SIN_CONTROL, 'Las notas no pueden tener caracteres de control')
       .optional(),
     claveIdempotencia: z.uuid({ error: 'claveIdempotencia debe ser un UUID' }),
+    // IA-05, RES-13, D-37: consulta del asesor que origino la reserva (del mismo cliente y barberia).
+    consultaEstiloId: z.uuid({ error: 'consultaEstiloId debe ser un UUID' }).optional(),
   },
   {
     error: (problema) =>

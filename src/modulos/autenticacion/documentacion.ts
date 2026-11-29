@@ -124,7 +124,7 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
     tags: ['autenticacion'],
     summary: 'Ver mi perfil y mis membresías (AUT-08)',
     description:
-      'La app y el panel eligen la interfaz con las membresías: un cliente recibe la lista vacía (D-10, D-18).',
+      'La app y el panel eligen la interfaz con las membresías: un cliente recibe la lista vacía (D-10, D-18). Incluye el contador del asesor de estilo para cualquier rol: `consultasIaRestantes` y `renuevaEn` (D-35, D-34).',
     security: SEGURIDAD_BEARER,
     responses: {
       200: {

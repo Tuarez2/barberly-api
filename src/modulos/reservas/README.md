@@ -86,6 +86,7 @@ Seis consultas como máximo, sin importar días ni barberos: barbería, servicio
 | `iniciaEn`          | ISO 8601 con hora y zona (`Z` o cualquier desfase), en un bloque de 15 minutos sin segundos (RN-10, D6); se guarda en UTC |
 | `notas`             | Texto opcional, se recorta, máximo 200 y sin caracteres de control (RES-12); vacío = `null`                               |
 | `claveIdempotencia` | UUID; único por cliente (D2)                                                                                              |
+| `consultaEstiloId`  | UUID opcional de la ConsultaEstilo que originó la reserva (IA-05, RES-13, D-37)                                           |
 
 ### Respuesta
 
@@ -95,7 +96,8 @@ Seis consultas como máximo, sin importar días ni barberos: barbería, servicio
 
 1. Idempotencia (D2): si existe una cita del cliente con esa clave, 200 con ella sin revalidar (aunque la barbería ya no esté publicada o el cuerpo difiera).
 2. Barbería, servicio y barbero con la misma validación que la disponibilidad (NO_ENCONTRADO → RECURSO_INACTIVO → SERVICIO_NO_OFRECIDO) y candidatos ordenados por id.
-3. Transacción READ COMMITTED (10 s): `FOR UPDATE` de los barberos candidatos por id ascendente → cancela sus PENDIENTE con `anticipoVenceEn` < ahora ("Anticipo vencido", `canceladaPorId` nulo, auditadas como `ANTICIPO_VENCIDO`, RN-34) → `FOR UPDATE` del cliente → vuelve a buscar la clave (dos solicitudes simultáneas con la misma clave: 201 y 200) → revalida con lecturas actuales: pasado, anticipación mínima y máxima (RN-06, RN-07, D5) → jornada, pausas, bloqueos y citas con el mismo cálculo de la disponibilidad (FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO) → cruce y límite del cliente (RN-08, RN-09; ignoran sus PENDIENTE vencidas con otros barberos) → inserta con `terminaEn`, `precioReserva` y `duracionReserva` copiados (RN-02, RN-03) → audita `CITA_CREADA` con el cliente como actor.
+   Con `consultaEstiloId` (D-37): debe ser una ConsultaEstilo del mismo usuario y de la misma barbería; si es de otro usuario, de otra barbería o no existe, NO_ENCONTRADO y no se crea la cita.
+3. Transacción READ COMMITTED (10 s): `FOR UPDATE` de los barberos candidatos por id ascendente → cancela sus PENDIENTE con `anticipoVenceEn` < ahora ("Anticipo vencido", `canceladaPorId` nulo, auditadas como `ANTICIPO_VENCIDO`, RN-34) → `FOR UPDATE` del cliente → vuelve a buscar la clave (dos solicitudes simultáneas con la misma clave: 201 y 200) → revalida con lecturas actuales: pasado, anticipación mínima y máxima (RN-06, RN-07, D5) → jornada, pausas, bloqueos y citas con el mismo cálculo de la disponibilidad (FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO) → cruce y límite del cliente (RN-08, RN-09; ignoran sus PENDIENTE vencidas con otros barberos) → inserta con `terminaEn`, `precioReserva` y `duracionReserva` copiados (RN-02, RN-03) → con `consultaEstiloId`, guarda `ConsultaEstilo.citaId` solo si estaba nulo (la consulta queda con su primera cita, aunque esta se cancele) → audita `CITA_CREADA` con el cliente como actor.
 4. Estado inicial (RN-12): CONFIRMADA; con `anticipoActivo`, PENDIENTE con `anticipoVenceEn` = ahora + 15 min.
 5. Respaldo (D-19): la violación de `ex_citas_barbero_sin_cruce` → HORARIO_OCUPADO; un P2002 del único `(clienteId, claveIdempotencia)` relee la cita y responde 200. P2028, P2034 y 40P01 repiten la transacción hasta 2 veces.
 
@@ -106,6 +108,7 @@ Cualquiera disponible: de los candidatos que pueden atender, el de menos citas a
 - RN-09 cuenta las citas activas con `iniciaEn` ≥ ahora en esa barbería.
 - Con Cualquiera disponible y ningún barbero libre, el código es el del candidato que llegó más lejos (FUERA_DE_HORARIO < BARBERO_NO_DISPONIBLE < HORARIO_OCUPADO); sin candidatos, HORARIO_OCUPADO.
 - `claveIdempotencia` se guarda en minúsculas.
+- `consultaEstiloId` se comprueba antes de la transacción (una consulta no cambia de usuario ni de barbería); la actualización de `citaId` repite el filtro y exige `citaId` nulo. Con una clave repetida (D2) responde la cita existente sin mirar la consulta.
 - Las fotos de referencia de las PENDIENTE canceladas se borrarían tras el commit; AlmacenArchivos y RES-14 aún no existen, así que hoy no hay nada que borrar.
 
 ## Mis citas y detalle (T3.4, RES-07 a RES-09)
