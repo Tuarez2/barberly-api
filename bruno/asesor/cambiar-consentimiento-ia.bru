@@ -1,0 +1,29 @@
+meta {
+  name: Cambiar consentimiento IA
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{urlBase}}/usuarios/yo/consentimiento-ia
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "consentimiento": true
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  IA-01, RN-28, D-31. Ejecuta antes autenticacion/Iniciar sesión. true guarda la fecha de ahora (si ya había, la conserva); false la pone en null. Cada cambio queda en RegistroAuditoria sin barbería.
+}
