@@ -1,0 +1,30 @@
+meta {
+  name: Cambiar consentimiento IA con datos inválidos
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{urlBase}}/usuarios/yo/consentimiento-ia
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "consentimiento": "true"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  RN-28. consentimiento debe ser true o false (no texto) y el cuerpo no admite campos extra.
+}

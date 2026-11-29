@@ -31,6 +31,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Cambiar contraseña, Invitacione
 | Detalle de barbería | 56:132 | `(cliente)/barberias/[id]` | `GET /barberias/:id`, `GET /barberias/:id/servicios`, `GET /barberias/:id/barberos` |
 | Mis citas Próximas | 71:509 | `(cliente)/citas` | `GET /citas/mias` |
 | Mis citas Historial | 71:567 | `(cliente)/citas` | `GET /citas/mias` |
+| Asesor: Elige la barbería (pestaña Asesor de NavFlotante) | Sin nodo: la lista de Explorar (56:20) | `(cliente)/asesor` | `GET /barberias`; al elegir una lleva a `(cliente)/barberias/[id]/asesor`. El detalle de barbería tiene su acceso propio a esa ruta |
 | Descubre tu estilo | 73:665 | `(cliente)/barberias/[id]/asesor` | `PUT /usuarios/yo/consentimiento-ia`, `POST /barberias/:id/asesor-estilo` |
 | Recomendaciones | 59:139 | `(cliente)/barberias/[id]/asesor/recomendaciones` | Resultado de `POST /barberias/:id/asesor-estilo` |
 | Detalle de cita | 72:590 | `(cliente)/citas/[id]` | `GET /citas/:id`, `PUT` y `DELETE /citas/:id/foto-referencia` |
@@ -137,7 +138,6 @@ Pantallas con diseño que §10.2 todavía no cubre. No se inventan rutas: se dec
 4. Registrar cita del barbero: §10.5 la incluye, pero Figma solo tiene el nodo de Propietario (23:1981). Se reutiliza ese diseño en `(barbero)/citas/nueva` con `POST /barberias/:id/citas`.
 5. Recuperar la contraseña (AUT-07, D-01): no hay nodo en Figma para pedir el código ni para restablecer la clave con `POST /autenticacion/recuperar-clave` y `POST /autenticacion/restablecer-clave`. Se diseña, o se arma con CampoTexto y Boton, antes de construirla.
 6. Panel web (D-10): Figma solo tiene el diseño móvil del propietario. Falta el diseño de escritorio (menú lateral, tablas y gráficos) con los mismos tokens de `docs/identidad-visual.md`, y la pantalla Sin acceso.
-7. Pestaña Asesor de NavFlotante (App 2.0): el asesor es por barbería (`(cliente)/barberias/[id]/asesor`), pero la pestaña no tiene barbería. Mientras se decide qué abre, va a `(cliente)/asesor` con la pantalla pendiente (T2.16).
 
 ## Componentes (marco "Componentes 2.0", nodo 53:4)
 

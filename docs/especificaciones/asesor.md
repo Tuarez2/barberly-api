@@ -62,7 +62,7 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
 | Retirar consentimiento (hoja) | 75:894 | (cliente)/perfil |
 | Pruébatelo | hueco, sin nodo | por definir, dentro de asesor/recomendaciones |
 
-Hueco 7: la pestaña Asesor de NavFlotante no tiene barbería; sigue yendo a `(cliente)/asesor` (T2.16) hasta decidir qué abre. Esta rebanada solo entrega la ruta por barbería.
+Acceso: la pestaña Asesor de NavFlotante muestra "Elige la barbería" (la misma lista de Explorar) y, al elegir una, lleva a `(cliente)/barberias/[id]/asesor`. El detalle de barbería tiene su acceso propio a esa misma ruta.
 
 ## Criterios de aceptación
 Cada criterio debe poder escribirse como una prueba, con valores concretos.

@@ -95,8 +95,8 @@ Demo: selfie, análisis, tres cortes del catálogo, "Pruébatelo" y reservar con
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
-| T5.1 | Especificación del asesor, proveedor de IA (D-23) y sus Dudas | §3.7, §4.5, §8.7 | `docs/asesor` | Etapa 2 | pendiente |
-| T5.2 | Consentimiento (API y app) | IA-01, RN-28 | `feat/asesor-consentimiento` | T5.1 | pendiente |
+| T5.1 | Especificación del asesor, proveedor de IA (D-23) y sus Dudas | §3.7, §4.5, §8.7 | `docs/asesor` | Etapa 2 | hecha |
+| T5.2 | Consentimiento (API y app) | IA-01, RN-28 | `feat/asesor-consentimiento` | T5.1 | hecha |
 | T5.3 | API: recomendación con la foto en memoria y límite diario | IA-03, IA-04, IA-07, RN-27, RN-29, RN-30, SEG-13, SEG-14, PO-11, PO-12, PO-14 | `feat/asesor-recomendar` | T5.2 | pendiente |
 | T5.4 | App: cámara con guía de encuadre, animación de análisis y compresión (pantalla estrella, D-26) | IA-02 | `feat/movil-asesor-captura` | T5.2 | pendiente |
 | T5.5 | App: recomendaciones y reservar el corte | IA-04, IA-05, RES-13, HU-IA-02 | `feat/movil-asesor-recomendaciones` | T5.3, T5.4 | pendiente |
