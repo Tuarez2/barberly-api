@@ -1,0 +1,28 @@
+meta {
+  name: Pruebatelo sin servicio
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/asesor-estilo/pruebatelo
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(rostro.jpg)
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  IA-10, SEG-14. Sin servicioId (o con uno que no es UUID) responde 422 DATOS_INVALIDOS. Necesita la bandera pruebatelo encendida: apagada responde antes 404 NO_ENCONTRADO.
+}

@@ -4,10 +4,11 @@ Asesor de estilo por IA (T5.1, D-23). Especificación: `docs/especificaciones/as
 
 ## Endpoints
 
-| Método | Ruta                                  | Rol | Éxito | Errores                                                             | Tarea |
-| ------ | ------------------------------------- | --- | ----- | ------------------------------------------------------------------- | ----- |
-| PUT    | /api/v1/usuarios/yo/consentimiento-ia | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T5.2  |
-| POST   | /api/v1/barberias/:id/asesor-estilo   | Pub | 200   | Ver la sección de abajo                                             | T5.3  |
+| Método | Ruta                                           | Rol | Éxito | Errores                                                             | Tarea |
+| ------ | ---------------------------------------------- | --- | ----- | ------------------------------------------------------------------- | ----- |
+| PUT    | /api/v1/usuarios/yo/consentimiento-ia          | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T5.2  |
+| POST   | /api/v1/barberias/:id/asesor-estilo            | Pub | 200   | Ver la sección de abajo                                             | T5.3  |
+| POST   | /api/v1/barberias/:id/asesor-estilo/pruebatelo | Pub | 200   | Ver la sección de abajo                                             | T5.7  |
 
 Las rutas viven en `rutas.ts` de este módulo: `rutasConsentimientoIa` se monta en `/usuarios` junto a las de `autenticacion` y `notificaciones`, y `rutasAsesorEstilo` en `/barberias` junto a las de `barberias` y `reservas` (no se pisan).
 
@@ -28,19 +29,43 @@ Orden de las comprobaciones (la imagen se lee al final):
 
 Luego (RN-30) se descartan los servicios que no están en el catálogo activo de esa barbería y los repetidos, se conserva el orden del proveedor, se recorta a 3 y el `motivo` a 200 caracteres. La consulta se guarda en `ConsultaEstilo` (rasgos y `[{ servicioId, motivo }]`) y descuenta solo si el análisis termina, también sin coincidencias (`sinCoincidencias` true y lista vacía). IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no descuentan.
 
-Respuesta: `{ datos: { consultaId, rasgos: { formaRostro, tipoCabello, largoCabello, notas }, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], consultasRestantes, renuevaEn } }`. `barberos`: membresía ACTIVO, Usuario activo y que ofrece el servicio (D-33).
+Respuesta: `{ datos: { consultaId, rasgos: { formaRostro, tipoCabello, largoCabello, notas }, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], consultasRestantes, renuevaEn, pruebateloDisponible } }`. `barberos`: membresía ACTIVO, Usuario activo y que ofrece el servicio (D-33). `pruebateloDisponible`: valor de la bandera `pruebatelo` para ese usuario (D-36); si la bandera falla, `false`. Los esquemas de la respuesta viven en `src/compartido/contrato.ts`.
 
 RN-27: la imagen solo vive en memoria durante la petición. Se envía al proveedor y no se guarda en la base, el disco, `AlmacenArchivos`, los logs ni los errores. Ante un fallo del proveedor, el log solo dice el motivo (`error`, `tiempo` o `salida`), nunca el error original.
 
+### POST /barberias/:id/asesor-estilo/pruebatelo (IA-10, D-36, T5.7)
+
+Multipart con el campo `servicioId` y un solo archivo en el campo `imagen`, sin otros campos. Cualquier usuario autenticado (D-31). Respuesta: `{ datos: { imagen, tipoMime, pruebasRestantes, renuevaEn } }`, con `imagen` en base64 crudo (sin data URI); la app muestra el aviso "simulación".
+
+Orden de las comprobaciones:
+
+1. `autenticar`: AUTENTICACION_REQUERIDA 401 (también con la bandera apagada).
+2. Bandera `pruebatelo` para ese usuario (`banderas()` de `src/compartido/banderas.ts`): apagada o con fallo, NO_ENCONTRADO 404 como si la ruta no existiera.
+3. Barbería activa y publicada, `:id` UUID: NO_ENCONTRADO 404.
+4. Se lee el multipart en memoria (`memoryStorage`, 5 MB, un archivo y un solo campo de texto), porque `servicioId` viaja en el cuerpo. `servicioId` ausente, que no es UUID o con campos extra: DATOS_INVALIDOS 422. Servicio que no es activo de esa barbería: NO_ENCONTRADO 404.
+5. Consentimiento (RN-28): CONSENTIMIENTO_IA_REQUERIDO 403.
+6. Límite propio (D-36): usos de `UsoPruebatelo` del usuario en el día de America/Guayaquil, sumando todas las barberías (D-34). Si llegan a `IA_LIMITE_PRUEBATELO_DIARIO` (2): LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`. Es aparte del límite de consultas. Las pruebas en curso del mismo usuario cuentan para el límite (en memoria, una instancia).
+7. Archivo: los mismos errores del multipart (tamaño, archivos o campos de más) y el tipo por bytes mágicos (JPEG o PNG): DATOS_INVALIDOS 422.
+8. Proveedor (`generarPruebatelo`): error, más de `IA_TIEMPO_MAXIMO_MS`, salida que no cumple `esquemaSalidaPruebatelo` (Buffer no vacío de hasta 10 MB, `image/jpeg` o `image/png`, sin claves extra) o bytes que no coinciden con `tipoMime`: IA_NO_DISPONIBLE 503. Una respuesta tardía se ignora.
+
+Solo si la generación termina se inserta un `UsoPruebatelo` (usuario, barbería, servicio y `creadoEn` del reloj; sin imagen) y descuenta. La inserción bloquea la fila del usuario y cuenta de nuevo; si el límite ya se llenó entre medio, LIMITE_IA_ALCANZADO y la imagen se descarta. Con `IA_PROVEEDOR=simulado` la imagen es un PNG fijo de 8x8, igual en cada llamada.
+
+RN-27 y RN-IA-B: la foto y la imagen generada solo viven en memoria durante la petición. No van a la base, el disco, `AlmacenArchivos`, los logs, la auditoría ni los errores. El log de un fallo solo dice la operación (`pruebatelo`) y el motivo.
+
 ### Variables de entorno (asesor)
 
-| Variable              | Por defecto        | Qué es                                                                                                                                                |
-| --------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IA_PROVEEDOR`        | `simulado`         | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
-| `IA_LIMITE_DIARIO`    | `5`                | Consultas terminadas por usuario y día de America/Guayaquil (RN-29)                                                                                   |
-| `IA_TIEMPO_MAXIMO_MS` | `15000`            | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
-| `GEMINI_API_KEY`      | (sin valor)        | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
-| `GEMINI_MODELO`       | `gemini-3.8-flash` | Modelo estable de Gemini Flash                                                                                                                        |
+| Variable                      | Por defecto              | Qué es                                                                                                                                                |
+| ----------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IA_PROVEEDOR`                | `simulado`               | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
+| `IA_LIMITE_DIARIO`            | `5`                      | Consultas terminadas por usuario y día de America/Guayaquil (RN-29)                                                                                   |
+| `IA_TIEMPO_MAXIMO_MS`         | `15000`                  | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
+| `GEMINI_API_KEY`              | (sin valor)              | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
+| `GEMINI_MODELO`               | `gemini-3.8-flash`       | Modelo estable de Gemini Flash                                                                                                                        |
+| `IA_LIMITE_PRUEBATELO_DIARIO` | `2`                      | Generaciones de "Pruébatelo" terminadas por usuario y día de America/Guayaquil (D-36)                                                                 |
+| `GEMINI_MODELO_IMAGEN`        | `gemini-3.8-flash-image` | Modelo de edición de imágenes de Google para "Pruébatelo"                                                                                             |
+| `POSTHOG_API_KEY`             | (sin valor)              | Con `NODE_ENV=production`, las banderas se consultan en PostHog                                                                                       |
+| `POSTHOG_HOST`                | (sin valor)              | Servidor de PostHog, si no es el predeterminado                                                                                                       |
+| `BANDERAS_ACTIVAS`            | (vacía)                  | Sin PostHog: banderas encendidas para todos, separadas por comas (ej. `pruebatelo`)                                                                   |
 
 ### PUT /usuarios/yo/consentimiento-ia (IA-01, RN-28)
 

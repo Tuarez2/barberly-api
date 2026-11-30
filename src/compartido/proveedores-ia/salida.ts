@@ -25,3 +25,20 @@ export const esquemaSalidaAsesorEstilo = z.strictObject({
 });
 
 export type SalidaValidadaAsesorEstilo = z.infer<typeof esquemaSalidaAsesorEstilo>;
+
+// IA-10 (D-36): salida de generarPruebatelo. Solo un Buffer no vacio, de hasta 10 MB, y JPEG o
+// PNG; claves extra o cualquier otra cosa terminan en IA_NO_DISPONIBLE. Quien llama comprueba
+// ademas que los bytes coincidan con tipoMime. La imagen nunca se registra (RN-IA-B).
+export const TAMANO_MAXIMO_IMAGEN_PRUEBATELO = 10 * 1024 * 1024;
+
+export const esquemaSalidaPruebatelo = z.strictObject({
+  imagen: z
+    .instanceof(Buffer)
+    .refine(
+      (imagen) => imagen.length > 0 && imagen.length <= TAMANO_MAXIMO_IMAGEN_PRUEBATELO,
+      'Imagen vacia o demasiado grande',
+    ),
+  tipoMime: z.enum(['image/jpeg', 'image/png']),
+});
+
+export type SalidaValidadaPruebatelo = z.infer<typeof esquemaSalidaPruebatelo>;

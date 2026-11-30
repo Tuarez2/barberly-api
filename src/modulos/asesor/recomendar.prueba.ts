@@ -26,6 +26,7 @@ import {
   salidaDePrueba,
   UN_MB,
 } from '../../pruebas/asesor-estilo';
+import { desinstalarBanderasDePrueba, instalarBanderasDePrueba } from '../../pruebas/banderas';
 import {
   crearBarberoDePrueba,
   crearUsuarioDePrueba,
@@ -160,12 +161,14 @@ beforeEach(async () => {
   await completarCatalogoCentro();
   await darConsentimiento(CLIENTE);
   instalarProveedorAsesorDePrueba();
+  instalarBanderasDePrueba(); // pruebatelo apagada (D-36)
   fijarAhora(AHORA);
 });
 
 afterEach(() => {
   restaurarAhora();
   desinstalarProveedorAsesorDePrueba();
+  desinstalarBanderasDePrueba();
   configuracion.IA_LIMITE_DIARIO = limiteOriginal;
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
@@ -216,7 +219,7 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
     ).toEqual(datos.recomendaciones.map((r: { servicio: { id: string } }) => r.servicio.id));
   });
 
-  it('IA-03, IA-04: responde la forma exacta { datos } con rasgos, servicio (precio en texto, duracion entera), motivo, barberos, consultasRestantes y renuevaEn', async () => {
+  it('IA-03, IA-04: responde la forma exacta { datos } con rasgos, servicio (precio en texto, duracion entera), motivo, barberos, consultasRestantes, renuevaEn y pruebateloDisponible (false con la bandera apagada, D-36)', async () => {
     proveedor.responder(salidaDePrueba([CORTE]));
 
     const respuesta = await consultar();
@@ -242,6 +245,7 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
         ],
         consultasRestantes: 4,
         renuevaEn: MEDIANOCHE_MIERCOLES,
+        pruebateloDisponible: false,
       },
     });
   });
