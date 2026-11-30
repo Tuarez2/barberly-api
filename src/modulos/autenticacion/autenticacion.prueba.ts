@@ -119,9 +119,11 @@ describe('HU-AUT-01: POST /api/v1/autenticacion/registro', () => {
     const usuario = await baseDatos.usuario.findUniqueOrThrow({
       where: { correo: 'ana@correo.ec' },
     });
-    expect(usuario.claveHash).not.toBe('Barberly2026');
-    expect(bcrypt.getRounds(usuario.claveHash)).toBe(12);
-    expect(await bcrypt.compare('Barberly2026', usuario.claveHash)).toBe(true);
+    const { claveHash } = usuario;
+    if (claveHash === null) throw new Error('Se esperaba claveHash');
+    expect(claveHash).not.toBe('Barberly2026');
+    expect(bcrypt.getRounds(claveHash)).toBe(12);
+    expect(await bcrypt.compare('Barberly2026', claveHash)).toBe(true);
     expect(JSON.stringify(respuesta.body)).not.toMatch(/claveHash|tokenHash|Barberly2026/);
   });
 
@@ -1159,6 +1161,8 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
         nombre: 'Cliente',
         correo: 'cliente@barberly.test',
         telefono: '0991234567',
+        // D-40: el telefono no es nulo.
+        perfilCompleto: true,
         consentimientoIaEn: null,
         consultasIaRestantes: configuracion.IA_LIMITE_DIARIO,
         renuevaEn: '2026-11-22T05:00:00.000Z',

@@ -197,11 +197,44 @@ export const esquemaTokenSesion = z.strictObject(
 
 export type EntradaTokenSesion = z.infer<typeof esquemaTokenSesion>;
 
+// D-40: el telefono es nulo mientras un usuario creado por Firebase no completa su perfil.
 export interface UsuarioSesion {
   id: string;
   nombre: string;
   correo: string;
-  telefono: string;
+  telefono: string | null;
+}
+
+// D-40: canje del ID token de Firebase por la sesion de la API. El idToken es un JWT; 4096 de sobra.
+export const esquemaCanjeFirebase = z.strictObject(
+  {
+    idToken: z
+      .string({ error: 'El ID token es obligatorio' })
+      .min(1, 'El ID token es obligatorio')
+      .max(4096, 'El ID token no es válido'),
+    dispositivo: esquemaDispositivo.optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía el ID token de Firebase',
+  },
+);
+
+export type EntradaCanjeFirebase = z.infer<typeof esquemaCanjeFirebase>;
+
+// D-40: perfilCompleto es verdadero cuando el telefono no es nulo; si no, la app muestra
+// "Completa tu perfil".
+export interface UsuarioFirebase extends UsuarioSesion {
+  perfilCompleto: boolean;
+}
+
+// D-40: lo devuelve POST /autenticacion/firebase; los mismos tokens de DatosSesion.
+export interface DatosSesionFirebase {
+  usuario: UsuarioFirebase;
+  tokenAcceso: string;
+  tokenRenovacion: string;
 }
 
 // D-14: lo devuelven el registro y el inicio de sesion (D-16).
@@ -219,7 +252,7 @@ export interface MembresiaUsuario {
   barberia: { id: string; nombre: string };
 }
 
-export interface PerfilUsuario extends UsuarioSesion {
+export interface PerfilUsuario extends UsuarioFirebase {
   consentimientoIaEn: string | null;
   membresias: MembresiaUsuario[];
   // D-35, IA-07: consultas al asesor que le quedan hoy (sin bajar de 0) y la proxima medianoche

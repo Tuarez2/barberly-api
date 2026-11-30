@@ -1,0 +1,34 @@
+meta {
+  name: Canjear ID token de Firebase
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{urlBase}}/autenticacion/firebase
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebase}}",
+    "dispositivo": "Bruno"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.tokenAcceso: isString
+  res.body.datos.tokenRenovacion: isString
+  res.body.datos.usuario.perfilCompleto: isBoolean
+}
+
+vars:post-response {
+  tokenAcceso: res.body.datos.tokenAcceso
+  tokenRenovacion: res.body.datos.tokenRenovacion
+}
+
+docs {
+  AUT-01, AUT-02, D-40. Necesita un ID token real de Firebase (proyecto FIREBASE_PROYECTO_ID) con el correo verificado: pídelo en la app o el panel con getIdToken() y guárdalo como variable secreta `idTokenFirebase` del entorno, sin versionarlo (dura 1 hora). Busca por uid, vincula por correo o crea el usuario (telefono null, perfilCompleto false). Guarda `tokenAcceso` y `tokenRenovacion`. Con el correo sin verificar: 403 CORREO_NO_VERIFICADO; con el correo ya vinculado a otra cuenta de Firebase: 409 CORREO_REGISTRADO. Límite por IP: FIREBASE_CANJE_LIMITE_POR_IP (20) por hora, contando las rechazadas (D-15).
+}

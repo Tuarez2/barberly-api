@@ -3,6 +3,7 @@ import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
   esquemaCambioClave,
+  esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaInicioSesion,
   esquemaRecuperarClave,
@@ -13,6 +14,7 @@ import {
   esquemaRespuestaPerfil,
   esquemaRespuestaRenovacion,
   esquemaRespuestaSesion,
+  esquemaRespuestaSesionFirebase,
   esquemaTokenSesion,
 } from './esquemas';
 
@@ -68,6 +70,42 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
       ),
       422: respuestaError('DATOS_INVALIDOS: los detalles dicen qué campo falla'),
       429: respuestaError('DEMASIADAS_SOLICITUDES: demasiados inicios fallidos'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/autenticacion/firebase',
+    tags: ['autenticacion'],
+    summary: 'Canjear el ID token de Firebase por la sesión de la API (AUT-01, AUT-02, D-40)',
+    description:
+      'Verifica el token con firebase-admin verifyIdToken y solo el projectId (FIREBASE_PROYECTO_ID). Busca por el uid; si no, vincula por correo con un usuario sin cuenta de Firebase; si no existe, lo crea con teléfono nulo (perfilCompleto falso). Abre una sesión nueva por dispositivo (D-04). Límite por IP por hora: FIREBASE_CANJE_LIMITE_POR_IP, 20 por defecto, contando también las rechazadas (D-15).',
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaCanjeFirebase.meta({ id: 'EntradaCanjeFirebase' }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Sesión abierta (usuario encontrado, vinculado o creado)',
+        content: { 'application/json': { schema: esquemaRespuestaSesionFirebase } },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA: token mal formado, vencido, de otro proyecto, o usuario inactivo, sin distinguir (D-02, D-05)',
+      ),
+      403: respuestaError('CORREO_NO_VERIFICADO: el token no trae el correo verificado'),
+      409: respuestaError(
+        'CORREO_REGISTRADO: ese correo ya está vinculado con otra cuenta de Firebase',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: los detalles dicen qué campo falla; también si el correo del token supera 120 caracteres',
+      ),
+      429: respuestaError('DEMASIADAS_SOLICITUDES: límite de canjes por IP'),
     },
   });
 

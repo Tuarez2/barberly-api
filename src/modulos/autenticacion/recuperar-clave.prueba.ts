@@ -79,6 +79,7 @@ async function codigoVigente(usuarioId: string = ID_ANA) {
 
 async function esperarClaveIntacta(usuarioId: string = ID_ANA) {
   const { claveHash } = await baseDatos.usuario.findUniqueOrThrow({ where: { id: usuarioId } });
+  if (claveHash === null) throw new Error('Se esperaba claveHash');
   expect(await bcrypt.compare(CLAVE_PRUEBA, claveHash)).toBe(true);
 }
 

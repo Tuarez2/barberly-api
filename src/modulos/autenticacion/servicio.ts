@@ -1,4 +1,4 @@
-// Logica de autenticacion (AUT-01 a AUT-08, SEG-06, §11.4, D-02 a D-05, D-14, D-16 a D-18).
+// Logica de autenticacion (AUT-01 a AUT-08, SEG-06, §11.4, D-02 a D-05, D-14, D-16 a D-18, D-40).
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 
 import bcrypt from 'bcryptjs';
@@ -11,13 +11,20 @@ import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado } from '../../compartido/errores-base-datos';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
+import {
+  FalloVerificadorFirebase,
+  type IdentidadFirebase,
+  verificadorFirebase,
+} from '../../compartido/verificador-firebase';
 import { Prisma } from '../../generado/prisma/client';
 import { contarConsultasDelDia, diaLimite } from '../asesor/servicio';
 import type {
   DatosRecuperarClave,
   DatosRenovacion,
   DatosSesion,
+  DatosSesionFirebase,
   EntradaCambioClave,
+  EntradaCanjeFirebase,
   EntradaEdicionPerfil,
   EntradaInicioSesion,
   EntradaRecuperarClave,
@@ -25,6 +32,7 @@ import type {
   EntradaRestablecerClave,
   EntradaTokenSesion,
   PerfilUsuario,
+  UsuarioFirebase,
   UsuarioSesion,
 } from './esquemas';
 
@@ -137,6 +145,8 @@ export async function iniciarSesion(entrada: EntradaInicioSesion): Promise<Datos
     where: { correo: entrada.correo },
     select: { ...seleccionUsuario, claveHash: true, activo: true },
   });
+  // D-40: un usuario sin clave propia (creado por Firebase) compara contra el hash de relleno, con
+  // el mismo tiempo de bcrypt, y recibe CREDENCIALES_INVALIDAS.
   const claveCorrecta = await bcrypt.compare(entrada.clave, encontrado?.claveHash ?? HASH_RELLENO);
   if (!encontrado || !encontrado.activo || !claveCorrecta) throw credencialesInvalidas();
 
@@ -146,6 +156,121 @@ export async function iniciarSesion(entrada: EntradaInicioSesion): Promise<Datos
     nombre: encontrado.nombre,
     correo: encontrado.correo,
     telefono: encontrado.telefono,
+  };
+  const tokenRenovacion = await abrirSesion(baseDatos, usuario.id, entrada.dispositivo);
+  return { usuario, tokenAcceso: firmarTokenAcceso(usuario.id), tokenRenovacion };
+}
+
+// D-40: los datos del usuario que devuelve el canje. RNF-17: nunca firebaseUid ni claveHash.
+const seleccionUsuarioFirebase = { ...seleccionUsuario, activo: true, firebaseUid: true } as const;
+
+type UsuarioHallado = Prisma.UsuarioGetPayload<{ select: typeof seleccionUsuarioFirebase }>;
+
+// D-40: CORREO_NO_VERIFICADO si el token no trae el correo o no esta verificado.
+const correoNoVerificado = () =>
+  new ErrorNegocio('CORREO_NO_VERIFICADO', 403, 'Verifica tu correo para continuar');
+
+// §11.4: el correo es VARCHAR(120); se cuenta en puntos de codigo, como PostgreSQL.
+const CORREO_MAXIMO = 120;
+
+const correoDemasiadoLargo = () =>
+  new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+    { campo: 'idToken', mensaje: 'El correo de la cuenta debe tener como máximo 120 caracteres' },
+  ]);
+
+const NOMBRE_MAXIMO = 80;
+const NOMBRE_MINIMO = 2;
+const NOMBRE_POR_DEFECTO = 'Usuario';
+
+// D-40 y §11.4: nombre del token o la parte local del correo, sin caracteres de control ni de
+// formato, recortado a 80 caracteres (puntos de codigo, como cuenta PostgreSQL); con menos de 2,
+// "Usuario".
+function nombreInicial(identidad: IdentidadFirebase, correo: string): string {
+  const limpiar = (texto: string) => texto.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
+  const candidato = limpiar(identidad.nombre ?? '') || limpiar(correo.split('@')[0] ?? '');
+  const nombre = Array.from(candidato).slice(0, NOMBRE_MAXIMO).join('').trim();
+  return Array.from(nombre).length >= NOMBRE_MINIMO ? nombre : NOMBRE_POR_DEFECTO;
+}
+
+// D-40: busca por firebaseUid; si no, vincula por correo con un usuario sin firebaseUid; si ese
+// correo ya tiene otro, CORREO_REGISTRADO; si no existe, lo crea. Devuelve null cuando una carrera
+// con otro canje impidio vincular o crear: quien llama vuelve a resolver una vez.
+async function resolverUsuario(
+  identidad: IdentidadFirebase,
+  correo: string,
+): Promise<UsuarioHallado | null> {
+  const porUid = await baseDatos.usuario.findUnique({
+    where: { firebaseUid: identidad.uid },
+    select: seleccionUsuarioFirebase,
+  });
+  if (porUid) return porUid;
+
+  const porCorreo = await baseDatos.usuario.findUnique({
+    where: { correo },
+    select: seleccionUsuarioFirebase,
+  });
+  if (porCorreo) {
+    if (porCorreo.firebaseUid !== null) throw correoRegistrado();
+    // D-05: un usuario inactivo no se vincula; responde como un token invalido.
+    if (!porCorreo.activo) throw sesionInvalida();
+    // Solo si sigue sin firebaseUid: de dos vinculaciones simultaneas gana una.
+    const { count } = await baseDatos.usuario.updateMany({
+      where: { id: porCorreo.id, firebaseUid: null },
+      data: { firebaseUid: identidad.uid },
+    });
+    return count === 1 ? { ...porCorreo, firebaseUid: identidad.uid } : null;
+  }
+
+  try {
+    return await baseDatos.usuario.create({
+      data: {
+        nombre: nombreInicial(identidad, correo),
+        correo,
+        firebaseUid: identidad.uid,
+        telefono: null,
+        claveHash: null,
+      },
+      select: seleccionUsuarioFirebase,
+    });
+  } catch (error) {
+    // Otro canje creo antes el usuario con ese uid o ese correo: el indice unico decide.
+    if (esDuplicado(error)) return null;
+    throw error;
+  }
+}
+
+// D-40: canjea el ID token de Firebase por la sesion de la API (los mismos tokens de D-17). El
+// idToken y el uid nunca se registran (RNF-17).
+export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionFirebase> {
+  let identidad: IdentidadFirebase;
+  try {
+    identidad = await verificadorFirebase().verificarIdToken(entrada.idToken);
+  } catch (error) {
+    // D-02: mal formado, vencido, de otro proyecto o revocado responden igual, sin registrar nada.
+    // Si falla la verificacion misma (red, claves publicas de Google), solo se registra el codigo.
+    if (error instanceof FalloVerificadorFirebase) {
+      registro.error({ codigoFirebase: error.codigo }, 'No se pudo verificar el token de Firebase');
+    }
+    throw sesionInvalida();
+  }
+  if (!identidad.correo || !identidad.correoVerificado) throw correoNoVerificado();
+  const correo = identidad.correo.trim().toLowerCase();
+  // AUT-01 y §11.4: antes de tocar la base, para no responder 500 por la columna.
+  if (Array.from(correo).length > CORREO_MAXIMO) throw correoDemasiadoLargo();
+
+  // Dos canjes simultaneos del mismo usuario nuevo: el perdedor vuelve a resolver y encuentra al
+  // que creo o vinculo el otro.
+  const hallado =
+    (await resolverUsuario(identidad, correo)) ?? (await resolverUsuario(identidad, correo));
+  if (!hallado) throw correoRegistrado();
+  if (!hallado.activo) throw sesionInvalida();
+
+  const usuario: UsuarioFirebase = {
+    id: hallado.id,
+    nombre: hallado.nombre,
+    correo: hallado.correo,
+    telefono: hallado.telefono,
+    perfilCompleto: hallado.telefono !== null,
   };
   const tokenRenovacion = await abrirSesion(baseDatos, usuario.id, entrada.dispositivo);
   return { usuario, tokenAcceso: firmarTokenAcceso(usuario.id), tokenRenovacion };
@@ -206,7 +331,7 @@ export async function cerrarSesion(usuarioId: string, entrada: EntradaTokenSesio
   });
 }
 
-// AUT-08 y D-18: perfil y membresias ACTIVO de barberias activas. autenticar ya verifico que el
+// AUT-08, D-18 y D-40: perfil (perfilCompleto si hay telefono) y membresias ACTIVO de barberias activas. autenticar ya verifico que el
 // usuario existe y esta activo; si se borro justo despues, responde como una sesion invalida.
 // D-35, IA-07: con el contador del asesor (mismo dia y conteo que el asesor, D-34; el limite se
 // lee en cada consulta, RN-29).
@@ -223,6 +348,7 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
     nombre: usuario.nombre,
     correo: usuario.correo,
     telefono: usuario.telefono,
+    perfilCompleto: usuario.telefono !== null,
     consentimientoIaEn: usuario.consentimientoIaEn?.toISOString() ?? null,
     membresias: usuario.membresias.map((membresia) => ({
       id: membresia.id,
@@ -281,7 +407,8 @@ export async function cambiarClave(usuarioId: string, entrada: EntradaCambioClav
     select: { claveHash: true, activo: true },
   });
   if (!usuario || !usuario.activo) throw sesionInvalida();
-  if (!(await bcrypt.compare(entrada.claveActual, usuario.claveHash))) {
+  // D-40: sin clave propia se compara contra el hash de relleno y responde como clave incorrecta.
+  if (!(await bcrypt.compare(entrada.claveActual, usuario.claveHash ?? HASH_RELLENO))) {
     throw claveActualIncorrecta();
   }
 

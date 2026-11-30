@@ -75,6 +75,7 @@ async function esperarPerfilIntacto() {
 
 async function esperarClaveIntacta(usuarioId: string = IDS_PRUEBA.cliente) {
   const { claveHash } = await usuario(usuarioId);
+  if (claveHash === null) throw new Error('Se esperaba claveHash');
   expect(await bcrypt.compare(CLAVE_PRUEBA, claveHash)).toBe(true);
 }
 
@@ -341,6 +342,7 @@ describe('AUT-06, D-05: PATCH /api/v1/usuarios/yo/clave', () => {
     await cambiarClave(cambioValido());
 
     const { claveHash } = await usuario(IDS_PRUEBA.cliente);
+    if (claveHash === null) throw new Error('Se esperaba claveHash');
     expect(claveHash).not.toContain(CLAVE_NUEVA);
     expect(bcrypt.getRounds(claveHash)).toBe(12);
     expect(await bcrypt.compare(CLAVE_NUEVA, claveHash)).toBe(true);
