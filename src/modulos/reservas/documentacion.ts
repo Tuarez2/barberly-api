@@ -1,5 +1,6 @@
 // Rutas de reservas para OpenAPI (§10.7). T3.2: disponibilidad (RES-03, RES-04). T3.3: POST /citas.
-// T3.4: GET /citas/mias y GET /citas/{id} (RES-07 a RES-09). T3.5: PATCH /citas/{id}/cancelar (RES-10).
+// T3.4: GET /citas/mias y GET /citas/{id} (RES-07 a RES-09; T4.2 lo amplía al personal, AGE-04).
+// T3.5: PATCH /citas/{id}/cancelar (RES-10).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -11,6 +12,7 @@ import {
   esquemaConsultaMisCitas,
   esquemaCrearCitaDoc,
   esquemaRespuestaCitaDoc,
+  esquemaRespuestaDetalleCitaDoc,
   esquemaRespuestaDiasDisponiblesDoc,
   esquemaRespuestaDisponibilidadDoc,
   esquemaRespuestaMisCitasDoc,
@@ -141,19 +143,19 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/citas/{id}',
     tags: ['reservas'],
-    summary: 'Detalle de una cita (RES-09)',
+    summary: 'Detalle de una cita (RES-09, AGE-04)',
     description:
-      'Solo el cliente dueño de la cita (B y P en la etapa 4). `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar`: PENDIENTE o CONFIRMADA y faltan al menos `minutosMinCancelacion` de su barbería para el inicio, con el límite exacto incluido (D4, RN-13).',
+      'Cliente dueño: `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar`: PENDIENTE o CONFIRMADA y faltan al menos `minutosMinCancelacion` de su barbería para el inicio, con el límite exacto incluido (D4, RN-13). Barbero asignado y propietario con membresía ACTIVO en la barbería de la cita (T4.2, AGE-04, AGE-07): `<cita>` más `cliente: { nombre, telefono }` (cita manual: `nombreCliente` y `telefonoCliente`; `telefono` nulo si no lo dio) y `pendienteDeCierre` (CONFIRMADA y `terminaEn` + 24 h ≤ ahora; el estado no cambia, RN-20); su `puedeCancelar` es activa e `iniciaEn` > ahora, sin plazo mínimo (RN-14, D-41). Si el usuario es personal con acceso y a la vez el cliente, recibe la vista del personal; un barbero no asignado que reservó como cliente recibe la del cliente (D-31).',
     security: SEGURIDAD_BEARER,
     request: { params: parametrosCita },
     responses: {
       200: {
-        description: 'La cita',
-        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+        description: 'La cita (vista del cliente o del personal)',
+        content: { 'application/json': { schema: esquemaRespuestaDetalleCitaDoc } },
       },
       401: ERROR_SESION,
       404: respuestaError(
-        'NO_ENCONTRADO: cita inexistente, de otro usuario (también para el personal de la barbería en esta etapa) o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
+        'NO_ENCONTRADO: cita inexistente, de otro usuario, de otra barbería, de un compañero no asignado (D-41), personal con membresía INACTIVO (D-18) o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
       ),
     },
   });

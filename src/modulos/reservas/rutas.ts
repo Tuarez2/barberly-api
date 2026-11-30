@@ -48,8 +48,8 @@ rutasCitas.get(
   controlador.misCitas,
 );
 
-// RES-09 (C; B y P en la etapa 4): autenticar (401) → propiedad en el servicio (404, PO-06). El id
-// que no es UUID responde NO_ENCONTRADO, no DATOS_INVALIDOS.
+// RES-09 (C), AGE-04 (B asignado y P, T4.2): autenticar (401) → membresia de la barberia de la
+// cita o propiedad en el servicio (404, PO-06, D-41). El id que no es UUID responde NO_ENCONTRADO.
 rutasCitas.get('/:id', autenticar, controlador.detalleCita);
 
 // RES-10 (C; B y P en la etapa 4): autenticar (401) → validar el cuerpo (422) → servicio:

@@ -5,6 +5,7 @@ import {
   esquemaCancelarCita,
   esquemaCrearCita,
   esquemaRespuestaCita,
+  esquemaRespuestaDetalleCita,
   esquemaRespuestaDiasDisponibles,
   esquemaRespuestaDisponibilidad,
   esquemaRespuestaMisCitas,
@@ -19,16 +20,20 @@ export {
 } from '../../compartido/contrato';
 export type {
   Cita,
+  CitaPersonal,
   CitaResumida,
+  ClienteCita,
   ConsultaMisCitas,
   ConsultaDiasDisponibles,
   ConsultaDisponibilidad,
+  DetalleCita,
   DiaDisponible,
   Disponibilidad,
   EntradaCancelarCita,
   EntradaCrearCita,
   HorarioDisponible,
   RespuestaCita,
+  RespuestaDetalleCita,
   RespuestaDiasDisponibles,
   RespuestaDisponibilidad,
   RespuestaMisCitas,
@@ -43,6 +48,9 @@ export const esquemaRespuestaDiasDisponiblesDoc = esquemaRespuestaDiasDisponible
 });
 export const esquemaCrearCitaDoc = esquemaCrearCita.meta({ id: 'EntradaCrearCita' });
 export const esquemaRespuestaCitaDoc = esquemaRespuestaCita.meta({ id: 'RespuestaCita' });
+export const esquemaRespuestaDetalleCitaDoc = esquemaRespuestaDetalleCita.meta({
+  id: 'RespuestaDetalleCita',
+});
 export const esquemaRespuestaMisCitasDoc = esquemaRespuestaMisCitas.meta({
   id: 'RespuestaMisCitas',
 });

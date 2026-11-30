@@ -1,0 +1,29 @@
+meta {
+  name: Agenda de un compañero (barbero)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/agenda?fecha=2026-12-01&barberoId=00000000-0000-4000-8000-000000000999
+  body: none
+  auth: bearer
+}
+
+params:query {
+  fecha: 2026-12-01
+  barberoId: 00000000-0000-4000-8000-000000000999
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  RN-18, D-41, D-18. Un `barberoId` inexistente o de otra barbería da NO_ENCONTRADO a todos; con la sesión de un barbero, también el de un compañero de su barbería (solo ve su propia agenda). Sin membresía ACTIVO en la barbería (un cliente, otra barbería o membresía INACTIVO): NO_ENCONTRADO.
+}
