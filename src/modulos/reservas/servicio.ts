@@ -22,9 +22,11 @@ import { avisarCita } from '../notificaciones/servicio';
 import type {
   Cita,
   CitaResumida,
+  ClienteCita,
   ConsultaDiasDisponibles,
   ConsultaMisCitas,
   ConsultaDisponibilidad,
+  DetalleCita,
   DiaDisponible,
   Disponibilidad,
   EntradaCancelarCita,
@@ -502,6 +504,50 @@ export async function diasDisponibles(
   return dias.map((dia) => ({ fecha: dia.fecha, disponible: dia.inicios.length > 0 }));
 }
 
+// Agenda (T4.2, AGE-01, HU-AGE-01): tramos libres de un barbero por fecha local, con el mismo
+// calculo de jornada: horario propio recortado al general (RN-05, D-31) menos pausas, bloqueos suyos
+// y de toda la barberia (RN-26) y citas activas (RN-04, RN-34). Sin bloques de 15 minutos, sin
+// anticipacion ni ventana: son los huecos del dia completo. Tres consultas en paralelo (RNF-01).
+export async function huecosDeBarbero(
+  barberia: { id: string; zonaHoraria: string },
+  perfilId: string,
+  fechas: string[],
+  instante: Date,
+): Promise<Map<string, { iniciaEn: string; terminaEn: string }[]>> {
+  const huecos = new Map<string, { iniciaEn: string; terminaEn: string }[]>();
+  const primera = fechas[0];
+  const ultima = fechas[fechas.length - 1];
+  if (primera === undefined || ultima === undefined) return huecos;
+
+  const zona = barberia.zonaHoraria;
+  const datos = await cargarRango(
+    baseDatos,
+    barberia.id,
+    [perfilId],
+    DateTime.fromISO(primera, { zone: zona }).startOf('day').toJSDate(),
+    DateTime.fromISO(ultima, { zone: zona }).plus({ days: 1 }).startOf('day').toJSDate(),
+    instante,
+  );
+  for (const fecha of fechas) {
+    const dia = jornada(perfilId, diaLocal(DateTime.fromISO(fecha, { zone: zona })), datos);
+    const libres = dia
+      ? restar(dia.trabajo, [
+          ...dia.pausas,
+          ...bloqueosDe(perfilId, datos),
+          ...(datos.citasPropias.get(perfilId) ?? []),
+        ])
+      : [];
+    huecos.set(
+      fecha,
+      libres.map((libre) => ({
+        iniciaEn: new Date(libre.inicio).toISOString(),
+        terminaEn: new Date(libre.fin).toISOString(),
+      })),
+    );
+  }
+  return huecos;
+}
+
 // ---------------------------------------------------------------------------------------------
 // POST /citas (T3.3, RES-06, HU-RES-01, HU-RES-04, RN-01 a RN-12, RN-34, PO-01 a PO-05, D-19).
 
@@ -824,6 +870,8 @@ async function reservarEnTransaccion(
     DateTime.fromJSDate(inicio, { zone: barberia.zonaHoraria }).startOf('day'),
   );
   const finDia = local.dia.plus({ days: 1 }).startOf('day');
+  // RN-26: bloqueos y cierres releidos con tx tras el FOR UPDATE; POST /barberias/:id/bloqueos toma
+  // el mismo FOR UPDATE, asi que una cita y un bloqueo simultaneos no coexisten (T4.4).
   const datos = await cargarRango(
     tx,
     barberia.id,
@@ -1046,17 +1094,85 @@ export async function misCitas(
   };
 }
 
-// RES-09, PO-06. Cita ajena, inexistente o con id que no es UUID: el mismo NO_ENCONTRADO, sin
-// revelar que existe. En esta rebanada solo el cliente duenio (B y P en la etapa 4).
-export async function detalleCita(clienteId: string, id: string): Promise<Cita> {
+const MS_CIERRE = 24 * 60 * MS_MINUTO; // RN-20
+
+// RN-20, AGE-11: CONFIRMADA que termino hace 24 h o mas (limite incluido); el estado no cambia.
+export function pendienteDeCierre(estado: string, terminaEn: Date, instante: Date): boolean {
+  return estado === 'CONFIRMADA' && terminaEn.getTime() + MS_CIERRE <= instante.getTime();
+}
+
+// AGE-04, AGE-07, RNF-17: solo nombre y telefono del cliente; cita manual sin cliente registrado:
+// nombreCliente y telefonoCliente.
+export function clienteDeCita(fila: {
+  cliente: { nombre: string; telefono: string | null } | null;
+  nombreCliente: string | null;
+  telefonoCliente: string | null;
+}): ClienteCita {
+  return fila.cliente
+    ? { nombre: fila.cliente.nombre, telefono: fila.cliente.telefono }
+    : { nombre: fila.nombreCliente, telefono: fila.telefonoCliente };
+}
+
+// Para decidir quien ve la cita (T4.2) y armar la vista del personal.
+const SELECCION_DETALLE = {
+  ...SELECCION_CITA,
+  barberiaId: true,
+  clienteId: true,
+  nombreCliente: true,
+  telefonoCliente: true,
+  cliente: { select: { nombre: true, telefono: true } },
+  perfilBarbero: {
+    select: {
+      id: true,
+      nombreVisible: true,
+      archivoFoto: true,
+      membresia: { select: { usuarioId: true } },
+    },
+  },
+} satisfies Prisma.CitaSelect;
+
+// RES-09, PO-06; T4.2 (AGE-04, AGE-07, AGE-11, RN-18, D-18, D-41, SEG-05). Ve la cita:
+// - el personal con membresia ACTIVO en la barberia (activa) de la cita: el propietario siempre y el
+//   barbero solo si es el asignado (otro barbero: NO_ENCONTRADO, D-41). Recibe <cita> con cliente,
+//   pendienteDeCierre y puedeCancelar = activa e iniciaEn > ahora (RN-14, sin plazo minimo);
+// - si no, el cliente duenio (tambien un barbero que reservo como cliente, D-31): <cita> con RN-13.
+// Ajena, inexistente o id que no es UUID: el mismo NO_ENCONTRADO, sin revelar que existe.
+export async function detalleCita(usuarioId: string, id: string): Promise<DetalleCita> {
   const resultado = esquemaUuid.safeParse(id);
   if (!resultado.success) throw noEncontrado('No encontramos esa cita');
   const fila = await baseDatos.cita.findFirst({
-    where: { id: resultado.data.toLowerCase(), clienteId },
-    select: SELECCION_CITA,
+    where: { id: resultado.data.toLowerCase() },
+    select: SELECCION_DETALLE,
   });
   if (!fila) throw noEncontrado('No encontramos esa cita');
-  return aCita(fila, ahora());
+
+  const membresia = await baseDatos.membresia.findFirst({
+    where: {
+      usuarioId,
+      barberiaId: fila.barberiaId,
+      estado: 'ACTIVO',
+      barberia: { activo: true },
+    },
+    select: { rol: true },
+  });
+  const esPersonal =
+    membresia !== null &&
+    (membresia.rol === 'PROPIETARIO' || fila.perfilBarbero.membresia.usuarioId === usuarioId);
+  const instante = ahora();
+
+  if (esPersonal) {
+    const cita = aCita(fila, instante);
+    return {
+      ...cita,
+      puedeCancelar:
+        (fila.estado === 'PENDIENTE' || fila.estado === 'CONFIRMADA') &&
+        fila.iniciaEn.getTime() > instante.getTime(),
+      cliente: clienteDeCita(fila),
+      pendienteDeCierre: pendienteDeCierre(fila.estado, fila.terminaEn, instante),
+    };
+  }
+  if (fila.clienteId !== usuarioId) throw noEncontrado('No encontramos esa cita');
+  return aCita(fila, instante);
 }
 
 // ---------------------------------------------------------------------------------------------

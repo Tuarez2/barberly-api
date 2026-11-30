@@ -1,0 +1,30 @@
+meta {
+  name: Agenda de una semana
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/agenda?desde=2026-11-30&hasta=2026-12-06
+  body: none
+  auth: bearer
+}
+
+params:query {
+  desde: 2026-11-30
+  hasta: 2026-12-06
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.dias: length 7
+  res.body.datos.dias[0].fecha: eq 2026-11-30
+}
+
+docs {
+  AGE-02, AGE-03. Rango inclusivo de 1 a 31 días (fechas locales de la barbería). `totalCitas` no cuenta las CANCELADA, que sí vienen en `citas`. Citas sin cerrar (AGE-11): la app pide los últimos 31 días y filtra `pendienteDeCierre`.
+}

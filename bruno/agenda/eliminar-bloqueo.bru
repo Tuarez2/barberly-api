@@ -1,0 +1,23 @@
+meta {
+  name: Quitar bloqueo
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{urlBase}}/barberias/{{barberiaId}}/bloqueos/{{bloqueoId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  AGE-08. Borra la fila y audita (BLOQUEO_ELIMINADO); la disponibilidad vuelve. Barbero: solo el suyo; el de un compañero, un cierre de toda la barbería o uno inexistente: NO_ENCONTRADO (D-41). Propietario: cualquiera de su barbería. Usa el `bloqueoId` de "Crear bloqueo".
+}

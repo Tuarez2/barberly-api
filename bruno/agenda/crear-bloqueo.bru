@@ -1,0 +1,38 @@
+meta {
+  name: Crear bloqueo
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/bloqueos
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "barberoId": "{{barberoId}}",
+    "iniciaEn": "2026-12-02T19:00:00.000Z",
+    "terminaEn": "2026-12-02T20:00:00.000Z",
+    "motivo": "Trámite"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.datos.id: isString
+  res.body.datos.barberoId: eq {{barberoId}}
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar('bloqueoId', res.body.datos.id);
+}
+
+docs {
+  AGE-08, HU-AGE-03, RN-10, RN-26. Barbero: `barberoId` omitido o el suyo; propietario: uno de su barbería, u omitido = cierre de toda la barbería (`barberoId` nulo, ADM-07). Extremos en bloques de 15 min, fin posterior al inicio, no en el pasado (HORARIO_PASADO 422), `motivo` de hasta 200. Día libre (AGE-09, D-42) = ambos extremos en medianoche local; el barbero necesita `puedeEditarHorario` (si no, ACCESO_DENEGADO 403, CU-14 A2). Guarda `bloqueoId` para listar y quitar. Fechas de ejemplo: ajústalas a una fecha futura.
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Agenda de un día
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/agenda?fecha=2026-12-01&barberoId={{barberoId}}
+  body: none
+  auth: bearer
+}
+
+params:query {
+  fecha: 2026-12-01
+  barberoId: {{barberoId}}
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.desde: eq 2026-12-01
+  res.body.datos.dias: isArray
+  res.body.datos.dias[0].totalCitas: isNumber
+  res.body.datos.dias[0].huecos: isArray
+}
+
+docs {
+  AGE-01, HU-AGE-01. Con la sesión del barbero (Firebase con SEMILLA_CORREO_BARBERO) o del propietario (SEMILLA_CORREO_PROPIETARIO) de la Barbería Centro. Un día por fecha local: `citas` en todos los estados por `iniciaEn` (con `pendienteDeCierre`, RN-20), `bloqueos` que tocan el día (también los de toda la barbería) y `huecos` (jornada menos pausa, citas activas y bloqueos) porque se consulta un barbero. El barbero sin `barberoId` ve su propia agenda, también con huecos; el propietario sin `barberoId` ve la de todos con `huecos` nulo.
+}

@@ -8,6 +8,7 @@ import type {
   EntradaCancelarCita,
   EntradaCrearCita,
   RespuestaCita,
+  RespuestaDetalleCita,
   RespuestaDiasDisponibles,
   RespuestaDisponibilidad,
   RespuestaMisCitas,
@@ -58,8 +59,12 @@ export async function misCitas(req: Request, res: Response<RespuestaMisCitas>): 
   res.status(200).json({ datos, meta });
 }
 
-// RES-09: detalle de una cita propia; ajena o inexistente → NO_ENCONTRADO (PO-06).
-export async function detalleCita(req: Request, res: Response<RespuestaCita>): Promise<void> {
+// RES-09, AGE-04: detalle para el cliente duenio, el barbero asignado o el propietario; ajena o
+// inexistente → NO_ENCONTRADO (PO-06, D-41).
+export async function detalleCita(
+  req: Request,
+  res: Response<RespuestaDetalleCita>,
+): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const datos = await servicio.detalleCita(req.usuario.id, idRuta(req));
   res.status(200).json({ datos });

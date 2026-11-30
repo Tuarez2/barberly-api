@@ -1,0 +1,453 @@
+// Agenda del personal (T4.2, AGE-01 a AGE-03, AGE-11, HU-AGE-01, RN-18, RN-20, D-18, D-41, SEG-05).
+// Solo lee. La membresia ACTIVO ya la verifico contextoBarberia (D-18); aqui se resuelve que barbero
+// se consulta segun el rol (§2.4) y se arma un dia por fecha local de la barberia.
+// RNF-01: barberia y barbero, luego citas y bloqueos del rango (y, con barbero, horarios, bloqueos y
+// citas activas para los huecos) en paralelo; el reparto por dia se hace en memoria.
+import { DateTime, IANAZone } from 'luxon';
+
+import { baseDatos } from '../../compartido/base-datos';
+import type { MetaPaginacion, RolMembresia } from '../../compartido/contrato';
+import { esquemaUuid, MAXIMO_DIAS_AGENDA } from '../../compartido/contrato';
+import { ErrorNegocio } from '../../compartido/errores';
+import { esReintentable } from '../../compartido/errores-base-datos';
+import { ahora } from '../../compartido/reloj';
+import { Prisma } from '../../generado/prisma/client';
+import { clienteDeCita, huecosDeBarbero, pendienteDeCierre } from '../reservas/servicio';
+import type {
+  Agenda,
+  Bloqueo,
+  CitaAgenda,
+  ConsultaAgenda,
+  ConsultaBloqueos,
+  CrearBloqueo,
+  DiaAgenda,
+} from './esquemas';
+
+export interface ContextoAgenda {
+  usuarioId: string;
+  barberiaId: string;
+  rol: RolMembresia;
+}
+
+const noEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese recurso');
+
+// §2.4, D-41: el propietario consulta cualquier barbero de su barberia (o todos, sin barberoId); el
+// barbero solo su propia agenda: sin barberoId se toma el suyo y otro (companero, de otra barberia o
+// inexistente) responde NO_ENCONTRADO. Devuelve el PerfilBarbero consultado o null (todos).
+async function barberoConsultado(
+  contexto: ContextoAgenda,
+  barberoId: string | undefined,
+): Promise<string | null> {
+  if (contexto.rol === 'BARBERO') {
+    const propio = await baseDatos.perfilBarbero.findFirst({
+      where: {
+        barberiaId: contexto.barberiaId,
+        membresia: { usuarioId: contexto.usuarioId, barberiaId: contexto.barberiaId },
+      },
+      select: { id: true },
+    });
+    if (!propio) throw noEncontrado();
+    if (barberoId !== undefined && barberoId.toLowerCase() !== propio.id) throw noEncontrado();
+    return propio.id;
+  }
+  if (barberoId === undefined) return null;
+  const perfil = await baseDatos.perfilBarbero.findFirst({
+    where: { id: barberoId.toLowerCase(), barberiaId: contexto.barberiaId },
+    select: { id: true },
+  });
+  if (!perfil) throw noEncontrado();
+  return perfil.id;
+}
+
+// Dato interno corrupto: 500 INTERNO, el detalle va al log.
+function zonaValida(barberia: { id: string; zonaHoraria: string }): string {
+  if (!IANAZone.isValidZone(barberia.zonaHoraria)) {
+    throw new Error(`Zona horaria no valida en la barberia ${barberia.id}`);
+  }
+  return barberia.zonaHoraria;
+}
+
+const SELECCION_BLOQUEO = {
+  id: true,
+  perfilBarberoId: true,
+  iniciaEn: true,
+  terminaEn: true,
+  motivo: true,
+} satisfies Prisma.BloqueoSelect;
+
+type FilaBloqueo = Prisma.BloqueoGetPayload<{ select: typeof SELECCION_BLOQUEO }>;
+
+function aBloqueo(fila: FilaBloqueo): Bloqueo {
+  return {
+    id: fila.id,
+    barberoId: fila.perfilBarberoId,
+    iniciaEn: fila.iniciaEn.toISOString(),
+    terminaEn: fila.terminaEn.toISOString(),
+    motivo: fila.motivo,
+  };
+}
+
+// Fechas locales AAAA-MM-DD de desde a hasta, inclusive (acotado tambien por MAXIMO_DIAS_AGENDA).
+function fechasDelRango(desde: string, hasta: string, zona: string): string[] {
+  const fechas: string[] = [];
+  for (
+    let dia = DateTime.fromISO(desde, { zone: zona });
+    dia.isValid && (dia.toISODate() ?? '') <= hasta && fechas.length < MAXIMO_DIAS_AGENDA;
+    dia = dia.plus({ days: 1 })
+  ) {
+    fechas.push(dia.toISODate() ?? '');
+  }
+  return fechas;
+}
+
+// RNF-17: select explicito; del cliente solo nombre y telefono.
+const SELECCION_CITA_AGENDA = {
+  id: true,
+  estado: true,
+  iniciaEn: true,
+  terminaEn: true,
+  nombreCliente: true,
+  telefonoCliente: true,
+  cliente: { select: { nombre: true, telefono: true } },
+  servicio: { select: { id: true, nombre: true } },
+  perfilBarbero: { select: { id: true, nombreVisible: true } },
+} satisfies Prisma.CitaSelect;
+
+type FilaCitaAgenda = Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA_AGENDA }>;
+
+function aCitaAgenda(fila: FilaCitaAgenda, instante: Date): CitaAgenda {
+  return {
+    id: fila.id,
+    estado: fila.estado,
+    iniciaEn: fila.iniciaEn.toISOString(),
+    terminaEn: fila.terminaEn.toISOString(),
+    pendienteDeCierre: pendienteDeCierre(fila.estado, fila.terminaEn, instante),
+    cliente: clienteDeCita(fila),
+    servicio: fila.servicio,
+    barbero: fila.perfilBarbero,
+  };
+}
+
+// AGE-01 a AGE-03, HU-AGE-01. Un dia por fecha: citas cuyo iniciaEn local cae ese dia, en todos los
+// estados y por iniciaEn ascendente (totalCitas sin CANCELADA); bloqueos que tocan el dia, incluidos
+// los de toda la barberia; huecos solo al consultar un barbero (si no, null).
+export async function agenda(contexto: ContextoAgenda, consulta: ConsultaAgenda): Promise<Agenda> {
+  // La validacion garantiza fecha, o desde y hasta.
+  const desde = consulta.fecha ?? consulta.desde ?? '';
+  const hasta = consulta.fecha ?? consulta.hasta ?? '';
+
+  const [barberia, perfilId] = await Promise.all([
+    baseDatos.barberia.findFirst({
+      where: { id: contexto.barberiaId },
+      select: { id: true, zonaHoraria: true },
+    }),
+    barberoConsultado(contexto, consulta.barberoId),
+  ]);
+  if (!barberia) throw noEncontrado();
+  const zona = zonaValida(barberia);
+  const fechas = fechasDelRango(desde, hasta, zona);
+  const inicio = DateTime.fromISO(desde, { zone: zona }).startOf('day').toJSDate();
+  const fin = DateTime.fromISO(hasta, { zone: zona }).plus({ days: 1 }).startOf('day').toJSDate();
+  const instante = ahora();
+
+  // Bloqueos del barbero consultado y de toda la barberia; sin barbero, todos los de la barberia.
+  const alcanceBloqueos: Prisma.BloqueoWhereInput =
+    perfilId === null ? {} : { OR: [{ perfilBarberoId: null }, { perfilBarberoId: perfilId }] };
+  const [citas, bloqueos, huecos] = await Promise.all([
+    baseDatos.cita.findMany({
+      where: {
+        barberiaId: barberia.id,
+        ...(perfilId === null ? {} : { perfilBarberoId: perfilId }),
+        iniciaEn: { gte: inicio, lt: fin },
+      },
+      orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+      select: SELECCION_CITA_AGENDA,
+    }),
+    baseDatos.bloqueo.findMany({
+      where: {
+        barberiaId: barberia.id,
+        ...alcanceBloqueos,
+        iniciaEn: { lt: fin },
+        terminaEn: { gt: inicio },
+      },
+      orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+      select: SELECCION_BLOQUEO,
+    }),
+    perfilId === null
+      ? Promise.resolve(null)
+      : huecosDeBarbero(barberia, perfilId, fechas, instante),
+  ]);
+
+  const dias: DiaAgenda[] = fechas.map((fecha) => {
+    const inicioDia = DateTime.fromISO(fecha, { zone: zona }).startOf('day');
+    const desdeMs = inicioDia.toMillis();
+    const hastaMs = inicioDia.plus({ days: 1 }).startOf('day').toMillis();
+    const delDia = citas.filter((cita) => {
+      const ms = cita.iniciaEn.getTime();
+      return ms >= desdeMs && ms < hastaMs;
+    });
+    const bloqueosDelDia: Bloqueo[] = bloqueos
+      .filter(
+        (bloqueo) => bloqueo.iniciaEn.getTime() < hastaMs && bloqueo.terminaEn.getTime() > desdeMs,
+      )
+      .map(aBloqueo);
+    return {
+      fecha,
+      totalCitas: delDia.filter((cita) => cita.estado !== 'CANCELADA').length,
+      citas: delDia.map((cita) => aCitaAgenda(cita, instante)),
+      bloqueos: bloqueosDelDia,
+      huecos: huecos ? (huecos.get(fecha) ?? []) : null,
+    };
+  });
+  return { desde, hasta, dias };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bloqueos (T4.4, AGE-08, AGE-09, HU-AGE-03, CU-14 A2, RN-04, RN-10, RN-11, RN-26, D-41, D-42).
+
+const MAXIMO_REINTENTOS = 2;
+const ESTADOS_ACTIVOS = ['PENDIENTE', 'CONFIRMADA'] as const;
+
+// PerfilBarbero del barbero autenticado en la barberia (membresia ACTIVO ya verificada, D-18).
+async function perfilPropio(contexto: ContextoAgenda) {
+  const propio = await baseDatos.perfilBarbero.findFirst({
+    where: {
+      barberiaId: contexto.barberiaId,
+      membresia: { usuarioId: contexto.usuarioId, barberiaId: contexto.barberiaId },
+    },
+    select: { id: true, puedeEditarHorario: true },
+  });
+  if (!propio) throw noEncontrado();
+  return propio;
+}
+
+// D-42: dia libre = ambos extremos en medianoche local de la barberia.
+function esMedianocheLocal(instante: Date, zona: string): boolean {
+  const local = DateTime.fromJSDate(instante, { zone: zona });
+  return local.hour === 0 && local.minute === 0 && local.second === 0 && local.millisecond === 0;
+}
+
+// AGE-08, AGE-09, ADM-07. Orden: barbero destino (404, D-41) → permiso de dia completo (403, CU-14
+// A2) → dentro de la transaccion: FOR UPDATE del o los PerfilBarbero (cierre: todos, por id), hora
+// actual (HORARIO_PASADO) y citas activas del rango (HORARIO_OCUPADO con detalles, D-42) → insertar
+// y auditar. POST /citas lee los bloqueos tras su propio FOR UPDATE: nunca coexisten (RN-26).
+export async function crearBloqueo(
+  contexto: ContextoAgenda,
+  entrada: CrearBloqueo,
+): Promise<Bloqueo> {
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: contexto.barberiaId },
+    select: { id: true, zonaHoraria: true },
+  });
+  if (!barberia) throw noEncontrado();
+  const zona = zonaValida(barberia);
+  const inicio = new Date(entrada.iniciaEn);
+  const fin = new Date(entrada.terminaEn);
+  const barberoId = entrada.barberoId?.toLowerCase();
+
+  // B: omitido o el suyo; P: uno de su barberia u omitido = toda la barberia.
+  let perfilId: string | null;
+  if (contexto.rol === 'BARBERO') {
+    const propio = await perfilPropio(contexto);
+    if (barberoId !== undefined && barberoId !== propio.id) throw noEncontrado();
+    const diaCompleto = esMedianocheLocal(inicio, zona) && esMedianocheLocal(fin, zona);
+    if (diaCompleto && !propio.puedeEditarHorario) {
+      throw new ErrorNegocio(
+        'ACCESO_DENEGADO',
+        403,
+        'No tienes permiso para bloquear días completos',
+      );
+    }
+    perfilId = propio.id;
+  } else if (barberoId !== undefined) {
+    const perfil = await baseDatos.perfilBarbero.findFirst({
+      where: { id: barberoId, barberiaId: barberia.id },
+      select: { id: true },
+    });
+    if (!perfil) throw noEncontrado();
+    perfilId = perfil.id;
+  } else {
+    perfilId = null;
+  }
+  const motivo = entrada.motivo ? entrada.motivo : null;
+
+  for (let intento = 0; ; intento += 1) {
+    try {
+      return await baseDatos.$transaction(
+        async (tx) => {
+          // 1. Bloquear: primera instruccion. Cierre: todos los perfiles de la barberia por id.
+          const bloqueados =
+            perfilId === null
+              ? (
+                  await tx.perfilBarbero.findMany({
+                    where: { barberiaId: barberia.id },
+                    orderBy: { id: 'asc' },
+                    select: { id: true },
+                  })
+                ).map((perfil) => perfil.id)
+              : [perfilId];
+          for (const id of bloqueados) {
+            await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${id}::uuid FOR UPDATE`;
+          }
+          // La hora se toma tras esperar el bloqueo.
+          const instante = ahora();
+          if (inicio.getTime() < instante.getTime()) {
+            throw new ErrorNegocio('HORARIO_PASADO', 422, 'Ese horario ya pasó');
+          }
+          // 2. RN-AGE-B, D-42: citas activas en [inicio, fin) (RN-04: tocarse no choca). Una
+          // PENDIENTE con el anticipo vencido no ocupa (RN-34).
+          const enConflicto = await tx.cita.findMany({
+            where: {
+              barberiaId: barberia.id,
+              ...(perfilId === null ? {} : { perfilBarberoId: perfilId }),
+              estado: { in: [...ESTADOS_ACTIVOS] },
+              NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+              iniciaEn: { lt: fin },
+              terminaEn: { gt: inicio },
+            },
+            orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+            select: { id: true, iniciaEn: true, terminaEn: true },
+          });
+          if (enConflicto.length > 0) {
+            throw new ErrorNegocio(
+              'HORARIO_OCUPADO',
+              409,
+              'Hay citas activas en ese rango',
+              enConflicto.map((cita) => ({
+                id: cita.id,
+                iniciaEn: cita.iniciaEn.toISOString(),
+                terminaEn: cita.terminaEn.toISOString(),
+              })),
+            );
+          }
+          // 3. Insertar y auditar.
+          const fila = await tx.bloqueo.create({
+            data: {
+              barberiaId: barberia.id,
+              perfilBarberoId: perfilId,
+              iniciaEn: inicio,
+              terminaEn: fin,
+              motivo,
+            },
+            select: SELECCION_BLOQUEO,
+          });
+          const bloqueo = aBloqueo(fila);
+          await tx.registroAuditoria.create({
+            data: {
+              barberiaId: barberia.id,
+              actorId: contexto.usuarioId,
+              accion: 'BLOQUEO_CREADO',
+              tipoEntidad: 'Bloqueo',
+              entidadId: fila.id,
+              despues: {
+                perfilBarberoId: perfilId,
+                iniciaEn: bloqueo.iniciaEn,
+                terminaEn: bloqueo.terminaEn,
+                motivo,
+              },
+            },
+          });
+          return bloqueo;
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          maxWait: 10_000,
+          timeout: 10_000,
+        },
+      );
+    } catch (error) {
+      // Tiempo agotado, conflicto o interbloqueo: se repite completa y vera lo ya creado.
+      if (esReintentable(error) && intento < MAXIMO_REINTENTOS) continue;
+      throw error;
+    }
+  }
+}
+
+export interface ListaBloqueos {
+  datos: Bloqueo[];
+  meta: MetaPaginacion;
+}
+
+// AGE-08. B: los suyos y los de toda la barberia (otro barberoId: NO_ENCONTRADO, D-41); P: todos, o
+// los de un barbero de su barberia mas los cierres. desde y hasta: fechas locales inclusivas; se
+// listan los bloqueos que tocan ese rango. Orden por iniciaEn (empate por id).
+export async function listarBloqueos(
+  contexto: ContextoAgenda,
+  consulta: ConsultaBloqueos,
+): Promise<ListaBloqueos> {
+  const [perfilId, barberia] = await Promise.all([
+    barberoConsultado(contexto, consulta.barberoId),
+    consulta.desde !== undefined || consulta.hasta !== undefined
+      ? baseDatos.barberia.findFirst({
+          where: { id: contexto.barberiaId },
+          select: { id: true, zonaHoraria: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  const rango: Prisma.BloqueoWhereInput = {};
+  if (barberia) {
+    const zona = zonaValida(barberia);
+    if (consulta.desde !== undefined) {
+      rango.terminaEn = { gt: DateTime.fromISO(consulta.desde, { zone: zona }).toJSDate() };
+    }
+    if (consulta.hasta !== undefined) {
+      rango.iniciaEn = {
+        lt: DateTime.fromISO(consulta.hasta, { zone: zona }).plus({ days: 1 }).toJSDate(),
+      };
+    }
+  }
+  const where: Prisma.BloqueoWhereInput = {
+    barberiaId: contexto.barberiaId,
+    ...(perfilId === null
+      ? {}
+      : { OR: [{ perfilBarberoId: null }, { perfilBarberoId: perfilId }] }),
+    ...rango,
+  };
+  const { pagina, limite } = consulta;
+  const [total, filas] = await Promise.all([
+    baseDatos.bloqueo.count({ where }),
+    baseDatos.bloqueo.findMany({
+      where,
+      orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+      skip: (pagina - 1) * limite,
+      take: limite,
+      select: SELECCION_BLOQUEO,
+    }),
+  ]);
+  return { datos: filas.map(aBloqueo), meta: { pagina, limite, total } };
+}
+
+// AGE-08, D-41. B: solo el suyo (de un companero, un cierre de toda la barberia o inexistente:
+// NO_ENCONTRADO); P: cualquiera de su barberia. Borra la fila y audita.
+export async function eliminarBloqueo(contexto: ContextoAgenda, bloqueoId: string): Promise<void> {
+  const id = esquemaUuid.safeParse(bloqueoId);
+  if (!id.success) throw noEncontrado();
+  const alcance: Prisma.BloqueoWhereInput = {
+    id: id.data.toLowerCase(),
+    barberiaId: contexto.barberiaId,
+  };
+  if (contexto.rol === 'BARBERO') alcance.perfilBarberoId = (await perfilPropio(contexto)).id;
+
+  await baseDatos.$transaction(async (tx) => {
+    const fila = await tx.bloqueo.findFirst({ where: alcance, select: SELECCION_BLOQUEO });
+    if (!fila) throw noEncontrado();
+    const borradas = await tx.bloqueo.deleteMany({ where: { id: fila.id } });
+    if (borradas.count === 0) throw noEncontrado();
+    const bloqueo = aBloqueo(fila);
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion: 'BLOQUEO_ELIMINADO',
+        tipoEntidad: 'Bloqueo',
+        entidadId: fila.id,
+        antes: {
+          perfilBarberoId: fila.perfilBarberoId,
+          iniciaEn: bloqueo.iniciaEn,
+          terminaEn: bloqueo.terminaEn,
+          motivo: fila.motivo,
+        },
+      },
+    });
+  });
+}

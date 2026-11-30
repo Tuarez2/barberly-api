@@ -1,0 +1,24 @@
+meta {
+  name: Quitar bloqueo ajeno
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{urlBase}}/barberias/{{barberiaId}}/bloqueos/00000000-0000-4000-8000-000000000999
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  D-41, SEG-05. Un bloqueo inexistente, de otra barbería o (para el barbero) de un compañero o de toda la barbería responde NO_ENCONTRADO, sin revelar cuál.
+}

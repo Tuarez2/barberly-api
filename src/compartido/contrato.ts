@@ -586,6 +586,35 @@ export const esquemaRespuestaCita = z.object({ datos: esquemaCita });
 
 export type RespuestaCita = z.infer<typeof esquemaRespuestaCita>;
 
+// Cliente de una cita para el personal (AGE-04, AGE-07, RNF-17): solo nombre y telefono, sin correo
+// ni id. Cita manual: nombreCliente y telefonoCliente. telefono nulo si el cliente no lo dio (D-40).
+export const esquemaClienteCita = z.object({
+  nombre: z.string().nullable(),
+  telefono: z.string().nullable(),
+});
+
+export type ClienteCita = z.infer<typeof esquemaClienteCita>;
+
+// GET /citas/:id para el barbero asignado y el propietario (T4.2, AGE-04, AGE-07, AGE-11): <cita>
+// mas cliente y pendienteDeCierre (RN-20: CONFIRMADA y terminaEn + 24 h <= ahora; el estado no
+// cambia). Para el personal puedeCancelar = PENDIENTE o CONFIRMADA e iniciaEn > ahora (RN-14, D-41).
+export const esquemaCitaPersonal = esquemaCita.extend({
+  cliente: esquemaClienteCita,
+  pendienteDeCierre: z.boolean(),
+});
+
+export type CitaPersonal = z.infer<typeof esquemaCitaPersonal>;
+
+// GET /citas/:id: el cliente duenio recibe <cita>; el personal, <cita> con cliente (se distingue con
+// 'cliente' in datos). Si el usuario es personal con acceso y ademas el cliente, recibe la del personal.
+export const esquemaDetalleCita = z.union([esquemaCitaPersonal, esquemaCita]);
+
+export type DetalleCita = z.infer<typeof esquemaDetalleCita>;
+
+export const esquemaRespuestaDetalleCita = z.object({ datos: esquemaDetalleCita });
+
+export type RespuestaDetalleCita = z.infer<typeof esquemaRespuestaDetalleCita>;
+
 // Cancelar cita, PATCH /citas/:id/cancelar (RES-10, RN-13, RN-17). motivo opcional: se recorta,
 // maximo 200, sin caracteres de control ni de formato; vacio = sin motivo (null). Sin cuerpo = {}.
 export const MAXIMO_MOTIVO_CANCELACION = 200;
@@ -733,3 +762,220 @@ export type DatosPruebatelo = z.infer<typeof esquemaDatosPruebatelo>;
 export const esquemaRespuestaPruebatelo = z.object({ datos: esquemaDatosPruebatelo });
 
 export type RespuestaPruebatelo = z.infer<typeof esquemaRespuestaPruebatelo>;
+
+// Agenda del personal, GET /barberias/:id/agenda (T4.2, AGE-01 a AGE-03, AGE-11, HU-AGE-01, D-41).
+// fecha (un dia) o desde y hasta (inclusivos, maximo 31 dias), fechas locales AAAA-MM-DD de la
+// barberia; nunca ambos modos ni ninguno. barberoId: id del PerfilBarbero (B: solo el suyo).
+export const MAXIMO_DIAS_AGENDA = 31;
+
+export const esquemaConsultaAgenda = z
+  .strictObject(
+    {
+      fecha: esquemaFechaLocal('La fecha').optional(),
+      desde: esquemaFechaLocal('La fecha desde').optional(),
+      hasta: esquemaFechaLocal('La fecha hasta').optional(),
+      barberoId: esquemaIdConsulta('barberoId').optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa la consulta de la agenda',
+    },
+  )
+  .superRefine((consulta, contexto) => {
+    const { fecha, desde, hasta } = consulta;
+    if (fecha !== undefined) {
+      if (desde !== undefined || hasta !== undefined) {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['fecha'],
+          message: 'Usa fecha o desde y hasta, no ambos',
+        });
+      }
+      return;
+    }
+    if (desde === undefined && hasta === undefined) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['fecha'],
+        message: 'Indica fecha o desde y hasta',
+      });
+      return;
+    }
+    if (desde === undefined || hasta === undefined) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [desde === undefined ? 'desde' : 'hasta'],
+        message: 'desde y hasta van juntos',
+      });
+      return;
+    }
+    const dias = diasDesdeEpoca(hasta) - diasDesdeEpoca(desde) + 1;
+    if (dias < 1) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: 'hasta no puede ser anterior a desde',
+      });
+    } else if (dias > MAXIMO_DIAS_AGENDA) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: `El rango es de máximo ${MAXIMO_DIAS_AGENDA} días`,
+      });
+    }
+  });
+
+export type ConsultaAgenda = z.infer<typeof esquemaConsultaAgenda>;
+
+// <citaAgenda>: todos los estados; pendienteDeCierre como en CitaPersonal (RN-20, AGE-11).
+export const esquemaCitaAgenda = z.object({
+  id: z.uuid(),
+  estado: z.enum(ESTADOS_CITA),
+  iniciaEn: z.iso.datetime(),
+  terminaEn: z.iso.datetime(),
+  pendienteDeCierre: z.boolean(),
+  cliente: esquemaClienteCita,
+  servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+  barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+});
+
+export type CitaAgenda = z.infer<typeof esquemaCitaAgenda>;
+
+// <bloqueo>: barberoId nulo = toda la barberia (cierre, ADM-07).
+export const esquemaBloqueo = z.object({
+  id: z.uuid(),
+  barberoId: z.uuid().nullable(),
+  iniciaEn: z.iso.datetime(),
+  terminaEn: z.iso.datetime(),
+  motivo: z.string().nullable(),
+});
+
+export type Bloqueo = z.infer<typeof esquemaBloqueo>;
+
+// Crear bloqueo, POST /barberias/:id/bloqueos (T4.4, AGE-08, AGE-09, RN-10, D-42). barberoId: id del
+// PerfilBarbero (B: omitido o el suyo; P: omitido = cierre de toda la barberia). Extremos ISO 8601
+// con zona, en bloques de 15 minutos sin segundos; terminaEn posterior a iniciaEn. Dia libre =
+// ambos extremos en medianoche local de la barberia (sin campo nuevo, D-42).
+export const MAXIMO_MOTIVO_BLOQUEO = 200;
+
+const esquemaInstanteBloqueo = (campo: string) =>
+  z.iso
+    .datetime({ offset: true, error: `${campo} debe ser fecha y hora ISO 8601 con zona` })
+    .refine(enBloqueDeCita, `${campo} debe caer en un bloque de 15 minutos (:00, :15, :30, :45)`);
+
+export const esquemaCrearBloqueo = z
+  .strictObject(
+    {
+      barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+      iniciaEn: esquemaInstanteBloqueo('iniciaEn'),
+      terminaEn: esquemaInstanteBloqueo('terminaEn'),
+      // Se recorta; vacio = sin motivo (null).
+      motivo: z
+        .string({ error: 'El motivo debe ser texto' })
+        .trim()
+        .max(
+          MAXIMO_MOTIVO_BLOQUEO,
+          `El motivo debe tener como máximo ${MAXIMO_MOTIVO_BLOQUEO} caracteres`,
+        )
+        .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control')
+        .optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los datos del bloqueo',
+    },
+  )
+  .superRefine((cuerpo, contexto) => {
+    const inicio = Date.parse(cuerpo.iniciaEn);
+    const fin = Date.parse(cuerpo.terminaEn);
+    if (Number.isNaN(inicio) || Number.isNaN(fin)) return;
+    if (fin <= inicio) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['terminaEn'],
+        message: 'terminaEn debe ser posterior a iniciaEn',
+      });
+    }
+  });
+
+export type CrearBloqueo = z.infer<typeof esquemaCrearBloqueo>;
+
+export const esquemaRespuestaBloqueo = z.object({ datos: esquemaBloqueo });
+
+export type RespuestaBloqueo = z.infer<typeof esquemaRespuestaBloqueo>;
+
+// GET /barberias/:id/bloqueos: desde y hasta opcionales (fechas locales AAAA-MM-DD de la barberia,
+// inclusivas, como la agenda): bloqueos que tocan ese rango. barberoId: id del PerfilBarbero.
+export const esquemaConsultaBloqueos = z
+  .strictObject(
+    {
+      desde: esquemaFechaLocal('La fecha desde').optional(),
+      hasta: esquemaFechaLocal('La fecha hasta').optional(),
+      barberoId: esquemaIdConsulta('barberoId').optional(),
+      ...esquemaPaginacion.shape,
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa la consulta de bloqueos',
+    },
+  )
+  .superRefine(({ desde, hasta }, contexto) => {
+    if (desde !== undefined && hasta !== undefined && hasta < desde) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: 'hasta no puede ser anterior a desde',
+      });
+    }
+  });
+
+export type ConsultaBloqueos = z.infer<typeof esquemaConsultaBloqueos>;
+
+export const esquemaRespuestaBloqueos = z.object({
+  datos: z.array(esquemaBloqueo),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaBloqueos = z.infer<typeof esquemaRespuestaBloqueos>;
+
+// Tramo libre de la jornada de un barbero: horario menos pausas, citas activas y bloqueos.
+export const esquemaHuecoAgenda = z.object({
+  iniciaEn: z.iso.datetime(),
+  terminaEn: z.iso.datetime(),
+});
+
+export type HuecoAgenda = z.infer<typeof esquemaHuecoAgenda>;
+
+// Un dia local: citas por iniciaEn ascendente; totalCitas sin CANCELADA; bloqueos que tocan el dia
+// (tambien los de toda la barberia); huecos solo al consultar un barbero, si no nulo.
+export const esquemaDiaAgenda = z.object({
+  fecha: z.string().regex(FORMATO_FECHA_LOCAL),
+  totalCitas: z.number().int(),
+  citas: z.array(esquemaCitaAgenda),
+  bloqueos: z.array(esquemaBloqueo),
+  huecos: z.array(esquemaHuecoAgenda).nullable(),
+});
+
+export type DiaAgenda = z.infer<typeof esquemaDiaAgenda>;
+
+export const esquemaAgenda = z.object({
+  desde: z.string().regex(FORMATO_FECHA_LOCAL),
+  hasta: z.string().regex(FORMATO_FECHA_LOCAL),
+  dias: z.array(esquemaDiaAgenda),
+});
+
+export type Agenda = z.infer<typeof esquemaAgenda>;
+
+export const esquemaRespuestaAgenda = z.object({ datos: esquemaAgenda });
+
+export type RespuestaAgenda = z.infer<typeof esquemaRespuestaAgenda>;

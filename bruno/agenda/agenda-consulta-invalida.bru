@@ -1,0 +1,30 @@
+meta {
+  name: Agenda con fecha y rango a la vez
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/agenda?fecha=2026-12-01&desde=2026-11-30&hasta=2026-12-06
+  body: none
+  auth: bearer
+}
+
+params:query {
+  fecha: 2026-12-01
+  desde: 2026-11-30
+  hasta: 2026-12-06
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  AGE-02. `fecha` o `desde` y `hasta`, nunca ambos ni ninguno: DATOS_INVALIDOS con `detalles`. También solo `desde` o solo `hasta`, `hasta` anterior a `desde`, más de 31 días, fechas que no son AAAA-MM-DD o no existen y parámetros desconocidos.
+}

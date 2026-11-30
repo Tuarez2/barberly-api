@@ -4,6 +4,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
+import { registrarAgenda } from '../modulos/agenda/documentacion';
 import { registrarAsesor } from '../modulos/asesor/documentacion';
 import { registrarAutenticacion } from '../modulos/autenticacion/documentacion';
 import { registrarBarberias } from '../modulos/barberias/documentacion';
@@ -78,6 +79,7 @@ const MODULOS: RegistrarDocumentacion[] = [
   registrarReservas,
   registrarNotificaciones,
   registrarAsesor,
+  registrarAgenda,
 ];
 
 export function generarDocumentacion() {
