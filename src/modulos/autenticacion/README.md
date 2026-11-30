@@ -82,7 +82,9 @@ Exige el token de acceso. Responde:
         "barberoId": "…",
         "barberia": { "id": "…", "nombre": "Barberia Centro" }
       }
-    ]
+    ],
+    "consultasIaRestantes": 3,
+    "renuevaEn": "2026-12-01T05:00:00.000Z"
   }
 }
 ```
@@ -90,6 +92,7 @@ Exige el token de acceso. Responde:
 - Solo membresías ACTIVO de barberías activas, ordenadas por el nombre de la barbería. Las INVITADO van por `/invitaciones/mias`; un cliente recibe la lista vacía.
 - `perfilCompleto` es verdadero si `telefono` no es nulo (D-40); un usuario creado por Firebase empieza con `telefono` null.
 - `barberoId` es el PerfilBarbero (§10.1), solo con rol BARBERO; si no, `null`. `consentimientoIaEn` es la fecha del consentimiento del asesor (RN-28) o `null`.
+- `consultasIaRestantes` y `renuevaEn` (IA-07, D-35, T5.8), para cualquier rol: `IA_LIMITE_DIARIO` (leído en cada consulta, RN-29) menos las ConsultaEstilo del usuario hoy en todas las barberías, sin bajar de 0; el día y `renuevaEn` (próxima medianoche de America/Guayaquil en UTC) son los del asesor (D-34), con el mismo conteo de `asesor/servicio.ts`.
 - La app elige la interfaz del rol con esta lista y el panel muestra Sin acceso si no hay ninguna PROPIETARIO (D-10).
 
 ### PATCH /usuarios/yo (AUT-05)

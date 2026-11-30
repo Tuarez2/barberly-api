@@ -85,6 +85,13 @@ export const esquemaRespuestaPerfil = z
           }),
         )
         .meta({ description: 'Solo ACTIVO de barberías activas, por nombre de barbería (D-18)' }),
+      consultasIaRestantes: z.number().int().min(0).meta({
+        description:
+          'Consultas al asesor que quedan hoy: IA_LIMITE_DIARIO menos las de hoy en todas las barberías, sin bajar de 0 (D-35, RN-29)',
+      }),
+      renuevaEn: z.iso.datetime().meta({
+        description: 'Próxima medianoche de America/Guayaquil en UTC (D-34)',
+      }),
     }),
   })
   .meta({ id: 'RespuestaPerfil' });

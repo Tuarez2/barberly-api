@@ -371,6 +371,7 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
   });
 
   it('un cliente recibe su perfil y la lista de membresias vacia', async () => {
+    fijarAhora(new Date('2026-11-21T15:00:00Z'));
     const respuesta = await consultarYo(IDS_PRUEBA.cliente);
 
     expect(respuesta.status).toBe(200);
@@ -383,6 +384,8 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
         // D-40: el telefono no es nulo.
         perfilCompleto: true,
         consentimientoIaEn: null,
+        consultasIaRestantes: configuracion.IA_LIMITE_DIARIO,
+        renuevaEn: '2026-11-22T05:00:00.000Z',
         membresias: [],
       },
     });

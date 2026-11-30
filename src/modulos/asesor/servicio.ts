@@ -99,13 +99,17 @@ export interface ContextoConsultaEstilo {
 }
 
 // Dia local en curso como [inicio, renuevaEn), en UTC.
-function diaLimite(instante: Date): { inicio: Date; renuevaEn: Date } {
+export function diaLimite(instante: Date): { inicio: Date; renuevaEn: Date } {
   const inicio = DateTime.fromJSDate(instante, { zone: ZONA_LIMITE }).startOf('day');
   return { inicio: inicio.toJSDate(), renuevaEn: inicio.plus({ days: 1 }).toJSDate() };
 }
 
 // RN-29: consultas guardadas del usuario en el dia, sumando todas las barberias.
-function contarConsultasDelDia(usuarioId: string, inicio: Date, renuevaEn: Date): Promise<number> {
+export function contarConsultasDelDia(
+  usuarioId: string,
+  inicio: Date,
+  renuevaEn: Date,
+): Promise<number> {
   return baseDatos.consultaEstilo.count({
     where: { usuarioId, creadoEn: { gte: inicio, lt: renuevaEn } },
   });

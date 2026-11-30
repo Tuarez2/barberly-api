@@ -573,6 +573,7 @@ function buscarPorClave(cliente: ClienteBaseDatos, clienteId: string, clave: str
 
 interface Solicitud {
   entrada: EntradaCrearCita;
+  consultaEstiloId: string | null;
   clienteId: string;
   clave: string;
   inicio: Date;
@@ -858,6 +859,19 @@ async function reservarEnTransaccion(
     select: SELECCION_CITA,
   });
 
+  // D-37: la consulta queda vinculada a su primera cita; si ya tenia una, no cambia.
+  if (solicitud.consultaEstiloId) {
+    await tx.consultaEstilo.updateMany({
+      where: {
+        id: solicitud.consultaEstiloId,
+        usuarioId: clienteId,
+        barberiaId: barberia.id,
+        citaId: null,
+      },
+      data: { citaId: fila.id },
+    });
+  }
+
   // CU-07, §11.7: cita creada (usuario, cita, barberia, fecha y hora). Sin las notas del cliente.
   await tx.registroAuditoria.create({
     data: {
@@ -896,6 +910,23 @@ export interface CitaCreada {
 
 // RES-06. Idempotencia (D2): primero se busca por (clienteId, claveIdempotencia) y, si existe, se
 // devuelve sin revalidar (aunque la barberia ya no este publicada o el cuerpo difiera).
+// IA-05, RES-13, D-37: la consulta del asesor debe ser del mismo usuario y de la misma barberia;
+// ajena, de otra barberia o inexistente: NO_ENCONTRADO sin revelar cual. Una consulta no cambia de
+// usuario ni de barberia, asi que basta comprobarla antes de la transaccion.
+async function validarConsultaEstilo(
+  clienteId: string,
+  entrada: EntradaCrearCita,
+): Promise<string | null> {
+  if (entrada.consultaEstiloId === undefined) return null;
+  const id = entrada.consultaEstiloId.toLowerCase();
+  const consulta = await baseDatos.consultaEstilo.findFirst({
+    where: { id, usuarioId: clienteId, barberiaId: entrada.barberiaId.toLowerCase() },
+    select: { id: true },
+  });
+  if (!consulta) throw noEncontrado('No encontramos esa consulta de estilo');
+  return consulta.id;
+}
+
 export async function crearCita(clienteId: string, entrada: EntradaCrearCita): Promise<CitaCreada> {
   const clave = entrada.claveIdempotencia.toLowerCase();
 
@@ -905,7 +936,9 @@ export async function crearCita(clienteId: string, entrada: EntradaCrearCita): P
   // Candidatos a bloquear (CU-07 A3), antes de abrir la transaccion. Sus errores (pasos 3 y 4 de
   // §8.5) salen aqui sin bloquear a nadie; dentro se vuelven a validar con lecturas actuales.
   const { candidatos } = await preparar(baseDatos, entrada.barberiaId, entrada);
+  const consultaEstiloId = await validarConsultaEstilo(clienteId, entrada);
   const solicitud: Solicitud = {
+    consultaEstiloId,
     entrada,
     clienteId,
     clave,

@@ -16,6 +16,7 @@ import {
   verificadorFirebase,
 } from '../../compartido/verificador-firebase';
 import { Prisma } from '../../generado/prisma/client';
+import { contarConsultasDelDia, diaLimite } from '../asesor/servicio';
 import type {
   DatosRenovacion,
   DatosSesionFirebase,
@@ -245,10 +246,38 @@ export async function cerrarSesion(usuarioId: string, entrada: EntradaTokenSesio
   });
 }
 
-// AUT-08 y D-18: perfil y membresias ACTIVO de barberias activas. autenticar ya verifico que el
+// AUT-08, D-18 y D-40: perfil (perfilCompleto si hay telefono) y membresias ACTIVO de barberias activas. autenticar ya verifico que el
 // usuario existe y esta activo; si se borro justo despues, responde como una sesion invalida.
+// D-35, IA-07: con el contador del asesor (mismo dia y conteo que el asesor, D-34; el limite se
+// lee en cada consulta, RN-29).
 export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario> {
-  const usuario = await baseDatos.usuario.findUnique({
+  const { inicio, renuevaEn } = diaLimite(ahora());
+  const [usuario, usadasHoy] = await Promise.all([
+    consultarUsuarioPerfil(usuarioId),
+    contarConsultasDelDia(usuarioId, inicio, renuevaEn),
+  ]);
+  if (!usuario) throw sesionInvalida();
+
+  return {
+    id: usuario.id,
+    nombre: usuario.nombre,
+    correo: usuario.correo,
+    telefono: usuario.telefono,
+    perfilCompleto: usuario.telefono !== null,
+    consentimientoIaEn: usuario.consentimientoIaEn?.toISOString() ?? null,
+    membresias: usuario.membresias.map((membresia) => ({
+      id: membresia.id,
+      rol: membresia.rol,
+      barberoId: membresia.rol === 'BARBERO' ? (membresia.perfilBarbero?.id ?? null) : null,
+      barberia: { id: membresia.barberia.id, nombre: membresia.barberia.nombre },
+    })),
+    consultasIaRestantes: Math.max(0, configuracion.IA_LIMITE_DIARIO - usadasHoy),
+    renuevaEn: renuevaEn.toISOString(),
+  };
+}
+
+function consultarUsuarioPerfil(usuarioId: string) {
+  return baseDatos.usuario.findUnique({
     where: { id: usuarioId },
     select: {
       ...seleccionUsuario,
@@ -265,22 +294,6 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
       },
     },
   });
-  if (!usuario) throw sesionInvalida();
-
-  return {
-    id: usuario.id,
-    nombre: usuario.nombre,
-    correo: usuario.correo,
-    telefono: usuario.telefono,
-    perfilCompleto: usuario.telefono !== null,
-    consentimientoIaEn: usuario.consentimientoIaEn?.toISOString() ?? null,
-    membresias: usuario.membresias.map((membresia) => ({
-      id: membresia.id,
-      rol: membresia.rol,
-      barberoId: membresia.rol === 'BARBERO' ? (membresia.perfilBarbero?.id ?? null) : null,
-      barberia: { id: membresia.barberia.id, nombre: membresia.barberia.nombre },
-    })),
-  };
 }
 
 // AUT-05: solo nombre y telefono del usuario autenticado; el correo no cambia en el MVP.
