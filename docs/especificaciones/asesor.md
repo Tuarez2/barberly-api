@@ -3,6 +3,8 @@
 ## Propósito
 Analizar en memoria la foto del cliente y recomendar hasta 3 servicios activos de la barbería elegida, con consentimiento y límite diario (T5.1, D-23).
 
+Pendiente de T5.10: D-48 a D-50 cambian el asesor a mixto (análisis sin barbería, lista fija de estilos, "Dónde hacértelo" y Pruébatelo por estilo). Hasta entonces rige lo de abajo.
+
 ## Funcionalidades
 | Código | Qué debe hacer | Prioridad |
 | --- | --- | --- |
