@@ -24,7 +24,7 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 | --- | --- | --- |
 | RN-12 | Reserva válida se confirma automáticamente; si la barbería exige anticipo, nace pendiente y se confirma al aprobarse el pago (RN-34). | — |
 | RN-13 | El cliente cancela hasta un límite antes del inicio (propuesta: 2 horas, `minutosMinCancelacion` = 120), configurable; pasado el límite debe contactar a la barbería. | CANCELACION_TARDIA |
-| RN-14 | El barbero y el propietario cancelan en cualquier momento antes del inicio, indicando un motivo. | — |
+| RN-14 | El barbero y el propietario cancelan en cualquier momento antes del inicio, indicando un motivo; con la cita ya iniciada: TRANSICION_INVALIDA (D-41). | TRANSICION_INVALIDA |
 | RN-15 | Una cita cancelada libera el horario de inmediato. | — |
 | RN-16 | Una cita cancelada, completada o ausente no cambia más de estado. | TRANSICION_INVALIDA |
 | RN-17 | Toda cancelación guarda quién, cuándo y el motivo (opcional para el cliente, obligatorio para el personal). | DATOS_INVALIDOS |
@@ -33,8 +33,8 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 
 | Código | Regla | Error |
 | --- | --- | --- |
-| RN-18 | Solo el barbero asignado o el propietario marcan una cita como completada o ausencia. | ACCESO_DENEGADO |
-| RN-19 | Completada o ausencia solo desde la hora de inicio en adelante. | — |
+| RN-18 | Solo el barbero asignado o el propietario marcan una cita como completada o ausencia; el cliente: ACCESO_DENEGADO; un barbero no asignado de la misma barbería: NO_ENCONTRADO (D-41). | ACCESO_DENEGADO, NO_ENCONTRADO |
+| RN-19 | Completada o ausencia solo desde la hora de inicio en adelante; antes: TRANSICION_INVALIDA (D-41). | TRANSICION_INVALIDA |
 | RN-20 | Cita confirmada sin marcar 24 horas después de su fin se muestra al barbero como pendiente de cierre; no cambia sola de estado. | — |
 
 ## Servicios, horarios y personal (§4.4)
@@ -113,9 +113,40 @@ Reglas añadidas al especificar el asesor (docs/especificaciones/asesor.md).
 | RN-IA-B | Ni la foto ni la imagen de "Pruébatelo" se escriben en disco, almacén, base de datos, logs ni auditoría (RN-27); se descartan al terminar, también ante error. | — |
 | RN-IA-C | Un usuario tiene una sola consulta al asesor en curso; otra simultánea se rechaza. | DEMASIADAS_SOLICITUDES |
 
+## Agenda y foto de referencia (D-38)
+
+Reglas añadidas al especificar la agenda (docs/especificaciones/agenda.md).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-AGE-A | Al llegar una cita a un estado final (cancelar, completar, ausencia o anticipo vencido), `archivoFotoReferencia` pasa a nulo en la misma transacción y el archivo se elimina tras el commit (RN-31). | — |
+| RN-AGE-B | Un bloqueo no se crea sobre citas activas del rango; el barbero las cancela con motivo antes (AGE-08, HU-AGE-03). | HORARIO_OCUPADO (D-42) |
+
+## Administración (D-07, D-40)
+
+Reglas añadidas al especificar la administración (docs/especificaciones/administracion.md).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-ADM-A | El horario de un barbero queda dentro del horario de la barbería ese día (RN-05, ADM-06). | FUERA_DE_HORARIO |
+| RN-ADM-B | Toda mutación de servicios, horarios, personal o barbería recalcula `publicada` (D-07). | — |
+| RN-ADM-C | Un servicio nunca se elimina, solo se desactiva; precio y duración nuevos no cambian las citas existentes (RN-21, RN-02, RN-03). | — |
+| RN-ADM-D | Invitar responde igual exista o no la cuenta y no crea membresía si no existe (CU-20 A1); la invitación liga al `usuarioId`, no al correo (D-40); se limita a 20 invitaciones por hora por barbería (D-15) para frenar la enumeración de correos. | DEMASIADAS_SOLICITUDES |
+
+## Pagos (D-24)
+
+Reglas añadidas al especificar los pagos (docs/especificaciones/pagos.md).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-PAG-A | El dinero es `Decimal` en la base y texto decimal con dos decimales en JSON, mayor que 0; nunca `float` ni `Number`. | DATOS_INVALIDOS |
+| RN-PAG-B | Completar una cita crea su Pago FINAL en la misma transacción; si algo falla, la cita sigue CONFIRMADA. | TRANSICION_INVALIDA, PAGO_YA_REGISTRADO |
+| RN-PAG-C | Corregir un pago exige motivo, solo lo hace el propietario y siempre se audita con antes y después (PAG-03). | DATOS_INVALIDOS |
+
 ## Dudas
 
 1. RN-10: §8.5 no valida un inicio fuera del bloque de 15 minutos; se usa DATOS_INVALIDOS (anotado en RN-10; verificado: el DERCAS no asocia código a RN-10, y RN-26 incluye los cierres de toda la barbería por ADM-07).
-2. RN-14: sin código para el personal que cancela desde la hora de inicio.
-3. RN-18: barbero no asignado de la misma barbería: no se define si es 403 o 404.
-4. RN-19: sin código para marcar antes de la hora de inicio.
+
+2. RN-31 y RN-20: la foto de referencia de una cita CONFIRMADA que nunca se cierra queda guardada sin plazo; falta decidir (con `/decidir`) un plazo para `limpiarArchivos`.
+
+Resueltas: RN-14, RN-18 y RN-19 quedaron resueltas por D-41 (antes Dudas 2, 3 y 4).

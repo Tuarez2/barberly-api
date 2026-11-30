@@ -65,6 +65,6 @@ Cita manual (`POST /barberias/:id/citas`): mismo patron y orden de validacion; s
 - Una cita `PENDIENTE` vencida (`anticipoVenceEn` < ahora) no bloquea el horario.
 
 ## Reglas que se revalidan dentro de la transaccion
-RN-05/06/07 (horario, anticipacion minima y maxima), RN-08/09 (cruce y limite del cliente), RN-10 (bloques de 15 min), RN-12/34 (estado inicial segun anticipo).
+RN-05/06/07 (horario, anticipacion minima y maxima), RN-08/09 (cruce y limite del cliente), RN-10 (bloques de 15 min), RN-26 (bloqueos y cierres; POST de bloqueos toma el mismo FOR UPDATE, ver docs/especificaciones/agenda.md), RN-12/34 (estado inicial segun anticipo).
 
 Pruebas: ver pruebas-api, sección Concurrencia.

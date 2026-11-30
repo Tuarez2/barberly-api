@@ -13,7 +13,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | CORREO_NO_VERIFICADO | 403 | El ID token de Firebase no trae el correo verificado (D-40) |
 | CREDENCIALES_INVALIDAS | 401 | Sin uso desde D-40 (era: correo o contraseña incorrectos) |
 | CODIGO_INVALIDO | 422 | Sin uso desde D-40 (era: código de recuperación inválido, D-01) |
-| HORARIO_OCUPADO | 409 | El horario ya fue reservado |
+| HORARIO_OCUPADO | 409 | El horario ya fue reservado, o un bloqueo cae sobre citas activas (`detalles` = las citas, D-42) |
 | HORARIO_PASADO | 422 | El horario ya pasó |
 | ANTICIPACION_INSUFICIENTE | 422 | No cumple la anticipación mínima |
 | FECHA_DEMASIADO_LEJANA | 422 | Supera la anticipación máxima |
@@ -24,7 +24,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | CRUCE_DEL_CLIENTE | 409 | El cliente ya tiene una cita que se solapa |
 | LIMITE_DE_CITAS | 409 | El cliente superó el máximo de citas activas |
 | CANCELACION_TARDIA | 409 | Pasó el tiempo límite para cancelar |
-| TRANSICION_INVALIDA | 409 | La cita no puede cambiar a ese estado |
+| TRANSICION_INVALIDA | 409 | La cita no puede cambiar a ese estado: estado final, completar o marcar ausencia antes del inicio, o cancelar por el personal una cita ya iniciada (D-41); corregir un pago que no es FINAL APROBADO (D-47) |
 | BARBERO_CON_CITAS | 409 | El barbero tiene citas futuras sin resolver |
 | ULTIMO_PROPIETARIO | 409 | Se intenta desactivar o quitar al último propietario activo (CU-20 A3, D-08) |
 | DEMASIADAS_SOLICITUDES | 429 | Demasiados intentos |

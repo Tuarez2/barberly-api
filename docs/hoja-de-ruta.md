@@ -124,7 +124,7 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
-| T4.1 | Especificaciones de agenda, administración y pagos, y sus Dudas | §3.4, §3.5, §3.8, §4.3, §4.6 | `docs/agenda-administracion` | Etapa 3 | pendiente |
+| T4.1 | Especificaciones de agenda, administración y pagos, y sus Dudas | §3.4, §3.5, §3.8, §4.3, §4.6 | `docs/agenda-administracion` | Etapa 3 | hecha |
 | T4.2 | API: agenda diaria y semanal, y detalle de cita | AGE-01 a AGE-04, HU-AGE-01 | `feat/agenda-vistas` | T4.1 | pendiente |
 | T4.3 | API: completar con pago, ausencia y cancelar con motivo | AGE-05, AGE-13, PAG-01, RN-14, RN-16, RN-18, RN-19, RN-32, RN-33, PO-09, PO-13 | `feat/agenda-estados-pago` | T4.2 | pendiente |
 | T4.4 | API: bloqueos y días libres | AGE-08, AGE-09, RN-26, HU-AGE-03 | `feat/agenda-bloqueos` | T4.2 | pendiente |
