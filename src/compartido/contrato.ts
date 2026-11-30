@@ -671,3 +671,65 @@ export const esquemaRespuestaMisCitas = z.object({
 });
 
 export type RespuestaMisCitas = z.infer<typeof esquemaRespuestaMisCitas>;
+
+// Asesor de estilo, POST /barberias/:id/asesor-estilo (IA-03, IA-04, IA-07, IA-10). Precio en
+// texto con 2 decimales; renuevaEn = proxima medianoche de America/Guayaquil en ISO UTC (D-34).
+// pruebateloDisponible: valor de la bandera pruebatelo para ese usuario (D-36).
+export const TIPOS_MIME_IMAGEN_ASESOR = ['image/jpeg', 'image/png'] as const;
+export type TipoMimeImagenAsesor = (typeof TIPOS_MIME_IMAGEN_ASESOR)[number];
+
+export const esquemaRasgosConsultaEstilo = z.object({
+  formaRostro: z.string(),
+  tipoCabello: z.string(),
+  largoCabello: z.string(),
+  notas: z.string().nullable(),
+});
+
+export type RasgosConsultaEstilo = z.infer<typeof esquemaRasgosConsultaEstilo>;
+
+export const esquemaRecomendacionEstilo = z.object({
+  servicio: z.object({
+    id: z.uuid(),
+    nombre: z.string(),
+    descripcion: z.string().nullable(),
+    precio: z.string().regex(/^\d+\.\d{2}$/),
+    duracionMinutos: z.number().int(),
+  }),
+  motivo: z.string().max(200),
+  barberos: z.array(
+    z.object({ id: z.uuid(), nombreVisible: z.string(), urlFoto: z.string().nullable() }),
+  ),
+});
+
+export type RecomendacionEstilo = z.infer<typeof esquemaRecomendacionEstilo>;
+
+export const esquemaDatosConsultaEstilo = z.object({
+  consultaId: z.uuid(),
+  rasgos: esquemaRasgosConsultaEstilo,
+  sinCoincidencias: z.boolean(),
+  recomendaciones: z.array(esquemaRecomendacionEstilo).max(3),
+  consultasRestantes: z.number().int().min(0),
+  renuevaEn: z.iso.datetime(),
+  pruebateloDisponible: z.boolean(),
+});
+
+export type DatosConsultaEstilo = z.infer<typeof esquemaDatosConsultaEstilo>;
+
+export const esquemaRespuestaConsultaEstilo = z.object({ datos: esquemaDatosConsultaEstilo });
+
+export type RespuestaConsultaEstilo = z.infer<typeof esquemaRespuestaConsultaEstilo>;
+
+// Pruebatelo, POST /barberias/:id/asesor-estilo/pruebatelo (IA-10, D-36): imagen simulada en
+// base64, solo en memoria (RN-27); la app muestra el aviso "simulación". Limite propio de 2 al dia.
+export const esquemaDatosPruebatelo = z.object({
+  imagen: z.base64(),
+  tipoMime: z.enum(TIPOS_MIME_IMAGEN_ASESOR),
+  pruebasRestantes: z.number().int().min(0),
+  renuevaEn: z.iso.datetime(),
+});
+
+export type DatosPruebatelo = z.infer<typeof esquemaDatosPruebatelo>;
+
+export const esquemaRespuestaPruebatelo = z.object({ datos: esquemaDatosPruebatelo });
+
+export type RespuestaPruebatelo = z.infer<typeof esquemaRespuestaPruebatelo>;

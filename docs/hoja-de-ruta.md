@@ -91,7 +91,7 @@ Demo: selfie, análisis, tres cortes del catálogo, "Pruébatelo" y reservar con
 | --- | --- | --- | --- |
 | E3.A | `docs/asesor` | T5.1 | Especificación |
 | E3.B | `funcionalidad/recomendar` | T5.2, T5.3, T5.4, T5.5, T5.8 | HU-IA-01, HU-IA-02, HU-IA-04 |
-| E3.C | `funcionalidad/pruebatelo` | T5.7, T5.6 | IA-10, HU-IA-03 |
+| E3.C | `funcionalidad/pruebatelo` | T5.7 | IA-10 |
 | E3.D | `funcionalidad/acceso-firebase` | T1.26, T1.27, T1.28, T1.29, T1.30 | Acceso con Firebase, correo y Google, modelo híbrido (D-40) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
@@ -102,8 +102,8 @@ Demo: selfie, análisis, tres cortes del catálogo, "Pruébatelo" y reservar con
 | T5.4 | App: cámara con guía de encuadre, animación de análisis y compresión (pantalla estrella, D-26) | IA-02 | `feat/movil-asesor-captura` | T5.2 | hecha |
 | T5.5 | App: recomendaciones y reservar el corte | IA-04, IA-05, RES-13, HU-IA-02 | `feat/movil-asesor-recomendaciones` | T5.3, T5.4 | hecha |
 | T5.8 | API y app: contador de consultas en GET /usuarios/yo y `consultaEstiloId` en POST /citas | IA-07, IA-05, D-35, D-37 | `feat/asesor-contador` | T5.3 | hecha |
-| T5.7 | API y app: "Pruébatelo" con imagen generada en memoria y deslizador antes/después | IA-10, RN-27, D-23 | `feat/asesor-pruebatelo` | T5.3 | pendiente |
-| T5.6 | Ficha de estilo y receta del corte para el barbero, junto con RES-14 (D-38) | AGE-12, IA-06, HU-IA-03, RES-14 | `feat/asesor-ficha-estilo` | T5.3, RES-14 | pendiente |
+| T5.9 | Configuración: `.env.example` con las variables vigentes (Firebase, push y asesor) y modelo estable de Gemini por defecto | D-23, D-39, D-40 | `chore/configuracion-ia` | T5.8 | hecha |
+| T5.7 | API y app: "Pruébatelo" con imagen generada en memoria y deslizador antes/después | IA-10, RN-27, D-23 | `feat/asesor-pruebatelo` | T5.3 | hecha |
 | T1.26 | Decisión D-40 y especificación del acceso con Firebase | AUT-01, AUT-02, AUT-06, AUT-07, D-40 | `docs/acceso-firebase` | — | hecha |
 | T1.27 | API: POST /autenticacion/firebase, migración (firebaseUid, claveHash y telefono opcionales) y `perfilCompleto` | AUT-01, AUT-02, D-40 | `feat/autenticacion-firebase` | T1.26 | hecha |
 | T1.28 | App: acceso con Firebase y Google, Verifica tu correo y Completa tu perfil | AUT-01, AUT-02, AUT-07, D-40 | `feat/movil-acceso-firebase` | T1.27 | hecha |
@@ -118,7 +118,7 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | --- | --- | --- | --- |
 | E4.A | `docs/agenda-administracion` | T4.1 | Especificaciones |
 | E4.B | `funcionalidad/agenda` | T4.2, T4.4, T4.6, T4.8 | HU-AGE-01, HU-AGE-03 |
-| E4.C | `funcionalidad/completar-cobrar` | T4.3, T4.7 | HU-AGE-02, HU-PAG-01 |
+| E4.C | `funcionalidad/completar-cobrar` | T4.3, T4.7, T4.11, T5.6 | HU-AGE-02, HU-PAG-01, HU-IA-03 |
 | E4.D | `funcionalidad/configurar-barberia` | T2.2, T2.3, T2.4, T2.5, T2.6, T2.7, T2.10, T2.11 | HU-ADM-01 a HU-ADM-03 |
 | E4.E | `funcionalidad/recordatorios` | T4.9, T4.10 | NOT-01, NOT-04, D-22 |
 
@@ -131,6 +131,8 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | T4.6 | App barbero: agenda en línea de tiempo y en tiempo real (pantalla estrella, D-26) | AGE-01 a AGE-03 | `feat/movil-agenda` | T4.2 | pendiente |
 | T4.7 | App barbero: detalle de cita y completar con pago | AGE-04, AGE-05, AGE-13 | `feat/movil-agenda-cita` | T4.3, T4.6 | pendiente |
 | T4.8 | App barbero: bloqueos y días libres | AGE-08, AGE-09 | `feat/movil-agenda-bloqueos` | T4.4, T4.6 | pendiente |
+| T4.11 | API y app: foto de referencia opcional por cita | RES-14, RN-31, D-38 | `feat/reservas-foto-referencia` | T4.1 | pendiente |
+| T5.6 | Ficha de estilo y receta del corte para el barbero, junto con RES-14 (D-38) | AGE-12, IA-06, HU-IA-03, RES-14 | `feat/asesor-ficha-estilo` | T5.3, T4.11, T4.7 | pendiente |
 | T2.2 | API: editar barbería y portada | ADM-01, skill `almacen-archivos` | `feat/administracion-barberia` | T4.1 | pendiente |
 | T2.3 | API: servicios con etiquetas de estilo | ADM-02, ADM-14, RN-21, RN-22, HU-ADM-01 | `feat/administracion-servicios` | T2.2 | pendiente |
 | T2.4 | API: horarios de atención | ADM-05, RN-24, HU-ADM-02 | `feat/administracion-horarios` | T2.2 | pendiente |

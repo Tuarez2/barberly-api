@@ -1,0 +1,28 @@
+meta {
+  name: Pruebatelo
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/asesor-estilo/pruebatelo
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  servicioId: {{servicioId}}
+  imagen: @file(rostro.jpg)
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  IA-10, D-36, RN-27, RN-IA-B, D-31. Necesita la bandera pruebatelo encendida (sin PostHog: BANDERAS_ACTIVAS=pruebatelo); apagada responde 404 NO_ENCONTRADO. Ejecuta antes autenticacion/Canjear ID token de Firebase y asesor/Cambiar consentimiento IA. Elige en imagen una foto JPEG o PNG de hasta 5 MB (no se versiona ninguna foto). Responde la imagen simulada en base64 con pruebasRestantes y renuevaEn; ni la foto ni la imagen se guardan. Con IA_PROVEEDOR=simulado la imagen es siempre la misma. La tercera prueba del día (America/Guayaquil) responde 429 LIMITE_IA_ALCANZADO con detalles.renuevaEn.
+}

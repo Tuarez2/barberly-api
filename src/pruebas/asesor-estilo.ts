@@ -15,6 +15,14 @@
 //     primeros servicios del catalogo, hasta 3)
 //   src/compartido/configuracion.ts: IA_LIMITE_DIARIO (5) e IA_TIEMPO_MAXIMO_MS (15000), leidos en
 //   cada consulta para que las pruebas puedan cambiarlos en caliente.
+//
+// Pruebatelo (T5.7, IA-10, D-36), ademas:
+//   ProveedorAsesorEstilo.generarPruebatelo({ imagen: Buffer, tipoMime, servicio: ServicioCatalogoAsesor })
+//     → Promise<{ imagen: Buffer; tipoMime: 'image/jpeg' | 'image/png' }>
+//   ProveedorSimulado.generarPruebatelo: imagen fija determinista (no la foto recibida).
+//   configuracion.IA_LIMITE_PRUEBATELO_DIARIO (2), leido en cada solicitud.
+//   Modelo Prisma UsoPruebatelo (baseDatos.usoPruebatelo): id, usuarioId, barberiaId, servicioId,
+//   creadoEn, actualizadoEn.
 import { crc32, deflateSync } from 'node:zlib';
 
 import {
@@ -23,6 +31,7 @@ import {
   type ProveedorAsesorEstilo,
   restaurarProveedorAsesorEstilo,
   type SalidaAsesorEstilo,
+  type ServicioCatalogoAsesor,
 } from '../compartido/proveedores-ia/proveedor';
 import { ProveedorSimulado } from '../compartido/proveedores-ia/proveedor-simulado';
 import { baseDatos } from '../compartido/base-datos';
@@ -32,6 +41,8 @@ import { idPrueba } from './fabricas';
 // Imagenes. El relleno repite MARCA_ROSTRO para poder buscar su contenido en logs, base y disco.
 
 export const MARCA_ROSTRO = 'ROSTRO-PRIVADO-b4rb3rly-7f3a9c';
+// Marca de la imagen que "genera" el doble en generarPruebatelo (RN-IA-B).
+export const MARCA_GENERADA = 'PRUEBATELO-GENERADA-b4rb3rly-2e81d5';
 export const UN_MB = 1024 * 1024;
 export const CINCO_MB = 5 * UN_MB;
 
@@ -42,7 +53,8 @@ const JPEG_BASE = Buffer.from(
 );
 const COM_MAXIMO = 0xffff + 2; // FF FE + longitud (2 bytes) + 65533 de datos
 
-const relleno = (bytes: number) => Buffer.alloc(bytes, MARCA_ROSTRO, 'latin1');
+const relleno = (bytes: number, marca: string = MARCA_ROSTRO) =>
+  Buffer.alloc(bytes, marca, 'latin1');
 
 // JPEG valido de exactamente `bytes`: segmentos de comentario (COM) con la marca tras el SOI.
 export function jpegDePrueba(bytes = 4096): Buffer {
@@ -71,7 +83,7 @@ function trozoPng(tipo: string, datos: Buffer): Buffer {
 }
 
 // PNG valido de 1x1 de exactamente `bytes`: un trozo privado y auxiliar (prVt) con la marca.
-export function pngDePrueba(bytes = 4096): Buffer {
+export function pngDePrueba(bytes = 4096, marca: string = MARCA_ROSTRO): Buffer {
   const firma = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const cabecera = Buffer.alloc(13);
   cabecera.writeUInt32BE(1, 0);
@@ -82,7 +94,7 @@ export function pngDePrueba(bytes = 4096): Buffer {
   const iend = trozoPng('IEND', Buffer.alloc(0));
   const datosRelleno = bytes - (firma.length + ihdr.length + idat.length + iend.length + 12);
   if (datosRelleno < 0) throw new Error('Tamano de PNG de prueba demasiado pequeno');
-  return Buffer.concat([firma, ihdr, trozoPng('prVt', relleno(datosRelleno)), idat, iend]);
+  return Buffer.concat([firma, ihdr, trozoPng('prVt', relleno(datosRelleno, marca)), idat, iend]);
 }
 
 // GIF de 1x1 seguido de la marca.
@@ -91,6 +103,11 @@ export function gifDePrueba(): Buffer {
     Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
     relleno(2048),
   ]);
+}
+
+// La imagen "generada" por el doble en generarPruebatelo: PNG con MARCA_GENERADA.
+export function imagenGeneradaDePrueba(bytes = 32 * 1024): Buffer {
+  return pngDePrueba(bytes, MARCA_GENERADA);
 }
 
 // PDF (se envia con nombre .jpg y tipo image/jpeg para probar la verificacion por contenido).
@@ -138,6 +155,28 @@ export interface LlamadaAsesor {
   catalogo: EntradaAsesorEstilo['catalogo'];
 }
 
+// Pruebatelo (D-36). Tipos locales hasta que proveedor.ts exporte los suyos.
+export interface EntradaPruebatelo {
+  imagen: Buffer;
+  tipoMime: string;
+  servicio: ServicioCatalogoAsesor;
+}
+
+export interface SalidaPruebatelo {
+  imagen: Buffer;
+  tipoMime: string;
+}
+
+interface GeneradorPruebatelo {
+  generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo>;
+}
+
+export interface LlamadaPruebatelo {
+  imagen: Buffer;
+  tipoMime: string;
+  servicio: ServicioCatalogoAsesor;
+}
+
 type Comportamiento =
   | { tipo: 'simulado' }
   | { tipo: 'salida'; salida: unknown }
@@ -151,7 +190,9 @@ const dormir = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms
 
 class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
   readonly llamadas: LlamadaAsesor[] = [];
+  readonly llamadasPruebatelo: LlamadaPruebatelo[] = [];
   private comportamiento: Comportamiento = { tipo: 'simulado' };
+  private comportamientoPruebatelo: Comportamiento = { tipo: 'simulado' };
   private pausa: Promise<void> | null = null;
   private soltarPausa: (() => void) | null = null;
   private readonly simulado = new ProveedorSimulado();
@@ -178,6 +219,54 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
       }
     };
     return this.pausa ? this.pausa.then(resultado) : resultado();
+  }
+
+  // Pruebatelo (D-36): por defecto delega en ProveedorSimulado.generarPruebatelo.
+  generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo> {
+    this.llamadasPruebatelo.push({
+      imagen: Buffer.from(entrada.imagen),
+      tipoMime: entrada.tipoMime,
+      servicio: structuredClone(entrada.servicio),
+    });
+    const comportamiento = this.comportamientoPruebatelo;
+    if (comportamiento.tipo === 'excepcion') throw new Error(comportamiento.mensaje);
+    const resultado = (): Promise<SalidaPruebatelo> => {
+      switch (comportamiento.tipo) {
+        case 'simulado':
+          return (this.simulado as unknown as GeneradorPruebatelo).generarPruebatelo(entrada);
+        case 'salida': {
+          const salida = comportamiento.salida as SalidaPruebatelo;
+          return Promise.resolve(
+            Buffer.isBuffer(salida.imagen)
+              ? { ...salida, imagen: Buffer.from(salida.imagen) }
+              : (structuredClone(salida) as SalidaPruebatelo),
+          );
+        }
+        case 'rechazo':
+          return Promise.reject(new Error(comportamiento.mensaje));
+        case 'colgado':
+          return new Promise<SalidaPruebatelo>(() => undefined);
+      }
+    };
+    return this.pausa ? this.pausa.then(resultado) : resultado();
+  }
+
+  // generarPruebatelo devuelve tal cual lo que se le pase (por defecto, imagenGeneradaDePrueba()).
+  responderPruebatelo(
+    salida: unknown = { imagen: imagenGeneradaDePrueba(), tipoMime: 'image/png' },
+  ): void {
+    this.comportamientoPruebatelo = { tipo: 'salida', salida };
+  }
+
+  fallarPruebatelo(
+    fallo: 'rechazo' | 'excepcion',
+    mensaje = 'Modelo de imagen simulado caido',
+  ): void {
+    this.comportamientoPruebatelo = { tipo: fallo, mensaje };
+  }
+
+  colgarPruebatelo(): void {
+    this.comportamientoPruebatelo = { tipo: 'colgado' };
   }
 
   // Delega en ProveedorSimulado (por defecto).
@@ -225,7 +314,9 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
   reiniciar(): void {
     this.liberar();
     this.llamadas.length = 0;
+    this.llamadasPruebatelo.length = 0;
     this.comportamiento = { tipo: 'simulado' };
+    this.comportamientoPruebatelo = { tipo: 'simulado' };
   }
 }
 
@@ -234,6 +325,7 @@ export const proveedorAsesorDePrueba = new ProveedorAsesorDePrueba();
 export function instalarProveedorAsesorDePrueba(): void {
   proveedorAsesorDePrueba.reiniciar();
   contadorConsultas = 0;
+  contadorUsos = 0;
   fijarProveedorAsesorEstilo(proveedorAsesorDePrueba);
 }
 
@@ -278,4 +370,28 @@ export async function crearConsultasEstiloDePrueba(
   datos: DatosConsultaEstilo,
 ): Promise<void> {
   for (let n = 0; n < cantidad; n += 1) await crearConsultaEstiloDePrueba(datos);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fabrica de UsoPruebatelo (T5.7, D-36): llena el limite de 2 al dia sin pasar por la API.
+
+let contadorUsos = 0;
+
+interface DatosUsoPruebatelo {
+  usuarioId: string;
+  barberiaId: string;
+  servicioId: string;
+  creadoEn: Date;
+}
+
+export async function crearUsosPruebateloDePrueba(
+  cantidad: number,
+  datos: DatosUsoPruebatelo,
+): Promise<void> {
+  for (let n = 0; n < cantidad; n += 1) {
+    contadorUsos += 1;
+    await baseDatos.usoPruebatelo.create({
+      data: { id: idPrueba(950_000 + contadorUsos), ...datos },
+    });
+  }
 }
