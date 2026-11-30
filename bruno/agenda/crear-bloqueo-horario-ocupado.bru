@@ -1,0 +1,33 @@
+meta {
+  name: Bloqueo sobre citas activas
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/bloqueos
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "barberoId": "{{barberoId}}",
+    "iniciaEn": "2026-12-02T05:00:00.000Z",
+    "terminaEn": "2026-12-03T05:00:00.000Z"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.codigo: eq HORARIO_OCUPADO
+  res.body.error.detalles: isArray
+}
+
+docs {
+  RN-AGE-B, D-42, RN-04. Con citas activas (PENDIENTE con anticipo vigente o CONFIRMADA) en el rango, también en días completos, no se crea: HORARIO_OCUPADO 409 con `detalles` = citas `{ id, iniciaEn, terminaEn }`. Terminar y empezar a la misma hora no choca. Requiere una cita en ese día (créala antes con `reservas/crear-cita`).
+}

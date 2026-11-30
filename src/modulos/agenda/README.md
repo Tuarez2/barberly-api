@@ -1,12 +1,15 @@
 # Módulo agenda
 
-Agenda del personal (rebanada T4.2). Especificación: `docs/especificaciones/agenda.md`. El detalle de la cita para el personal (GET /citas/:id ampliado) vive en `reservas` (ver su README).
+Agenda del personal (rebanadas T4.2 y T4.4, bloqueos). Especificación: `docs/especificaciones/agenda.md`. El detalle de la cita para el personal (GET /citas/:id ampliado) vive en `reservas` (ver su README).
 
 ## Endpoints
 
-| Método | Ruta                         | Rol  | Éxito | Errores                                                                                | Tarea |
-| ------ | ---------------------------- | ---- | ----- | -------------------------------------------------------------------------------------- | ----- |
-| GET    | /api/v1/barberias/:id/agenda | B, P | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T4.2  |
+| Método | Ruta                                      | Rol           | Éxito | Errores                                                                                                   | Tarea |
+| ------ | ----------------------------------------- | ------------- | ----- | --------------------------------------------------------------------------------------------------------- | ----- |
+| GET    | /api/v1/barberias/:id/agenda              | B, P          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T4.2  |
+| POST   | /api/v1/barberias/:id/bloqueos            | B, P          | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, HORARIO_OCUPADO 409, DATOS_INVALIDOS 422, HORARIO_PASADO 422, 401 | T4.4  |
+| GET    | /api/v1/barberias/:id/bloqueos            | B, P          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                               | T4.4  |
+| DELETE | /api/v1/barberias/:id/bloqueos/:bloqueoId | B (propio), P | 204   | NO_ENCONTRADO 404, 401                                                                                    | T4.4  |
 
 `rutasAgenda` se monta en `/barberias` junto a `rutasBarberias`, `rutasDisponibilidad` y `rutasAsesorEstilo` (no se pisan). Orden por solicitud: `autenticar` (401) → `contextoBarberia`: membresía ACTIVO en `:id` (404, D-18) → `exigirRol('PROPIETARIO', 'BARBERO')` (403) → consulta (422) → barbero consultado en el servicio (404, D-41).
 
@@ -50,6 +53,16 @@ Barbería y barbero consultado en paralelo; luego citas, bloqueos y (con barbero
 - Una cita pertenece al día local de su `iniciaEn`.
 - Zona horaria inválida en la base: 500 INTERNO (dato corrupto).
 
+## Bloqueos (T4.4, AGE-08, AGE-09, RN-26, D-41, D-42)
+
+Misma cadena que la agenda; el cuerpo usa `esquemaCrearBloqueo` y la consulta `esquemaConsultaBloqueos` (contrato, estrictos).
+
+- POST `{ barberoId?, iniciaEn, terminaEn, motivo? }`: extremos ISO 8601 con zona en bloques de 15 min (RN-10), fin posterior al inicio, `motivo` recortado de hasta 200 (vacío = null). Barbero: `barberoId` omitido o el suyo (otro: NO_ENCONTRADO, D-41). Propietario: un barbero de su barbería, u omitido = cierre de toda la barbería (`barberoId` nulo, ADM-07). Día libre = ambos extremos en medianoche local de `Barberia.zonaHoraria` (D-42); el barbero sin `puedeEditarHorario` recibe ACCESO_DENEGADO (CU-14 A2); el propietario no lo necesita.
+- Concurrencia (skill `reservas-concurrencia`, RN-11, RN-26): una transacción READ COMMITTED que primero toma `FOR UPDATE` del PerfilBarbero (cierre: todos los de la barbería por `id`); después toma la hora (HORARIO_PASADO si empieza antes de ahora), busca citas activas que se solapan (`[iniciaEn, terminaEn)`, RN-04; PENDIENTE con anticipo vencido no cuenta) y, si hay, responde HORARIO_OCUPADO 409 con `detalles` = `[{ id, iniciaEn, terminaEn }]`; si no, inserta y audita BLOQUEO_CREADO. POST /citas relee los bloqueos tras su propio `FOR UPDATE` (`cargarRango` con `tx`): cita y bloqueo simultáneos nunca coexisten. Reintenta hasta 2 veces con `esReintentable`.
+- GET `?desde&hasta&barberoId&pagina&limite`: `desde`/`hasta` opcionales, fechas locales AAAA-MM-DD inclusivas (como la agenda), bloqueos que tocan el rango; por `iniciaEn` (empate por id); `{ datos, meta }`. Barbero: los suyos y los de toda la barbería; Propietario: todos, o con `barberoId` los de ese barbero más los cierres.
+- DELETE: borra la fila y audita BLOQUEO_ELIMINADO; 204 sin cuerpo. Barbero: solo el suyo (de un compañero, un cierre de toda la barbería, de otra barbería, inexistente o id que no es UUID: NO_ENCONTRADO). Propietario: cualquiera de su barbería.
+- Los bloqueos solapados entre sí se permiten; fuera del horario de atención también.
+
 ## Pruebas
 
-`agenda.prueba.ts`: HU-AGE-01 (forma exacta, huecos con citas, bloqueo y pausa), día sin citas, todos los estados y `totalCitas`, cita manual, bloqueos que tocan el día, zona horaria (20:00 locales y Europe/Madrid), AGE-02 (semana, 31 días, validación), huecos por rol, RN-20 en el límite, D-41, D-18, SEG-05 y sesión. Bruno: `bruno/agenda/` (sesión del barbero o el propietario de la Barbería Centro).
+`agenda.prueba.ts`: HU-AGE-01 (forma exacta, huecos con citas, bloqueo y pausa), día sin citas, todos los estados y `totalCitas`, cita manual, bloqueos que tocan el día, zona horaria (20:00 locales y Europe/Madrid), AGE-02 (semana, 31 días, validación), huecos por rol, RN-20 en el límite, D-41, D-18, SEG-05 y sesión. `bloqueos.prueba.ts`: AGE-08, AGE-09, HU-AGE-03, D-42, RN-10, HORARIO_PASADO, cierre, aislamiento, GET y DELETE. `bloqueos-concurrencia.prueba.ts`: RN-26 y RN-11 con POST /citas simultáneo. Bruno: `bruno/agenda/` (sesión del barbero o el propietario de la Barbería Centro).
