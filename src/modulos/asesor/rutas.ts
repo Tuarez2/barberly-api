@@ -23,3 +23,8 @@ rutasConsentimientoIa.put(
 export const rutasAsesorEstilo = Router();
 
 rutasAsesorEstilo.post('/:id/asesor-estilo', autenticar, controlador.recomendarEstilo);
+
+// T5.7 (IA-10, D-36): autenticar (401) → controlador: bandera pruebatelo (404, como si la ruta no
+// existiera), barberia (404), multipart en memoria, servicioId (422) y servicio (404),
+// consentimiento (403), limite propio (429), archivo (422) y proveedor (503).
+rutasAsesorEstilo.post('/:id/asesor-estilo/pruebatelo', autenticar, controlador.generarPruebatelo);

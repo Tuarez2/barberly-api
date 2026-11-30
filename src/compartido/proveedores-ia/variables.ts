@@ -13,11 +13,16 @@ export const variablesAsesorEstilo = {
   ),
   // RN-29: consultas terminadas por usuario y dia de America/Guayaquil (D-34).
   IA_LIMITE_DIARIO: z.coerce.number().int().min(1).max(100).default(5),
+  // IA-10, D-36: generaciones de "Pruebatelo" terminadas por usuario y dia (el de D-34), aparte del
+  // limite de consultas.
+  IA_LIMITE_PRUEBATELO_DIARIO: z.coerce.number().int().min(1).max(100).default(2),
   // CU-16 A4: tiempo maximo de respuesta del proveedor.
   IA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
   GEMINI_API_KEY: z.string().min(1).optional(),
   // Modelo estable fijo: un alias "latest" cambia de version sin aviso en el codigo.
   GEMINI_MODELO: z.string().min(1).max(80).default('gemini-3.8-flash'),
+  // IA-10, D-23, D-36: modelo de edicion de imagenes de Google para "Pruebatelo"; tambien fijo.
+  GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-3.8-flash-image'),
 };
 
 // Con IA_PROVEEDOR=gemini la clave es obligatoria: la API no arranca sin ella.

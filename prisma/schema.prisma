@@ -71,6 +71,7 @@ model Usuario {
   citas              Cita[]              @relation("CitaCliente")
   citasCanceladas    Cita[]              @relation("CitaCanceladaPor")
   consultasEstilo    ConsultaEstilo[]
+  usosPruebatelo     UsoPruebatelo[]
   tokensRenovacion   TokenRenovacion[]
   registrosAuditoria RegistroAuditoria[]
   dispositivosPush   DispositivoPush[]
@@ -105,6 +106,7 @@ model Barberia {
   bloqueos           Bloqueo[]
   citas              Cita[]
   consultasEstilo    ConsultaEstilo[]
+  usosPruebatelo     UsoPruebatelo[]
   pagos              Pago[]
   registrosAuditoria RegistroAuditoria[]
 
@@ -169,6 +171,7 @@ model Servicio {
   barberia         Barberia          @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   serviciosBarbero ServicioBarbero[]
   citas            Cita[]
+  usosPruebatelo   UsoPruebatelo[]
 
   @@unique([barberiaId, nombre])
   @@unique([id, barberiaId])
@@ -293,6 +296,25 @@ model ConsultaEstilo {
   @@index([barberiaId])
   @@index([citaId])
   @@map("consultas_estilo")
+}
+
+// Solo cuenta generaciones terminadas (IA-10, D-36); nunca guarda la imagen (RN-27).
+model UsoPruebatelo {
+  id            String   @id @default(uuid()) @db.Uuid
+  usuarioId     String   @db.Uuid
+  barberiaId    String   @db.Uuid
+  servicioId    String   @db.Uuid
+  creadoEn      DateTime @default(now()) @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @db.Timestamptz(3)
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  servicio Servicio @relation(fields: [servicioId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([usuarioId, creadoEn])
+  @@index([barberiaId])
+  @@index([servicioId, barberiaId])
+  @@map("usos_pruebatelo")
 }
 
 model Pago {

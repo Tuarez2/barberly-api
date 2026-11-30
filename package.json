@@ -33,6 +33,7 @@
     "luxon": "3.7.2",
     "multer": "2.5.0",
     "pino": "10.4.0",
+    "posthog-node": "6.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

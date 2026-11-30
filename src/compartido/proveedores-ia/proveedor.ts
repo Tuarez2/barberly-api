@@ -1,5 +1,6 @@
 // ProveedorAsesorEstilo (DERCAS §8.7, D-23): analiza la foto del rostro en memoria y propone
-// servicios del catalogo de la barberia. La imagen nunca se guarda ni se registra (RN-27).
+// servicios del catalogo de la barberia; con generarPruebatelo simula el servicio sobre la foto
+// (IA-10, D-36). Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).
 // Implementaciones: ProveedorGemini (IA_PROVEEDOR=gemini, D-39) y ProveedorSimulado (pruebas y
 // desarrollo). Las pruebas fijan un doble con fijarProveedorAsesorEstilo().
 import { configuracion } from '../configuracion';
@@ -34,15 +35,33 @@ export interface SalidaAsesorEstilo {
   recomendaciones: { servicioId: string; motivo: string }[];
 }
 
-// La salida no es de fiar: quien llama la valida con esquemaSalidaAsesorEstilo (salida.ts).
+// IA-10 (D-36): la foto y el servicio elegido de esa barberia.
+export interface EntradaPruebatelo {
+  imagen: Buffer;
+  tipoMime: TipoImagenAsesor;
+  servicio: ServicioCatalogoAsesor;
+}
+
+// tipoMime en texto: la salida no es de fiar y se valida con esquemaSalidaPruebatelo (salida.ts).
+export interface SalidaPruebatelo {
+  imagen: Buffer;
+  tipoMime: string;
+}
+
+// La salida no es de fiar: quien llama la valida con los esquemas de salida.ts.
 export interface ProveedorAsesorEstilo {
   analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo>;
+  generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo>;
 }
 
 function crearProveedor(): ProveedorAsesorEstilo {
   if (configuracion.IA_PROVEEDOR === 'gemini') {
     // exigirClaveGemini (variables.ts) impide arrancar sin la clave.
-    return new ProveedorGemini(configuracion.GEMINI_API_KEY ?? '', configuracion.GEMINI_MODELO);
+    return new ProveedorGemini(
+      configuracion.GEMINI_API_KEY ?? '',
+      configuracion.GEMINI_MODELO,
+      configuracion.GEMINI_MODELO_IMAGEN,
+    );
   }
   return new ProveedorSimulado();
 }

@@ -37,6 +37,19 @@ const esquemaConfiguracion = z
     EXPO_ACCESS_TOKEN: z.string().optional(),
     // Asesor de estilo (T5.3, D-23, D-39): proveedor, limite diario, tiempo maximo y Gemini.
     ...variablesAsesorEstilo,
+    // D-36, D-25: banderas (src/compartido/banderas.ts). Con POSTHOG_API_KEY y en produccion se
+    // consultan en PostHog; si no, BANDERAS_ACTIVAS dice cuales estan encendidas para todos.
+    POSTHOG_API_KEY: z.string().min(1).optional(),
+    POSTHOG_HOST: z.url({ protocol: /^https?$/ }).optional(),
+    BANDERAS_ACTIVAS: z
+      .string()
+      .default('')
+      .transform((valor) =>
+        valor
+          .split(',')
+          .map((bandera) => bandera.trim())
+          .filter(Boolean),
+      ),
   })
   .superRefine(exigirClaveGemini);
 
