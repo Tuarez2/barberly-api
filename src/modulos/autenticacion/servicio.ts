@@ -125,6 +125,8 @@ async function resolverUsuario(
     select: seleccionUsuarioFirebase,
   });
   if (porCorreo) {
+    // Otro canje simultaneo del mismo uid ya lo vinculo entre la busqueda por uid y esta.
+    if (porCorreo.firebaseUid === identidad.uid) return porCorreo;
     if (porCorreo.firebaseUid !== null) throw correoRegistrado();
     // D-05: un usuario inactivo no se vincula; responde como un token invalido.
     if (!porCorreo.activo) throw sesionInvalida();
