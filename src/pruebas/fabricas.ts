@@ -1,9 +1,14 @@
 // Fabricas de datos para pruebas y semillas (skill pruebas-api, DERCAS §7.1).
 // UUID fijos para que los fallos se puedan reproducir: los ids que no se pasan salen de un contador
 // que se reinicia en limpiarBase, asi cada prueba genera la misma secuencia.
+import { createHash, randomBytes } from 'node:crypto';
+
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 
 import { baseDatos } from '../compartido/base-datos';
+import { configuracion } from '../compartido/configuracion';
+import { ahora } from '../compartido/reloj';
 import type { EstadoCita, PlataformaPush } from '../generado/prisma/client';
 
 export function idPrueba(numero: number): string {
@@ -55,7 +60,6 @@ export async function limpiarBase(): Promise<void> {
   await baseDatos.servicio.deleteMany();
   await baseDatos.perfilBarbero.deleteMany();
   await baseDatos.membresia.deleteMany();
-  await baseDatos.codigoRecuperacion.deleteMany();
   await baseDatos.tokenRenovacion.deleteMany();
   await baseDatos.dispositivoPush.deleteMany();
   await baseDatos.barberia.deleteMany();
@@ -90,6 +94,41 @@ export async function crearUsuarioDePrueba(datos: DatosUsuario) {
 }
 
 export const crearClienteDePrueba = crearUsuarioDePrueba;
+
+interface DatosSesion {
+  usuarioId: string;
+  dispositivo?: string;
+}
+
+export interface SesionDePrueba {
+  usuarioId: string;
+  tokenAcceso: string;
+  tokenRenovacion: string;
+}
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+// Abre una sesion como lo hace el servicio de autenticacion al canjear (D-03, D-04, D-17, D-40):
+// JWT HS256 con sub = usuarioId y TOKEN_ACCESO_MINUTOS, y una fila de TokenRenovacion con el SHA-256
+// del token opaco, que vence TOKEN_RENOVACION_DIAS despues de ahora() (respeta fijarAhora).
+export async function crearSesionDePrueba(datos: DatosSesion): Promise<SesionDePrueba> {
+  const tokenRenovacion = randomBytes(32).toString('base64url');
+  await baseDatos.tokenRenovacion.create({
+    data: {
+      id: siguienteId(),
+      usuarioId: datos.usuarioId,
+      tokenHash: createHash('sha256').update(tokenRenovacion).digest('hex'),
+      expiraEn: new Date(ahora().getTime() + configuracion.TOKEN_RENOVACION_DIAS * DIA_MS),
+      dispositivo: datos.dispositivo ?? null,
+    },
+  });
+  const tokenAcceso = jwt.sign({}, configuracion.JWT_SECRETO, {
+    algorithm: 'HS256',
+    subject: datos.usuarioId,
+    expiresIn: configuracion.TOKEN_ACCESO_MINUTOS * 60,
+  });
+  return { usuarioId: datos.usuarioId, tokenAcceso, tokenRenovacion };
+}
 
 interface DatosServicio {
   id?: string;

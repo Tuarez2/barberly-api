@@ -51,6 +51,106 @@ function verificarEntorno(): void {
   }
 }
 
+// Opcional (D-40): usuarios sin firebaseUid ni claveHash en la Barberia Centro, uno por rol, porque la
+// membresia es unica por usuario y barberia. Al registrarse en Firebase con ese correo verificado, el
+// canje los vincula por correo. Idempotente.
+function leerCorreoSemilla(variable: string): string | undefined {
+  return process.env[variable]?.trim().toLowerCase() || undefined;
+}
+
+async function sembrarPropietarioFirebase(correo: string): Promise<void> {
+  const usuario = await baseDatos.usuario.upsert({
+    where: { correo },
+    update: { activo: true },
+    create: { id: idPrueba(110), nombre: 'Propietario Firebase', correo, telefono: '0991234500' },
+  });
+  await baseDatos.membresia.upsert({
+    where: {
+      usuarioId_barberiaId: { usuarioId: usuario.id, barberiaId: IDS_PRUEBA.barberia },
+    },
+    update: { rol: 'PROPIETARIO', estado: 'ACTIVO' },
+    create: {
+      id: idPrueba(111),
+      usuarioId: usuario.id,
+      barberiaId: IDS_PRUEBA.barberia,
+      rol: 'PROPIETARIO',
+      estado: 'ACTIVO',
+    },
+  });
+}
+
+async function sembrarBarberoFirebase(correo: string): Promise<void> {
+  const usuario = await baseDatos.usuario.upsert({
+    where: { correo },
+    update: { activo: true },
+    create: { id: idPrueba(112), nombre: 'Barbero Firebase', correo, telefono: '0991234501' },
+  });
+  const membresia = await baseDatos.membresia.upsert({
+    where: {
+      usuarioId_barberiaId: { usuarioId: usuario.id, barberiaId: IDS_PRUEBA.barberia },
+    },
+    update: { rol: 'BARBERO', estado: 'ACTIVO' },
+    create: {
+      id: idPrueba(113),
+      usuarioId: usuario.id,
+      barberiaId: IDS_PRUEBA.barberia,
+      rol: 'BARBERO',
+      estado: 'ACTIVO',
+    },
+  });
+  const perfil = await baseDatos.perfilBarbero.upsert({
+    where: { membresiaId: membresia.id },
+    update: {},
+    create: {
+      id: idPrueba(304),
+      membresiaId: membresia.id,
+      barberiaId: IDS_PRUEBA.barberia,
+      nombreVisible: 'Barbero',
+    },
+  });
+  await baseDatos.servicioBarbero.upsert({
+    where: {
+      perfilBarberoId_servicioId: {
+        perfilBarberoId: perfil.id,
+        servicioId: IDS_PRUEBA.servicioCorte,
+      },
+    },
+    update: {},
+    create: {
+      perfilBarberoId: perfil.id,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      barberiaId: IDS_PRUEBA.barberia,
+    },
+  });
+  for (const diaSemana of [1, 2, 3, 4, 5, 6]) {
+    await baseDatos.horarioAtencion.upsert({
+      where: { id: idPrueba(1020 + diaSemana) },
+      update: {},
+      create: {
+        id: idPrueba(1020 + diaSemana),
+        barberiaId: IDS_PRUEBA.barberia,
+        perfilBarberoId: perfil.id,
+        diaSemana,
+        horaApertura: '09:00',
+        horaCierre: '18:00',
+      },
+    });
+  }
+}
+
+async function sembrarUsuariosFirebase(): Promise<void> {
+  const propietario = leerCorreoSemilla('SEMILLA_CORREO_PROPIETARIO');
+  const barbero = leerCorreoSemilla('SEMILLA_CORREO_BARBERO');
+  if (propietario) await sembrarPropietarioFirebase(propietario);
+  if (barbero && barbero === propietario) {
+    registro.warn(
+      'SEMILLA_CORREO_PROPIETARIO y SEMILLA_CORREO_BARBERO son iguales: solo se siembra el propietario',
+    );
+  } else if (barbero) {
+    await sembrarBarberoFirebase(barbero);
+  }
+}
+
 async function sembrar(): Promise<void> {
   verificarEntorno();
   await limpiarBase();
@@ -177,6 +277,8 @@ async function sembrar(): Promise<void> {
     iniciaEn: horaLocal(-2, 17),
     estado: 'AUSENTE',
   });
+
+  await sembrarUsuariosFirebase();
 
   const [usuarios, barberias, citas] = await Promise.all([
     baseDatos.usuario.count(),
