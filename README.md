@@ -60,6 +60,12 @@ npx prisma migrate deploy
 npm run seed
 ```
 
+Con Firebase (D-40) los usuarios sembrados no pueden iniciar sesión, porque no tienen cuenta allí. Para entrar a la barbería sembrada, define antes del seed una o ambas variables opcionales e independientes: `SEMILLA_CORREO_PROPIETARIO` (membresía de propietario activa, sin perfil de barbero) y `SEMILLA_CORREO_BARBERO` (membresía de barbero activa, con perfil, servicio asignado y horario). Cada correo se guarda en minúsculas, sin `firebaseUid` ni clave, y el seed es idempotente. Si ambas traen el mismo correo, el seed avisa y solo siembra el propietario (la membresía es única por usuario y barbería). Al registrarte en Firebase con ese correo verificado, el canje vincula la cuenta por correo. Sin las variables, el seed es el de siempre.
+
+```bash
+SEMILLA_CORREO_PROPIETARIO=propietario@correo.com SEMILLA_CORREO_BARBERO=barbero@correo.com npm run seed
+```
+
 ## Uso
 
 ```bash

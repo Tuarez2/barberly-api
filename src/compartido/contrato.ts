@@ -20,7 +20,7 @@ export type RolMembresia = (typeof ROLES_MEMBRESIA)[number];
 export const ESTADOS_MEMBRESIA = ['INVITADO', 'ACTIVO', 'INACTIVO'] as const;
 export type EstadoMembresia = (typeof ESTADOS_MEMBRESIA)[number];
 
-// Autenticacion: registro (§11.4, D-14). Mensajes en español: la app los muestra junto al campo.
+// Autenticacion: validaciones de perfil (§11.4, D-14, D-40). Mensajes en español: la app los muestra junto al campo.
 const BYTES_MAXIMOS_CLAVE = 72; // limite de bcrypt
 
 export function normalizarTelefono(telefono: string): string {
@@ -65,45 +65,7 @@ export const esquemaDispositivo = z
   .max(100, 'El dispositivo debe tener como máximo 100 caracteres')
   .regex(/^\P{Cc}*$/u, 'El dispositivo no puede tener caracteres de control');
 
-export const esquemaRegistro = z.strictObject(
-  {
-    nombre: esquemaNombre,
-    correo: esquemaCorreo,
-    telefono: esquemaTelefono,
-    clave: esquemaClave,
-    dispositivo: esquemaDispositivo.optional(),
-  },
-  {
-    error: (problema) =>
-      problema.code === 'unrecognized_keys'
-        ? `Campos no permitidos: ${problema.keys.join(', ')}`
-        : 'Envía los datos del registro',
-  },
-);
-
-export type EntradaRegistro = z.infer<typeof esquemaRegistro>;
-
-// D-16: sin las reglas del registro; solo no vacia y de maximo 72 caracteres.
-export const esquemaInicioSesion = z.strictObject(
-  {
-    correo: esquemaCorreo,
-    clave: z
-      .string({ error: 'La contraseña es obligatoria' })
-      .min(1, 'Escribe tu contraseña')
-      .max(72, 'La contraseña debe tener como máximo 72 caracteres'),
-    dispositivo: esquemaDispositivo.optional(),
-  },
-  {
-    error: (problema) =>
-      problema.code === 'unrecognized_keys'
-        ? `Campos no permitidos: ${problema.keys.join(', ')}`
-        : 'Envía tu correo y tu contraseña',
-  },
-);
-
-export type EntradaInicioSesion = z.infer<typeof esquemaInicioSesion>;
-
-// AUT-07 y D-01: recuperar la contraseña con un codigo de 6 digitos enviado por correo.
+// D-40: la app valida el correo antes de llamar a sendPasswordResetEmail de Firebase.
 export const esquemaRecuperarClave = z.strictObject(
   { correo: esquemaCorreo },
   {
@@ -114,32 +76,7 @@ export const esquemaRecuperarClave = z.strictObject(
   },
 );
 
-export type EntradaRecuperarClave = z.infer<typeof esquemaRecuperarClave>;
-
-export const esquemaRestablecerClave = z.strictObject(
-  {
-    correo: esquemaCorreo,
-    codigo: z
-      .string({ error: 'El código es obligatorio' })
-      .regex(/^\d{6}$/, 'El código tiene 6 dígitos'),
-    claveNueva: esquemaClave,
-  },
-  {
-    error: (problema) =>
-      problema.code === 'unrecognized_keys'
-        ? `Campos no permitidos: ${problema.keys.join(', ')}`
-        : 'Envía tu correo, el código y la contraseña nueva',
-  },
-);
-
-export type EntradaRestablecerClave = z.infer<typeof esquemaRestablecerClave>;
-
-// Lo devuelve recuperar-clave: el mismo texto exista o no el correo.
-export interface DatosRecuperarClave {
-  mensaje: string;
-}
-
-// AUT-05: nombre y telefono con las reglas del registro; el correo no cambia en el MVP.
+// AUT-05: nombre y telefono con las reglas de §11.4; el correo no cambia en el MVP.
 export const esquemaEdicionPerfil = z
   .strictObject(
     {
@@ -159,25 +96,6 @@ export const esquemaEdicionPerfil = z
   );
 
 export type EntradaEdicionPerfil = z.infer<typeof esquemaEdicionPerfil>;
-
-// AUT-06 y D-16: la actual solo no vacia y de maximo 72; la nueva con las reglas del registro.
-export const esquemaCambioClave = z.strictObject(
-  {
-    claveActual: z
-      .string({ error: 'La contraseña actual es obligatoria' })
-      .min(1, 'Escribe tu contraseña actual')
-      .max(72, 'La contraseña actual debe tener como máximo 72 caracteres'),
-    claveNueva: esquemaClave,
-  },
-  {
-    error: (problema) =>
-      problema.code === 'unrecognized_keys'
-        ? `Campos no permitidos: ${problema.keys.join(', ')}`
-        : 'Envía tu contraseña actual y la nueva',
-  },
-);
-
-export type EntradaCambioClave = z.infer<typeof esquemaCambioClave>;
 
 // D-17: renovar y cerrar sesion reciben solo el token de renovacion (43 caracteres en base64url).
 export const esquemaTokenSesion = z.strictObject(
@@ -237,7 +155,7 @@ export interface DatosSesionFirebase {
   tokenRenovacion: string;
 }
 
-// D-14: lo devuelven el registro y el inicio de sesion (D-16).
+// D-14, D-40: la forma de la sesion que guardan la app y el panel.
 export interface DatosSesion {
   usuario: UsuarioSesion;
   tokenAcceso: string;
