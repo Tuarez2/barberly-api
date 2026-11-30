@@ -1,0 +1,32 @@
+meta {
+  name: Listar bloqueos
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/bloqueos?desde=2026-12-01&hasta=2026-12-31&pagina=1&limite=10
+  body: none
+  auth: bearer
+}
+
+params:query {
+  desde: 2026-12-01
+  hasta: 2026-12-31
+  pagina: 1
+  limite: 10
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+  res.body.meta.total: isNumber
+}
+
+docs {
+  AGE-08. `desde` y `hasta` opcionales (fechas locales AAAA-MM-DD inclusivas, como la agenda): bloqueos que tocan ese rango, por `iniciaEn`. Barbero: los suyos y los de toda la barbería (`barberoId` de un compañero: NO_ENCONTRADO, D-41). Propietario: todos, o con `barberoId` los de ese barbero más los cierres. `limite` máximo 50.
+}

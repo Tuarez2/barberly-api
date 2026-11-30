@@ -1,7 +1,14 @@
 import type { Request, Response } from 'express';
 
 import { ErrorNegocio } from '../../compartido/errores';
-import type { ConsultaAgenda, RespuestaAgenda } from './esquemas';
+import type {
+  ConsultaAgenda,
+  ConsultaBloqueos,
+  CrearBloqueo,
+  RespuestaAgenda,
+  RespuestaBloqueo,
+  RespuestaBloqueos,
+} from './esquemas';
 import * as servicio from './servicio';
 
 // AGE-01 a AGE-03: agenda diaria o de un rango para el personal de la barberia.
@@ -16,4 +23,38 @@ export async function agenda(req: Request, res: Response<RespuestaAgenda>): Prom
     req.validado as ConsultaAgenda,
   );
   res.status(200).json({ datos });
+}
+
+function contextoDe(req: Request): servicio.ContextoAgenda {
+  // autenticar y contextoBarberia van antes en la ruta; esto solo protege si alguien los quita.
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  if (!req.contextoBarberia) {
+    throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese recurso');
+  }
+  return { usuarioId: req.usuario.id, ...req.contextoBarberia };
+}
+
+// AGE-08, AGE-09: bloquear un rango, uno o varios dias completos o toda la barberia (P).
+export async function crearBloqueo(req: Request, res: Response<RespuestaBloqueo>): Promise<void> {
+  const datos = await servicio.crearBloqueo(contextoDe(req), req.validado as CrearBloqueo);
+  res.status(201).json({ datos });
+}
+
+// AGE-08: bloqueos de la barberia, paginados.
+export async function listarBloqueos(
+  req: Request,
+  res: Response<RespuestaBloqueos>,
+): Promise<void> {
+  const { datos, meta } = await servicio.listarBloqueos(
+    contextoDe(req),
+    req.validado as ConsultaBloqueos,
+  );
+  res.status(200).json({ datos, meta });
+}
+
+// AGE-08: quitar un bloqueo; 204 sin cuerpo.
+export async function eliminarBloqueo(req: Request, res: Response): Promise<void> {
+  const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
+  await servicio.eliminarBloqueo(contextoDe(req), bloqueoId);
+  res.status(204).end();
 }

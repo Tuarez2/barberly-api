@@ -1,13 +1,30 @@
 // Rutas de agenda para OpenAPI (§10.7). T4.2: GET /barberias/{id}/agenda (AGE-01 a AGE-03, AGE-11).
+// T4.4: POST, GET y DELETE /barberias/{id}/bloqueos (AGE-08, AGE-09, RN-26, D-41, D-42).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
-import { esquemaConsultaAgenda, esquemaRespuestaAgendaDoc } from './esquemas';
+import {
+  esquemaConsultaAgenda,
+  esquemaConsultaBloqueos,
+  esquemaCrearBloqueo,
+  esquemaRespuestaAgendaDoc,
+  esquemaRespuestaBloqueoDoc,
+  esquemaRespuestaBloqueosDoc,
+} from './esquemas';
 
 const parametrosBarberia = z.object({
   id: z.string().meta({ description: 'Id de la barbería (UUID); otro texto responde 404' }),
 });
+
+const parametrosBloqueo = parametrosBarberia.extend({
+  bloqueoId: z.string().meta({ description: 'Id del bloqueo (UUID); otro texto responde 404' }),
+});
+
+const ERROR_401 =
+  'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)';
+const ERROR_404_BARBERIA =
+  'NO_ENCONTRADO: barbería inexistente, id que no es UUID o sin membresía ACTIVO del usuario (D-18)';
 
 export const registrarAgenda: RegistrarDocumentacion = (registro) => {
   registro.registerPath({
@@ -32,6 +49,81 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
       ),
       422: respuestaError(
         'DATOS_INVALIDOS: ni `fecha` ni rango, `fecha` junto con `desde` o `hasta`, solo uno de `desde` y `hasta`, `hasta` anterior a `desde`, más de 31 días, fechas que no son AAAA-MM-DD o no existen, `barberoId` que no es UUID o parámetro desconocido',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/bloqueos',
+    tags: ['agenda'],
+    summary: 'Bloquear un rango, días completos o toda la barbería (AGE-08, AGE-09, ADM-07)',
+    description:
+      'Barbero: `barberoId` omitido o el suyo. Propietario: un barbero de su barbería, u omitido = cierre de toda la barbería (`barberoId` nulo). Extremos ISO 8601 con zona en bloques de 15 min (RN-10), `terminaEn` posterior a `iniciaEn`, `motivo` de hasta 200. Día libre (D-42) = ambos extremos en medianoche local de la barbería; el barbero necesita `puedeEditarHorario`. Una sola transacción: `FOR UPDATE` sobre el PerfilBarbero (cierre: todos los de la barbería por `id`), luego citas activas e inserción; POST /citas revalida RN-26 tras su propio `FOR UPDATE`, así que una cita y un bloqueo simultáneos nunca coexisten. Audita BLOQUEO_CREADO.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: { content: { 'application/json': { schema: esquemaCrearBloqueo } } },
+    },
+    responses: {
+      201: {
+        description: 'Bloqueo creado',
+        content: { 'application/json': { schema: esquemaRespuestaBloqueoDoc } },
+      },
+      401: respuestaError(ERROR_401),
+      403: respuestaError(
+        'ACCESO_DENEGADO: barbero sin `puedeEditarHorario` que bloquea días completos (CU-14 A2)',
+      ),
+      404: respuestaError(
+        `${ERROR_404_BARBERIA}; \`barberoId\` de otra barbería o inexistente; para el barbero, el de un compañero (D-41)`,
+      ),
+      409: respuestaError(
+        'HORARIO_OCUPADO: citas activas en el rango; `detalles` = `[{ id, iniciaEn, terminaEn }]` (D-42, RN-04)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS (campo extra, fechas inválidas o fuera de bloque de 15, fin no posterior, motivo largo) o HORARIO_PASADO (empieza antes de ahora)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/bloqueos',
+    tags: ['agenda'],
+    summary: 'Listar bloqueos (AGE-08)',
+    description:
+      '`desde` y `hasta` opcionales (fechas locales AAAA-MM-DD inclusivas): bloqueos que tocan ese rango. Por `iniciaEn` ascendente, paginados (`limite` máximo 50). Barbero: los suyos y los de toda la barbería. Propietario: todos, o con `barberoId` los de ese barbero más los de toda la barbería.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaBloqueos },
+    responses: {
+      200: {
+        description: 'Lista paginada',
+        content: { 'application/json': { schema: esquemaRespuestaBloqueosDoc } },
+      },
+      401: respuestaError(ERROR_401),
+      404: respuestaError(
+        `${ERROR_404_BARBERIA}; \`barberoId\` de otra barbería o inexistente; para el barbero, el de un compañero (D-41)`,
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: fechas que no son AAAA-MM-DD, `hasta` anterior a `desde`, paginación fuera de rango, `barberoId` que no es UUID o parámetro desconocido',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/barberias/{id}/bloqueos/{bloqueoId}',
+    tags: ['agenda'],
+    summary: 'Quitar un bloqueo (AGE-08)',
+    description:
+      'Borra la fila y audita BLOQUEO_ELIMINADO. Barbero: solo el suyo. Propietario: cualquiera de su barbería, también un cierre de toda la barbería.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBloqueo },
+    responses: {
+      204: { description: 'Bloqueo quitado, sin cuerpo' },
+      401: respuestaError(ERROR_401),
+      404: respuestaError(
+        `${ERROR_404_BARBERIA}; bloqueo inexistente o de otra barbería; para el barbero, el de un compañero o un cierre de toda la barbería (D-41)`,
       ),
     },
   });

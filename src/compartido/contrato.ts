@@ -854,6 +854,100 @@ export const esquemaBloqueo = z.object({
 
 export type Bloqueo = z.infer<typeof esquemaBloqueo>;
 
+// Crear bloqueo, POST /barberias/:id/bloqueos (T4.4, AGE-08, AGE-09, RN-10, D-42). barberoId: id del
+// PerfilBarbero (B: omitido o el suyo; P: omitido = cierre de toda la barberia). Extremos ISO 8601
+// con zona, en bloques de 15 minutos sin segundos; terminaEn posterior a iniciaEn. Dia libre =
+// ambos extremos en medianoche local de la barberia (sin campo nuevo, D-42).
+export const MAXIMO_MOTIVO_BLOQUEO = 200;
+
+const esquemaInstanteBloqueo = (campo: string) =>
+  z.iso
+    .datetime({ offset: true, error: `${campo} debe ser fecha y hora ISO 8601 con zona` })
+    .refine(enBloqueDeCita, `${campo} debe caer en un bloque de 15 minutos (:00, :15, :30, :45)`);
+
+export const esquemaCrearBloqueo = z
+  .strictObject(
+    {
+      barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+      iniciaEn: esquemaInstanteBloqueo('iniciaEn'),
+      terminaEn: esquemaInstanteBloqueo('terminaEn'),
+      // Se recorta; vacio = sin motivo (null).
+      motivo: z
+        .string({ error: 'El motivo debe ser texto' })
+        .trim()
+        .max(
+          MAXIMO_MOTIVO_BLOQUEO,
+          `El motivo debe tener como máximo ${MAXIMO_MOTIVO_BLOQUEO} caracteres`,
+        )
+        .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control')
+        .optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los datos del bloqueo',
+    },
+  )
+  .superRefine((cuerpo, contexto) => {
+    const inicio = Date.parse(cuerpo.iniciaEn);
+    const fin = Date.parse(cuerpo.terminaEn);
+    if (Number.isNaN(inicio) || Number.isNaN(fin)) return;
+    if (fin <= inicio) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['terminaEn'],
+        message: 'terminaEn debe ser posterior a iniciaEn',
+      });
+    }
+  });
+
+export type CrearBloqueo = z.infer<typeof esquemaCrearBloqueo>;
+
+export const esquemaRespuestaBloqueo = z.object({ datos: esquemaBloqueo });
+
+export type RespuestaBloqueo = z.infer<typeof esquemaRespuestaBloqueo>;
+
+// GET /barberias/:id/bloqueos: desde y hasta opcionales (fechas locales AAAA-MM-DD de la barberia,
+// inclusivas, como la agenda): bloqueos que tocan ese rango. barberoId: id del PerfilBarbero.
+export const esquemaConsultaBloqueos = z
+  .strictObject(
+    {
+      desde: esquemaFechaLocal('La fecha desde').optional(),
+      hasta: esquemaFechaLocal('La fecha hasta').optional(),
+      barberoId: esquemaIdConsulta('barberoId').optional(),
+      ...esquemaPaginacion.shape,
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa la consulta de bloqueos',
+    },
+  )
+  .superRefine(({ desde, hasta }, contexto) => {
+    if (desde !== undefined && hasta !== undefined && hasta < desde) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: 'hasta no puede ser anterior a desde',
+      });
+    }
+  });
+
+export type ConsultaBloqueos = z.infer<typeof esquemaConsultaBloqueos>;
+
+export const esquemaRespuestaBloqueos = z.object({
+  datos: z.array(esquemaBloqueo),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaBloqueos = z.infer<typeof esquemaRespuestaBloqueos>;
+
 // Tramo libre de la jornada de un barbero: horario menos pausas, citas activas y bloqueos.
 export const esquemaHuecoAgenda = z.object({
   iniciaEn: z.iso.datetime(),

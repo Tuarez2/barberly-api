@@ -870,6 +870,8 @@ async function reservarEnTransaccion(
     DateTime.fromJSDate(inicio, { zone: barberia.zonaHoraria }).startOf('day'),
   );
   const finDia = local.dia.plus({ days: 1 }).startOf('day');
+  // RN-26: bloqueos y cierres releidos con tx tras el FOR UPDATE; POST /barberias/:id/bloqueos toma
+  // el mismo FOR UPDATE, asi que una cita y un bloqueo simultaneos no coexisten (T4.4).
   const datos = await cargarRango(
     tx,
     barberia.id,

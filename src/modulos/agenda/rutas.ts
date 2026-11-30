@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
-import { esquemaConsultaAgenda } from './esquemas';
+import { esquemaConsultaAgenda, esquemaConsultaBloqueos, esquemaCrearBloqueo } from './esquemas';
 
 // Se monta en /barberias junto a rutasBarberias y rutasDisponibilidad: /:id/agenda no las pisa.
 export const rutasAgenda = Router();
@@ -16,4 +16,33 @@ rutasAgenda.get(
   exigirRol('PROPIETARIO', 'BARBERO'),
   validar(esquemaConsultaAgenda, 'query'),
   controlador.agenda,
+);
+
+// AGE-08, AGE-09 (B, P): misma cadena; barbero destino (404, D-41), permiso de dia completo (403) y
+// negocio (409/422) en el servicio.
+rutasAgenda.post(
+  '/:id/bloqueos',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaCrearBloqueo),
+  controlador.crearBloqueo,
+);
+
+rutasAgenda.get(
+  '/:id/bloqueos',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaConsultaBloqueos, 'query'),
+  controlador.listarBloqueos,
+);
+
+// B solo el suyo; P cualquiera de su barberia. Ajeno o inexistente: 404 (D-41).
+rutasAgenda.delete(
+  '/:id/bloqueos/:bloqueoId',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  controlador.eliminarBloqueo,
 );
