@@ -45,11 +45,13 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
       IA_LIMITE_DIARIO: undefined,
       IA_TIEMPO_MAXIMO_MS: undefined,
       GEMINI_API_KEY: undefined,
+      GEMINI_MODELO: undefined,
     });
 
     const configuracion = await cargarConfiguracion();
 
     expect(configuracion.IA_PROVEEDOR).toBe('simulado');
+    expect(configuracion.GEMINI_MODELO).toBe('gemini-3.8-flash');
     expect(configuracion.IA_LIMITE_DIARIO).toBe(5);
     expect(configuracion.IA_TIEMPO_MAXIMO_MS).toBe(15_000);
   });

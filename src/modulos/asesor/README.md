@@ -34,13 +34,13 @@ RN-27: la imagen solo vive en memoria durante la petición. Se envía al proveed
 
 ### Variables de entorno (asesor)
 
-| Variable              | Por defecto           | Qué es                                                                                                                                                |
-| --------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IA_PROVEEDOR`        | `simulado`            | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
-| `IA_LIMITE_DIARIO`    | `5`                   | Consultas terminadas por usuario y día de America/Guayaquil (RN-29)                                                                                   |
-| `IA_TIEMPO_MAXIMO_MS` | `15000`               | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
-| `GEMINI_API_KEY`      | (sin valor)           | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
-| `GEMINI_MODELO`       | `gemini-flash-latest` | Modelo de Gemini Flash                                                                                                                                |
+| Variable              | Por defecto        | Qué es                                                                                                                                                |
+| --------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IA_PROVEEDOR`        | `simulado`         | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
+| `IA_LIMITE_DIARIO`    | `5`                | Consultas terminadas por usuario y día de America/Guayaquil (RN-29)                                                                                   |
+| `IA_TIEMPO_MAXIMO_MS` | `15000`            | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
+| `GEMINI_API_KEY`      | (sin valor)        | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
+| `GEMINI_MODELO`       | `gemini-3.8-flash` | Modelo estable de Gemini Flash                                                                                                                        |
 
 ### PUT /usuarios/yo/consentimiento-ia (IA-01, RN-28)
 

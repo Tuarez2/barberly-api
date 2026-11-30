@@ -16,7 +16,8 @@ export const variablesAsesorEstilo = {
   // CU-16 A4: tiempo maximo de respuesta del proveedor.
   IA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
   GEMINI_API_KEY: z.string().min(1).optional(),
-  GEMINI_MODELO: z.string().min(1).max(80).default('gemini-flash-latest'),
+  // Modelo estable fijo: un alias "latest" cambia de version sin aviso en el codigo.
+  GEMINI_MODELO: z.string().min(1).max(80).default('gemini-3.8-flash'),
 };
 
 // Con IA_PROVEEDOR=gemini la clave es obligatoria: la API no arranca sin ella.
