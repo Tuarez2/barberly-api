@@ -1,0 +1,83 @@
+# Especificación: pagos
+
+## Propósito
+Registrar el pago final al completar una cita, listarlo y corregirlo (etapa 4 y E5.A); el anticipo en línea con pasarela de prueba queda esbozado para E5.B (T6.5).
+
+## Funcionalidades
+| Código | Qué debe hacer | Prioridad |
+| --- | --- | --- |
+| PAG-01, AGE-13 | Registrar método, monto y fecha del pago al completar la cita, en la misma transacción | Debe |
+| PAG-02 | Listar los pagos de la barbería con filtros por fecha, barbero y método | Debe |
+| PAG-03 | Corregir un pago con motivo, con auditoría | Debería |
+| PAG-04 a PAG-07 | Anticipo en línea, webhook, vencimiento y devolución (esbozo; se detalla en T6.5) | Podría |
+
+## Reglas aplicables
+RN-14, RN-16, RN-32, RN-33, RN-36 y RN-PAG-A a RN-PAG-C (nuevas); RN-34 y RN-35 en el esbozo. RN-37 y RN-38 son de estadísticas (EST-03): solo leen los pagos de aquí. Ver docs/reglas.md. SEG-10 (auditoría), SEG-15 y SEG-16 (esbozo), D-24 (pasarela solo en modo de prueba).
+
+## Modelo
+Referencia: DERCAS §9.2 (Pago, Cita, RegistroAuditoria).
+- Pago: `id`, `citaId`, `barberiaId`, `tipo` (ANTICIPO o FINAL), `metodo` (EFECTIVO, TRANSFERENCIA, DEUNA o TARJETA), `monto` (decimal 10,2 mayor que 0), `estado` (PENDIENTE, APROBADO, REEMBOLSADO o FALLIDO), `referenciaPasarela` (única, solo anticipos), `motivoAjuste` (200). `registradoEn` (timestamptz, por defecto ahora; es la fecha del pago, usada en la lista y los filtros, D-46).
+- Dinero siempre `Decimal` en Prisma y PostgreSQL, nunca `float`/`Number`. En JSON, texto decimal con dos decimales ("25.00"); `monto` que no cumpla `^\d{1,8}(\.\d{1,2})?$` o sea 0: DATOS_INVALIDOS.
+- Pago FINAL: `metodo` EFECTIVO, TRANSFERENCIA o DEUNA (RN-33; TARJETA es solo del anticipo); nace APROBADO. Respaldo en BD: a lo sumo un FINAL por cita.
+- Monto sugerido = `precioReserva` menos la suma de los ANTICIPO APROBADO de la cita (RN-32, RN-36); sin anticipo es el precio. Si el anticipo APROBADO es igual o mayor al precio, el sugerido es 0: no se crea Pago FINAL, `metodo` y `monto` se omiten (con ellos: DATOS_INVALIDOS) y la cita se completa sin pago (D-46).
+- Quién (§2.4): PATCH estado: B asignado o P (agenda.md); lista y corrección: solo P. Sin membresía ACTIVO en la barbería (ruta o del pago): NO_ENCONTRADO (D-18); cliente o barbero en rutas P: ACCESO_DENEGADO (PO-07); pago o cita de otra barbería: NO_ENCONTRADO (PO-06).
+
+Contratos (prefijo /api/v1):
+- PATCH /citas/:id/estado con `{ estado: "COMPLETADA", metodo, monto, motivoAjuste? }` (AGE-13; el resto del endpoint, en agenda.md). Con AUSENTE, `metodo`, `monto` o `motivoAjuste` son DATOS_INVALIDOS; con COMPLETADA faltan `metodo` o `monto`, campo extra o `metodo` fuera de los tres: DATOS_INVALIDOS. Orden: el de agenda.md (propiedad, rol, CONFIRMADA, `iniciaEn` ≤ ahora) y después el monto: si difiere del sugerido y falta `motivoAjuste` (1 a 200, sin control) o sobra con monto igual: DATOS_INVALIDOS. Una cita ya COMPLETADA: TRANSICION_INVALIDA y sigue un solo pago (PO-13); PAGO_YA_REGISTRADO solo si el respaldo de BD detecta un FINAL previo. En una transacción: actualiza la cita condicionada a CONFIRMADA, crea el Pago FINAL, audita (acción de completar con `despues` = pago); si falla algo, no cambia nada. 200 `{ datos: <cita> }` con `pago` (`{ id, tipo, metodo, monto, motivoAjuste, registradoEn }`, nulo si el anticipo cubrió todo; D-46).
+- GET /citas/:id (amplía agenda.md; D-46): para B asignado y P suma `montoSugerido` (texto decimal, solo en CONFIRMADA; si no, nulo) y `pago` (el FINAL APROBADO de la cita o nulo). El contrato cambia: se copia a la app y al panel.
+- GET /barberias/:id/pagos `?desde&hasta&barberoId?&metodo?&pagina&limite` (P): `desde` y `hasta` AAAA-MM-DD locales de la barbería, inclusivos, opcionales, `desde` ≤ `hasta`; `barberoId` es el PerfilBarbero de esa barbería (otro: NO_ENCONTRADO); `limite` máximo 50. 200 `{ datos: [<pago>], meta }` por fecha del pago descendente; solo APROBADO y REEMBOLSADO (un PENDIENTE o FALLIDO no es dinero). `<pago>`: `{ id, citaId, tipo, metodo, monto, estado, motivoAjuste, registradoEn, cita: { iniciaEn, cliente: { nombre }, servicio: { id, nombre }, barbero: { id, nombreVisible } } }`.
+- PATCH /pagos/:id `{ metodo?, monto?, motivo }` (P): al menos uno de `metodo` o `monto`; `motivo` obligatorio, 1 a 200 sin control; extra o regla de pago FINAL incumplida: DATOS_INVALIDOS. En una sola transacción con la auditoría, el pago se lee con `FOR UPDATE` (o se actualiza con condición sobre `estado` APROBADO y tipo FINAL), de modo que `antes` es el valor realmente reemplazado; dos correcciones simultáneas se serializan. Solo un FINAL APROBADO; un anticipo o un pago PENDIENTE, FALLIDO o REEMBOLSADO: TRANSICION_INVALIDA 409 (D-47, cuerpo D-47). Si el monto nuevo difiere del sugerido, `motivoAjuste` pasa a ser `motivo`; si coincide, queda nulo; si solo cambia `metodo`, `motivoAjuste` no cambia (decisión menor). Audita siempre con `antes`, `despues` y `motivo`; no cambia el estado de la cita ni la fecha. 200 `{ datos: <pago> }`.
+
+Esbozo E5.B (T6.5; sin detalle hasta entonces, D-24):
+- PAG-04, POST /citas/:id/anticipo (C dueño, 201): crea el Pago ANTICIPO PENDIENTE (TARJETA, `monto` = `Barberia.montoAnticipo`) con `PasarelaPagos` (Payphone, Simulada en pruebas; solo modo de prueba) y devuelve lo que abre el formulario. La cita nace PENDIENTE con `anticipoVenceEn` = creación + 15 min (RN-34).
+- PAG-05, POST /pagos/webhook (Pasarela, 200): firma verificada (FIRMA_INVALIDA 401 si no), idempotente por `referenciaPasarela` (SEG-16); el pago aprobado marca APROBADO y confirma la cita; un duplicado no repite nada.
+- PAG-06: `vencerAnticipos` (cada minuto, pg-boss) cancela la PENDIENTE vencida y libera el horario; pagar tarde: ANTICIPO_VENCIDO. PAG-07: devolución del anticipo (a REEMBOLSADO) si cancela el cliente en plazo o la barbería; la conserva si cancela tarde o no llega (RN-35).
+
+## API
+| Método | Ruta | Rol | Éxito |
+| --- | --- | --- | --- |
+| PATCH | /citas/:id/estado (con pago, AGE-13) | B asignado, P | 200 |
+| GET | /barberias/:id/pagos | P | 200 |
+| PATCH | /pagos/:id | P | 200 |
+| POST | /citas/:id/anticipo (E5.B) | C | 201 |
+| POST | /pagos/webhook (E5.B) | Pasarela | 200 |
+
+## Errores
+DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, ACCESO_DENEGADO, NO_ENCONTRADO, TRANSICION_INVALIDA, PAGO_YA_REGISTRADO; en E5.B ANTICIPO_VENCIDO, FIRMA_INVALIDA y el 503 de la pasarela (errores.md). Ver docs/errores.md. Sin errores nuevos.
+
+## Pantallas
+Tomadas de docs/pantallas.md. Variantes: estados de la misma ruta.
+
+| Pantalla | Nodo de Figma | Ruta |
+| --- | --- | --- |
+| Registrar pago (con ajuste 78:1152) | 78:1113 | (barbero)/citas/[id]/pago |
+| Pagos (panel) | 19:1366 | /gestion/pagos |
+| Corregir pago (panel) | 19:1426 | /gestion/pagos/:id |
+| Pago del anticipo (E5.B; vencido 72:804) | 70:488 | (cliente)/citas/[id]/anticipo |
+
+## Criterios de aceptación
+- HU-PAG-01, PAG-01: Dada una CONFIRMADA de "25.00" iniciada, sin anticipo, cuando B asignado hace PATCH `{ estado: "COMPLETADA", metodo: "EFECTIVO", monto: "25.00" }`, entonces 200 COMPLETADA, un Pago FINAL APROBADO de 25.00 con fecha y `motivoAjuste` nulo.
+- RN-32, RN-36: Dada una de "25.00" con anticipo APROBADO de "5.00", cuando se completa con "20.00", entonces 200 sin motivo; con "25.00" y sin `motivoAjuste`, DATOS_INVALIDOS y la cita sigue CONFIRMADA; con "22.00" y `motivoAjuste` "Descuento", 200 y se guarda el motivo.
+- RN-33: Dado `metodo` TARJETA, "PAYPAL" o ausente, o `monto` "0", "-1", "12.345" o 12.5 (número), cuando se completa, entonces DATOS_INVALIDOS y no hay pago ni cambio de estado.
+- PO-13, RN-16: Dada una COMPLETADA, cuando se vuelve a completar (o marcar AUSENTE), entonces TRANSICION_INVALIDA y sigue un solo FINAL; con dos solicitudes simultáneas gana una y la otra falla sin crear segundo pago.
+- RN-18, PO-07: Dado el cliente dueño, cuando PATCH estado con pago, entonces ACCESO_DENEGADO; propietario de otra barbería: NO_ENCONTRADO.
+- RN-19: Dada una CONFIRMADA futura, cuando se completa con pago, entonces TRANSICION_INVALIDA (agenda.md, D-41) y no se crea pago.
+- D-46: Dada una de "25.00" con anticipo APROBADO de "25.00" (o más), cuando se completa sin `metodo` ni `monto`, entonces 200 COMPLETADA, `pago` nulo y ningún FINAL; con `monto` o `metodo`: DATOS_INVALIDOS.
+- D-46: Dada una CONFIRMADA de "25.00" con anticipo de "5.00", cuando B hace GET /citas/:id, entonces `montoSugerido` "20.00" y `pago` nulo; una COMPLETADA trae `pago` y `montoSugerido` nulo; el cliente no recibe ninguno de los dos.
+- Atomicidad: Dado un fallo al crear el Pago, entonces la cita sigue CONFIRMADA y `archivoFotoReferencia` intacto.
+- PAG-02: Dados 5 pagos (EFECTIVO y DEUNA, dos barberos, dos fechas), cuando P pide `desde`, `hasta`, `barberoId` y `metodo`, entonces solo coinciden, `meta.total` los cuenta y vienen por fecha descendente; un barbero: ACCESO_DENEGADO; otra barbería o `barberoId` ajeno: NO_ENCONTRADO; `desde` > `hasta`: DATOS_INVALIDOS.
+- PAG-02, zona horaria: Dado un pago a las 22:00 locales (03:00 UTC del día siguiente), cuando se filtra por su fecha local, entonces aparece en ese día.
+- PAG-03: Dado un FINAL de "25.00", cuando P hace PATCH `{ monto: "20.00", motivo: "Cobré de menos" }`, entonces 200, `motivoAjuste` "Cobré de menos", un RegistroAuditoria con `antes` y `despues` y la cita sigue COMPLETADA; sin `motivo`, vacío o de 201 caracteres: DATOS_INVALIDOS; un barbero: ACCESO_DENEGADO; pago de otra barbería: NO_ENCONTRADO; un anticipo, o un FINAL no APROBADO: TRANSICION_INVALIDA y nada cambia (D-47); sin `metodo` ni `monto`: DATOS_INVALIDOS.
+
+## Pruebas
+- Casos PO: PO-06, PO-07, PO-09, PO-13; E5.B: webhook duplicado o con firma inválida y anticipo vencido que libera el horario.
+- Por regla: RN-32 (sugerido con y sin anticipo, motivo), RN-33 (métodos), RN-PAG-A (Decimal sin redondeo flotante), RN-PAG-B (transacción), RN-PAG-C (auditoría); también con otra barbería.
+
+## Fuera de alcance
+- Estadísticas (RN-37, RN-38, EST-03), configurar el anticipo (ADM-15), el cierre de la cita (agenda.md), cobros reales (D-24), suscripción Kushki y la comisión de D-28.
+
+## Decisiones menores
+Resueltas por D-46 y D-47 (ya en las secciones de arriba). Para el PR: `monto` en JSON como texto decimal; `motivoAjuste` sobrante con monto igual es DATOS_INVALIDOS; la corrección no cambia la fecha del pago; la lista excluye PENDIENTE y FALLIDO y trae ambos tipos; `barberoId` ajeno es NO_ENCONTRADO; PAGO_YA_REGISTRADO queda como respaldo del índice único y la carrera la gana la actualización condicionada (TRANSICION_INVALIDA); RN-PAG-A a RN-PAG-C nuevas en reglas.md. El hueco del panel (sin Registrar pago; completa desde Detalle de cita 17:1190) ya está en pantallas.md. Si solo cambia `metodo` en la corrección, `motivoAjuste` no cambia.
+
+## Referencias
+DERCAS §3.4, §3.8, §4.6, §8.7, §9.2, §10.2, §11.2, §12.2, HU-PAG-01, HU-PAG-02; decisiones D-10, D-18, D-24, D-28, D-41, D-46, D-47.
