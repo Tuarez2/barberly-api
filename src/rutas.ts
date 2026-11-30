@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import { configuracion } from './compartido/configuracion';
 import { generarDocumentacion } from './compartido/documentacion';
+import { rutasAgenda } from './modulos/agenda/rutas';
 import { rutasAsesorEstilo, rutasConsentimientoIa } from './modulos/asesor/rutas';
 import { rutasAutenticacion, rutasUsuarios } from './modulos/autenticacion/rutas';
 import { rutasBarberias } from './modulos/barberias/rutas';
@@ -33,4 +34,5 @@ rutas.use('/usuarios', rutasConsentimientoIa);
 rutas.use('/barberias', rutasBarberias);
 rutas.use('/barberias', rutasDisponibilidad);
 rutas.use('/barberias', rutasAsesorEstilo);
+rutas.use('/barberias', rutasAgenda);
 rutas.use('/citas', rutasCitas);
