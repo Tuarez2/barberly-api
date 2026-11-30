@@ -1,7 +1,7 @@
 // Verificacion del ID token de Firebase detras de una interfaz propia (D-40, AGENTS.md). La real usa
 // firebase-admin verifyIdToken solo con el projectId (FIREBASE_PROYECTO_ID): las claves publicas de
 // Google bastan para comprobar la firma, sin cuenta de servicio ni credenciales. Las pruebas la
-// reemplazan con fijarVerificadorFirebase(), igual que EnvioCorreo (fijarEnvioCorreo).
+// reemplazan con fijarVerificadorFirebase(), igual que el reloj (fijarAhora).
 import { type App, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 

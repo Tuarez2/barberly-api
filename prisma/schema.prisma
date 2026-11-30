@@ -67,14 +67,13 @@ model Usuario {
   creadoEn           DateTime  @default(now()) @db.Timestamptz(3)
   actualizadoEn      DateTime  @updatedAt @db.Timestamptz(3)
 
-  membresias          Membresia[]
-  citas               Cita[]               @relation("CitaCliente")
-  citasCanceladas     Cita[]               @relation("CitaCanceladaPor")
-  consultasEstilo     ConsultaEstilo[]
-  tokensRenovacion    TokenRenovacion[]
-  codigosRecuperacion CodigoRecuperacion[]
-  registrosAuditoria  RegistroAuditoria[]
-  dispositivosPush    DispositivoPush[]
+  membresias         Membresia[]
+  citas              Cita[]              @relation("CitaCliente")
+  citasCanceladas    Cita[]              @relation("CitaCanceladaPor")
+  consultasEstilo    ConsultaEstilo[]
+  tokensRenovacion   TokenRenovacion[]
+  registrosAuditoria RegistroAuditoria[]
+  dispositivosPush   DispositivoPush[]
 
   @@map("usuarios")
 }
@@ -332,23 +331,6 @@ model TokenRenovacion {
 
   @@index([usuarioId])
   @@map("tokens_renovacion")
-}
-
-// Recuperar la contrasena con codigo temporal (AUT-07, D-01).
-model CodigoRecuperacion {
-  id            String    @id @default(uuid()) @db.Uuid
-  usuarioId     String    @db.Uuid
-  codigoHash    String    @db.VarChar(100)
-  expiraEn      DateTime  @db.Timestamptz(3)
-  usadoEn       DateTime? @db.Timestamptz(3)
-  intentos      Int       @default(0)
-  creadoEn      DateTime  @default(now()) @db.Timestamptz(3)
-  actualizadoEn DateTime  @updatedAt @db.Timestamptz(3)
-
-  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@index([usuarioId, creadoEn])
-  @@map("codigos_recuperacion")
 }
 
 // Bitacora de §11.7: no se edita ni se elimina desde la aplicacion (§9.5).
