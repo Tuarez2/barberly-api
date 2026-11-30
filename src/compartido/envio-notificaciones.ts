@@ -1,4 +1,4 @@
-// Envio de avisos push detras de una interfaz propia (D-21, D-30), igual que EnvioCorreo.
+// Envio de avisos push detras de una interfaz propia (D-21, D-30).
 // Implementaciones: Expo Push Service (produccion con EXPO_ACCESS_TOKEN) y en memoria (desarrollo,
 // pruebas y sin credenciales). Las pruebas la reemplazan con fijarEnvioNotificaciones().
 // Ningun log incluye los tokens de los dispositivos.

@@ -32,7 +32,6 @@ import {
 const RUTA = '/api/v1/autenticacion/firebase';
 const RUTA_YO = '/api/v1/usuarios/yo';
 const RUTA_RENOVAR = '/api/v1/autenticacion/renovar';
-const RUTA_INICIO = '/api/v1/autenticacion/iniciar-sesion';
 const RUTA_CITAS = '/api/v1/citas';
 
 const UID_ANA = 'firebase-uid-ana-0001';
@@ -734,20 +733,6 @@ describe('RNF-17, D-40: el idToken nunca se registra', () => {
       expect(texto).not.toContain(UID_ANA);
       expect(texto).not.toContain(UID_OTRO);
     }
-  });
-});
-
-describe('D-40: un usuario sin clave propia no inicia sesion con clave', () => {
-  it('POST /autenticacion/iniciar-sesion responde CREDENCIALES_INVALIDAS (401)', async () => {
-    await crearUsuarioDePrueba({ correo: CORREO_ANA, firebaseUid: UID_ANA, conClave: false });
-
-    const respuesta = await request(app)
-      .post(RUTA_INICIO)
-      .set('X-Forwarded-For', ip)
-      .send({ correo: CORREO_ANA, clave: CLAVE_PRUEBA });
-
-    esperarError(respuesta, 401, 'CREDENCIALES_INVALIDAS');
-    expect(await baseDatos.tokenRenovacion.count()).toBe(0);
   });
 });
 

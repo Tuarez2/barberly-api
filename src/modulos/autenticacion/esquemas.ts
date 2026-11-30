@@ -1,40 +1,19 @@
-// Esquemas de entrada y salida de autenticacion (§11.4, D-14, D-16, D-17, D-18, D-40). La validacion vive en el contrato comun.
+// Esquemas de entrada y salida de autenticacion (§11.4, D-17, D-18, D-40). La validacion vive en el contrato comun.
 import { z } from 'zod';
 
 import {
-  esquemaCambioClave,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
-  esquemaInicioSesion,
-  esquemaRecuperarClave,
-  esquemaRegistro,
-  esquemaRestablecerClave,
   esquemaTokenSesion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
-export {
-  esquemaCambioClave,
-  esquemaCanjeFirebase,
-  esquemaEdicionPerfil,
-  esquemaInicioSesion,
-  esquemaRecuperarClave,
-  esquemaRegistro,
-  esquemaRestablecerClave,
-  esquemaTokenSesion,
-};
+export { esquemaCanjeFirebase, esquemaEdicionPerfil, esquemaTokenSesion };
 export type {
-  DatosRecuperarClave,
   DatosRenovacion,
-  DatosSesion,
   DatosSesionFirebase,
-  EntradaCambioClave,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
-  EntradaInicioSesion,
-  EntradaRecuperarClave,
-  EntradaRegistro,
-  EntradaRestablecerClave,
   EntradaTokenSesion,
   PerfilUsuario,
   UsuarioFirebase,
@@ -42,14 +21,6 @@ export type {
 } from '../../compartido/contrato';
 
 // Solo para la documentacion OpenAPI.
-export const esquemaRespuestaRecuperarClave = z
-  .object({
-    datos: z.object({
-      mensaje: z.string().meta({ description: 'El mismo texto exista o no el correo (AUT-07)' }),
-    }),
-  })
-  .meta({ id: 'RespuestaRecuperarClave' });
-
 const esquemaUsuarioSesion = z.object({
   id: z.uuid(),
   nombre: z.string(),
@@ -77,20 +48,6 @@ export const esquemaRespuestaSesionFirebase = z
     }),
   })
   .meta({ id: 'RespuestaSesionFirebase' });
-
-export const esquemaRespuestaSesion = z
-  .object({
-    datos: z.object({
-      usuario: esquemaUsuarioSesion,
-      tokenAcceso: z
-        .string()
-        .meta({ description: 'JWT; dura TOKEN_ACCESO_MINUTOS, 15 por defecto (D-03)' }),
-      tokenRenovacion: z
-        .string()
-        .meta({ description: 'Token opaco; dura TOKEN_RENOVACION_DIAS, 30 por defecto (D-03)' }),
-    }),
-  })
-  .meta({ id: 'RespuestaSesion' });
 
 export const esquemaRespuestaRenovacion = z
   .object({
