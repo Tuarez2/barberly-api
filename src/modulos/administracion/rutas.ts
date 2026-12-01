@@ -3,14 +3,17 @@ import { Router } from 'express';
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
+  esquemaConsultaHorarios,
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
   esquemaEdicionServicio,
+  esquemaEntradaHorarios,
   esquemaEntradaServicio,
 } from './esquemas';
 
 // Se monta en /barberias despues de rutasBarberias (que solo tiene GET y POST): PATCH /:id y las
-// subrutas /:id/portada, /:id/barberos/:barberoId/foto y /:id/servicios no se pisan con ellas.
+// subrutas /:id/portada, /:id/barberos/:barberoId/foto, /:id/servicios y /:id/horarios no se pisan
+// con ellas.
 // GET /:id/servicios llega aqui solo con incluirInactivos: rutasBarberias le cede la peticion.
 export const rutasAdministracion = Router();
 
@@ -87,4 +90,26 @@ rutasAdministracion.get(
   exigirRol('PROPIETARIO'),
   validar(esquemaConsultaServiciosGestion, 'query'),
   controlador.listarServicios,
+);
+
+// ADM-05, ADM-06, D-44 (P, o B con su barberoId): misma cadena → validar el cuerpo (422) → sin
+// barberoId solo P (403) → barbero de la barberia; B solo el suyo (404) → B con
+// puedeEditarHorario (403) → FUERA_DE_HORARIO (422, RN-05) → reemplazo y auditoria.
+rutasAdministracion.put(
+  '/:id/horarios',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaEntradaHorarios),
+  controlador.ponerHorarios,
+);
+
+// D-44 (P o B): misma cadena → validar la consulta (422) → barberoId ajeno (404) → lectura.
+rutasAdministracion.get(
+  '/:id/horarios',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaConsultaHorarios, 'query'),
+  controlador.listarHorarios,
 );

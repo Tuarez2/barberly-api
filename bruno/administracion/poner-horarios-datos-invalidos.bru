@@ -1,0 +1,32 @@
+meta {
+  name: Poner horario con datos inválidos
+  type: http
+  seq: 16
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/horarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "horarios": [
+      { "diaSemana": 1, "horaApertura": "09:10", "horaCierre": "18:00" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  ADM-05, RN-10. Hora fuera de los bloques de 15 (aquí "09:10"), cierre no posterior a la apertura, pausa incompleta o fuera del horario, diaSemana fuera de 0 a 6 o repetido, o un campo extra: 422 DATOS_INVALIDOS y nada cambia.
+}

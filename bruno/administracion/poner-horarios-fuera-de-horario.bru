@@ -1,0 +1,33 @@
+meta {
+  name: Horario de barbero fuera del general
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/horarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "barberoId": "{{barberoId}}",
+    "horarios": [
+      { "diaSemana": 2, "horaApertura": "07:00", "horaCierre": "23:45" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq FUERA_DE_HORARIO
+}
+
+docs {
+  ADM-06, RN-05. Un día del barbero que empieza antes, termina después o cae en un día que la barbería no abre: 422 FUERA_DE_HORARIO y nada cambia.
+}

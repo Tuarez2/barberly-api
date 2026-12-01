@@ -1,0 +1,24 @@
+meta {
+  name: Listar horarios
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/horarios
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+}
+
+docs {
+  D-44. El propietario ve el general (`barberoId` nulo) y el de cada barbero; un barbero, el general y el suyo. `?barberoId=` filtra por un barbero; el de un compañero (para un barbero) o de otra barbería: 404 NO_ENCONTRADO. Un parámetro extra: 422.
+}

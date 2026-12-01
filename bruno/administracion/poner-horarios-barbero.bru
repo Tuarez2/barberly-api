@@ -1,0 +1,34 @@
+meta {
+  name: Poner horario de un barbero
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/horarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "barberoId": "{{barberoId}}",
+    "horarios": [
+      { "diaSemana": 2, "horaApertura": "10:00", "horaCierre": "18:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 4, "horaApertura": "10:00", "horaCierre": "18:00" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.horarios[0].barberoId: eq {{barberoId}}
+}
+
+docs {
+  ADM-06, D-44. Con `barberoId` reemplaza solo el horario de ese barbero: el propietario, o el barbero el suyo con `puedeEditarHorario`. Debe quedar dentro del general de cada día (RN-05). Barbero de un compañero u otra barbería: 404; barbero sin permiso o sin `barberoId`: 403.
+}
