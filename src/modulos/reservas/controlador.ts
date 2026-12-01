@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import { ErrorNegocio } from '../../compartido/errores';
+import { leerImagen } from '../asesor/imagen';
 import type {
   ConsultaDiasDisponibles,
   ConsultaDisponibilidad,
@@ -8,6 +9,7 @@ import type {
   EntradaCancelarCita,
   EntradaCrearCita,
   RespuestaCita,
+  RespuestaCitaConFoto,
   RespuestaDetalleCita,
   RespuestaDiasDisponibles,
   RespuestaDisponibilidad,
@@ -79,4 +81,23 @@ export async function cancelarCita(req: Request, res: Response<RespuestaCita>): 
     req.validado as EntradaCancelarCita,
   );
   res.status(200).json({ datos });
+}
+
+// RES-14, RN-31: multipart con un solo archivo `imagen` (en memoria, 5 MB, JPEG o PNG por contenido;
+// si no, DATOS_INVALIDOS). Responde la <cita> con la nueva urlFotoReferencia.
+export async function ponerFotoReferencia(
+  req: Request,
+  res: Response<RespuestaCitaConFoto>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const { imagen } = await leerImagen(req, res);
+  const datos = await servicio.ponerFotoReferencia(req.usuario.id, idRuta(req), imagen);
+  res.status(200).json({ datos });
+}
+
+// RN-31: 204 sin cuerpo, tambien si no habia foto.
+export async function quitarFotoReferencia(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.quitarFotoReferencia(req.usuario.id, idRuta(req));
+  res.status(204).end();
 }

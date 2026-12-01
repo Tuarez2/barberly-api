@@ -1,0 +1,23 @@
+meta {
+  name: Quitar foto de referencia
+  type: http
+  seq: 29
+}
+
+delete {
+  url: {{urlBase}}/citas/{{citaId}}/foto-referencia
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  RN-31. Solo el cliente dueño; 204 también si no había foto. El archivo se elimina del almacén tras el commit.
+}

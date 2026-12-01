@@ -131,7 +131,7 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | T4.6 | App barbero: agenda en línea de tiempo y en tiempo real (pantalla estrella, D-26) | AGE-01 a AGE-03 | `feat/movil-agenda` | T4.2 | hecha |
 | T4.7 | App barbero: detalle de cita y completar con pago | AGE-04, AGE-05, AGE-13 | `feat/movil-agenda-cita` | T4.3, T4.6 | pendiente |
 | T4.8 | App barbero: bloqueos y días libres | AGE-08, AGE-09 | `feat/movil-agenda-bloqueos` | T4.4, T4.6 | hecha |
-| T4.11 | API y app: foto de referencia opcional por cita | RES-14, RN-31, D-38 | `feat/reservas-foto-referencia` | T4.1 | pendiente |
+| T4.11 | API y app: foto de referencia opcional por cita | RES-14, RN-31, D-38 | `feat/reservas-foto-referencia` | T4.1 | hecha |
 | T5.6 | Ficha de estilo y receta del corte para el barbero, junto con RES-14 (D-38) | AGE-12, IA-06, HU-IA-03, RES-14 | `feat/asesor-ficha-estilo` | T5.3, T4.11, T4.7 | pendiente |
 | T2.2 | API: editar barbería y portada | ADM-01, skill `almacen-archivos` | `feat/administracion-barberia` | T4.1 | pendiente |
 | T2.3 | API: servicios con etiquetas de estilo de la lista fija (D-49) | ADM-02, ADM-14, RN-21, RN-22, HU-ADM-01, D-49 | `feat/administracion-servicios` | T2.2 | pendiente |

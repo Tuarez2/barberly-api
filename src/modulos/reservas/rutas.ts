@@ -74,3 +74,11 @@ rutasCitas.patch(
   validar(esquemaCambiarEstadoCita),
   controladorAgenda.cambiarEstadoCita,
 );
+
+// RES-14, RN-31 (C propio, T4.11): autenticar (401) → multipart `imagen` (422, SEG-14) → servicio:
+// propiedad (404; personal de la cita: 403), estado e inicio (409 TRANSICION_INVALIDA), sharp y
+// AlmacenArchivos (skill almacen-archivos). El id que no es UUID responde NO_ENCONTRADO.
+rutasCitas.put('/:id/foto-referencia', autenticar, controlador.ponerFotoReferencia);
+
+// RN-31 (C propio, T4.11): autenticar (401) → propiedad (404; personal: 403) → 204.
+rutasCitas.delete('/:id/foto-referencia', autenticar, controlador.quitarFotoReferencia);

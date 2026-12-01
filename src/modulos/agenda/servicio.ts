@@ -611,7 +611,11 @@ async function cerrarEnTransaccion(
   });
 
   const cerrada = await tx.cita.findFirstOrThrow({ where: { id }, select: SELECCION_DETALLE });
-  return { cita: aCitaPersonal(cerrada, instante), fotoReferencia: fila.archivoFotoReferencia };
+  // Estado final: sin foto de referencia (D-38).
+  return {
+    cita: aCitaPersonal(cerrada, instante, null),
+    fotoReferencia: fila.archivoFotoReferencia,
+  };
 }
 
 // AGE-05, AGE-13, PAG-01. Solo el barbero asignado o el propietario con membresia ACTIVO. Responde la
@@ -632,7 +636,7 @@ export async function cambiarEstadoCita(
       timeout: 10_000,
     },
   );
-  // Gancho tras el commit (T4.11 borra el archivo con AlmacenArchivos).
+  // Tras el commit: borra el archivo con AlmacenArchivos (T4.11).
   eliminarFotosReferencia(cerrada.fotoReferencia === null ? [] : [cerrada.fotoReferencia]);
   return cerrada.cita;
 }

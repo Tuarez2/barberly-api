@@ -582,6 +582,19 @@ export const esquemaCita = z.object({
 
 export type Cita = z.infer<typeof esquemaCita>;
 
+// <cita> con la foto de referencia (T4.11, RES-14, RN-31, D-38): GET /citas/:id (cliente duenio y
+// personal) y PUT /citas/:id/foto-referencia. urlFotoReferencia: URL temporal de 10 minutos; nula
+// sin foto o en estado final. La clave del almacen nunca se expone.
+export const esquemaCitaConFoto = esquemaCita.extend({
+  urlFotoReferencia: z.string().nullable(),
+});
+
+export type CitaConFoto = z.infer<typeof esquemaCitaConFoto>;
+
+export const esquemaRespuestaCitaConFoto = z.object({ datos: esquemaCitaConFoto });
+
+export type RespuestaCitaConFoto = z.infer<typeof esquemaRespuestaCitaConFoto>;
+
 export const esquemaRespuestaCita = z.object({ datos: esquemaCita });
 
 export type RespuestaCita = z.infer<typeof esquemaRespuestaCita>;
@@ -625,7 +638,7 @@ export type PagoCita = z.infer<typeof esquemaPagoCita>;
 // cambia). Para el personal puedeCancelar = PENDIENTE o CONFIRMADA e iniciaEn > ahora (RN-14, D-41).
 // T4.3 (D-46, RN-32, RN-36): montoSugerido = precioReserva menos los ANTICIPO APROBADO, minimo
 // "0.00", solo en CONFIRMADA (si no, nulo); pago = el FINAL APROBADO de la cita o nulo.
-export const esquemaCitaPersonal = esquemaCita.extend({
+export const esquemaCitaPersonal = esquemaCitaConFoto.extend({
   cliente: esquemaClienteCita,
   pendienteDeCierre: z.boolean(),
   montoSugerido: z.string().regex(DINERO_RESPUESTA).nullable(),
@@ -640,7 +653,7 @@ export type RespuestaCitaPersonal = z.infer<typeof esquemaRespuestaCitaPersonal>
 
 // GET /citas/:id: el cliente duenio recibe <cita>; el personal, <cita> con cliente (se distingue con
 // 'cliente' in datos). Si el usuario es personal con acceso y ademas el cliente, recibe la del personal.
-export const esquemaDetalleCita = z.union([esquemaCitaPersonal, esquemaCita]);
+export const esquemaDetalleCita = z.union([esquemaCitaPersonal, esquemaCitaConFoto]);
 
 export type DetalleCita = z.infer<typeof esquemaDetalleCita>;
 
