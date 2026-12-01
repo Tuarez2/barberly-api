@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 
 import { ErrorNegocio } from '../../compartido/errores';
-import { leerImagen } from '../asesor/imagen';
+import { leerImagen } from '../../compartido/imagen-subida';
 import type {
   ConsultaDiasDisponibles,
   ConsultaDisponibilidad,

@@ -1,15 +1,19 @@
 // Rutas de administracion para OpenAPI (§10.7). T2.2: PATCH /barberias/{id}, PUT y DELETE
-// /barberias/{id}/portada y /barberias/{id}/barberos/{barberoId}/foto (ADM-01).
+// /barberias/{id}/portada y /barberias/{id}/barberos/{barberoId}/foto (ADM-01). T2.3: POST y PATCH
+// /barberias/{id}/servicios (ADM-02, ADM-14); el GET con incluirInactivos esta en barberias.
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
   esquemaEdicionBarberiaDoc,
+  esquemaEdicionServicioDoc,
   esquemaEntradaImagenDoc,
+  esquemaEntradaServicioDoc,
   esquemaRespuestaBarberiaEditadaDoc,
   esquemaRespuestaFotoBarberoDoc,
   esquemaRespuestaPortadaDoc,
+  esquemaRespuestaServicioGestionDoc,
 } from './esquemas';
 
 const parametrosBarberia = z.object({
@@ -22,8 +26,15 @@ const parametrosFoto = parametrosBarberia.extend({
     .meta({ description: 'Id del PerfilBarbero (UUID); otro texto responde 404' }),
 });
 
+const parametrosServicio = parametrosBarberia.extend({
+  servicioId: z.string().meta({ description: 'Id del servicio (UUID); otro texto responde 404' }),
+});
+
+const REGLAS_SERVICIO =
+  '`nombre` 1 a 80 y único en la barbería (también frente a los inactivos), `descripcion` hasta 300 (vacía: null), `etiquetasEstilo` códigos de ESTILOS_CORTE sin repetir (D-49), `precio` texto > 0 con 2 decimales y `duracionMinutos` múltiplo de 15 de 15 a 240 (RN-22).';
+
 const IMAGEN =
-  'Multipart con un solo archivo `imagen` (en memoria, hasta 5 MB, JPEG o PNG verificado por contenido), sin otros campos. Se guarda como JPEG de 1024 px en el lado mayor, calidad 80 y sin metadatos (§8.7). Reemplaza la anterior, que se elimina tras el commit. Si el almacén falla, la imagen anterior queda y responde 500 INTERNO. No recalcula `publicada` (RN-ADM-B). Audita.';
+  'Multipart con un solo archivo `imagen` (en memoria, hasta 5 MB, JPEG o PNG verificado por contenido), sin otros campos. Se guarda como JPEG de 1024 px en el lado mayor, calidad 80 y sin metadatos (§8.7); un PNG con transparencia se aplana sobre blanco. Reemplaza la anterior, que se elimina tras el commit. Si el almacén falla, la imagen anterior queda y responde 500 INTERNO. No recalcula `publicada` (RN-ADM-B). Audita.';
 
 export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
   // Dentro de la funcion: compartido/documentacion importa este modulo (ciclo de importacion).
@@ -151,6 +162,64 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       204: { description: 'Foto quitada (o no había)' },
       401: ERROR_SESION,
       404: ERROR_NO_ENCONTRADO_FOTO,
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/servicios',
+    tags: ['administracion'],
+    summary: 'Crear un servicio (ADM-02, HU-ADM-01)',
+    description: `Solo el propietario. ${REGLAS_SERVICIO} Nace activo; \`etiquetasEstilo\` omitido es []. Audita SERVICIO_CREADO. El recálculo de \`publicada\` llega con T2.7.`,
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEntradaServicioDoc } },
+      },
+    },
+    responses: {
+      201: {
+        description: 'El servicio creado',
+        content: { 'application/json': { schema: esquemaRespuestaServicioGestionDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError(
+        'DATOS_INVALIDOS: campo faltante o extra, un campo fuera de sus reglas o un nombre repetido en la barbería',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/servicios/{servicioId}',
+    tags: ['administracion'],
+    summary: 'Editar, desactivar o reactivar un servicio (ADM-02, ADM-14, RN-21)',
+    description: `Solo el propietario. Al menos uno de los campos de POST y \`activo\`; cambia solo los enviados y \`etiquetasEstilo\` reemplaza el conjunto ([] lo vacía). ${REGLAS_SERVICIO} Nunca se elimina (RN-21): desactivar con citas futuras es válido y las citas conservan su precio y duración (RN-02, RN-03). Audita SERVICIO_EDITADO con antes y después de los campos enviados.`,
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosServicio,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEdicionServicioDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'El servicio editado',
+        content: { 'application/json': { schema: esquemaRespuestaServicioGestionDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además servicio inexistente, de otra barbería o id que no es UUID (PO-06)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra, un campo fuera de sus reglas o el nombre de otro servicio de la barbería',
+      ),
     },
   });
 };

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { type NextFunction, type Request, Router } from 'express';
 
 import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
@@ -23,5 +23,17 @@ rutasBarberias.post('/', autenticar, validar(esquemaRegistroBarberia), controlad
 // Sin contextoBarberia: el publico tambien entra, y el miembro ACTIVO la ve aunque este inactiva.
 const sinParametros = validar(esquemaConsultaSinParametros, 'query');
 rutasBarberias.get('/:id', autenticar, sinParametros, controlador.detalle);
-rutasBarberias.get('/:id/servicios', autenticar, sinParametros, controlador.listarServicios);
+// Hueco 3: con incluirInactivos la peticion es de Gestion (solo P): se cede a rutasAdministracion.
+// Sin el parametro, el listado publico no cambia.
+function cederGestion(req: Request, _res: unknown, next: NextFunction): void {
+  if (Object.hasOwn(req.query, 'incluirInactivos')) next('route');
+  else next();
+}
+rutasBarberias.get(
+  '/:id/servicios',
+  cederGestion,
+  autenticar,
+  sinParametros,
+  controlador.listarServicios,
+);
 rutasBarberias.get('/:id/barberos', autenticar, sinParametros, controlador.listarBarberos);

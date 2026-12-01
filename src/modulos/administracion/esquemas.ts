@@ -1,15 +1,31 @@
-// Esquemas de administracion (T2.2, ADM-01). La validacion vive en el contrato comun.
+// Esquemas de administracion (T2.2, ADM-01; T2.3, ADM-02, ADM-14, D-49). La validacion vive en el
+// contrato comun.
 import { z } from 'zod';
 
-import { ESTADOS_MEMBRESIA, ROLES_MEMBRESIA } from '../../compartido/contrato';
+import {
+  ESTADOS_MEMBRESIA,
+  ESTILOS_CORTE,
+  esquemaRespuestaServicioGestion,
+  ROLES_MEMBRESIA,
+} from '../../compartido/contrato';
 
-export { esquemaEdicionBarberia } from '../../compartido/contrato';
+export {
+  esquemaConsultaServiciosGestion,
+  esquemaEdicionBarberia,
+  esquemaEdicionServicio,
+  esquemaEntradaServicio,
+} from '../../compartido/contrato';
 export type {
   BarberiaEditada,
+  ConsultaServiciosGestion,
   EntradaEdicionBarberia,
+  EntradaEdicionServicio,
+  EntradaServicio,
   FotoBarbero,
   PortadaBarberia,
   RespuestaExito,
+  RespuestaServiciosGestion,
+  ServicioGestion,
 } from '../../compartido/contrato';
 
 // Solo para la documentacion OpenAPI: el cuerpo sin el refine (zod-to-openapi lo muestra igual).
@@ -65,3 +81,47 @@ export const esquemaRespuestaPortadaDoc = z
 export const esquemaRespuestaFotoBarberoDoc = z
   .object({ datos: z.object({ urlFoto: z.string() }) })
   .meta({ id: 'RespuestaFotoBarbero' });
+
+// ---------------------------------------------------------------------------------------------
+// Servicios (T2.3). Solo para la documentacion OpenAPI: los cuerpos sin transform ni refine. El GET
+// con incluirInactivos se documenta en barberias (misma ruta y metodo que el listado publico).
+
+const codigosEstilos = ESTILOS_CORTE.map((estilo) => estilo.codigo);
+const descripcionEtiquetas = `Códigos de ESTILOS_CORTE sin repetir (D-49): ${codigosEstilos.join(', ')}`;
+
+const camposServicioDoc = {
+  nombre: z.string().min(1).max(80).meta({ description: 'Único en la barbería' }),
+  descripcion: z.string().max(300).optional().meta({ description: 'Texto vacío la deja en null' }),
+  etiquetasEstilo: z
+    .array(z.enum(codigosEstilos as [string, ...string[]]))
+    .optional()
+    .meta({ description: descripcionEtiquetas }),
+  precio: z
+    .string()
+    .meta({ example: '25.00', description: 'Mayor que 0, con 2 decimales (RN-22)' }),
+  duracionMinutos: z
+    .number()
+    .int()
+    .min(15)
+    .max(240)
+    .meta({ description: 'Múltiplo de 15 (RN-22)' }),
+};
+
+export const esquemaEntradaServicioDoc = z
+  .strictObject(camposServicioDoc)
+  .meta({ id: 'EntradaServicio', description: 'etiquetasEstilo omitido: []' });
+
+export const esquemaEdicionServicioDoc = z
+  .strictObject({
+    ...camposServicioDoc,
+    activo: z.boolean().meta({ description: 'Falso lo desactiva; nunca se elimina (RN-21)' }),
+  })
+  .partial()
+  .meta({
+    id: 'EntradaEdicionServicio',
+    description: 'Al menos un campo; etiquetasEstilo reemplaza el conjunto ([] lo vacía)',
+  });
+
+export const esquemaRespuestaServicioGestionDoc = esquemaRespuestaServicioGestion.meta({
+  id: 'RespuestaServicioGestion',
+});

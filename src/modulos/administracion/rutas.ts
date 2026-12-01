@@ -2,10 +2,16 @@ import { Router } from 'express';
 
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
-import { esquemaEdicionBarberia } from './esquemas';
+import {
+  esquemaConsultaServiciosGestion,
+  esquemaEdicionBarberia,
+  esquemaEdicionServicio,
+  esquemaEntradaServicio,
+} from './esquemas';
 
-// Se monta en /barberias junto a rutasBarberias (que solo tiene GET y POST): PATCH /:id y las
-// subrutas /:id/portada y /:id/barberos/:barberoId/foto no se pisan con ellas.
+// Se monta en /barberias despues de rutasBarberias (que solo tiene GET y POST): PATCH /:id y las
+// subrutas /:id/portada, /:id/barberos/:barberoId/foto y /:id/servicios no se pisan con ellas.
+// GET /:id/servicios llega aqui solo con incluirInactivos: rutasBarberias le cede la peticion.
 export const rutasAdministracion = Router();
 
 // ADM-01 (P): autenticar (401) → contextoBarberia: membresia ACTIVO en :id de una barberia activa
@@ -50,4 +56,35 @@ rutasAdministracion.delete(
   contextoBarberia,
   exigirRol('PROPIETARIO', 'BARBERO'),
   controlador.quitarFotoBarbero,
+);
+
+// ADM-02 (P): misma cadena → validar el cuerpo (422) → servicio (nombre repetido 422) y auditoria.
+rutasAdministracion.post(
+  '/:id/servicios',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEntradaServicio),
+  controlador.crearServicio,
+);
+
+// ADM-02, ADM-14 (P): misma cadena → validar (422) → servicio de la barberia (404) → auditoria.
+rutasAdministracion.patch(
+  '/:id/servicios/:servicioId',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEdicionServicio),
+  controlador.editarServicio,
+);
+
+// Hueco 3 (P): GET ?incluirInactivos=true. Misma cadena (un barbero: 403) → validar la consulta
+// (422) → servicio.
+rutasAdministracion.get(
+  '/:id/servicios',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaConsultaServiciosGestion, 'query'),
+  controlador.listarServicios,
 );

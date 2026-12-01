@@ -136,7 +136,7 @@ interface DatosServicio {
   nombre: string;
   precio: string;
   duracionMinutos: number;
-  etiquetasEstilo?: string;
+  etiquetasEstilo?: string[];
 }
 
 const SERVICIOS_BASE: DatosServicio[] = [
@@ -144,9 +144,14 @@ const SERVICIOS_BASE: DatosServicio[] = [
     nombre: 'Corte clasico',
     precio: '8.00',
     duracionMinutos: 30,
-    etiquetasEstilo: 'clasico,corto,ejecutivo',
+    etiquetasEstilo: ['side-part', 'crew-cut', 'taper'],
   },
-  { nombre: 'Barba', precio: '5.00', duracionMinutos: 30, etiquetasEstilo: 'barba,perfilado' },
+  {
+    nombre: 'Barba',
+    precio: '5.00',
+    duracionMinutos: 30,
+    etiquetasEstilo: ['fade', 'texturizado'],
+  },
 ];
 
 interface DatosBarberia {
@@ -186,7 +191,7 @@ export async function crearBarberiaDePrueba(datos: DatosBarberia) {
           nombre: servicio.nombre,
           precio: servicio.precio,
           duracionMinutos: servicio.duracionMinutos,
-          etiquetasEstilo: servicio.etiquetasEstilo ?? '',
+          etiquetasEstilo: servicio.etiquetasEstilo ?? [],
         },
       }),
     );

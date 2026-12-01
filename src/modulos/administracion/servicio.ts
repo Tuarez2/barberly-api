@@ -1,22 +1,29 @@
-// Logica de administracion (T2.2: ADM-01, PO-06, PO-07, D-18, D-41). La barberia y el rol llegan ya
-// verificados por contextoBarberia (membresia ACTIVO en una barberia activa) y exigirRol.
-// No recalcula `publicada`: editar datos, portada o foto no cambia la regla (D-07, RN-ADM-B).
+// Logica de administracion (T2.2: ADM-01, PO-06, PO-07, D-18, D-41; T2.3: ADM-02, ADM-14, RN-21,
+// RN-22, D-49). La barberia y el rol llegan ya verificados por contextoBarberia (membresia ACTIVO en
+// una barberia activa) y exigirRol.
+// No recalcula `publicada`: editar datos, portada o foto no cambia la regla (D-07, RN-ADM-B); los
+// servicios si la cambian, pero ese recalculo es de T2.7.
 import { randomUUID } from 'node:crypto';
 
 import sharp from 'sharp';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
-import { esquemaUuid, type RolMembresia } from '../../compartido/contrato';
+import { esCodigoEstiloCorte, esquemaUuid, type RolMembresia } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { esDuplicado } from '../../compartido/errores-base-datos';
 import { registro } from '../../compartido/registro';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import type {
   BarberiaEditada,
   EntradaEdicionBarberia,
+  EntradaEdicionServicio,
+  EntradaServicio,
   FotoBarbero,
   PortadaBarberia,
+  RespuestaServiciosGestion,
+  ServicioGestion,
 } from './esquemas';
 
 export interface ContextoAdministracion {
@@ -102,7 +109,8 @@ export async function editarBarberia(
 
 // §8.7: 1024 px en el lado mayor (sin agrandar), JPEG calidad 80 y sin metadatos (sharp no copia
 // EXIF ni XMP salvo que se pida; rotate() aplica antes la orientacion). SEG-14: limitInputPixels
-// corta las bombas de descompresion; una imagen mayor sale como invalida.
+// corta las bombas de descompresion; una imagen mayor sale como invalida. Un PNG con transparencia
+// se aplana sobre blanco antes del JPEG (si no, el fondo transparente sale negro).
 const PIXELES_MAXIMOS = 40_000_000;
 
 async function procesarImagen(imagen: Buffer): Promise<Buffer> {
@@ -110,6 +118,7 @@ async function procesarImagen(imagen: Buffer): Promise<Buffer> {
     return await sharp(imagen, { failOn: 'none', limitInputPixels: PIXELES_MAXIMOS })
       .rotate()
       .resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
       .jpeg({ quality: 80 })
       .toBuffer();
   } catch {
@@ -305,4 +314,159 @@ export async function quitarFotoBarbero(
   perfilId: string,
 ): Promise<void> {
   await quitarImagen('FOTO_BARBERO_ELIMINADA', perfilId, cambiarFoto(contexto, perfilId));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Servicios: POST, PATCH y GET ?incluirInactivos=true (ADM-02, ADM-14, RN-21, RN-22, D-49, rol P)
+
+const SELECCION_SERVICIO = {
+  id: true,
+  nombre: true,
+  descripcion: true,
+  etiquetasEstilo: true,
+  precio: true,
+  duracionMinutos: true,
+  activo: true,
+} satisfies Prisma.ServicioSelect;
+
+type FilaServicio = Prisma.ServicioGetPayload<{ select: typeof SELECCION_SERVICIO }>;
+
+// Precio como texto con 2 decimales. Las etiquetas se filtran por la lista fija: un codigo que ya no
+// este en ESTILOS_CORTE no sale (la entrada solo guarda codigos de la lista).
+function servicioGestion(fila: FilaServicio): ServicioGestion {
+  return {
+    ...fila,
+    etiquetasEstilo: fila.etiquetasEstilo.filter(esCodigoEstiloCorte),
+    precio: fila.precio.toFixed(2),
+  };
+}
+
+// Lo que se audita del servicio: el precio como texto (cambios de precio, §2.5).
+function auditableServicio(fila: FilaServicio): Prisma.InputJsonObject {
+  return { ...fila, precio: fila.precio.toFixed(2) };
+}
+
+// HU-ADM-01: el nombre es unico en la barberia, tambien frente a los inactivos (indice unico
+// barberiaId + nombre). El choque llega como P2002 al guardar.
+function nombreRepetido(): ErrorNegocio {
+  return new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+    { campo: 'nombre', mensaje: 'Ya tienes un servicio con ese nombre' },
+  ]);
+}
+
+async function conNombreUnico<T>(operacion: () => Promise<T>): Promise<T> {
+  try {
+    return await operacion();
+  } catch (error) {
+    if (esDuplicado(error)) throw nombreRepetido();
+    throw error;
+  }
+}
+
+// ADM-02: crea el servicio activo y audita SERVICIO_CREADO en la misma transaccion.
+export async function crearServicio(
+  contexto: ContextoAdministracion,
+  entrada: EntradaServicio,
+): Promise<ServicioGestion> {
+  return conNombreUnico(() =>
+    baseDatos.$transaction(async (tx) => {
+      const fila = await tx.servicio.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          nombre: entrada.nombre,
+          descripcion: entrada.descripcion ?? null,
+          etiquetasEstilo: entrada.etiquetasEstilo,
+          precio: new Prisma.Decimal(entrada.precio),
+          duracionMinutos: entrada.duracionMinutos,
+        },
+        select: SELECCION_SERVICIO,
+      });
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          actorId: contexto.usuarioId,
+          accion: 'SERVICIO_CREADO',
+          tipoEntidad: 'Servicio',
+          entidadId: fila.id,
+          despues: auditableServicio(fila),
+        },
+      });
+      return servicioGestion(fila);
+    }, OPCIONES_TRANSACCION),
+  );
+}
+
+type CampoServicio = keyof EntradaEdicionServicio;
+const CAMPOS_SERVICIO: CampoServicio[] = [
+  'nombre',
+  'descripcion',
+  'etiquetasEstilo',
+  'precio',
+  'duracionMinutos',
+  'activo',
+];
+
+// ADM-02, ADM-14, RN-21: cambia solo los campos enviados; desactivar nunca elimina y las citas
+// conservan su precio y duracion de reserva (RN-02, RN-03). Servicio de otra barberia, inexistente o
+// id que no es UUID: NO_ENCONTRADO (PO-06). Audita SERVICIO_EDITADO con antes y despues de los
+// campos enviados.
+export async function editarServicio(
+  contexto: ContextoAdministracion,
+  servicioId: string,
+  entrada: EntradaEdicionServicio,
+): Promise<ServicioGestion> {
+  const id = esquemaUuid.safeParse(servicioId);
+  if (!id.success) throw noEncontrado();
+  const cambios: Prisma.ServicioUpdateInput = {
+    ...(entrada.nombre !== undefined && { nombre: entrada.nombre }),
+    ...(entrada.descripcion !== undefined && { descripcion: entrada.descripcion }),
+    ...(entrada.etiquetasEstilo !== undefined && { etiquetasEstilo: entrada.etiquetasEstilo }),
+    ...(entrada.precio !== undefined && { precio: new Prisma.Decimal(entrada.precio) }),
+    ...(entrada.duracionMinutos !== undefined && { duracionMinutos: entrada.duracionMinutos }),
+    ...(entrada.activo !== undefined && { activo: entrada.activo }),
+  };
+  const campos = CAMPOS_SERVICIO.filter((campo) => campo in cambios);
+
+  return conNombreUnico(() =>
+    baseDatos.$transaction(async (tx) => {
+      const antes = await tx.servicio.findFirst({
+        where: { id: id.data.toLowerCase(), barberiaId: contexto.barberiaId },
+        select: SELECCION_SERVICIO,
+      });
+      if (!antes) throw noEncontrado();
+
+      const fila = await tx.servicio.update({
+        where: { id: antes.id },
+        data: cambios,
+        select: SELECCION_SERVICIO,
+      });
+      const auditableAntes = auditableServicio(antes);
+      const auditableDespues = auditableServicio(fila);
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          actorId: contexto.usuarioId,
+          accion: 'SERVICIO_EDITADO',
+          tipoEntidad: 'Servicio',
+          entidadId: fila.id,
+          antes: Object.fromEntries(campos.map((campo) => [campo, auditableAntes[campo]])),
+          despues: Object.fromEntries(campos.map((campo) => [campo, auditableDespues[campo]])),
+        },
+      });
+      return servicioGestion(fila);
+    }, OPCIONES_TRANSACCION),
+  );
+}
+
+// Hueco 3: activos e inactivos de la barberia, por nombre y sin paginar (como el listado publico).
+export async function listarServiciosGestion(
+  contexto: ContextoAdministracion,
+): Promise<RespuestaServiciosGestion> {
+  const filas = await baseDatos.servicio.findMany({
+    where: { barberiaId: contexto.barberiaId },
+    orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+    select: SELECCION_SERVICIO,
+  });
+  const datos = filas.map(servicioGestion);
+  return { datos, meta: { total: datos.length } };
 }

@@ -161,7 +161,7 @@ model Servicio {
   barberiaId      String   @db.Uuid
   nombre          String   @db.VarChar(80)
   descripcion     String?  @db.VarChar(300)
-  etiquetasEstilo String   @default("") @db.VarChar(200)
+  etiquetasEstilo String[] @default([])
   precio          Decimal  @db.Decimal(8, 2)
   duracionMinutos Int
   activo          Boolean  @default(true)

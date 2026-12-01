@@ -1,16 +1,19 @@
 # Módulo administracion
 
-Configuración de la barbería por el propietario (panel web, D-10). Especificación: `docs/especificaciones/administracion.md`. Esta entrega: T2.2 (ADM-01).
+Configuración de la barbería por el propietario (panel web, D-10). Especificación: `docs/especificaciones/administracion.md`. Entregas: T2.2 (ADM-01) y T2.3 (ADM-02, ADM-14, D-49).
 
 ## Endpoints
 
-| Método | Ruta                                           | Rol           | Éxito | Errores                                                                       | Tarea |
-| ------ | ---------------------------------------------- | ------------- | ----- | ----------------------------------------------------------------------------- | ----- |
-| PATCH  | /api/v1/barberias/:id                          | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401              | T2.2  |
-| PUT    | /api/v1/barberias/:id/portada                  | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401 | T2.2  |
-| DELETE | /api/v1/barberias/:id/portada                  | P             | 204   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, 401                                   | T2.2  |
-| PUT    | /api/v1/barberias/:id/barberos/:barberoId/foto | B (propia), P | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                      | T2.2  |
-| DELETE | /api/v1/barberias/:id/barberos/:barberoId/foto | B (propia), P | 204   | NO_ENCONTRADO 404, 401                                                        | T2.2  |
+| Método | Ruta                                                  | Rol           | Éxito | Errores                                                                       | Tarea |
+| ------ | ----------------------------------------------------- | ------------- | ----- | ----------------------------------------------------------------------------- | ----- |
+| PATCH  | /api/v1/barberias/:id                                 | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401              | T2.2  |
+| PUT    | /api/v1/barberias/:id/portada                         | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401 | T2.2  |
+| DELETE | /api/v1/barberias/:id/portada                         | P             | 204   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, 401                                   | T2.2  |
+| PUT    | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                      | T2.2  |
+| DELETE | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 204   | NO_ENCONTRADO 404, 401                                                        | T2.2  |
+| POST   | /api/v1/barberias/:id/servicios                       | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401              | T2.3  |
+| PATCH  | /api/v1/barberias/:id/servicios/:servicioId           | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401              | T2.3  |
+| GET    | /api/v1/barberias/:id/servicios?incluirInactivos=true | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401              | T2.3  |
 
 `rutasAdministracion` se monta en `/barberias` junto a `rutasBarberias`, `rutasDisponibilidad`, `rutasAsesorEstilo` y `rutasAgenda` (no se pisan). Orden por solicitud: `autenticar` (401) → `contextoBarberia`: membresía ACTIVO en `:id` de una barbería activa (404, D-18, PO-06) → `exigirRol` (403, §2.4) → cuerpo (422) → propiedad del perfil (404, D-41) → negocio y auditoría.
 
@@ -20,15 +23,28 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 
 ### Portada y foto del barbero (§8.7, skill almacen-archivos)
 
-- Multipart con un solo archivo `imagen` (multer en memoria, 5 MB, JPEG o PNG por contenido; `leerImagen` de `asesor/imagen.ts`). Campo extra, segundo archivo, otro campo o sin archivo: DATOS_INVALIDOS.
-- sharp: 1024 px en el lado mayor, JPEG calidad 80, sin metadatos. Claves `barberias/<id>/portada-<uuid>.jpg` y `barberos/<perfilBarberoId>/foto-<uuid>.jpg`; URL pública (`urlPublica`).
+- Multipart con un solo archivo `imagen` (multer en memoria, 5 MB, JPEG o PNG por contenido; `leerImagen` de `compartido/imagen-subida.ts`, la misma que usan el asesor y la foto de referencia). Campo extra, segundo archivo, otro campo o sin archivo: DATOS_INVALIDOS.
+- sharp: 1024 px en el lado mayor, aplanado sobre blanco (un PNG con transparencia no sale con fondo negro), JPEG calidad 80, sin metadatos. Claves `barberias/<id>/portada-<uuid>.jpg` y `barberos/<perfilBarberoId>/foto-<uuid>.jpg`; URL pública (`urlPublica`).
 - Se sube primero el archivo; luego, en transacción con la fila bloqueada (`FOR UPDATE`), se guarda la clave y se audita. Si la transacción falla, se borra el archivo nuevo; si el almacén falla, la imagen anterior queda y responde 500 INTERNO. La anterior se borra tras el commit; si eso falla, solo queda una advertencia en el log.
 - DELETE: clave en nulo y archivo borrado tras el commit; 204 también sin imagen (entonces no audita).
 - Foto: P cualquier perfil de su barbería; B solo el suyo (compañero, otra barbería o inexistente: 404, D-41). El perfil se verifica antes de leer el archivo.
 - Auditoría: `PORTADA_CAMBIADA`, `PORTADA_ELIMINADA` (entidad Barberia), `FOTO_BARBERO_CAMBIADA`, `FOTO_BARBERO_ELIMINADA` (entidad PerfilBarbero).
 - No recalculan `publicada` (RN-ADM-B). RN-27 no aplica: no son fotos del rostro del asesor.
 
+### Servicios (T2.3: ADM-02, ADM-14, RN-21, RN-22, D-49)
+
+- Entrada: `esquemaEntradaServicio` (POST) y `esquemaEdicionServicio` (PATCH: los mismos campos y `activo`, al menos uno) de `src/compartido/contrato.ts`. `nombre` 1 a 80, `descripcion` hasta 300 (vacía = null), `etiquetasEstilo` códigos de `ESTILOS_CORTE` sin repetir (POST: por defecto `[]`; PATCH: reemplaza el conjunto), `precio` texto > 0 con 2 decimales (hasta 999999.99, `Decimal(8,2)`), `duracionMinutos` múltiplo de 15 de 15 a 240.
+- Nombre único en la barbería, también frente a los inactivos: lo garantiza el índice único `barberiaId + nombre`; su choque (P2002, `esDuplicado`) se responde como DATOS_INVALIDOS en `nombre`.
+- `<servicio>`: `{ id, nombre, descripcion, etiquetasEstilo, precio, duracionMinutos, activo }`. Nunca se elimina (RN-21); las citas guardan `precioReserva` y `duracionReserva`, así que editar o desactivar no las toca.
+- PATCH busca el servicio por id y barbería (`findFirst`); otra barbería, inexistente o id que no es UUID: 404.
+- GET `?incluirInactivos=true` (Hueco 3): `rutasBarberias` cede la petición (`next('route')`) cuando trae el parámetro y la atiende `rutasAdministracion` con la cadena de P. Sin el parámetro, el listado público no cambia. Otro valor o un parámetro extra: 422.
+- Auditoría: `SERVICIO_CREADO` (`despues` con el servicio) y `SERVICIO_EDITADO` (`antes` y `despues` de los campos enviados; precio como texto).
+- No recalcula `publicada` todavía: crear o cambiar `activo` sí afecta la regla (D-07, RN-ADM-B), pero llega con T2.7.
+- Al proveedor de IA las etiquetas viajan como códigos unidos por coma (`asesor/servicio.ts`).
+
 ## Decisiones (para el PR)
 
-- El procesado con sharp se repite aquí (igual al de la foto de referencia de `reservas`) para no tocar ese módulo; se puede unificar en `compartido` más adelante.
+- El procesado con sharp se repite aquí (igual al de la foto de referencia de `reservas`) para no tocar ese módulo; se puede unificar en `compartido` más adelante. La lectura del multipart (`leerImagen`) ya está en `compartido/imagen-subida.ts`.
+- GET con `incluirInactivos=false` (o vacío) también se trata como pedido de Gestión: 422 para el propietario; no cae al listado público.
+- Los textos de `ESTILOS_CORTE` son los de la especificación con la descripción empezando en mayúscula.
 - DELETE sin imagen no crea registro de auditoría.

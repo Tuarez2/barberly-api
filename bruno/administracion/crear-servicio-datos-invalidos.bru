@@ -1,0 +1,33 @@
+meta {
+  name: Crear servicio con datos inválidos
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/servicios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "nombre": "Corte rápido",
+    "etiquetasEstilo": ["fade", "fade", "rapado"],
+    "precio": "0.00",
+    "duracionMinutos": 20
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  RN-22, D-49. Precio 0, duración que no es múltiplo de 15 y etiquetas repetidas o fuera de la lista: `detalles` dice qué falla en cada campo y no se crea nada. Un nombre repetido (también de un servicio inactivo) o un campo extra (`activo`, `barberiaId`) también dan DATOS_INVALIDOS.
+}

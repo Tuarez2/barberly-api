@@ -10,7 +10,9 @@ import {
   esquemaRespuestaBarberosBarberiaDoc,
   esquemaRespuestaDetalleBarberiaDoc,
   esquemaRespuestaListadoBarberiasDoc,
+  esquemaConsultaServiciosDoc,
   esquemaRespuestaServiciosBarberiaDoc,
+  esquemaRespuestaServiciosGestionDoc,
 } from './esquemas';
 
 const parametrosBarberia = z.object({
@@ -108,18 +110,29 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/barberias/{id}/servicios',
     tags: ['barberias'],
-    summary: 'Servicios activos de una barbería (BUS-06, HU-BUS-02)',
-    description: `${VISIBILIDAD} Solo servicios activos (RN-21), por nombre y sin paginar; \`precio\` como texto con 2 decimales y \`descripcion\` null si no hay.`,
+    summary: 'Servicios de una barbería (BUS-06, HU-BUS-02; Gestión: Hueco 3)',
+    description: `${VISIBILIDAD} Solo servicios activos (RN-21), por nombre y sin paginar; \`precio\` como texto con 2 decimales y \`descripcion\` null si no hay. Con \`incluirInactivos=true\` (Hueco 3, ADM-02) es la lista de Gestión: solo el propietario con membresía ACTIVO en una barbería activa (barbero: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404), activos e inactivos por nombre, cada uno con \`etiquetasEstilo\` (códigos de ESTILOS_CORTE, D-49) y \`activo\`.`,
     security: SEGURIDAD_BEARER,
-    request: { params: parametrosBarberia },
+    request: { params: parametrosBarberia, query: esquemaConsultaServiciosDoc },
     responses: {
       200: {
-        description: 'Servicios activos',
-        content: { 'application/json': { schema: esquemaRespuestaServiciosBarberiaDoc } },
+        description:
+          'Servicios activos; con incluirInactivos=true, todos con etiquetasEstilo y activo',
+        content: {
+          'application/json': {
+            schema: z.union([
+              esquemaRespuestaServiciosBarberiaDoc,
+              esquemaRespuestaServiciosGestionDoc,
+            ]),
+          },
+        },
       },
       401: ERROR_SESION,
+      403: respuestaError('ACCESO_DENEGADO: con incluirInactivos, un barbero de la barbería'),
       404: ERROR_NO_ENCONTRADA,
-      422: ERROR_CONSULTA,
+      422: respuestaError(
+        'DATOS_INVALIDOS: sin incluirInactivos la ruta no recibe parámetros; con él, solo acepta incluirInactivos=true',
+      ),
     },
   });
 
