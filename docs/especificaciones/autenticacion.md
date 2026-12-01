@@ -66,7 +66,7 @@ Renovar y cerrar sesión (D-17):
 - Cliente (T1.10 y el panel): una sola renovación a la vez; las solicitudes que reciben TOKEN_VENCIDO mientras tanto esperan esa renovación. Solo AUTENTICACION_REQUERIDA borra la sesión local; un error de red o un 500 no la borra.
 
 Perfil y membresías (D-18):
-- GET /usuarios/yo: `{ datos: { id, nombre, correo, telefono, perfilCompleto, consentimientoIaEn, membresias: [{ id, rol, barberoId, barberia: { id, nombre } }] } }`. Solo membresías ACTIVO de barberías activas, por nombre de barbería; `barberoId` es el PerfilBarbero o null.
+- GET /usuarios/yo: `{ datos: { id, nombre, correo, telefono, perfilCompleto, consentimientoIaEn, membresias: [{ id, rol, barberoId, puedeEditarHorario, barberia: { id, nombre } }] } }`. Solo membresías ACTIVO de barberías activas, por nombre de barbería; `barberoId` es el PerfilBarbero o null. `puedeEditarHorario` es el booleano del PerfilBarbero (lo cambia el propietario, ADM-12) o null si el rol no es BARBERO; la app lo usa en Mi disponibilidad (79:1206, 79:1274; bloquear día completo) y el panel. Se lee en cada petición, sin guardarlo en el token. Amplía D-18 y el contrato común.
 - `contextoBarberia`: barbería del parámetro `:id`, con membresía ACTIVO en una barbería activa; si no, NO_ENCONTRADO 404 (también con un id que no es UUID).
 - `autenticar`: un usuario inexistente o inactivo responde AUTENTICACION_REQUERIDA 401 aunque su token sea válido (D-05).
 
@@ -134,6 +134,7 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - HU-AUT-03: Dado un usuario autenticado y `{ nombre: "Corte Fino", direccion: "Av. Amazonas 123", telefono: "0991234567" }`, cuando hace POST /barberias, entonces 201 con `publicada` falso, telefono `+593991234567` y una Membresia PROPIETARIO ACTIVO; GET /usuarios/yo la incluye.
 - HU-AUT-03: Dado `nombre` de 2 caracteres, `direccion` ausente o un campo extra, cuando hace POST /barberias, entonces DATOS_INVALIDOS y no se crea barbería ni membresía; sin token, AUTENTICACION_REQUERIDA.
 - AUT-05: Dado `{ telefono: "099 123 4567" }`, cuando hace PATCH /usuarios/yo, entonces 200 con el teléfono normalizado y el nombre intacto; con `{ correo: "otro@x.com" }` o `{}`, DATOS_INVALIDOS.
+- D-44: Dado un barbero ACTIVO con `puedeEditarHorario` verdadero y un propietario ACTIVO, cuando GET /usuarios/yo, entonces su membresía BARBERO trae `puedeEditarHorario: true` y la del propietario `null`; tras quitarle el permiso, `false`.
 - AUT-09: Dado un usuario con membresías ACTIVO en dos barberías, cuando consulta /usuarios/yo, entonces ve ambas por nombre y la app o el panel elige una; con una sola, se elige sola; ante una barbería ajena en la ruta, NO_ENCONTRADO.
 
 ## Pruebas

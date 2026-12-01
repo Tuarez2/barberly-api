@@ -1,0 +1,28 @@
+meta {
+  name: Poner portada
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/portada
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(portada.jpg)
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.urlPortada: isString
+}
+
+docs {
+  ADM-01. Con la sesión del propietario; elige un JPEG o PNG de hasta 5 MB. Se guarda como JPEG de 1024 px, calidad 80 y sin metadatos; una segunda portada reemplaza a la anterior, que se elimina. Un GIF o más de 5 MB: 422 DATOS_INVALIDOS. Con `ALMACEN_TIPO=local` la URL se abre en GET /api/v1/almacen/...
+}
