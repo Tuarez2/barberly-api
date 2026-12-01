@@ -1,0 +1,23 @@
+meta {
+  name: Quitar portada
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{urlBase}}/barberias/{{barberiaId}}/portada
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  ADM-01. Solo el propietario; 204 también si no había portada. El archivo se elimina del almacén tras el commit.
+}

@@ -1,0 +1,28 @@
+meta {
+  name: Poner foto de un barbero ajeno
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/00000000-0000-4000-8000-000000000999/foto
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(foto.jpg)
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  D-41, PO-06. Barbero inexistente o de otra barbería: 404 NO_ENCONTRADO para todos; con la sesión de un barbero, también el perfil de un compañero. Sin membresía ACTIVO en la barbería: 404.
+}

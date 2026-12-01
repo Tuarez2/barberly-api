@@ -234,6 +234,31 @@ export interface BarberiaRegistrada {
   membresia: { id: string; rol: RolMembresia; estado: EstadoMembresia };
 }
 
+// Editar la barberia, PATCH /barberias/:id (ADM-01): los campos de POST /barberias, todos opcionales
+// pero al menos uno, con las mismas reglas. Estricto: un campo extra es DATOS_INVALIDOS.
+export const esquemaEdicionBarberia = esquemaRegistroBarberia
+  .partial()
+  .refine(
+    (barberia) => Object.values(barberia).some((valor) => valor !== undefined),
+    'Envía al menos un dato de la barbería',
+  );
+
+export type EntradaEdicionBarberia = z.infer<typeof esquemaEdicionBarberia>;
+
+// Lo devuelve PATCH /barberias/:id: la forma de POST /barberias mas la URL publica de la portada.
+export interface BarberiaEditada extends BarberiaRegistrada {
+  urlPortada: string | null;
+}
+
+// PUT /barberias/:id/portada y PUT /barberias/:id/barberos/:barberoId/foto (ADM-01): URL publica.
+export interface PortadaBarberia {
+  urlPortada: string;
+}
+
+export interface FotoBarbero {
+  urlFoto: string;
+}
+
 export interface MetaPaginacion {
   pagina: number;
   limite: number;

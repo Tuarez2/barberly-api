@@ -1,0 +1,74 @@
+import type { Request, Response } from 'express';
+
+import { ErrorNegocio } from '../../compartido/errores';
+import { leerImagen } from '../asesor/imagen';
+import type {
+  BarberiaEditada,
+  EntradaEdicionBarberia,
+  FotoBarbero,
+  PortadaBarberia,
+  RespuestaExito,
+} from './esquemas';
+import * as servicio from './servicio';
+
+function contextoDe(req: Request): servicio.ContextoAdministracion {
+  // autenticar y contextoBarberia van antes en la ruta; esto solo protege si alguien los quita.
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  if (!req.contextoBarberia) {
+    throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese recurso');
+  }
+  return { usuarioId: req.usuario.id, ...req.contextoBarberia };
+}
+
+// Express tipa :barberoId como string; si faltara, el servicio responde NO_ENCONTRADO.
+function barberoRuta(req: Request): string {
+  return typeof req.params.barberoId === 'string' ? req.params.barberoId : '';
+}
+
+// ADM-01: 200 con la forma del 201 de POST /barberias mas urlPortada.
+export async function editarBarberia(
+  req: Request,
+  res: Response<RespuestaExito<BarberiaEditada>>,
+): Promise<void> {
+  const datos = await servicio.editarBarberia(
+    contextoDe(req),
+    req.validado as EntradaEdicionBarberia,
+  );
+  res.status(200).json({ datos });
+}
+
+// ADM-01: multipart con un solo archivo `imagen` (5 MB, JPEG o PNG por contenido; si no, 422).
+export async function ponerPortada(
+  req: Request,
+  res: Response<RespuestaExito<PortadaBarberia>>,
+): Promise<void> {
+  const contexto = contextoDe(req);
+  const { imagen } = await leerImagen(req, res);
+  const datos = await servicio.ponerPortada(contexto, imagen);
+  res.status(200).json({ datos });
+}
+
+// 204 sin cuerpo, tambien si no habia portada.
+export async function quitarPortada(req: Request, res: Response): Promise<void> {
+  await servicio.quitarPortada(contextoDe(req));
+  res.status(204).end();
+}
+
+// ADM-01, D-41: primero el perfil (404), despues el archivo (422).
+export async function ponerFotoBarbero(
+  req: Request,
+  res: Response<RespuestaExito<FotoBarbero>>,
+): Promise<void> {
+  const contexto = contextoDe(req);
+  const perfilId = await servicio.perfilConFotoEditable(contexto, barberoRuta(req));
+  const { imagen } = await leerImagen(req, res);
+  const datos = await servicio.ponerFotoBarbero(contexto, perfilId, imagen);
+  res.status(200).json({ datos });
+}
+
+export async function quitarFotoBarbero(req: Request, res: Response): Promise<void> {
+  const contexto = contextoDe(req);
+  const perfilId = await servicio.perfilConFotoEditable(contexto, barberoRuta(req));
+  await servicio.quitarFotoBarbero(contexto, perfilId);
+  res.status(204).end();
+}
