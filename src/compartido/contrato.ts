@@ -1091,3 +1091,28 @@ export type Agenda = z.infer<typeof esquemaAgenda>;
 export const esquemaRespuestaAgenda = z.object({ datos: esquemaAgenda });
 
 export type RespuestaAgenda = z.infer<typeof esquemaRespuestaAgenda>;
+
+// Ficha de estilo para el personal, GET /citas/:id/ficha-estilo (AGE-12, IA-06, HU-IA-03, D-38,
+// D-43). urlFotoReferencia: URL temporal de 10 minutos; nula sin foto o en estado final.
+// ultimoServicio: la COMPLETADA mas reciente del mismo cliente en esta barberia con iniciaEn
+// anterior; nulo si no hay o si la cita es manual. Nunca rasgos ni recomendaciones del asesor.
+export const esquemaUltimoServicio = z.object({
+  iniciaEn: z.iso.datetime(),
+  servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+  barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+});
+
+export type UltimoServicio = z.infer<typeof esquemaUltimoServicio>;
+
+export const esquemaFichaEstilo = z.object({
+  citaId: z.uuid(),
+  notas: z.string().nullable(),
+  urlFotoReferencia: z.string().nullable(),
+  ultimoServicio: esquemaUltimoServicio.nullable(),
+});
+
+export type FichaEstilo = z.infer<typeof esquemaFichaEstilo>;
+
+export const esquemaRespuestaFichaEstilo = z.object({ datos: esquemaFichaEstilo });
+
+export type RespuestaFichaEstilo = z.infer<typeof esquemaRespuestaFichaEstilo>;

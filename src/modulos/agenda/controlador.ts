@@ -10,6 +10,7 @@ import type {
   RespuestaBloqueo,
   RespuestaBloqueos,
   RespuestaCitaPersonal,
+  RespuestaFichaEstilo,
 } from './esquemas';
 import * as servicio from './servicio';
 
@@ -74,5 +75,17 @@ export async function cambiarEstadoCita(
     id,
     req.validado as EntradaCambiarEstadoCita,
   );
+  res.status(200).json({ datos });
+}
+
+// AGE-12, IA-06, D-38: ficha de estilo para el barbero asignado o el propietario. Se monta en /citas
+// desde reservas/rutas.ts; la barberia sale de la cita.
+export async function fichaEstilo(
+  req: Request,
+  res: Response<RespuestaFichaEstilo>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const id = typeof req.params.id === 'string' ? req.params.id : '';
+  const datos = await servicio.fichaEstilo(req.usuario.id, id);
   res.status(200).json({ datos });
 }

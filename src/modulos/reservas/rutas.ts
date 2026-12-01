@@ -82,3 +82,8 @@ rutasCitas.put('/:id/foto-referencia', autenticar, controlador.ponerFotoReferenc
 
 // RN-31 (C propio, T4.11): autenticar (401) → propiedad (404; personal: 403) → 204.
 rutasCitas.delete('/:id/foto-referencia', autenticar, controlador.quitarFotoReferencia);
+
+// AGE-12, IA-06, D-38 (B asignado y P; logica en el modulo agenda): autenticar (401) → servicio:
+// propiedad (404), rol (403 del cliente duenio, PO-07), asignado (404, D-41). Solo lee; sin datos
+// del asesor (D-43). El id que no es UUID responde NO_ENCONTRADO.
+rutasCitas.get('/:id/ficha-estilo', autenticar, controladorAgenda.fichaEstilo);
