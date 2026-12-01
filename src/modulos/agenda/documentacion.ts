@@ -1,6 +1,7 @@
 // Rutas de agenda para OpenAPI (§10.7). T4.2: GET /barberias/{id}/agenda (AGE-01 a AGE-03, AGE-11).
 // T4.4: POST, GET y DELETE /barberias/{id}/bloqueos (AGE-08, AGE-09, RN-26, D-41, D-42).
 // T4.3: PATCH /citas/{id}/estado (AGE-05, AGE-13, PAG-01, D-46).
+// GET /citas/{id}/ficha-estilo (AGE-12, IA-06, D-38, D-43).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -14,6 +15,7 @@ import {
   esquemaRespuestaBloqueoDoc,
   esquemaRespuestaBloqueosDoc,
   esquemaRespuestaCitaPersonalDoc,
+  esquemaRespuestaFichaEstiloDoc,
 } from './esquemas';
 
 const parametrosBarberia = z.object({
@@ -162,6 +164,28 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
       ),
       422: respuestaError(
         'DATOS_INVALIDOS: estado distinto de COMPLETADA o AUSENTE, campo extra, AUSENTE con `metodo`, `monto` o `motivoAjuste`, `metodo` fuera de los tres (TARJETA es solo del anticipo), `monto` no decimal, 0 o con más de 2 decimales, solo uno de `metodo` y `monto`, `motivoAjuste` que falta o sobra según el monto sugerido (RN-32), o `metodo` y `monto` cuando el anticipo cubrió el precio (D-46)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/citas/{id}/ficha-estilo',
+    tags: ['agenda'],
+    summary: 'Ficha de estilo de una cita (AGE-12, IA-06, HU-IA-03, D-38)',
+    description:
+      'Barbero asignado o propietario con membresía ACTIVO en la barbería de la cita. `notas` de la cita; `urlFotoReferencia`: URL temporal de 10 minutos, nula sin foto o en estado final (RN-31); `ultimoServicio`: la COMPLETADA más reciente del mismo cliente en esta barbería con `iniciaEn` anterior, `{ iniciaEn, servicio: { id, nombre }, barbero: { id, nombreVisible } }`, nulo si no hay o si la cita es manual. Nunca incluye rasgos, recomendaciones ni ids de la ConsultaEstilo (D-43, RN-27). Orden: propiedad (404), rol (el cliente dueño: 403, PO-07), barbero no asignado (404, D-41). Solo lee.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosCita },
+    responses: {
+      200: {
+        description: 'La ficha de estilo',
+        content: { 'application/json': { schema: esquemaRespuestaFichaEstiloDoc } },
+      },
+      401: respuestaError(ERROR_401),
+      403: respuestaError('ACCESO_DENEGADO: el cliente dueño de la cita (RN-18, PO-07)'),
+      404: respuestaError(
+        'NO_ENCONTRADO: cita inexistente, de otra barbería, de otro usuario, de un compañero no asignado (D-41), personal con membresía INACTIVO (D-18) o id que no es UUID',
       ),
     },
   });

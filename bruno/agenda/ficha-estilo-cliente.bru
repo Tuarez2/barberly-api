@@ -1,0 +1,24 @@
+meta {
+  name: Ficha de estilo pedida por el cliente
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{urlBase}}/citas/{{citaId}}/ficha-estilo
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.error.codigo: eq ACCESO_DENEGADO
+}
+
+docs {
+  RN-18, PO-07. Con la sesión del cliente dueño de la cita (sin membresía de personal): la ficha es solo para el barbero asignado y el propietario.
+}

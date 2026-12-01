@@ -1,0 +1,24 @@
+meta {
+  name: Ficha de estilo de una cita
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{urlBase}}/citas/{{citaId}}/ficha-estilo
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.citaId: eq {{citaId}}
+}
+
+docs {
+  AGE-12, IA-06, HU-IA-03, D-38, D-43. Con la sesión del barbero asignado o del propietario. Devuelve `notas`, `urlFotoReferencia` (URL temporal de 10 min; nula sin foto o en estado final) y `ultimoServicio` (la COMPLETADA más reciente del mismo cliente en esta barbería antes de esta cita; nulo si no hay o si la cita es manual). Nunca trae datos del asesor de estilo. Con la sesión del cliente dueño: 403 ACCESO_DENEGADO; un barbero no asignado o de otra barbería: 404 NO_ENCONTRADO.
+}

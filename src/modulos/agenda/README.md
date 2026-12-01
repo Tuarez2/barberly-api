@@ -63,6 +63,14 @@ Misma cadena que la agenda; el cuerpo usa `esquemaCrearBloqueo` y la consulta `e
 - DELETE: borra la fila y audita BLOQUEO_ELIMINADO; 204 sin cuerpo. Barbero: solo el suyo (de un compañero, un cierre de toda la barbería, de otra barbería, inexistente o id que no es UUID: NO_ENCONTRADO). Propietario: cualquiera de su barbería.
 - Los bloqueos solapados entre sí se permiten; fuera del horario de atención también.
 
+## Ficha de estilo (AGE-12, IA-06, HU-IA-03, D-38, D-43)
+
+GET /citas/:id/ficha-estilo, montada en `reservas/rutas.ts`; la barbería sale de la cita. Acceso con `accesoPersonal` y el mismo orden que PATCH /estado: inexistente, ajena, id que no es UUID o membresía INACTIVO: NO_ENCONTRADO; cliente dueño: ACCESO_DENEGADO (PO-07); barbero no asignado: NO_ENCONTRADO (D-41).
+
+- `{ datos: { citaId, notas, urlFotoReferencia, ultimoServicio } }` (`esquemaRespuestaFichaEstilo` del contrato). `urlFotoReferencia`: `urlTemporal` de 10 min pedida solo tras el acceso; nula sin foto o en estado final.
+- `ultimoServicio`: la COMPLETADA más reciente del mismo `clienteId` en la misma barbería con `iniciaEn` anterior (empate por id), `{ iniciaEn, servicio: { id, nombre }, barbero: { id, nombreVisible } }`; nulo si no hay o si la cita es manual (sin `clienteId`).
+- No lee la `ConsultaEstilo` vinculada: nada de rasgos ni recomendaciones (D-43, RN-27).
+
 ## Pruebas
 
-`agenda.prueba.ts`: HU-AGE-01 (forma exacta, huecos con citas, bloqueo y pausa), día sin citas, todos los estados y `totalCitas`, cita manual, bloqueos que tocan el día, zona horaria (20:00 locales y Europe/Madrid), AGE-02 (semana, 31 días, validación), huecos por rol, RN-20 en el límite, D-41, D-18, SEG-05 y sesión. `bloqueos.prueba.ts`: AGE-08, AGE-09, HU-AGE-03, D-42, RN-10, HORARIO_PASADO, cierre, aislamiento, GET y DELETE. `bloqueos-concurrencia.prueba.ts`: RN-26 y RN-11 con POST /citas simultáneo. Bruno: `bruno/agenda/` (sesión del barbero o el propietario de la Barbería Centro).
+`agenda.prueba.ts`: HU-AGE-01 (forma exacta, huecos con citas, bloqueo y pausa), día sin citas, todos los estados y `totalCitas`, cita manual, bloqueos que tocan el día, zona horaria (20:00 locales y Europe/Madrid), AGE-02 (semana, 31 días, validación), huecos por rol, RN-20 en el límite, D-41, D-18, SEG-05 y sesión. `bloqueos.prueba.ts`: AGE-08, AGE-09, HU-AGE-03, D-42, RN-10, HORARIO_PASADO, cierre, aislamiento, GET y DELETE. `bloqueos-concurrencia.prueba.ts`: RN-26 y RN-11 con POST /citas simultáneo. `ficha-estilo.prueba.ts`: AGE-12, D-38, RN-31, D-43, PO-06, PO-07, D-41, D-18 y SEG-05. Bruno: `bruno/agenda/` (sesión del barbero o el propietario de la Barbería Centro).

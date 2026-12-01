@@ -5,6 +5,7 @@
 // citas activas para los huecos) en paralelo; el reparto por dia se hace en memoria.
 import { DateTime, IANAZone } from 'luxon';
 
+import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
 import type { MetaPaginacion, RolMembresia } from '../../compartido/contrato';
 import { esquemaUuid, MAXIMO_DIAS_AGENDA } from '../../compartido/contrato';
@@ -32,6 +33,7 @@ import type {
   CrearBloqueo,
   DiaAgenda,
   EntradaCambiarEstadoCita,
+  FichaEstilo,
 } from './esquemas';
 
 export interface ContextoAgenda {
@@ -639,4 +641,83 @@ export async function cambiarEstadoCita(
   // Tras el commit: borra el archivo con AlmacenArchivos (T4.11).
   eliminarFotosReferencia(cerrada.fotoReferencia === null ? [] : [cerrada.fotoReferencia]);
   return cerrada.cita;
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /citas/:id/ficha-estilo (AGE-12, IA-06, HU-IA-03, RES-14, D-38, D-41, D-43, RN-27). Solo lee.
+
+// Foto de referencia (D-38, RN-31): URL temporal de 10 minutos; nula sin foto o en estado final
+// (aunque quede una clave por borrar).
+const SEGUNDOS_URL_FOTO = 10 * 60;
+const ESTADOS_CON_FOTO: readonly string[] = ['PENDIENTE', 'CONFIRMADA'];
+
+const SELECCION_FICHA = {
+  id: true,
+  estado: true,
+  iniciaEn: true,
+  notas: true,
+  barberiaId: true,
+  clienteId: true,
+  archivoFotoReferencia: true,
+  perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
+} satisfies Prisma.CitaSelect;
+
+// Barbero asignado o propietario con membresia ACTIVO (accesoPersonal). Mismo orden que PATCH
+// /estado: inexistente, ajena o id que no es UUID: NO_ENCONTRADO; cliente duenio sin membresia:
+// ACCESO_DENEGADO (PO-07); barbero no asignado: NO_ENCONTRADO (D-41). La URL de la foto se pide solo
+// despues del acceso. Nunca se lee la ConsultaEstilo vinculada (D-43, RN-27).
+export async function fichaEstilo(usuarioId: string, id: string): Promise<FichaEstilo> {
+  const resultado = esquemaUuid.safeParse(id);
+  if (!resultado.success) throw noEncontradaCita();
+  const fila = await baseDatos.cita.findFirst({
+    where: { id: resultado.data.toLowerCase() },
+    select: SELECCION_FICHA,
+  });
+  if (!fila) throw noEncontradaCita();
+
+  const acceso = await accesoPersonal(baseDatos, usuarioId, fila);
+  if (acceso === 'SIN_MEMBRESIA') {
+    if (fila.clienteId === usuarioId) {
+      throw new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para esta acción');
+    }
+    throw noEncontradaCita();
+  }
+  if (acceso === 'NO_ASIGNADO') throw noEncontradaCita();
+
+  // D-38: la COMPLETADA mas reciente del mismo cliente en esta barberia antes de esta cita; una
+  // cita manual (sin cliente registrado) no tiene historial.
+  const [previa, urlFotoReferencia] = await Promise.all([
+    fila.clienteId === null
+      ? null
+      : baseDatos.cita.findFirst({
+          where: {
+            barberiaId: fila.barberiaId,
+            clienteId: fila.clienteId,
+            estado: 'COMPLETADA',
+            iniciaEn: { lt: fila.iniciaEn },
+          },
+          orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+          select: {
+            iniciaEn: true,
+            servicio: { select: { id: true, nombre: true } },
+            perfilBarbero: { select: { id: true, nombreVisible: true } },
+          },
+        }),
+    fila.archivoFotoReferencia !== null && ESTADOS_CON_FOTO.includes(fila.estado)
+      ? almacenArchivos().urlTemporal(fila.archivoFotoReferencia, SEGUNDOS_URL_FOTO)
+      : null,
+  ]);
+
+  return {
+    citaId: fila.id,
+    notas: fila.notas,
+    urlFotoReferencia,
+    ultimoServicio: previa
+      ? {
+          iniciaEn: previa.iniciaEn.toISOString(),
+          servicio: previa.servicio,
+          barbero: previa.perfilBarbero,
+        }
+      : null,
+  };
 }
