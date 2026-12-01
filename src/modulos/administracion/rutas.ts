@@ -1,14 +1,18 @@
 import { Router } from 'express';
 
+import { limitarInvitacionesPorBarberia } from '../../compartido/limites';
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaConsultaHorarios,
+  esquemaConsultaPersonal,
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
+  esquemaEdicionPersonal,
   esquemaEdicionServicio,
   esquemaEntradaHorarios,
   esquemaEntradaServicio,
+  esquemaInvitacionPersonal,
 } from './esquemas';
 
 // Se monta en /barberias despues de rutasBarberias (que solo tiene GET y POST): PATCH /:id y las
@@ -112,4 +116,37 @@ rutasAdministracion.get(
   exigirRol('PROPIETARIO', 'BARBERO'),
   validar(esquemaConsultaHorarios, 'query'),
   controlador.listarHorarios,
+);
+
+// ADM-04 (P): misma cadena → validar la consulta (422) → listado paginado.
+rutasAdministracion.get(
+  '/:id/personal',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaConsultaPersonal, 'query'),
+  controlador.listarPersonal,
+);
+
+// HU-ADM-03, RN-ADM-D (P): misma cadena → validar el cuerpo (422) → limite por barberia (429,
+// D-15; solo cuenta las validas) → servicio y auditoria.
+rutasAdministracion.post(
+  '/:id/personal/invitaciones',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaInvitacionPersonal),
+  limitarInvitacionesPorBarberia,
+  controlador.invitarPersonal,
+);
+
+// ADM-04, ADM-12 (P): misma cadena → validar el cuerpo (422) → membresia de la barberia (404) →
+// reglas (422, BARBERO_CON_CITAS y ULTIMO_PROPIETARIO 409) → auditoria.
+rutasAdministracion.patch(
+  '/:id/personal/:membresiaId',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEdicionPersonal),
+  controlador.editarPersonal,
 );

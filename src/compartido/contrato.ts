@@ -167,8 +167,59 @@ export interface MembresiaUsuario {
   id: string;
   rol: RolMembresia;
   barberoId: string | null; // PerfilBarbero, solo si rol es BARBERO (§10.1)
+  // D-44, ADM-12: el del PerfilBarbero; null si el rol no es BARBERO. Se lee en cada peticion.
+  puedeEditarHorario: boolean | null;
   barberia: { id: string; nombre: string };
 }
+
+// Invitaciones del usuario autenticado (ADM-04, CU-20, D-06): GET /invitaciones/mias y
+// PATCH /invitaciones/:id. `id` es el de la Membresia.
+export const RESPUESTAS_INVITACION = ['ACEPTAR', 'RECHAZAR'] as const;
+export type RespuestaInvitacion = (typeof RESPUESTAS_INVITACION)[number];
+
+export const esquemaRespuestaInvitacion = z.strictObject(
+  {
+    respuesta: z.enum(RESPUESTAS_INVITACION, { error: 'La respuesta debe ser ACEPTAR o RECHAZAR' }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía la respuesta a la invitación',
+  },
+);
+
+export type EntradaRespuestaInvitacion = z.infer<typeof esquemaRespuestaInvitacion>;
+
+export const esquemaParametroInvitacion = z.object({
+  id: z.uuid({ error: 'id debe ser un identificador válido' }),
+});
+
+export const esquemaInvitacion = z.object({
+  id: z.uuid(),
+  rol: z.enum(ROLES_MEMBRESIA),
+  estado: z.enum(ESTADOS_MEMBRESIA),
+  barberia: z.object({ id: z.uuid(), nombre: z.string() }),
+});
+
+export type Invitacion = z.infer<typeof esquemaInvitacion>;
+
+export const esquemaRespuestaInvitaciones = z.object({ datos: z.array(esquemaInvitacion) });
+
+export type RespuestaInvitaciones = z.infer<typeof esquemaRespuestaInvitaciones>;
+
+// barberoId: el PerfilBarbero al aceptar (creado o reutilizado, D-06); null al rechazar.
+export const esquemaInvitacionRespondida = esquemaInvitacion.extend({
+  barberoId: z.uuid().nullable(),
+});
+
+export type InvitacionRespondida = z.infer<typeof esquemaInvitacionRespondida>;
+
+export const esquemaRespuestaInvitacionRespondida = z.object({
+  datos: esquemaInvitacionRespondida,
+});
+
+export type RespuestaInvitacionRespondida = z.infer<typeof esquemaRespuestaInvitacionRespondida>;
 
 export interface PerfilUsuario extends UsuarioFirebase {
   consentimientoIaEn: string | null;
@@ -757,6 +808,109 @@ export const esquemaRespuestaHorariosActualizados = z.object({
 });
 
 export type RespuestaHorariosActualizados = z.infer<typeof esquemaRespuestaHorariosActualizados>;
+
+// Personal de la barberia (ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45; rol P).
+// - GET /barberias/:id/personal ?pagina&limite (maximo 50): por nombre del usuario. barbero es null
+//   en INVITADO o sin PerfilBarbero; citasFuturas = PENDIENTE (vigente) y CONFIRMADA futuras.
+// - POST /barberias/:id/personal/invitaciones { correo }: 201 { datos: { correo } } identico exista
+//   o no la cuenta (RN-ADM-D). Limite por barberia: INVITACIONES_LIMITE_POR_HORA (D-15).
+// - PATCH /barberias/:id/personal/:membresiaId: al menos un campo. estado ACTIVO solo desde
+//   INACTIVO con PerfilBarbero; INACTIVO tambien cancela una invitacion. puedeEditarHorario y
+//   nombreVisible solo para barberos con PerfilBarbero. BARBERO_CON_CITAS (RN-25), ULTIMO_PROPIETARIO
+//   (D-08). serviciosIds llega con T2.6.
+export const ESTADOS_EDICION_PERSONAL = ['ACTIVO', 'INACTIVO'] as const;
+
+export const esquemaConsultaPersonal = z.strictObject(esquemaPaginacion.shape, {
+  error: (problema) =>
+    problema.code === 'unrecognized_keys'
+      ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+      : 'Revisa los parámetros de la consulta',
+});
+
+export type ConsultaPersonal = z.infer<typeof esquemaConsultaPersonal>;
+
+export const esquemaInvitacionPersonal = z.strictObject(
+  { correo: esquemaCorreo },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía el correo de la persona que invitas',
+  },
+);
+
+export type EntradaInvitacionPersonal = z.infer<typeof esquemaInvitacionPersonal>;
+
+export const esquemaNombreVisible = z
+  .string({ error: 'El nombre visible debe ser texto' })
+  .trim()
+  .min(1, 'El nombre visible no puede estar vacío')
+  .max(80, 'El nombre visible debe tener como máximo 80 caracteres')
+  .regex(SIN_CONTROL, 'El nombre visible no puede tener caracteres de control');
+
+export const esquemaEdicionPersonal = z
+  .strictObject(
+    {
+      estado: z.enum(ESTADOS_EDICION_PERSONAL, { error: 'El estado debe ser ACTIVO o INACTIVO' }),
+      puedeEditarHorario: z.boolean({ error: 'puedeEditarHorario debe ser verdadero o falso' }),
+      nombreVisible: esquemaNombreVisible,
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Envía los cambios del personal',
+    },
+  )
+  .partial()
+  .refine(
+    (cambios) => Object.values(cambios).some((valor) => valor !== undefined),
+    'Envía al menos un cambio',
+  );
+
+export type EntradaEdicionPersonal = z.infer<typeof esquemaEdicionPersonal>;
+
+export const esquemaElementoPersonal = z.object({
+  membresiaId: z.uuid(),
+  rol: z.enum(ROLES_MEMBRESIA),
+  estado: z.enum(ESTADOS_MEMBRESIA),
+  usuario: z.object({ nombre: z.string(), correo: z.string() }),
+  barbero: z
+    .object({
+      id: z.uuid(),
+      nombreVisible: z.string(),
+      urlFoto: z.string().nullable(),
+      puedeEditarHorario: z.boolean(),
+      servicios: z.array(z.uuid()),
+    })
+    .nullable(),
+  citasFuturas: z.number().int().min(0),
+});
+
+export type ElementoPersonal = z.infer<typeof esquemaElementoPersonal>;
+
+export const esquemaRespuestaPersonal = z.object({
+  datos: z.array(esquemaElementoPersonal),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaPersonal = z.infer<typeof esquemaRespuestaPersonal>;
+
+export const esquemaRespuestaElementoPersonal = z.object({ datos: esquemaElementoPersonal });
+
+export type RespuestaElementoPersonal = z.infer<typeof esquemaRespuestaElementoPersonal>;
+
+export const esquemaInvitacionEnviada = z.object({ correo: z.string() });
+
+export type InvitacionEnviada = z.infer<typeof esquemaInvitacionEnviada>;
+
+export const esquemaRespuestaInvitacionEnviada = z.object({ datos: esquemaInvitacionEnviada });
+
+export type RespuestaInvitacionEnviada = z.infer<typeof esquemaRespuestaInvitacionEnviada>;
 
 // Disponibilidad, GET /barberias/:id/disponibilidad y /disponibilidad/dias (RES-03, RES-04, D1, D5).
 // Fechas locales AAAA-MM-DD de la barberia (su zonaHoraria); instantes en ISO 8601 UTC.

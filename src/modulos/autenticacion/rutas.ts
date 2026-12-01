@@ -3,7 +3,13 @@ import { Router } from 'express';
 import { limitarCanjeFirebasePorIp } from '../../compartido/limites';
 import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
-import { esquemaCanjeFirebase, esquemaEdicionPerfil, esquemaTokenSesion } from './esquemas';
+import {
+  esquemaCanjeFirebase,
+  esquemaEdicionPerfil,
+  esquemaParametroInvitacion,
+  esquemaRespuestaInvitacion,
+  esquemaTokenSesion,
+} from './esquemas';
 
 export const rutasAutenticacion = Router();
 
@@ -34,3 +40,18 @@ rutasUsuarios.get('/yo', autenticar, controlador.consultarPerfil);
 
 // AUT-05: autenticar (401) → validar (422) → servicio. Cambiar la clave (AUT-06) se retiro (D-40).
 rutasUsuarios.patch('/yo', autenticar, validar(esquemaEdicionPerfil), controlador.editarPerfil);
+
+// Montado en /invitaciones (ADM-04, CU-20, D-06): cualquier usuario autenticado, solo las suyas.
+export const rutasInvitaciones = Router();
+
+rutasInvitaciones.get('/mias', autenticar, controlador.listarInvitaciones);
+
+// autenticar (401) → :id UUID (422) → validar el cuerpo (422) → servicio (404 si no es suya o ya no
+// esta INVITADO). El cuerpo se valida despues: su resultado queda en req.validado.
+rutasInvitaciones.patch(
+  '/:id',
+  autenticar,
+  validar(esquemaParametroInvitacion, 'params'),
+  validar(esquemaRespuestaInvitacion),
+  controlador.responderInvitacion,
+);

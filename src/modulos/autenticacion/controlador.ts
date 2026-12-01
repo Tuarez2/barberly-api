@@ -7,7 +7,10 @@ import type {
   DatosSesionFirebase,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
+  EntradaRespuestaInvitacion,
   EntradaTokenSesion,
+  Invitacion,
+  InvitacionRespondida,
   PerfilUsuario,
   UsuarioSesion,
 } from './esquemas';
@@ -52,5 +55,30 @@ export async function editarPerfil(
 ): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const datos = await servicio.editarPerfil(req.usuario.id, req.validado as EntradaEdicionPerfil);
+  res.status(200).json({ datos });
+}
+
+// ADM-04, CU-20: 200 con las invitaciones pendientes del usuario autenticado.
+export async function listarInvitaciones(
+  req: Request,
+  res: Response<RespuestaExito<Invitacion[]>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.listarInvitaciones(req.usuario.id);
+  res.status(200).json({ datos });
+}
+
+// CU-20, D-06: 200 con la invitacion respondida. La ruta ya valido que :id es un UUID.
+export async function responderInvitacion(
+  req: Request,
+  res: Response<RespuestaExito<InvitacionRespondida>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const id = typeof req.params.id === 'string' ? req.params.id : '';
+  const datos = await servicio.responderInvitacion(
+    req.usuario.id,
+    id,
+    req.validado as EntradaRespuestaInvitacion,
+  );
   res.status(200).json({ datos });
 }

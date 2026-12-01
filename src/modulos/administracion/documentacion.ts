@@ -1,13 +1,20 @@
 // Rutas de administracion para OpenAPI (§10.7). T2.2: PATCH /barberias/{id}, PUT y DELETE
 // /barberias/{id}/portada y /barberias/{id}/barberos/{barberoId}/foto (ADM-01). T2.3: POST y PATCH
 // /barberias/{id}/servicios (ADM-02, ADM-14); el GET con incluirInactivos esta en barberias. T2.4:
-// PUT y GET /barberias/{id}/horarios (ADM-05, ADM-06, D-44).
+// PUT y GET /barberias/{id}/horarios (ADM-05, ADM-06, D-44). T2.5: GET, POST invitaciones y PATCH
+// /barberias/{id}/personal (ADM-04, ADM-12, RN-25, RN-ADM-D, D-08, D-15).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
+  esquemaConsultaPersonal,
   esquemaEdicionBarberiaDoc,
+  esquemaEdicionPersonalDoc,
+  esquemaInvitacionPersonalDoc,
+  esquemaRespuestaElementoPersonalDoc,
+  esquemaRespuestaInvitacionEnviadaDoc,
+  esquemaRespuestaPersonalDoc,
   esquemaEdicionServicioDoc,
   esquemaConsultaHorarios,
   esquemaEntradaHorariosDoc,
@@ -33,6 +40,12 @@ const parametrosFoto = parametrosBarberia.extend({
 
 const parametrosServicio = parametrosBarberia.extend({
   servicioId: z.string().meta({ description: 'Id del servicio (UUID); otro texto responde 404' }),
+});
+
+const parametrosPersonal = parametrosBarberia.extend({
+  membresiaId: z
+    .string()
+    .meta({ description: 'Id de la membresía (UUID); otro texto responde 404' }),
 });
 
 const REGLAS_SERVICIO =
@@ -280,6 +293,91 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
         'NO_ENCONTRADO: como en la barbería, y además `barberoId` inexistente, de otra barbería o, para un barbero, el de un compañero (D-44, PO-06)',
       ),
       422: respuestaError('DATOS_INVALIDOS: parámetro extra o `barberoId` que no es UUID'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/personal',
+    tags: ['administracion'],
+    summary: 'Listar el personal de la barbería (ADM-04)',
+    description:
+      'Solo el propietario. Todas las membresías (INVITADO, ACTIVO e INACTIVO) por nombre del usuario, paginadas (`limite` máximo 50). `barbero` es null en INVITADO o sin PerfilBarbero; `servicios` son ids de servicio. `citasFuturas` cuenta CONFIRMADA y PENDIENTE (con anticipo vigente) con `iniciaEn` posterior a ahora.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaPersonal },
+    responses: {
+      200: {
+        description: 'Personal paginado',
+        content: { 'application/json': { schema: esquemaRespuestaPersonalDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: `pagina` o `limite` fuera de rango, o parámetro extra'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/personal/invitaciones',
+    tags: ['administracion'],
+    summary: 'Invitar a un barbero por correo (HU-ADM-03, CU-20, RN-ADM-D)',
+    description:
+      'Solo el propietario. Responde lo mismo exista o no la cuenta y sea o no miembro (RN-ADM-D). Con cuenta y sin membresía crea una INVITADO con rol BARBERO; una INACTIVO vuelve a INVITADO (D-06); ACTIVO o INVITADO, sin cambios. Sin cuenta no se crea nada ni se envía aviso (D-45). El invitado la ve en GET /invitaciones/mias. Límite por barbería por hora: INVITACIONES_LIMITE_POR_HORA, 20 por defecto (D-15). Audita PERSONAL_INVITADO cuando cambia una membresía.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaInvitacionPersonalDoc } },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Invitación registrada (o nada que hacer)',
+        content: { 'application/json': { schema: esquemaRespuestaInvitacionEnviadaDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: sin correo, correo mal formado o campo extra'),
+      429: respuestaError(
+        'DEMASIADAS_SOLICITUDES: la barbería superó INVITACIONES_LIMITE_POR_HORA (D-15)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/personal/{membresiaId}',
+    tags: ['administracion'],
+    summary: 'Activar, desactivar o editar a una persona del personal (ADM-04, ADM-12)',
+    description:
+      'Solo el propietario. Al menos uno de `estado`, `puedeEditarHorario` y `nombreVisible`. `estado` ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación. `puedeEditarHorario` y `nombreVisible` solo para barberos con PerfilBarbero. Desactivar a un barbero con citas futuras: BARBERO_CON_CITAS con `detalles` = [{ id, iniciaEn }] (RN-25, PO-10); al último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si algo falla no se aplica ningún campo. Audita PERSONAL_EDITADO. El recálculo de `publicada` llega con T2.7.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosPersonal,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEdicionPersonalDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'El elemento de personal actualizado',
+        content: { 'application/json': { schema: esquemaRespuestaElementoPersonalDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además membresía inexistente, de otra barbería o id que no es UUID (PO-06)',
+      ),
+      409: respuestaError(
+        'BARBERO_CON_CITAS: el barbero tiene citas futuras (RN-25). ULTIMO_PROPIETARIO: es el último propietario ACTIVO (D-08)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra o fuera de sus reglas, ACTIVO sin venir de INACTIVO con PerfilBarbero, o `puedeEditarHorario`/`nombreVisible` para un propietario o alguien sin PerfilBarbero',
+      ),
     },
   });
 };

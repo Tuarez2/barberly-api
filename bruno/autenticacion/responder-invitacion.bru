@@ -1,0 +1,32 @@
+meta {
+  name: Responder invitación
+  type: http
+  seq: 18
+}
+
+patch {
+  url: {{urlBase}}/invitaciones/{{invitacionId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "respuesta": "ACEPTAR"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.id: eq {{invitacionId}}
+  res.body.datos.estado: eq ACTIVO
+  res.body.datos.barberoId: isString
+}
+
+docs {
+  ADM-04, CU-20, D-06. Define `invitacionId` con el `id` devuelto por Mis invitaciones. `ACEPTAR` pasa la membresía a ACTIVO y crea o reutiliza el PerfilBarbero (`nombreVisible` = nombre del usuario, `puedeEditarHorario` falso); `RECHAZAR` la pasa a INACTIVO con `barberoId: null`. Tras aceptar, vuelve a pedir usuarios/Mi perfil y membresías.
+}

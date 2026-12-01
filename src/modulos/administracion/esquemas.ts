@@ -1,18 +1,25 @@
-// Esquemas de administracion (T2.2, ADM-01; T2.3, ADM-02, ADM-14, D-49). La validacion vive en el
+// Esquemas de administracion (T2.2, ADM-01; T2.3, ADM-02, ADM-14, D-49; T2.5, ADM-04). La validacion vive en el
 // contrato comun.
 import { z } from 'zod';
 
 import {
+  ESTADOS_EDICION_PERSONAL,
   ESTADOS_MEMBRESIA,
   ESTILOS_CORTE,
+  esquemaRespuestaElementoPersonal,
   esquemaRespuestaHorarios,
   esquemaRespuestaHorariosActualizados,
+  esquemaRespuestaInvitacionEnviada,
+  esquemaRespuestaPersonal,
   esquemaRespuestaServicioGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
 export {
   esquemaConsultaHorarios,
+  esquemaConsultaPersonal,
+  esquemaEdicionPersonal,
+  esquemaInvitacionPersonal,
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
   esquemaEdicionServicio,
@@ -23,6 +30,12 @@ export type {
   BarberiaEditada,
   CitaAfectada,
   ConsultaHorarios,
+  ConsultaPersonal,
+  ElementoPersonal,
+  EntradaEdicionPersonal,
+  EntradaInvitacionPersonal,
+  InvitacionEnviada,
+  RespuestaPersonal,
   ConsultaServiciosGestion,
   EntradaEdicionBarberia,
   EntradaEdicionServicio,
@@ -174,4 +187,43 @@ export const esquemaRespuestaHorariosDoc = esquemaRespuestaHorarios.meta({
 
 export const esquemaRespuestaHorariosActualizadosDoc = esquemaRespuestaHorariosActualizados.meta({
   id: 'RespuestaHorariosActualizados',
+});
+
+// ---------------------------------------------------------------------------------------------
+// Personal (T2.5). Solo para la documentacion OpenAPI: los cuerpos sin transform ni refine.
+
+export const esquemaInvitacionPersonalDoc = z
+  .strictObject({
+    correo: z.email().max(120).meta({ description: 'Se busca en minúsculas (CU-20, D-40)' }),
+  })
+  .meta({ id: 'EntradaInvitacionPersonal' });
+
+export const esquemaEdicionPersonalDoc = z
+  .strictObject({
+    estado: z.enum(ESTADOS_EDICION_PERSONAL).meta({
+      description:
+        'ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación',
+    }),
+    puedeEditarHorario: z
+      .boolean()
+      .meta({ description: 'Solo barberos con PerfilBarbero (ADM-12, D-44)' }),
+    nombreVisible: z
+      .string()
+      .min(1)
+      .max(80)
+      .meta({ description: 'Solo barberos con PerfilBarbero; se recorta' }),
+  })
+  .partial()
+  .meta({ id: 'EntradaEdicionPersonal', description: 'Al menos un campo' });
+
+export const esquemaRespuestaPersonalDoc = esquemaRespuestaPersonal.meta({
+  id: 'RespuestaPersonal',
+});
+
+export const esquemaRespuestaElementoPersonalDoc = esquemaRespuestaElementoPersonal.meta({
+  id: 'RespuestaElementoPersonal',
+});
+
+export const esquemaRespuestaInvitacionEnviadaDoc = esquemaRespuestaInvitacionEnviada.meta({
+  id: 'RespuestaInvitacionEnviada',
 });

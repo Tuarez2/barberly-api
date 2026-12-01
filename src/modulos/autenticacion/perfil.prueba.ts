@@ -1,12 +1,20 @@
 // Perfil del usuario: editar nombre y telefono (T1.13, AUT-05, §11.4, D-14). El cambio de
 // contrasena (AUT-06) se retiro con D-40 (T1.30); su 404 se prueba en autenticacion.prueba.ts.
+// GET /usuarios/yo con `membresias[].puedeEditarHorario` (T2.5, D-44, ADM-12): el booleano del
+// PerfilBarbero, o null si el rol no es BARBERO; se lee en cada peticion.
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { reiniciarLimites } from '../../compartido/limites';
-import { escenarioBase, IDS_PRUEBA, idPrueba, limpiarBase } from '../../pruebas/fabricas';
+import {
+  crearBarberoDePrueba,
+  escenarioBase,
+  IDS_PRUEBA,
+  idPrueba,
+  limpiarBase,
+} from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
 
 const RUTA_YO = '/api/v1/usuarios/yo';
@@ -280,6 +288,86 @@ describe('§11.4, D-14: validaciones de PATCH /usuarios/yo', () => {
 
       await esperarPerfilIntacto();
     });
+  });
+});
+
+describe('D-44, ADM-12: GET /api/v1/usuarios/yo con puedeEditarHorario', () => {
+  function consultarYo(usuarioId: string) {
+    return request(app)
+      .get(RUTA_YO)
+      .set(cabeceraDePrueba(tokenDePrueba(usuarioId)));
+  }
+
+  async function membresiasDe(usuarioId: string) {
+    const respuesta = await consultarYo(usuarioId);
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    return respuesta.body.datos.membresias as {
+      id: string;
+      rol: string;
+      barberoId: string | null;
+      puedeEditarHorario: boolean | null;
+      barberia: { id: string; nombre: string };
+    }[];
+  }
+
+  it('D-44: un barbero sin permiso trae puedeEditarHorario false; el propietario null', async () => {
+    expect(await membresiasDe(IDS_PRUEBA.barbero)).toEqual([
+      {
+        id: expect.any(String),
+        rol: 'BARBERO',
+        barberoId: IDS_PRUEBA.perfilBarbero,
+        puedeEditarHorario: false,
+        barberia: { id: IDS_PRUEBA.barberia, nombre: 'Barberia Centro' },
+      },
+    ]);
+    expect(await membresiasDe(IDS_PRUEBA.propietario)).toEqual([
+      {
+        id: expect.any(String),
+        rol: 'PROPIETARIO',
+        barberoId: null,
+        puedeEditarHorario: null,
+        barberia: { id: IDS_PRUEBA.barberia, nombre: 'Barberia Centro' },
+      },
+    ]);
+  });
+
+  it('D-44: con permiso trae true y, tras quitarselo el propietario por PATCH personal, false', async () => {
+    await baseDatos.perfilBarbero.update({
+      where: { id: IDS_PRUEBA.perfilBarbero },
+      data: { puedeEditarHorario: true },
+    });
+    const [conPermiso] = await membresiasDe(IDS_PRUEBA.barbero);
+    expect(conPermiso?.puedeEditarHorario).toBe(true);
+
+    const quitar = await request(app)
+      .patch(`/api/v1/barberias/${IDS_PRUEBA.barberia}/personal/${conPermiso!.id}`)
+      .set(cabeceraDePrueba(tokenDePrueba(IDS_PRUEBA.propietario)))
+      .send({ puedeEditarHorario: false });
+    expect(quitar.status, JSON.stringify(quitar.body)).toBe(200);
+
+    // Se lee en cada peticion: el mismo token ve el cambio.
+    const [sinPermiso] = await membresiasDe(IDS_PRUEBA.barbero);
+    expect(sinPermiso?.puedeEditarHorario).toBe(false);
+  });
+
+  it('D-44: con roles en dos barberias, null en la de propietario y el booleano en la de barbero', async () => {
+    await crearBarberoDePrueba({
+      usuarioId: IDS_PRUEBA.propietario,
+      barberiaId: IDS_PRUEBA.otraBarberia,
+      perfilId: idPrueba(310),
+      servicioIds: [IDS_PRUEBA.servicioOtra],
+    });
+    await baseDatos.perfilBarbero.update({
+      where: { id: idPrueba(310) },
+      data: { puedeEditarHorario: true },
+    });
+
+    const membresias = await membresiasDe(IDS_PRUEBA.propietario);
+
+    expect(membresias.map((m) => [m.barberia.nombre, m.rol, m.puedeEditarHorario])).toEqual([
+      ['Barberia Centro', 'PROPIETARIO', null],
+      ['Barberia Norte', 'BARBERO', true],
+    ]);
   });
 });
 

@@ -1,0 +1,30 @@
+meta {
+  name: Editar personal de otra barbería
+  type: http
+  seq: 23
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal/00000000-0000-4000-8000-000000000999
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estado": "INACTIVO"
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  PO-06. Membresía inexistente, de otra barbería o id que no es UUID: 404 NO_ENCONTRADO y nada cambia.
+}
