@@ -1,0 +1,31 @@
+meta {
+  name: Editar o desactivar personal
+  type: http
+  seq: 22
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal/{{membresiaId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estado": "INACTIVO"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.membresiaId: eq {{membresiaId}}
+  res.body.datos.estado: eq INACTIVO
+}
+
+docs {
+  ADM-04, ADM-12, RN-25, PO-10, D-06, D-08. Define `membresiaId` con uno de Listar personal. Al menos uno de `estado` (`INACTIVO` desactiva o cancela una invitación; `ACTIVO` solo desde `INACTIVO` con PerfilBarbero), `puedeEditarHorario` y `nombreVisible` (las dos últimas solo para barberos con perfil; si no, 422 DATOS_INVALIDOS). Barbero ACTIVO con citas futuras: 409 BARBERO_CON_CITAS con `detalles`; último propietario ACTIVO: 409 ULTIMO_PROPIETARIO.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Listar personal
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+  res.body.meta.total: isNumber
+}
+
+docs {
+  ADM-04. Solo el propietario: todas las membresías (ACTIVO, INVITADO e INACTIVO) por nombre del usuario, paginadas (`pagina`, `limite` hasta 50). `barbero` es null en INVITADO o sin perfil; `citasFuturas` cuenta PENDIENTE con anticipo vigente y CONFIRMADA futuras. Un barbero recibe 403 ACCESO_DENEGADO; sin membresía ACTIVO, 404 NO_ENCONTRADO.
+}

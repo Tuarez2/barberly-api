@@ -296,6 +296,7 @@ describe('AUT-02, D-40: vinculacion por correo con un usuario existente', () => 
         id: expect.any(String),
         rol: 'BARBERO',
         barberoId: IDS_PRUEBA.perfilBarbero,
+        puedeEditarHorario: false,
         barberia: { id: IDS_PRUEBA.barberia, nombre: 'Barberia Centro' },
       },
     ]);

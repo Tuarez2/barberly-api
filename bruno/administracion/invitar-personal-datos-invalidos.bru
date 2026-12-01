@@ -1,0 +1,30 @@
+meta {
+  name: Invitar barbero con datos inválidos
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal/invitaciones
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "correo": "no-es-correo"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  ADM-04. Correo inválido, ausente, mayor a 120 caracteres o con campos extra responde 422 DATOS_INVALIDOS y no cuenta contra el límite de invitaciones.
+}

@@ -5,15 +5,21 @@ import { leerImagen } from '../../compartido/imagen-subida';
 import type {
   BarberiaEditada,
   ConsultaHorarios,
+  ConsultaPersonal,
+  ElementoPersonal,
   EntradaEdicionBarberia,
+  EntradaEdicionPersonal,
+  EntradaInvitacionPersonal,
   EntradaEdicionServicio,
   EntradaHorarios,
   EntradaServicio,
   FotoBarbero,
   HorarioAtencion,
   HorariosActualizados,
+  InvitacionEnviada,
   PortadaBarberia,
   RespuestaExito,
+  RespuestaPersonal,
   RespuestaServiciosGestion,
   ServicioGestion,
 } from './esquemas';
@@ -36,6 +42,11 @@ function barberoRuta(req: Request): string {
 // Express tipa :servicioId como string; si faltara, el servicio responde NO_ENCONTRADO.
 function servicioRuta(req: Request): string {
   return typeof req.params.servicioId === 'string' ? req.params.servicioId : '';
+}
+
+// Express tipa :membresiaId como string; si faltara, el servicio responde NO_ENCONTRADO.
+function membresiaRuta(req: Request): string {
+  return typeof req.params.membresiaId === 'string' ? req.params.membresiaId : '';
 }
 
 // ADM-01: 200 con la forma del 201 de POST /barberias mas urlPortada.
@@ -132,5 +143,42 @@ export async function listarHorarios(
   res: Response<RespuestaExito<HorarioAtencion[]>>,
 ): Promise<void> {
   const datos = await servicio.listarHorarios(contextoDe(req), req.validado as ConsultaHorarios);
+  res.status(200).json({ datos });
+}
+
+// ADM-04: 200 con el personal paginado por nombre.
+export async function listarPersonal(
+  req: Request,
+  res: Response<RespuestaPersonal>,
+): Promise<void> {
+  const { datos, meta } = await servicio.listarPersonal(
+    contextoDe(req),
+    req.validado as ConsultaPersonal,
+  );
+  res.status(200).json({ datos, meta });
+}
+
+// HU-ADM-03, RN-ADM-D: 201 con el mismo cuerpo exista o no la cuenta.
+export async function invitarPersonal(
+  req: Request,
+  res: Response<RespuestaExito<InvitacionEnviada>>,
+): Promise<void> {
+  const datos = await servicio.invitarPersonal(
+    contextoDe(req),
+    req.validado as EntradaInvitacionPersonal,
+  );
+  res.status(201).json({ datos });
+}
+
+// ADM-04, ADM-12, RN-25, D-08: 200 con el elemento de personal.
+export async function editarPersonal(
+  req: Request,
+  res: Response<RespuestaExito<ElementoPersonal>>,
+): Promise<void> {
+  const datos = await servicio.editarPersonal(
+    contextoDe(req),
+    membresiaRuta(req),
+    req.validado as EntradaEdicionPersonal,
+  );
   res.status(200).json({ datos });
 }

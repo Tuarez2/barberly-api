@@ -1,5 +1,6 @@
 // Logica de administracion (T2.2: ADM-01, PO-06, PO-07, D-18, D-41; T2.3: ADM-02, ADM-14, RN-21,
-// RN-22, D-49; T2.4: ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44). La barberia y el rol llegan ya verificados por contextoBarberia (membresia ACTIVO en
+// RN-22, D-49; T2.4: ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44; T2.5: ADM-04, ADM-12, RN-25,
+// RN-ADM-D, D-06, D-08, D-45). La barberia y el rol llegan ya verificados por contextoBarberia (membresia ACTIVO en
 // una barberia activa) y exigirRol.
 // No recalcula `publicada`: editar datos, portada o foto no cambia la regla (D-07, RN-ADM-B); los
 // servicios y el horario general si la cambian, pero ese recalculo es de T2.7.
@@ -21,14 +22,20 @@ import type {
   BarberiaEditada,
   CitaAfectada,
   ConsultaHorarios,
+  ConsultaPersonal,
+  ElementoPersonal,
   EntradaEdicionBarberia,
+  EntradaEdicionPersonal,
+  EntradaInvitacionPersonal,
   EntradaEdicionServicio,
   EntradaHorarios,
   EntradaServicio,
   FotoBarbero,
   HorarioAtencion,
   HorariosActualizados,
+  InvitacionEnviada,
   PortadaBarberia,
+  RespuestaPersonal,
   RespuestaServiciosGestion,
   ServicioGestion,
 } from './esquemas';
@@ -794,4 +801,344 @@ export async function listarHorarios(
     select: SELECCION_HORARIO,
   });
   return filas.map(horarioAtencion);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Personal: GET, POST invitaciones y PATCH (ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-45)
+
+const SELECCION_PERSONAL = {
+  id: true,
+  rol: true,
+  estado: true,
+  usuario: { select: { nombre: true, correo: true } },
+  perfilBarbero: {
+    select: {
+      id: true,
+      nombreVisible: true,
+      archivoFoto: true,
+      puedeEditarHorario: true,
+      servicios: { select: { servicioId: true }, orderBy: { servicioId: 'asc' } },
+    },
+  },
+} satisfies Prisma.MembresiaSelect;
+
+type FilaPersonal = Prisma.MembresiaGetPayload<{ select: typeof SELECCION_PERSONAL }>;
+
+// RN-25: citas futuras que impiden desactivar y que cuenta citasFuturas: CONFIRMADA, o PENDIENTE con
+// anticipo vigente (mismo criterio que filtroCitaActiva de reservas y citasAfectadas), con iniciaEn
+// posterior a ahora.
+function filtroCitasFuturas(momento: Date): Prisma.CitaWhereInput {
+  return {
+    iniciaEn: { gt: momento },
+    OR: [
+      { estado: 'CONFIRMADA' },
+      {
+        estado: 'PENDIENTE',
+        OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: momento } }],
+      },
+    ],
+  };
+}
+
+// El PerfilBarbero que se muestra: ninguno en INVITADO (aunque un ex barbero reinvitado lo conserve).
+function perfilVisible(fila: FilaPersonal): FilaPersonal['perfilBarbero'] {
+  return fila.estado === 'INVITADO' ? null : fila.perfilBarbero;
+}
+
+async function contarCitasFuturas(
+  cliente: ClienteBaseDatos,
+  filas: FilaPersonal[],
+): Promise<Map<string, number>> {
+  const perfiles = filas.flatMap((fila) => {
+    const perfil = perfilVisible(fila);
+    return perfil ? [perfil.id] : [];
+  });
+  if (perfiles.length === 0) return new Map();
+  const grupos = await cliente.cita.groupBy({
+    by: ['perfilBarberoId'],
+    where: { perfilBarberoId: { in: perfiles }, ...filtroCitasFuturas(ahora()) },
+    _count: { _all: true },
+  });
+  return new Map(grupos.map((grupo) => [grupo.perfilBarberoId, grupo._count._all]));
+}
+
+// RNF-17: del usuario solo nombre y correo (el propietario invito por correo); nunca su id.
+function elementoPersonal(fila: FilaPersonal, citasFuturas: Map<string, number>): ElementoPersonal {
+  const perfil = perfilVisible(fila);
+  return {
+    membresiaId: fila.id,
+    rol: fila.rol,
+    estado: fila.estado,
+    usuario: { nombre: fila.usuario.nombre, correo: fila.usuario.correo },
+    barbero: perfil && {
+      id: perfil.id,
+      nombreVisible: perfil.nombreVisible,
+      urlFoto: urlPublicaArchivo(perfil.archivoFoto),
+      puedeEditarHorario: perfil.puedeEditarHorario,
+      servicios: perfil.servicios.map((servicio) => servicio.servicioId),
+    },
+    citasFuturas: perfil ? (citasFuturas.get(perfil.id) ?? 0) : 0,
+  };
+}
+
+// ADM-04: todo el personal de la barberia (INVITADO, ACTIVO e INACTIVO) por nombre del usuario.
+export async function listarPersonal(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaPersonal,
+): Promise<RespuestaPersonal> {
+  const where = { barberiaId: contexto.barberiaId } satisfies Prisma.MembresiaWhereInput;
+  const [total, filas] = await Promise.all([
+    baseDatos.membresia.count({ where }),
+    baseDatos.membresia.findMany({
+      where,
+      orderBy: [{ usuario: { nombre: 'asc' } }, { id: 'asc' }],
+      skip: (consulta.pagina - 1) * consulta.limite,
+      take: consulta.limite,
+      select: SELECCION_PERSONAL,
+    }),
+  ]);
+  const citasFuturas = await contarCitasFuturas(baseDatos, filas);
+  return {
+    datos: filas.map((fila) => elementoPersonal(fila, citasFuturas)),
+    meta: { pagina: consulta.pagina, limite: consulta.limite, total },
+  };
+}
+
+// Dentro de la transaccion y con la barberia ya bloqueada: quien actua sigue siendo propietario
+// ACTIVO (otro propietario pudo desactivarlo mientras esperaba). Si no, NO_ENCONTRADO (D-18).
+async function verificarPropietario(
+  tx: Prisma.TransactionClient,
+  contexto: ContextoAdministracion,
+): Promise<void> {
+  const propia = await tx.membresia.findFirst({
+    where: {
+      usuarioId: contexto.usuarioId,
+      barberiaId: contexto.barberiaId,
+      rol: 'PROPIETARIO',
+      estado: 'ACTIVO',
+      barberia: { activo: true },
+    },
+    select: { id: true },
+  });
+  if (!propia) throw noEncontrado();
+}
+
+// La barberia va con FOR NO KEY UPDATE, como en ponerHorarios: serializa las mutaciones de personal
+// de la barberia (D-08 entre dos propietarios, invitaciones repetidas) sin chocar con el FOR KEY
+// SHARE de las claves foraneas al reservar.
+async function bloquearBarberia(tx: Prisma.TransactionClient, barberiaId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${barberiaId}::uuid FOR NO KEY UPDATE`;
+}
+
+// HU-ADM-03, RN-ADM-D, D-06, D-40, D-45: la misma respuesta exista o no la cuenta y sea o no miembro.
+// Con cuenta activa y sin membresia: INVITADO con rol BARBERO; INACTIVO vuelve a INVITADO en la
+// misma fila; ACTIVO o INVITADO, sin cambios. Sin cuenta no se crea nada ni se avisa. Audita
+// PERSONAL_INVITADO solo cuando cambia una membresia. El limite por barberia va en la ruta (D-15).
+export async function invitarPersonal(
+  contexto: ContextoAdministracion,
+  entrada: EntradaInvitacionPersonal,
+): Promise<InvitacionEnviada> {
+  try {
+    await baseDatos.$transaction(async (tx) => {
+      await bloquearBarberia(tx, contexto.barberiaId);
+      await verificarPropietario(tx, contexto);
+      const usuario = await tx.usuario.findFirst({
+        where: { correo: entrada.correo, activo: true },
+        select: { id: true },
+      });
+      if (!usuario) return;
+
+      const actual = await tx.membresia.findUnique({
+        where: { usuarioId_barberiaId: { usuarioId: usuario.id, barberiaId: contexto.barberiaId } },
+        select: { id: true, rol: true, estado: true },
+      });
+      if (actual && actual.estado !== 'INACTIVO') return;
+
+      const fila = actual
+        ? await tx.membresia.update({
+            where: { id: actual.id },
+            data: { estado: 'INVITADO' },
+            select: { id: true, rol: true, estado: true },
+          })
+        : await tx.membresia.create({
+            data: {
+              usuarioId: usuario.id,
+              barberiaId: contexto.barberiaId,
+              rol: 'BARBERO',
+              estado: 'INVITADO',
+            },
+            select: { id: true, rol: true, estado: true },
+          });
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          actorId: contexto.usuarioId,
+          accion: 'PERSONAL_INVITADO',
+          tipoEntidad: 'Membresia',
+          entidadId: fila.id,
+          ...(actual && { antes: { rol: actual.rol, estado: actual.estado } }),
+          despues: { rol: fila.rol, estado: fila.estado },
+        },
+      });
+    }, OPCIONES_TRANSACCION);
+  } catch (error) {
+    // Otra invitacion simultanea ya creo la membresia: para quien invita es lo mismo.
+    if (!esDuplicado(error)) throw error;
+  }
+  return { correo: entrada.correo };
+}
+
+function personalInvalido(campo: string, mensaje: string): ErrorNegocio {
+  return new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+    { campo, mensaje },
+  ]);
+}
+
+const MAXIMO_REINTENTOS_PERSONAL = 2;
+
+// ADM-04, ADM-12, RN-25, PO-10, D-08: cambia estado, puedeEditarHorario y nombreVisible de una
+// membresia de la barberia. Membresia de otra barberia, inexistente o id que no es UUID:
+// NO_ENCONTRADO (PO-06). Si alguna regla falla no se aplica ningun campo. Audita PERSONAL_EDITADO.
+// `publicada` se recalcula en T2.7.
+export async function editarPersonal(
+  contexto: ContextoAdministracion,
+  membresiaId: string,
+  entrada: EntradaEdicionPersonal,
+): Promise<ElementoPersonal> {
+  const id = esquemaUuid.safeParse(membresiaId);
+  if (!id.success) throw noEncontrado();
+
+  for (let intento = 0; ; intento += 1) {
+    try {
+      return await baseDatos.$transaction(
+        (tx) => editarPersonalEnTransaccion(tx, contexto, id.data.toLowerCase(), entrada),
+        OPCIONES_TRANSACCION,
+      );
+    } catch (error) {
+      if (esReintentable(error) && intento < MAXIMO_REINTENTOS_PERSONAL) continue;
+      throw error;
+    }
+  }
+}
+
+// RN-25: desactivar a un barbero ACTIVO con citas futuras; D-08: al ultimo propietario ACTIVO.
+async function verificarDesactivacion(
+  tx: Prisma.TransactionClient,
+  antes: FilaPersonal,
+  barberiaId: string,
+): Promise<void> {
+  if (antes.rol === 'PROPIETARIO') {
+    const otros = await tx.membresia.count({
+      where: { barberiaId, rol: 'PROPIETARIO', estado: 'ACTIVO', id: { not: antes.id } },
+    });
+    if (otros === 0) {
+      throw new ErrorNegocio(
+        'ULTIMO_PROPIETARIO',
+        409,
+        'La barbería necesita al menos un propietario activo',
+      );
+    }
+  }
+  if (antes.perfilBarbero) {
+    const citas = await tx.cita.findMany({
+      where: { perfilBarberoId: antes.perfilBarbero.id, ...filtroCitasFuturas(ahora()) },
+      orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+      select: { id: true, iniciaEn: true },
+    });
+    if (citas.length > 0) {
+      throw new ErrorNegocio(
+        'BARBERO_CON_CITAS',
+        409,
+        'El barbero tiene citas futuras: cancélalas antes de desactivarlo',
+        citas.map((cita) => ({ id: cita.id, iniciaEn: cita.iniciaEn.toISOString() })),
+      );
+    }
+  }
+}
+
+function auditablePersonal(fila: FilaPersonal): Record<string, string | boolean | null> {
+  return {
+    estado: fila.estado,
+    puedeEditarHorario: fila.perfilBarbero?.puedeEditarHorario ?? null,
+    nombreVisible: fila.perfilBarbero?.nombreVisible ?? null,
+  };
+}
+
+// Orden de bloqueo: barberia (FOR NO KEY UPDATE), PerfilBarbero y Membresia (FOR UPDATE). POST /citas
+// toma primero el FOR UPDATE del PerfilBarbero y despues lee la membresia: una reserva simultanea o
+// termina antes (y su cita sale en BARBERO_CON_CITAS) o espera y ve al barbero INACTIVO (RN-25).
+async function editarPersonalEnTransaccion(
+  tx: Prisma.TransactionClient,
+  contexto: ContextoAdministracion,
+  membresiaId: string,
+  entrada: EntradaEdicionPersonal,
+): Promise<ElementoPersonal> {
+  await bloquearBarberia(tx, contexto.barberiaId);
+  await verificarPropietario(tx, contexto);
+  const donde = { id: membresiaId, barberiaId: contexto.barberiaId };
+  const previa = await tx.membresia.findFirst({
+    where: donde,
+    select: { perfilBarbero: { select: { id: true } } },
+  });
+  if (!previa) throw noEncontrado();
+  if (previa.perfilBarbero) {
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${previa.perfilBarbero.id}::uuid FOR UPDATE`;
+  }
+  await tx.$queryRaw`SELECT id FROM membresias WHERE id = ${membresiaId}::uuid FOR UPDATE`;
+  const antes = await tx.membresia.findFirst({ where: donde, select: SELECCION_PERSONAL });
+  if (!antes) throw noEncontrado();
+  const perfil = perfilVisible(antes);
+
+  const tocaPerfil =
+    entrada.puedeEditarHorario !== undefined || entrada.nombreVisible !== undefined;
+  if (tocaPerfil) {
+    const campo = entrada.puedeEditarHorario !== undefined ? 'puedeEditarHorario' : 'nombreVisible';
+    if (antes.rol !== 'BARBERO') throw personalInvalido(campo, 'No aplica a un propietario');
+    if (!perfil) throw personalInvalido(campo, 'Todavía no tiene perfil de barbero');
+  }
+  if (entrada.estado === 'ACTIVO' && (antes.estado !== 'INACTIVO' || !antes.perfilBarbero)) {
+    throw personalInvalido(
+      'estado',
+      'Solo se reactiva a quien ya fue barbero aquí; a los demás invítalos de nuevo',
+    );
+  }
+  if (entrada.estado === 'INACTIVO' && antes.estado === 'ACTIVO') {
+    await verificarDesactivacion(tx, antes, contexto.barberiaId);
+  }
+
+  if (entrada.estado !== undefined && entrada.estado !== antes.estado) {
+    await tx.membresia.update({ where: { id: antes.id }, data: { estado: entrada.estado } });
+  }
+  if (tocaPerfil && perfil) {
+    await tx.perfilBarbero.update({
+      where: { id: perfil.id },
+      data: {
+        ...(entrada.puedeEditarHorario !== undefined && {
+          puedeEditarHorario: entrada.puedeEditarHorario,
+        }),
+        ...(entrada.nombreVisible !== undefined && { nombreVisible: entrada.nombreVisible }),
+      },
+    });
+  }
+
+  const despues = await tx.membresia.findFirst({ where: donde, select: SELECCION_PERSONAL });
+  if (!despues) throw noEncontrado();
+  const campos = (['estado', 'puedeEditarHorario', 'nombreVisible'] as const).filter(
+    (campo) => entrada[campo] !== undefined,
+  );
+  const valoresAntes = auditablePersonal(antes);
+  const valoresDespues = auditablePersonal(despues);
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: contexto.barberiaId,
+      actorId: contexto.usuarioId,
+      accion: 'PERSONAL_EDITADO',
+      tipoEntidad: 'Membresia',
+      entidadId: antes.id,
+      antes: Object.fromEntries(campos.map((campo) => [campo, valoresAntes[campo]])),
+      despues: Object.fromEntries(campos.map((campo) => [campo, valoresDespues[campo]])),
+    },
+  });
+
+  return elementoPersonal(despues, await contarCitasFuturas(tx, [despues]));
 }

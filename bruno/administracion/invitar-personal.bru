@@ -1,0 +1,30 @@
+meta {
+  name: Invitar barbero
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal/invitaciones
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "correo": "barbero.nuevo@correo.ec"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.datos.correo: eq barbero.nuevo@correo.ec
+}
+
+docs {
+  ADM-04, HU-ADM-03, CU-20, RN-ADM-D, D-06, D-15, D-45. Solo el propietario. Responde 201 con el correo en minúsculas exista o no la cuenta y ya sea miembro o no: con cuenta activa sin membresía crea INVITADO (BARBERO); INACTIVO vuelve a INVITADO; ACTIVO o INVITADO no cambia; sin cuenta no crea nada ni envía correo. Límite por barbería: INVITACIONES_LIMITE_POR_HORA (20 por hora), el exceso responde 429 DEMASIADAS_SOLICITUDES.
+}

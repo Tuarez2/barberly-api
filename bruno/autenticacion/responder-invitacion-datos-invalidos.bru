@@ -1,0 +1,30 @@
+meta {
+  name: Responder invitación con datos inválidos
+  type: http
+  seq: 19
+}
+
+patch {
+  url: {{urlBase}}/invitaciones/00000000-0000-4000-8000-000000000999
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "respuesta": "TAL VEZ"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  CU-20, D-06. `respuesta` distinta de ACEPTAR o RECHAZAR, ausente, con campos extra o con `:id` que no es UUID responde 422 DATOS_INVALIDOS.
+}

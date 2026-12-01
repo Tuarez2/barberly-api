@@ -30,6 +30,8 @@ const esquemaConfiguracion = z
       .default('barberly-f9a2b'),
     // D-40, D-15: canjes de POST /autenticacion/firebase por IP por hora, tambien los rechazados.
     FIREBASE_CANJE_LIMITE_POR_IP: z.coerce.number().int().min(1).default(20),
+    // RN-ADM-D, D-15: invitaciones de personal por barberia por hora (POST .../personal/invitaciones).
+    INVITACIONES_LIMITE_POR_HORA: z.coerce.number().int().min(1).default(20),
     // D-15: proxies propios delante de la API (0 en desarrollo; 1 en Railway, Render o un VPS con Nginx).
     PROXIES_CONFIABLES: z.coerce.number().int().min(0).max(5).default(0),
     // D-21: token de acceso de Expo Push Service. Sin el (o fuera de produccion), los avisos push

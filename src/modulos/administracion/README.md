@@ -1,21 +1,24 @@
 # Módulo administracion
 
-Configuración de la barbería por el propietario (panel web, D-10). Especificación: `docs/especificaciones/administracion.md`. Entregas: T2.2 (ADM-01), T2.3 (ADM-02, ADM-14, D-49) y T2.4 (ADM-05, ADM-06, D-44).
+Configuración de la barbería por el propietario (panel web, D-10). Especificación: `docs/especificaciones/administracion.md`. Entregas: T2.2 (ADM-01), T2.3 (ADM-02, ADM-14, D-49), T2.4 (ADM-05, ADM-06, D-44) y T2.5 (ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45).
 
 ## Endpoints
 
-| Método | Ruta                                                  | Rol           | Éxito | Errores                                                                                | Tarea |
-| ------ | ----------------------------------------------------- | ------------- | ----- | -------------------------------------------------------------------------------------- | ----- |
-| PATCH  | /api/v1/barberias/:id                                 | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                       | T2.2  |
-| PUT    | /api/v1/barberias/:id/portada                         | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401          | T2.2  |
-| DELETE | /api/v1/barberias/:id/portada                         | P             | 204   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, 401                                            | T2.2  |
-| PUT    | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                               | T2.2  |
-| DELETE | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 204   | NO_ENCONTRADO 404, 401                                                                 | T2.2  |
-| POST   | /api/v1/barberias/:id/servicios                       | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                       | T2.3  |
-| PATCH  | /api/v1/barberias/:id/servicios/:servicioId           | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                       | T2.3  |
-| GET    | /api/v1/barberias/:id/servicios?incluirInactivos=true | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                       | T2.3  |
-| PUT    | /api/v1/barberias/:id/horarios                        | P, B (D-44)   | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, FUERA_DE_HORARIO 422, 401 | T2.4  |
-| GET    | /api/v1/barberias/:id/horarios                        | P, B          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                            | T2.4  |
+| Método | Ruta                                                  | Rol           | Éxito | Errores                                                                                                         | Tarea |
+| ------ | ----------------------------------------------------- | ------------- | ----- | --------------------------------------------------------------------------------------------------------------- | ----- |
+| PATCH  | /api/v1/barberias/:id                                 | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.2  |
+| PUT    | /api/v1/barberias/:id/portada                         | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                                   | T2.2  |
+| DELETE | /api/v1/barberias/:id/portada                         | P             | 204   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, 401                                                                     | T2.2  |
+| PUT    | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                                                        | T2.2  |
+| DELETE | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 204   | NO_ENCONTRADO 404, 401                                                                                          | T2.2  |
+| POST   | /api/v1/barberias/:id/servicios                       | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3  |
+| PATCH  | /api/v1/barberias/:id/servicios/:servicioId           | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3  |
+| GET    | /api/v1/barberias/:id/servicios?incluirInactivos=true | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3  |
+| PUT    | /api/v1/barberias/:id/horarios                        | P, B (D-44)   | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, FUERA_DE_HORARIO 422, 401                          | T2.4  |
+| GET    | /api/v1/barberias/:id/horarios                        | P, B          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                                     | T2.4  |
+| GET    | /api/v1/barberias/:id/personal                        | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.5  |
+| POST   | /api/v1/barberias/:id/personal/invitaciones           | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, DEMASIADAS_SOLICITUDES 429, 401                    | T2.5  |
+| PATCH  | /api/v1/barberias/:id/personal/:membresiaId           | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, BARBERO_CON_CITAS 409, ULTIMO_PROPIETARIO 409, 401 | T2.5  |
 
 `rutasAdministracion` se monta en `/barberias` junto a `rutasBarberias`, `rutasDisponibilidad`, `rutasAsesorEstilo` y `rutasAgenda` (no se pisan). Orden por solicitud: `autenticar` (401) → `contextoBarberia`: membresía ACTIVO en `:id` de una barbería activa (404, D-18, PO-06) → `exigirRol` (403, §2.4) → cuerpo (422) → propiedad del perfil (404, D-41) → negocio y auditoría.
 
@@ -55,6 +58,15 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 - Auditoría: `HORARIO_ACTUALIZADO` (entidad Barberia o PerfilBarbero) con `antes` y `despues` del horario y los ids de las citas afectadas.
 - No recalcula `publicada` todavía: el PUT del general sí afecta la regla (D-07, RN-ADM-B), pero llega con T2.7.
 
+### Personal (T2.5: ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45)
+
+- Entrada: `esquemaConsultaPersonal`, `esquemaInvitacionPersonal` y `esquemaEdicionPersonal` de `src/compartido/contrato.ts`. Las respuestas del invitado (GET /invitaciones/mias y PATCH /invitaciones/:id) están en el módulo `autenticacion`.
+- GET: todas las membresías por nombre del usuario, paginadas (`limite` máximo 50). `barbero` es null en INVITADO (aunque un ex barbero reinvitado conserve su PerfilBarbero) y para quien no tiene perfil; `servicios` son ids. `citasFuturas`: CONFIRMADA y PENDIENTE con anticipo vigente, con `iniciaEn` posterior a ahora (mismo criterio que BARBERO_CON_CITAS).
+- POST invitaciones: siempre 201 `{ datos: { correo } }` (RN-ADM-D). Con cuenta activa y sin membresía crea INVITADO (BARBERO); INACTIVO vuelve a INVITADO en la misma fila (D-06); ACTIVO o INVITADO, nada. Sin cuenta, nada y sin aviso (D-45). Límite por barbería por hora `INVITACIONES_LIMITE_POR_HORA` (20 por defecto, D-15) con `express-rate-limit` en memoria (`limitarInvitacionesPorBarberia`, después de `validar`: solo cuentan las válidas). Audita `PERSONAL_INVITADO` solo si cambia una membresía.
+- PATCH: al menos un campo. ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación; `puedeEditarHorario` y `nombreVisible` solo para barberos con PerfilBarbero (si no, 422). BARBERO_CON_CITAS 409 con `detalles` `[{ id, iniciaEn }]` (RN-25, PO-10); ULTIMO_PROPIETARIO 409 (D-08). Si algo falla no se aplica ningún campo. Audita `PERSONAL_EDITADO` con `antes` y `despues` de los campos enviados.
+- Concurrencia: en una transacción READ COMMITTED se bloquea la barbería (`FOR NO KEY UPDATE`, como PUT horarios), luego el PerfilBarbero y la Membresia (`FOR UPDATE`), y se revalida que quien actúa siga siendo propietario ACTIVO. POST /citas bloquea primero el PerfilBarbero: una reserva simultánea termina antes (y sale en BARBERO_CON_CITAS) o espera y ve al barbero INACTIVO. Dos propietarios que se desactivan a la vez quedan en serie (D-08). Reintenta hasta 2 veces ante P2028, P2034 o 40P01.
+- No recalcula `publicada` (T2.7). `serviciosIds` llega con T2.6.
+
 ## Decisiones (para el PR)
 
 - El procesado con sharp se repite aquí (igual al de la foto de referencia de `reservas`) para no tocar ese módulo; se puede unificar en `compartido` más adelante. La lectura del multipart (`leerImagen`) ya está en `compartido/imagen-subida.ts`.
@@ -63,3 +75,6 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 - DELETE sin imagen no crea registro de auditoría.
 - Horarios: una cita que ya no cabía antes del cambio también sale en `citasAfectadas` (lista todas las que no caben con el horario nuevo). Las PENDIENTE con anticipo vencido no se listan (ya no ocupan, §4.7).
 - Horarios: la pausa puede empezar en la apertura o terminar en el cierre (dentro, con bordes); la pausa del barbero no se compara con la del general.
+- Personal: `citasFuturas` y BARBERO_CON_CITAS no cuentan las PENDIENTE con anticipo vencido (ya no ocupan, §4.7).
+- Personal: `puedeEditarHorario` o `nombreVisible` sobre un INVITADO o un INACTIVO sin perfil da 422 (no hay PerfilBarbero que editar).
+- Personal: invitar a un correo de un usuario inactivo se trata como sin cuenta.
