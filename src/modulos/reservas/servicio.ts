@@ -21,6 +21,7 @@ import { Prisma } from '../../generado/prisma/client';
 import { avisarCita } from '../notificaciones/servicio';
 import type {
   Cita,
+  CitaPersonal,
   CitaResumida,
   ClienteCita,
   ConsultaDiasDisponibles,
@@ -943,10 +944,11 @@ async function reservarEnTransaccion(
   return { fila, creada: true, vencidas, instante };
 }
 
-// Tras el commit se borran las fotos de referencia de las citas canceladas (skill
-// almacen-archivos). AlmacenArchivos y la foto de referencia (RES-14) aun no existen: hoy ninguna
-// cita trae foto. Al implementarlas, borrar aqui cada clave sin bloquear la respuesta.
-function eliminarFotosReferencia(claves: string[]): void {
+// Gancho tras el commit (RN-31, RN-AGE-A): recibe las claves de las fotos de referencia de las citas
+// que llegaron a un estado final (cancelar, PATCH estado, anticipo vencido) para borrarlas (skill
+// almacen-archivos). AlmacenArchivos aun no existe: T4.11 lo completa borrando cada clave sin
+// bloquear la respuesta y registrando el fallo para que limpiarArchivos reintente.
+export function eliminarFotosReferencia(claves: string[]): void {
   void claves;
 }
 
@@ -1113,8 +1115,9 @@ export function clienteDeCita(fila: {
     : { nombre: fila.nombreCliente, telefono: fila.telefonoCliente };
 }
 
-// Para decidir quien ve la cita (T4.2) y armar la vista del personal.
-const SELECCION_DETALLE = {
+// Para decidir quien ve la cita (T4.2) y armar la vista del personal. pagos: solo los APROBADO, los
+// unicos que cuentan para el monto sugerido y el pago expuesto (T4.3, RN-36, D-46).
+export const SELECCION_DETALLE = {
   ...SELECCION_CITA,
   barberiaId: true,
   clienteId: true,
@@ -1129,7 +1132,78 @@ const SELECCION_DETALLE = {
       membresia: { select: { usuarioId: true } },
     },
   },
+  pagos: {
+    where: { estado: 'APROBADO' },
+    select: { id: true, tipo: true, metodo: true, monto: true, motivoAjuste: true, creadoEn: true },
+  },
 } satisfies Prisma.CitaSelect;
+
+export type FilaDetalle = Prisma.CitaGetPayload<{ select: typeof SELECCION_DETALLE }>;
+
+// Quien es el usuario ante la cita como personal (§2.4, D-18, D-41): PERSONAL = membresia ACTIVO en
+// la barberia (activa) de la cita y propietario o barbero asignado; NO_ASIGNADO = barbero de esa
+// barberia que no es el asignado; SIN_MEMBRESIA = ninguna de las anteriores (cliente u otro).
+export type AccesoPersonal = 'PERSONAL' | 'NO_ASIGNADO' | 'SIN_MEMBRESIA';
+
+export async function accesoPersonal(
+  cliente: ClienteBaseDatos,
+  usuarioId: string,
+  cita: { barberiaId: string; perfilBarbero: { membresia: { usuarioId: string } } },
+): Promise<AccesoPersonal> {
+  const membresia = await cliente.membresia.findFirst({
+    where: {
+      usuarioId,
+      barberiaId: cita.barberiaId,
+      estado: 'ACTIVO',
+      barberia: { activo: true },
+    },
+    select: { rol: true },
+  });
+  if (!membresia) return 'SIN_MEMBRESIA';
+  return membresia.rol === 'PROPIETARIO' || cita.perfilBarbero.membresia.usuarioId === usuarioId
+    ? 'PERSONAL'
+    : 'NO_ASIGNADO';
+}
+
+// RN-32, RN-36, D-46, RN-PAG-A: precioReserva menos la suma de los ANTICIPO APROBADO, en Decimal y
+// nunca negativo (un anticipo igual o mayor al precio deja 0).
+export function montoSugerido(
+  precio: Prisma.Decimal,
+  pagos: { tipo: string; monto: Prisma.Decimal }[],
+): Prisma.Decimal {
+  const anticipos = pagos
+    .filter((pago) => pago.tipo === 'ANTICIPO')
+    .reduce((suma, pago) => suma.plus(pago.monto), new Prisma.Decimal(0));
+  return Prisma.Decimal.max(precio.minus(anticipos), 0);
+}
+
+// Vista del personal (T4.2, T4.3): <cita> con cliente, pendienteDeCierre, puedeCancelar = activa e
+// iniciaEn > ahora (RN-14, sin plazo minimo), montoSugerido (solo CONFIRMADA) y el FINAL APROBADO.
+export function aCitaPersonal(fila: FilaDetalle, instante: Date): CitaPersonal {
+  const final = fila.pagos.find((pago) => pago.tipo === 'FINAL');
+  return {
+    ...aCita(fila, instante),
+    puedeCancelar:
+      ESTADOS_ACTIVOS.includes(fila.estado) && fila.iniciaEn.getTime() > instante.getTime(),
+    cliente: clienteDeCita(fila),
+    pendienteDeCierre: pendienteDeCierre(fila.estado, fila.terminaEn, instante),
+    montoSugerido:
+      fila.estado === 'CONFIRMADA'
+        ? montoSugerido(fila.precioReserva, fila.pagos).toFixed(2)
+        : null,
+    pago: final
+      ? {
+          id: final.id,
+          tipo: final.tipo,
+          metodo: final.metodo,
+          monto: final.monto.toFixed(2),
+          motivoAjuste: final.motivoAjuste,
+          // En la base es creadoEn; la API lo expone como registradoEn (D-46, sin migracion).
+          registradoEn: final.creadoEn.toISOString(),
+        }
+      : null,
+  };
+}
 
 // RES-09, PO-06; T4.2 (AGE-04, AGE-07, AGE-11, RN-18, D-18, D-41, SEG-05). Ve la cita:
 // - el personal con membresia ACTIVO en la barberia (activa) de la cita: el propietario siempre y el
@@ -1146,59 +1220,44 @@ export async function detalleCita(usuarioId: string, id: string): Promise<Detall
   });
   if (!fila) throw noEncontrado('No encontramos esa cita');
 
-  const membresia = await baseDatos.membresia.findFirst({
-    where: {
-      usuarioId,
-      barberiaId: fila.barberiaId,
-      estado: 'ACTIVO',
-      barberia: { activo: true },
-    },
-    select: { rol: true },
-  });
-  const esPersonal =
-    membresia !== null &&
-    (membresia.rol === 'PROPIETARIO' || fila.perfilBarbero.membresia.usuarioId === usuarioId);
+  const acceso = await accesoPersonal(baseDatos, usuarioId, fila);
   const instante = ahora();
 
-  if (esPersonal) {
-    const cita = aCita(fila, instante);
-    return {
-      ...cita,
-      puedeCancelar:
-        (fila.estado === 'PENDIENTE' || fila.estado === 'CONFIRMADA') &&
-        fila.iniciaEn.getTime() > instante.getTime(),
-      cliente: clienteDeCita(fila),
-      pendienteDeCierre: pendienteDeCierre(fila.estado, fila.terminaEn, instante),
-    };
-  }
+  if (acceso === 'PERSONAL') return aCitaPersonal(fila, instante);
   if (fila.clienteId !== usuarioId) throw noEncontrado('No encontramos esa cita');
+  // El cliente no recibe montoSugerido ni pago (D-46).
   return aCita(fila, instante);
 }
 
 // ---------------------------------------------------------------------------------------------
 // PATCH /citas/:id/cancelar (T3.5, RES-10, HU-RES-02, RN-13, RN-15, RN-16, RN-17, PO-06, PO-08,
-// PO-09). En esta rebanada solo el cliente duenio (B y P con motivo en la etapa 4).
+// PO-09). T4.3 (AGE-05, RN-14, RN-17, D-30, D-41): tambien el barbero asignado y el propietario, con
+// motivo obligatorio y sin plazo minimo, pero antes del inicio.
 
-// Lo minimo para decidir si se puede cancelar.
+// Lo minimo para decidir quien cancela y si se puede.
 const SELECCION_CANCELACION = {
   estado: true,
   iniciaEn: true,
   barberiaId: true,
+  clienteId: true,
   archivoFotoReferencia: true,
   barberia: { select: { telefono: true, minutosMinCancelacion: true } },
+  perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
 } satisfies Prisma.CitaSelect;
 
 type FilaCancelacion = Prisma.CitaGetPayload<{ select: typeof SELECCION_CANCELACION }>;
 
-// Orden: propiedad (NO_ENCONTRADO), estado no final (TRANSICION_INVALIDA, RN-16) y plazo
-// (CANCELACION_TARDIA con el telefono de la barberia, RN-13: el limite exacto vale).
-function validarCancelacion(
-  fila: FilaCancelacion | null,
-  instante: Date,
-): asserts fila is FilaCancelacion {
-  if (!fila) throw noEncontrado('No encontramos esa cita');
-  if (!ESTADOS_ACTIVOS.includes(fila.estado)) {
-    throw new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esta cita ya no se puede cancelar');
+const transicionInvalida = () =>
+  new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esta cita ya no se puede cancelar');
+
+// Orden: estado no final (TRANSICION_INVALIDA, RN-16) y momento. Personal: antes del inicio
+// (iniciaEn > ahora; si no, TRANSICION_INVALIDA, RN-14, D-41). Cliente: plazo (CANCELACION_TARDIA
+// con el telefono de la barberia, RN-13: el limite exacto vale).
+function validarCancelacion(fila: FilaCancelacion, personal: boolean, instante: Date): void {
+  if (!ESTADOS_ACTIVOS.includes(fila.estado)) throw transicionInvalida();
+  if (personal) {
+    if (fila.iniciaEn.getTime() <= instante.getTime()) throw transicionInvalida();
+    return;
   }
   const limite = fila.iniciaEn.getTime() - fila.barberia.minutosMinCancelacion * MS_MINUTO;
   if (instante.getTime() > limite) {
@@ -1219,66 +1278,76 @@ interface CitaCancelada {
 
 async function cancelarEnTransaccion(
   tx: Prisma.TransactionClient,
-  clienteId: string,
+  usuarioId: string,
   id: string,
   motivo: string | null,
 ): Promise<CitaCancelada> {
-  const propia = { id, clienteId };
+  // Bloquea la fila: la clave de la foto que se lee es la que se suelta (RN-AGE-A). Las solicitudes
+  // simultaneas esperan aqui y despues ven la cita ya CANCELADA (RN-17: una sola auditoria).
+  await tx.$queryRaw`SELECT id FROM citas WHERE id = ${id}::uuid FOR UPDATE`;
   const instante = ahora();
-  const actual = await tx.cita.findFirst({ where: propia, select: SELECCION_CANCELACION });
-  validarCancelacion(actual, instante);
+  const actual = await tx.cita.findFirst({ where: { id }, select: SELECCION_CANCELACION });
+  if (!actual) throw noEncontrado('No encontramos esa cita');
 
-  // Una sola actualizacion condicionada (RN-17): de varias simultaneas solo una cambia la fila; las
-  // demas esperan su bloqueo, vuelven a evaluar el where y no actualizan nada.
+  // Personal de la cita (propietario o barbero asignado, D-41) o, si no, el cliente duenio; otro
+  // (companero no asignado, otra barberia, otra clienta): NO_ENCONTRADO (PO-06).
+  const personal = (await accesoPersonal(tx, usuarioId, actual)) === 'PERSONAL';
+  if (!personal && actual.clienteId !== usuarioId) throw noEncontrado('No encontramos esa cita');
+  // RN-17: el personal siempre indica el motivo.
+  if (personal && motivo === null) {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+      { campo: 'motivo', mensaje: 'Indica el motivo de la cancelación' },
+    ]);
+  }
+  validarCancelacion(actual, personal, instante);
+
+  // Una sola actualizacion condicionada (RN-17), de respaldo del bloqueo de la fila.
   const { count } = await tx.cita.updateMany({
     where: {
-      ...propia,
+      id,
       estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
-      iniciaEn: {
-        gte: new Date(instante.getTime() + actual.barberia.minutosMinCancelacion * MS_MINUTO),
-      },
+      iniciaEn: personal
+        ? { gt: instante }
+        : {
+            gte: new Date(instante.getTime() + actual.barberia.minutosMinCancelacion * MS_MINUTO),
+          },
     },
     data: {
       estado: 'CANCELADA',
-      canceladaPorId: clienteId,
+      canceladaPorId: usuarioId,
       canceladaEn: instante,
       motivoCancelacion: motivo,
       // Estado final: la foto de referencia se suelta aqui y se borra tras el commit.
       archivoFotoReferencia: null,
     },
   });
-  if (count === 0) {
-    // Otra solicitud la cambio entre la lectura y la actualizacion: se relee para el error correcto.
-    const releida = await tx.cita.findFirst({ where: propia, select: SELECCION_CANCELACION });
-    validarCancelacion(releida, instante);
-    throw new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esta cita ya no se puede cancelar');
-  }
+  if (count === 0) throw transicionInvalida();
 
-  // CU-08, §11.7: cita cancelada (usuario, cita, barberia, fecha y hora). Sin el motivo del cliente.
+  // CU-08, §11.7: cita cancelada (usuario, cita, barberia, fecha y hora). Sin el motivo.
   await tx.registroAuditoria.create({
     data: {
       barberiaId: actual.barberiaId,
-      actorId: clienteId,
+      actorId: usuarioId,
       accion: 'CITA_CANCELADA',
       tipoEntidad: 'Cita',
       entidadId: id,
       antes: { estado: actual.estado },
       despues: {
         estado: 'CANCELADA',
-        canceladaPorId: clienteId,
+        canceladaPorId: usuarioId,
         canceladaEn: instante.toISOString(),
       },
     },
   });
 
-  const fila = await tx.cita.findFirstOrThrow({ where: propia, select: SELECCION_CITA });
+  const fila = await tx.cita.findFirstOrThrow({ where: { id }, select: SELECCION_CITA });
   return { fila, instante, fotoReferencia: actual.archivoFotoReferencia };
 }
 
-// RES-10. Libera el horario al instante (RN-15): la cita CANCELADA ya no ocupa
+// RES-10, AGE-05. Libera el horario al instante (RN-15): la cita CANCELADA ya no ocupa
 // ex_citas_barbero_sin_cruce ni la disponibilidad.
 export async function cancelarCita(
-  clienteId: string,
+  usuarioId: string,
   id: string,
   entrada: EntradaCancelarCita,
 ): Promise<Cita> {
@@ -1287,7 +1356,7 @@ export async function cancelarCita(
   const motivo = entrada.motivo === undefined || entrada.motivo === '' ? null : entrada.motivo;
 
   const cancelada = await baseDatos.$transaction(
-    (tx) => cancelarEnTransaccion(tx, clienteId, resultado.data.toLowerCase(), motivo),
+    (tx) => cancelarEnTransaccion(tx, usuarioId, resultado.data.toLowerCase(), motivo),
     {
       isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
       maxWait: 10_000,
@@ -1295,7 +1364,8 @@ export async function cancelarCita(
     },
   );
   eliminarFotosReferencia(cancelada.fotoReferencia === null ? [] : [cancelada.fotoReferencia]);
-  // NOT-02, RN-NOT-B: tras el commit y sin esperar; no avisa al cliente que cancelo.
+  // NOT-02, RN-NOT-B, D-30: tras el commit y sin esperar; no avisa a quien cancelo (si cancela el
+  // propietario, avisa al cliente y al barbero).
   avisarCita('CITA_CANCELADA', cancelada.fila.id);
   return aCita(cancelada.fila, cancelada.instante);
 }

@@ -1,0 +1,33 @@
+meta {
+  name: Completar con monto distinto sin motivo
+  type: http
+  seq: 12
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaCierreId}}/estado
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estado": "COMPLETADA",
+    "metodo": "EFECTIVO",
+    "monto": "5.00"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+  res.body.error.detalles: isArray
+}
+
+docs {
+  RN-32. Con una cita CONFIRMADA ya iniciada en `citaCierreId`: un `monto` distinto del sugerido exige `motivoAjuste` (1 a 200, sin caracteres de control); con el monto igual, `motivoAjuste` sobra. También DATOS_INVALIDOS: `metodo` TARJETA u otro, `monto` 0, negativo o con más de 2 decimales, campo extra, o AUSENTE con `metodo`, `monto` o `motivoAjuste`. La cita sigue CONFIRMADA.
+}

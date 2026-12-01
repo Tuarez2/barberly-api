@@ -595,15 +595,48 @@ export const esquemaClienteCita = z.object({
 
 export type ClienteCita = z.infer<typeof esquemaClienteCita>;
 
+// Pagos de una cita (T4.3, AGE-13, PAG-01, RN-32, RN-33, D-46). Dinero en texto con 2 decimales.
+// TARJETA es solo del anticipo en la pasarela; el Pago FINAL usa EFECTIVO, TRANSFERENCIA o DEUNA.
+export const TIPOS_PAGO = ['ANTICIPO', 'FINAL'] as const;
+export type TipoPago = (typeof TIPOS_PAGO)[number];
+
+export const METODOS_PAGO = ['EFECTIVO', 'TRANSFERENCIA', 'DEUNA', 'TARJETA'] as const;
+export type MetodoPago = (typeof METODOS_PAGO)[number];
+
+export const METODOS_PAGO_FINAL = ['EFECTIVO', 'TRANSFERENCIA', 'DEUNA'] as const;
+export type MetodoPagoFinal = (typeof METODOS_PAGO_FINAL)[number];
+
+const DINERO_RESPUESTA = /^\d+\.\d{2}$/;
+
+// registradoEn: fecha del pago (D-46).
+export const esquemaPagoCita = z.object({
+  id: z.uuid(),
+  tipo: z.enum(TIPOS_PAGO),
+  metodo: z.enum(METODOS_PAGO),
+  monto: z.string().regex(DINERO_RESPUESTA),
+  motivoAjuste: z.string().nullable(),
+  registradoEn: z.iso.datetime(),
+});
+
+export type PagoCita = z.infer<typeof esquemaPagoCita>;
+
 // GET /citas/:id para el barbero asignado y el propietario (T4.2, AGE-04, AGE-07, AGE-11): <cita>
 // mas cliente y pendienteDeCierre (RN-20: CONFIRMADA y terminaEn + 24 h <= ahora; el estado no
 // cambia). Para el personal puedeCancelar = PENDIENTE o CONFIRMADA e iniciaEn > ahora (RN-14, D-41).
+// T4.3 (D-46, RN-32, RN-36): montoSugerido = precioReserva menos los ANTICIPO APROBADO, minimo
+// "0.00", solo en CONFIRMADA (si no, nulo); pago = el FINAL APROBADO de la cita o nulo.
 export const esquemaCitaPersonal = esquemaCita.extend({
   cliente: esquemaClienteCita,
   pendienteDeCierre: z.boolean(),
+  montoSugerido: z.string().regex(DINERO_RESPUESTA).nullable(),
+  pago: esquemaPagoCita.nullable(),
 });
 
 export type CitaPersonal = z.infer<typeof esquemaCitaPersonal>;
+
+export const esquemaRespuestaCitaPersonal = z.object({ datos: esquemaCitaPersonal });
+
+export type RespuestaCitaPersonal = z.infer<typeof esquemaRespuestaCitaPersonal>;
 
 // GET /citas/:id: el cliente duenio recibe <cita>; el personal, <cita> con cliente (se distingue con
 // 'cliente' in datos). Si el usuario es personal con acceso y ademas el cliente, recibe la del personal.
@@ -642,6 +675,72 @@ export const esquemaCancelarCita = z
   .default({});
 
 export type EntradaCancelarCita = z.infer<typeof esquemaCancelarCita>;
+
+// Cerrar una cita, PATCH /citas/:id/estado (T4.3, AGE-05, AGE-13, PAG-01, RN-32, RN-33, D-46).
+// AUSENTE: sin mas campos. COMPLETADA: metodo y monto juntos (o ninguno si el anticipo cubrio el
+// precio, D-46) y motivoAjuste solo con monto. monto: texto decimal de hasta 8 enteros y 2
+// decimales, mayor que 0. Lo que depende del monto sugerido (motivo que falta o sobra, metodo y
+// monto que sobran o faltan) lo decide la API tras comprobar estado e inicio.
+export const MAXIMO_MOTIVO_AJUSTE = 200;
+
+export const esquemaMontoPago = z
+  .string({ error: 'El monto debe ser texto decimal, por ejemplo "25.00"' })
+  .regex(/^\d{1,8}(\.\d{1,2})?$/, 'El monto debe tener hasta 8 enteros y 2 decimales')
+  .refine((valor) => /[1-9]/.test(valor), 'El monto debe ser mayor que 0');
+
+const errorCierre = (problema: { code: string; keys?: string[] }) =>
+  problema.code === 'unrecognized_keys'
+    ? `Campos no permitidos: ${(problema.keys ?? []).join(', ')}`
+    : 'Revisa los datos del cierre de la cita';
+
+export const esquemaCambiarEstadoCita = z.discriminatedUnion(
+  'estado',
+  [
+    z.strictObject({ estado: z.literal('AUSENTE') }, { error: errorCierre }),
+    z
+      .strictObject(
+        {
+          estado: z.literal('COMPLETADA'),
+          metodo: z
+            .enum(METODOS_PAGO_FINAL, {
+              error: 'El método debe ser EFECTIVO, TRANSFERENCIA o DEUNA',
+            })
+            .optional(),
+          monto: esquemaMontoPago.optional(),
+          motivoAjuste: z
+            .string({ error: 'El motivo del ajuste debe ser texto' })
+            .trim()
+            .min(1, 'El motivo del ajuste no puede estar vacío')
+            .max(
+              MAXIMO_MOTIVO_AJUSTE,
+              `El motivo del ajuste debe tener como máximo ${MAXIMO_MOTIVO_AJUSTE} caracteres`,
+            )
+            .regex(SIN_CONTROL, 'El motivo del ajuste no puede tener caracteres de control')
+            .optional(),
+        },
+        { error: errorCierre },
+      )
+      .superRefine((cuerpo, contexto) => {
+        if ((cuerpo.metodo === undefined) !== (cuerpo.monto === undefined)) {
+          contexto.addIssue({
+            code: 'custom',
+            path: [cuerpo.metodo === undefined ? 'metodo' : 'monto'],
+            message: 'Indica el método y el monto del pago',
+          });
+        }
+        if (cuerpo.motivoAjuste !== undefined && cuerpo.monto === undefined) {
+          contexto.addIssue({
+            code: 'custom',
+            path: ['motivoAjuste'],
+            message: 'El motivo del ajuste solo acompaña a un monto',
+          });
+        }
+      }),
+  ],
+  { error: 'El estado debe ser COMPLETADA o AUSENTE' },
+);
+
+export type EntradaCambiarEstadoCita = z.infer<typeof esquemaCambiarEstadoCita>;
 
 // <cita resumida> de GET /citas/mias (RES-07, RES-08): <cita> sin notas, sin direccion de la
 // barberia ni datos de cancelacion.

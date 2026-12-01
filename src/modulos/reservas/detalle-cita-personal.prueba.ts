@@ -1,8 +1,9 @@
 // Detalle de la cita para el personal, GET /api/v1/citas/:id ampliado (T4.2, AGE-04, AGE-07,
 // AGE-11, RN-14, RN-18, RN-20, D-18, D-41, SEG-05, PO-06).
 // Especificacion: docs/especificaciones/agenda.md (Modelo, Contrato GET /citas/:id, Criterios AGE-04,
-// RN-18, AGE-11). Fuera de esta tarea: urlFotoReferencia (solo se exige ausente o nula), montoSugerido
-// y pago (pagos.md).
+// RN-18, AGE-11). Fuera de esta tarea: urlFotoReferencia (solo se exige ausente o nula).
+// T4.3 (D-46, RN-32, RN-36): montoSugerido y pago (docs/especificaciones/pagos.md, Contrato GET
+// /citas/:id y Criterio D-46).
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -10,7 +11,7 @@ import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
-import type { EstadoCita } from '../../generado/prisma/client';
+import type { EstadoCita, EstadoPago } from '../../generado/prisma/client';
 import {
   crearBarberoDePrueba,
   crearCitaDePrueba,
@@ -351,5 +352,142 @@ describe('RN-18, D-41, D-18, SEG-05, PO-06: aislamiento del detalle para el pers
     const id = await cita(local('2026-12-03', '10:00'), { clienteId: USUARIO_LUIS });
 
     expect(await detalle(id, USUARIO_LUIS)).toMatchObject({ id, estado: 'CONFIRMADA' });
+  });
+});
+
+describe('D-46, RN-32, RN-36: montoSugerido y pago en GET /api/v1/citas/:id', () => {
+  const INICIO = local('2026-12-01', '09:30');
+  const REGISTRADO = local('2026-12-01', '10:05');
+  let numeroPago = 0;
+
+  // Cita del cliente con Carlos de "25.00" (el precio de los criterios de pagos.md).
+  async function citaDe25(estado: EstadoCita = 'CONFIRMADA') {
+    const id = await cita(INICIO, { estado });
+    await baseDatos.cita.update({ where: { id }, data: { precioReserva: '25.00' } });
+    return id;
+  }
+  // Pago creado directo en la base; en BD la fecha es creadoEn y la API la expone como registradoEn.
+  async function pago(
+    citaId: string,
+    datos: {
+      tipo: 'ANTICIPO' | 'FINAL';
+      monto: string;
+      estado?: EstadoPago;
+      motivoAjuste?: string;
+    },
+  ) {
+    numeroPago += 1;
+    return baseDatos.pago.create({
+      data: {
+        id: idPrueba(880_000 + numeroPago),
+        citaId,
+        barberiaId: CENTRO,
+        tipo: datos.tipo,
+        metodo: datos.tipo === 'ANTICIPO' ? 'TARJETA' : 'DEUNA',
+        monto: datos.monto,
+        estado: datos.estado ?? 'APROBADO',
+        referenciaPasarela: datos.tipo === 'ANTICIPO' ? `detalle-${numeroPago}` : null,
+        motivoAjuste: datos.motivoAjuste ?? null,
+        creadoEn: REGISTRADO,
+      },
+    });
+  }
+
+  it('D-46: una CONFIRMADA de "25.00" con anticipo APROBADO de "5.00": montoSugerido "20.00" y pago nulo', async () => {
+    const id = await citaDe25();
+    await pago(id, { tipo: 'ANTICIPO', monto: '5.00' });
+
+    const datos = await detalle(id, USUARIO_CARLOS);
+
+    expect(datos).toMatchObject({ id, montoSugerido: '20.00', pago: null });
+  });
+
+  it('RN-32: sin anticipo el sugerido es el precio congelado, tambien para el propietario', async () => {
+    const id = await citaDe25();
+
+    expect(await detalle(id, PROPIETARIO)).toMatchObject({ montoSugerido: '25.00', pago: null });
+  });
+
+  it.each<EstadoPago>(['PENDIENTE', 'REEMBOLSADO', 'FALLIDO'])(
+    'RN-36: un anticipo %s no se descuenta',
+    async (estado) => {
+      const id = await citaDe25();
+      await pago(id, { tipo: 'ANTICIPO', monto: '5.00', estado });
+
+      expect((await detalle(id)).montoSugerido).toBe('25.00');
+    },
+  );
+
+  it.each(['25.00', '30.00'])(
+    'D-46: con anticipo APROBADO de "%s" el sugerido es "0.00"',
+    async (anticipo) => {
+      const id = await citaDe25();
+      await pago(id, { tipo: 'ANTICIPO', monto: anticipo });
+
+      expect((await detalle(id)).montoSugerido).toBe('0.00');
+    },
+  );
+
+  it('RN-PAG-A: precio "0.30" menos anticipo "0.10" sugiere "0.20" exacto', async () => {
+    const id = await citaDe25();
+    await baseDatos.cita.update({ where: { id }, data: { precioReserva: '0.30' } });
+    await pago(id, { tipo: 'ANTICIPO', monto: '0.10' });
+
+    expect((await detalle(id)).montoSugerido).toBe('0.20');
+  });
+
+  it('D-46: una COMPLETADA trae su Pago FINAL y montoSugerido nulo', async () => {
+    const id = await citaDe25('COMPLETADA');
+    await pago(id, { tipo: 'ANTICIPO', monto: '5.00' });
+    const final = await pago(id, { tipo: 'FINAL', monto: '22.00', motivoAjuste: 'Descuento' });
+
+    const datos = await detalle(id, PROPIETARIO);
+
+    expect(datos.montoSugerido).toBeNull();
+    expect(datos.pago).toEqual({
+      id: final.id,
+      tipo: 'FINAL',
+      metodo: 'DEUNA',
+      monto: '22.00',
+      motivoAjuste: 'Descuento',
+      registradoEn: REGISTRADO.toISOString(),
+    });
+  });
+
+  it('D-46: una COMPLETADA sin FINAL (el anticipo cubrio todo) trae pago nulo', async () => {
+    const id = await citaDe25('COMPLETADA');
+    await pago(id, { tipo: 'ANTICIPO', monto: '25.00' });
+
+    expect(await detalle(id)).toMatchObject({ montoSugerido: null, pago: null });
+  });
+
+  it('D-46: un FINAL que no esta APROBADO no se expone como pago', async () => {
+    const id = await citaDe25('COMPLETADA');
+    await pago(id, { tipo: 'FINAL', monto: '25.00', estado: 'REEMBOLSADO' });
+
+    expect(await detalle(id)).toMatchObject({ montoSugerido: null, pago: null });
+  });
+
+  it.each<EstadoCita>(['PENDIENTE', 'AUSENTE', 'CANCELADA'])(
+    'D-46: una cita %s trae montoSugerido nulo y pago nulo',
+    async (estado) => {
+      const id = await citaDe25(estado);
+
+      expect(await detalle(id)).toMatchObject({ montoSugerido: null, pago: null });
+    },
+  );
+
+  it('D-46: el cliente dueno no recibe montoSugerido ni pago', async () => {
+    const confirmada = await citaDe25();
+    const completada = await citaDe25('COMPLETADA');
+    await pago(completada, { tipo: 'FINAL', monto: '25.00' });
+    // Control: el personal si los recibe.
+    expect((await detalle(confirmada)).montoSugerido).toBe('25.00');
+
+    for (const id of [confirmada, completada]) {
+      const datos = await detalle(id, CLIENTE);
+      expect(datos).not.toHaveProperty('montoSugerido');
+      expect(datos).not.toHaveProperty('pago');
+    }
   });
 });
