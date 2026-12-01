@@ -542,15 +542,6 @@ describe('PO-06, SEG-02: cita ajena, de otra barberia o inexistente', () => {
     await esperarSinCambios(id, 'CONFIRMADA');
   });
 
-  it('PO-06: el propietario y el barbero de Centro no cancelan por esta ruta la cita del cliente en Centro (propiedad = clienteId; personal: etapa 4)', async () => {
-    await control();
-    const id = await cita(local(MANANA, '10:00'));
-
-    esperarNoEncontrado(await pedirCancelar(id, { motivo: 'Cierre' }, IDS_PRUEBA.propietario));
-    esperarNoEncontrado(await pedirCancelar(id, { motivo: 'Cierre' }, IDS_PRUEBA.barbero));
-    await esperarSinCambios(id, 'CONFIRMADA');
-  });
-
   it('una cita inexistente responde 404 NO_ENCONTRADO', async () => {
     await control();
 

@@ -30,5 +30,5 @@ assert {
 }
 
 docs {
-  RES-10, HU-RES-02, RN-13, RN-15, RN-17, PO-08. Ejecuta antes "Crear cita" y "Mis citas próximas" (guarda `citaId`). Solo el cliente dueño. Cuerpo opcional `{ motivo? }`: se recorta, máximo 200, sin caracteres de control; vacío o sin cuerpo = `null`. Se permite si faltan al menos `minutosMinCancelacion` (120 en las semillas) para el inicio, límite exacto incluido. Guarda quién, cuándo y el motivo, audita `CITA_CANCELADA` una sola vez y libera el horario al instante: "Crear cita" con otra clave vuelve a tomarlo.
+  RES-10, HU-RES-02, RN-13, RN-15, RN-17, PO-08. Ejecuta antes "Crear cita" y "Mis citas próximas" (guarda `citaId`). Con la sesión del cliente dueño (el personal, en "Cancelar una cita como personal"). Cuerpo opcional `{ motivo? }`: se recorta, máximo 200, sin caracteres de control; vacío o sin cuerpo = `null`. Se permite si faltan al menos `minutosMinCancelacion` (120 en las semillas) para el inicio, límite exacto incluido. Guarda quién, cuándo y el motivo, audita `CITA_CANCELADA` una sola vez y libera el horario al instante: "Crear cita" con otra clave vuelve a tomarlo.
 }

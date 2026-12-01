@@ -1,6 +1,8 @@
 import { Router } from 'express';
 
 import { autenticar, validar } from '../../compartido/middleware';
+import * as controladorAgenda from '../agenda/controlador';
+import { esquemaCambiarEstadoCita } from '../agenda/esquemas';
 import * as controlador from './controlador';
 import {
   esquemaCancelarCita,
@@ -52,12 +54,36 @@ rutasCitas.get(
 // cita o propiedad en el servicio (404, PO-06, D-41). El id que no es UUID responde NO_ENCONTRADO.
 rutasCitas.get('/:id', autenticar, controlador.detalleCita);
 
-// RES-10 (C; B y P en la etapa 4): autenticar (401) → validar el cuerpo (422) → servicio:
-// propiedad (404, PO-06), estado (409 TRANSICION_INVALIDA, RN-16) y plazo (409 CANCELACION_TARDIA,
-// RN-13). El id que no es UUID responde NO_ENCONTRADO.
+// RES-10 (C), AGE-05 (B asignado y P, T4.3): autenticar (401) → validar el cuerpo (422) → servicio:
+// propiedad (404, PO-06, D-41), motivo del personal (422, RN-17), estado (409 TRANSICION_INVALIDA,
+// RN-16) y momento (C: 409 CANCELACION_TARDIA, RN-13; B y P: iniciada → TRANSICION_INVALIDA, RN-14).
+// El id que no es UUID responde NO_ENCONTRADO.
 rutasCitas.patch(
   '/:id/cancelar',
   autenticar,
   validar(esquemaCancelarCita),
   controlador.cancelarCita,
 );
+
+// AGE-05, AGE-13, PAG-01 (B asignado y P, T4.3; logica en el modulo agenda): autenticar (401) →
+// validar el cuerpo (422) → servicio: propiedad (404), rol (403 del cliente duenio, PO-07), asignado
+// (404, D-41), estado e inicio (409, RN-16, RN-19), monto (422, RN-32) y respaldo del pago (409).
+rutasCitas.patch(
+  '/:id/estado',
+  autenticar,
+  validar(esquemaCambiarEstadoCita),
+  controladorAgenda.cambiarEstadoCita,
+);
+
+// RES-14, RN-31 (C propio, T4.11): autenticar (401) → multipart `imagen` (422, SEG-14) → servicio:
+// propiedad (404; personal de la cita: 403), estado e inicio (409 TRANSICION_INVALIDA), sharp y
+// AlmacenArchivos (skill almacen-archivos). El id que no es UUID responde NO_ENCONTRADO.
+rutasCitas.put('/:id/foto-referencia', autenticar, controlador.ponerFotoReferencia);
+
+// RN-31 (C propio, T4.11): autenticar (401) → propiedad (404; personal: 403) → 204.
+rutasCitas.delete('/:id/foto-referencia', autenticar, controlador.quitarFotoReferencia);
+
+// AGE-12, IA-06, D-38 (B asignado y P; logica en el modulo agenda): autenticar (401) → servicio:
+// propiedad (404), rol (403 del cliente duenio, PO-07), asignado (404, D-41). Solo lee; sin datos
+// del asesor (D-43). El id que no es UUID responde NO_ENCONTRADO.
+rutasCitas.get('/:id/ficha-estilo', autenticar, controladorAgenda.fichaEstilo);

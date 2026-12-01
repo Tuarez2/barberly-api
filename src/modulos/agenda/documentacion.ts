@@ -1,16 +1,21 @@
 // Rutas de agenda para OpenAPI (§10.7). T4.2: GET /barberias/{id}/agenda (AGE-01 a AGE-03, AGE-11).
 // T4.4: POST, GET y DELETE /barberias/{id}/bloqueos (AGE-08, AGE-09, RN-26, D-41, D-42).
+// T4.3: PATCH /citas/{id}/estado (AGE-05, AGE-13, PAG-01, D-46).
+// GET /citas/{id}/ficha-estilo (AGE-12, IA-06, D-38, D-43).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
+  esquemaCambiarEstadoCitaDoc,
   esquemaConsultaAgenda,
   esquemaConsultaBloqueos,
   esquemaCrearBloqueo,
   esquemaRespuestaAgendaDoc,
   esquemaRespuestaBloqueoDoc,
   esquemaRespuestaBloqueosDoc,
+  esquemaRespuestaCitaPersonalDoc,
+  esquemaRespuestaFichaEstiloDoc,
 } from './esquemas';
 
 const parametrosBarberia = z.object({
@@ -19,6 +24,10 @@ const parametrosBarberia = z.object({
 
 const parametrosBloqueo = parametrosBarberia.extend({
   bloqueoId: z.string().meta({ description: 'Id del bloqueo (UUID); otro texto responde 404' }),
+});
+
+const parametrosCita = z.object({
+  id: z.string().meta({ description: 'Id de la cita (UUID); otro texto responde 404' }),
 });
 
 const ERROR_401 =
@@ -124,6 +133,59 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
       401: respuestaError(ERROR_401),
       404: respuestaError(
         `${ERROR_404_BARBERIA}; bloqueo inexistente o de otra barbería; para el barbero, el de un compañero o un cierre de toda la barbería (D-41)`,
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/citas/{id}/estado',
+    tags: ['agenda'],
+    summary: 'Completar con el pago o marcar ausencia (AGE-05, AGE-13, PAG-01)',
+    description:
+      'Barbero asignado o propietario con membresía ACTIVO en la barbería de la cita (RN-18). Cuerpo `{ estado: "AUSENTE" }` o `{ estado: "COMPLETADA", metodo, monto, motivoAjuste? }`: `metodo` EFECTIVO, TRANSFERENCIA o DEUNA (RN-33), `monto` texto decimal mayor que 0 con hasta 2 decimales (RN-PAG-A). Orden: propiedad (404), rol (el cliente dueño: 403, PO-07), barbero no asignado (404, D-41), estado CONFIRMADA e `iniciaEn` ≤ ahora (409, RN-16, RN-19) y después el monto: monto sugerido = `precioReserva` menos los ANTICIPO APROBADO (RN-32, RN-36); si difiere falta `motivoAjuste` (1 a 200, sin control) o si coincide sobra: DATOS_INVALIDOS. Si el anticipo cubrió el precio (sugerido 0), se completa sin `metodo` ni `monto` y sin Pago FINAL (D-46). Una transacción: bloquea la cita, la actualiza condicionada a CONFIRMADA, pone `archivoFotoReferencia` en nulo (RN-AGE-A), crea el Pago FINAL APROBADO con la fecha del reloj de la API y audita CITA_COMPLETADA o CITA_AUSENTE con el pago en `despues`; si algo falla, nada cambia (RN-PAG-B). Responde la vista del personal con `pago` (nulo en AUSENTE o sin FINAL).',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosCita,
+      body: { content: { 'application/json': { schema: esquemaCambiarEstadoCitaDoc } } },
+    },
+    responses: {
+      200: {
+        description: 'La cita cerrada, con su pago',
+        content: { 'application/json': { schema: esquemaRespuestaCitaPersonalDoc } },
+      },
+      401: respuestaError(ERROR_401),
+      403: respuestaError('ACCESO_DENEGADO: el cliente dueño de la cita (RN-18, PO-07)'),
+      404: respuestaError(
+        'NO_ENCONTRADO: cita inexistente, de otra barbería, de otro usuario, de un compañero no asignado (D-41), personal con membresía INACTIVO (D-18) o id que no es UUID',
+      ),
+      409: respuestaError(
+        'TRANSICION_INVALIDA: la cita no está CONFIRMADA (ya cerrada o cancelada, o PENDIENTE; RN-16, PO-09, PO-13) o aún no empieza (RN-19). PAGO_YA_REGISTRADO: el índice único de la base detectó un FINAL previo (RN-PAG-B)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: estado distinto de COMPLETADA o AUSENTE, campo extra, AUSENTE con `metodo`, `monto` o `motivoAjuste`, `metodo` fuera de los tres (TARJETA es solo del anticipo), `monto` no decimal, 0 o con más de 2 decimales, solo uno de `metodo` y `monto`, `motivoAjuste` que falta o sobra según el monto sugerido (RN-32), o `metodo` y `monto` cuando el anticipo cubrió el precio (D-46)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/citas/{id}/ficha-estilo',
+    tags: ['agenda'],
+    summary: 'Ficha de estilo de una cita (AGE-12, IA-06, HU-IA-03, D-38)',
+    description:
+      'Barbero asignado o propietario con membresía ACTIVO en la barbería de la cita. `notas` de la cita; `urlFotoReferencia`: URL temporal de 10 minutos, nula sin foto o en estado final (RN-31); `ultimoServicio`: la COMPLETADA más reciente del mismo cliente en esta barbería con `iniciaEn` anterior, `{ iniciaEn, servicio: { id, nombre }, barbero: { id, nombreVisible } }`, nulo si no hay o si la cita es manual. Nunca incluye rasgos, recomendaciones ni ids de la ConsultaEstilo (D-43, RN-27). Orden: propiedad (404), rol (el cliente dueño: 403, PO-07), barbero no asignado (404, D-41). Solo lee.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosCita },
+    responses: {
+      200: {
+        description: 'La ficha de estilo',
+        content: { 'application/json': { schema: esquemaRespuestaFichaEstiloDoc } },
+      },
+      401: respuestaError(ERROR_401),
+      403: respuestaError('ACCESO_DENEGADO: el cliente dueño de la cita (RN-18, PO-07)'),
+      404: respuestaError(
+        'NO_ENCONTRADO: cita inexistente, de otra barbería, de otro usuario, de un compañero no asignado (D-41), personal con membresía INACTIVO (D-18) o id que no es UUID',
       ),
     },
   });

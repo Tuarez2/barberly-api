@@ -5,22 +5,35 @@
 // citas activas para los huecos) en paralelo; el reparto por dia se hace en memoria.
 import { DateTime, IANAZone } from 'luxon';
 
+import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
 import type { MetaPaginacion, RolMembresia } from '../../compartido/contrato';
 import { esquemaUuid, MAXIMO_DIAS_AGENDA } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
-import { esReintentable } from '../../compartido/errores-base-datos';
+import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
-import { clienteDeCita, huecosDeBarbero, pendienteDeCierre } from '../reservas/servicio';
+import {
+  aCitaPersonal,
+  accesoPersonal,
+  clienteDeCita,
+  eliminarFotosReferencia,
+  huecosDeBarbero,
+  montoSugerido,
+  pendienteDeCierre,
+  SELECCION_DETALLE,
+} from '../reservas/servicio';
 import type {
   Agenda,
   Bloqueo,
   CitaAgenda,
+  CitaPersonal,
   ConsultaAgenda,
   ConsultaBloqueos,
   CrearBloqueo,
   DiaAgenda,
+  EntradaCambiarEstadoCita,
+  FichaEstilo,
 } from './esquemas';
 
 export interface ContextoAgenda {
@@ -450,4 +463,261 @@ export async function eliminarBloqueo(contexto: ContextoAgenda, bloqueoId: strin
       },
     });
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// PATCH /citas/:id/estado (T4.3, AGE-05, AGE-13, PAG-01, HU-AGE-02, HU-PAG-01, RN-16, RN-18, RN-19,
+// RN-32, RN-33, RN-36, RN-AGE-A, RN-PAG-A a RN-PAG-C, D-18, D-41, D-46, PO-06, PO-07, PO-09, PO-13).
+
+const noEncontradaCita = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa cita');
+const transicionInvalida = () =>
+  new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esta cita ya no puede cambiar a ese estado');
+const datosInvalidos = (campo: string, mensaje: string) =>
+  new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [{ campo, mensaje }]);
+
+interface DatosPagoFinal {
+  metodo: 'EFECTIVO' | 'TRANSFERENCIA' | 'DEUNA';
+  monto: Prisma.Decimal;
+  motivoAjuste: string | null;
+}
+
+// RN-32, RN-33, D-46, RN-PAG-A: lo que depende del monto sugerido, tras comprobar estado e inicio.
+// Sugerido 0 (el anticipo cubrio el precio): sin metodo ni monto y sin Pago FINAL. Si no: metodo y
+// monto obligatorios; motivoAjuste obligatorio si el monto difiere y prohibido si coincide.
+function pagoFinal(
+  entrada: EntradaCambiarEstadoCita,
+  sugerido: Prisma.Decimal,
+): DatosPagoFinal | null {
+  if (entrada.estado === 'AUSENTE') return null;
+  if (sugerido.isZero()) {
+    if (entrada.metodo !== undefined || entrada.monto !== undefined) {
+      throw datosInvalidos(
+        'monto',
+        'El anticipo ya cubrió el precio: completa sin método ni monto',
+      );
+    }
+    return null;
+  }
+  if (entrada.metodo === undefined || entrada.monto === undefined) {
+    throw datosInvalidos('monto', 'Indica el método y el monto del pago');
+  }
+  const monto = new Prisma.Decimal(entrada.monto);
+  const igual = monto.equals(sugerido);
+  if (!igual && entrada.motivoAjuste === undefined) {
+    throw datosInvalidos(
+      'motivoAjuste',
+      `El monto difiere del sugerido (${sugerido.toFixed(2)}): indica el motivo del ajuste`,
+    );
+  }
+  if (igual && entrada.motivoAjuste !== undefined) {
+    throw datosInvalidos('motivoAjuste', 'El monto coincide con el sugerido: quita el motivo');
+  }
+  return { metodo: entrada.metodo, monto, motivoAjuste: entrada.motivoAjuste ?? null };
+}
+
+interface CitaCerrada {
+  cita: CitaPersonal;
+  fotoReferencia: string | null;
+}
+
+async function cerrarEnTransaccion(
+  tx: Prisma.TransactionClient,
+  usuarioId: string,
+  id: string,
+  entrada: EntradaCambiarEstadoCita,
+): Promise<CitaCerrada> {
+  // Bloquea la fila: las solicitudes simultaneas esperan aqui y despues ven la cita ya cerrada
+  // (PO-13: TRANSICION_INVALIDA); la clave de la foto que se lee es la que se suelta (RN-AGE-A).
+  await tx.$queryRaw`SELECT id FROM citas WHERE id = ${id}::uuid FOR UPDATE`;
+  const instante = ahora();
+  const fila = await tx.cita.findFirst({
+    where: { id },
+    select: { ...SELECCION_DETALLE, archivoFotoReferencia: true },
+  });
+  if (!fila) throw noEncontradaCita();
+
+  // Orden de agenda.md: (2) sin membresia ACTIVO en la barberia de la cita: NO_ENCONTRADO salvo el
+  // cliente duenio, que (3) recibe ACCESO_DENEGADO (RN-18, PO-07); (4) barbero no asignado:
+  // NO_ENCONTRADO (D-41).
+  const acceso = await accesoPersonal(tx, usuarioId, fila);
+  if (acceso === 'SIN_MEMBRESIA') {
+    if (fila.clienteId === usuarioId) {
+      throw new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para esta acción');
+    }
+    throw noEncontradaCita();
+  }
+  if (acceso === 'NO_ASIGNADO') throw noEncontradaCita();
+  // (5) Solo desde CONFIRMADA (RN-16, PO-09) y desde la hora de inicio (RN-19, D-41).
+  if (fila.estado !== 'CONFIRMADA' || fila.iniciaEn.getTime() > instante.getTime()) {
+    throw transicionInvalida();
+  }
+  const datosPago = pagoFinal(entrada, montoSugerido(fila.precioReserva, fila.pagos));
+
+  // Una sola actualizacion condicionada a CONFIRMADA (respaldo del bloqueo); estado final: la foto
+  // de referencia se suelta aqui y se borra tras el commit (RN-31, RN-AGE-A).
+  const { count } = await tx.cita.updateMany({
+    where: { id, estado: 'CONFIRMADA', iniciaEn: { lte: instante } },
+    data: { estado: entrada.estado, archivoFotoReferencia: null },
+  });
+  if (count === 0) throw transicionInvalida();
+
+  // RN-PAG-B: el Pago FINAL nace APROBADO en la misma transaccion; la fecha sale del reloj de la API.
+  // Respaldo: el indice unico (citaId, tipo) rechaza un segundo FINAL (PAGO_YA_REGISTRADO).
+  let pago: { id: string } | null = null;
+  if (datosPago) {
+    try {
+      pago = await tx.pago.create({
+        data: {
+          citaId: id,
+          barberiaId: fila.barberiaId,
+          tipo: 'FINAL',
+          metodo: datosPago.metodo,
+          monto: datosPago.monto,
+          estado: 'APROBADO',
+          motivoAjuste: datosPago.motivoAjuste,
+          creadoEn: instante,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      if (esDuplicado(error)) {
+        throw new ErrorNegocio('PAGO_YA_REGISTRADO', 409, 'La cita ya tiene un pago registrado');
+      }
+      throw error;
+    }
+  }
+
+  // SEG-10, RN-PAG-C: cierre de la cita con el pago en despues.
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: fila.barberiaId,
+      actorId: usuarioId,
+      accion: entrada.estado === 'COMPLETADA' ? 'CITA_COMPLETADA' : 'CITA_AUSENTE',
+      tipoEntidad: 'Cita',
+      entidadId: id,
+      antes: { estado: fila.estado },
+      despues: {
+        estado: entrada.estado,
+        pago:
+          pago && datosPago
+            ? {
+                id: pago.id,
+                tipo: 'FINAL',
+                metodo: datosPago.metodo,
+                monto: datosPago.monto.toFixed(2),
+                motivoAjuste: datosPago.motivoAjuste,
+              }
+            : null,
+      },
+    },
+  });
+
+  const cerrada = await tx.cita.findFirstOrThrow({ where: { id }, select: SELECCION_DETALLE });
+  // Estado final: sin foto de referencia (D-38).
+  return {
+    cita: aCitaPersonal(cerrada, instante, null),
+    fotoReferencia: fila.archivoFotoReferencia,
+  };
+}
+
+// AGE-05, AGE-13, PAG-01. Solo el barbero asignado o el propietario con membresia ACTIVO. Responde la
+// vista del personal con pago (nulo en AUSENTE o si el anticipo cubrio todo, D-46).
+export async function cambiarEstadoCita(
+  usuarioId: string,
+  id: string,
+  entrada: EntradaCambiarEstadoCita,
+): Promise<CitaPersonal> {
+  const resultado = esquemaUuid.safeParse(id);
+  if (!resultado.success) throw noEncontradaCita();
+
+  const cerrada = await baseDatos.$transaction(
+    (tx) => cerrarEnTransaccion(tx, usuarioId, resultado.data.toLowerCase(), entrada),
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      maxWait: 10_000,
+      timeout: 10_000,
+    },
+  );
+  // Tras el commit: borra el archivo con AlmacenArchivos (T4.11).
+  eliminarFotosReferencia(cerrada.fotoReferencia === null ? [] : [cerrada.fotoReferencia]);
+  return cerrada.cita;
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /citas/:id/ficha-estilo (AGE-12, IA-06, HU-IA-03, RES-14, D-38, D-41, D-43, RN-27). Solo lee.
+
+// Foto de referencia (D-38, RN-31): URL temporal de 10 minutos; nula sin foto o en estado final
+// (aunque quede una clave por borrar).
+const SEGUNDOS_URL_FOTO = 10 * 60;
+const ESTADOS_CON_FOTO: readonly string[] = ['PENDIENTE', 'CONFIRMADA'];
+
+const SELECCION_FICHA = {
+  id: true,
+  estado: true,
+  iniciaEn: true,
+  notas: true,
+  barberiaId: true,
+  clienteId: true,
+  archivoFotoReferencia: true,
+  perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
+} satisfies Prisma.CitaSelect;
+
+// Barbero asignado o propietario con membresia ACTIVO (accesoPersonal). Mismo orden que PATCH
+// /estado: inexistente, ajena o id que no es UUID: NO_ENCONTRADO; cliente duenio sin membresia:
+// ACCESO_DENEGADO (PO-07); barbero no asignado: NO_ENCONTRADO (D-41). La URL de la foto se pide solo
+// despues del acceso. Nunca se lee la ConsultaEstilo vinculada (D-43, RN-27).
+export async function fichaEstilo(usuarioId: string, id: string): Promise<FichaEstilo> {
+  const resultado = esquemaUuid.safeParse(id);
+  if (!resultado.success) throw noEncontradaCita();
+  const fila = await baseDatos.cita.findFirst({
+    where: { id: resultado.data.toLowerCase() },
+    select: SELECCION_FICHA,
+  });
+  if (!fila) throw noEncontradaCita();
+
+  const acceso = await accesoPersonal(baseDatos, usuarioId, fila);
+  if (acceso === 'SIN_MEMBRESIA') {
+    if (fila.clienteId === usuarioId) {
+      throw new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para esta acción');
+    }
+    throw noEncontradaCita();
+  }
+  if (acceso === 'NO_ASIGNADO') throw noEncontradaCita();
+
+  // D-38: la COMPLETADA mas reciente del mismo cliente en esta barberia antes de esta cita; una
+  // cita manual (sin cliente registrado) no tiene historial.
+  const [previa, urlFotoReferencia] = await Promise.all([
+    fila.clienteId === null
+      ? null
+      : baseDatos.cita.findFirst({
+          where: {
+            barberiaId: fila.barberiaId,
+            clienteId: fila.clienteId,
+            estado: 'COMPLETADA',
+            iniciaEn: { lt: fila.iniciaEn },
+          },
+          orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+          select: {
+            iniciaEn: true,
+            servicio: { select: { id: true, nombre: true } },
+            perfilBarbero: { select: { id: true, nombreVisible: true } },
+          },
+        }),
+    fila.archivoFotoReferencia !== null && ESTADOS_CON_FOTO.includes(fila.estado)
+      ? almacenArchivos().urlTemporal(fila.archivoFotoReferencia, SEGUNDOS_URL_FOTO)
+      : null,
+  ]);
+
+  return {
+    citaId: fila.id,
+    notas: fila.notas,
+    urlFotoReferencia,
+    ultimoServicio: previa
+      ? {
+          iniciaEn: previa.iniciaEn.toISOString(),
+          servicio: previa.servicio,
+          barbero: previa.perfilBarbero,
+        }
+      : null,
+  };
 }

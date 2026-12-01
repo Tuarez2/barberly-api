@@ -428,6 +428,7 @@ describe('HU-RES-03, RES-09: GET /api/v1/citas/:id', () => {
       canceladaEn: null,
       motivoCancelacion: null,
       puedeCancelar: true,
+      urlFotoReferencia: null,
     });
   });
 

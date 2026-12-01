@@ -1,0 +1,38 @@
+meta {
+  name: Completar una cita con el pago
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaCierreId}}/estado
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estado": "COMPLETADA",
+    "metodo": "EFECTIVO",
+    "monto": "8.00"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.id: eq {{citaCierreId}}
+  res.body.datos.estado: eq COMPLETADA
+  res.body.datos.pago.tipo: eq FINAL
+  res.body.datos.pago.metodo: eq EFECTIVO
+  res.body.datos.pago.monto: eq 8.00
+  res.body.datos.pago.registradoEn: isString
+  res.body.datos.montoSugerido: isNull
+}
+
+docs {
+  AGE-13, PAG-01, HU-PAG-01, RN-32, RN-33, RN-PAG-B. Con la sesión del barbero asignado o del propietario. Pon en `citaCierreId` (variable de la colección) una cita CONFIRMADA que ya empezó; `monto` debe ser su monto sugerido (`montoSugerido` de "Detalle de una cita": precio menos los anticipos APROBADO) o venir con `motivoAjuste`. `metodo`: EFECTIVO, TRANSFERENCIA o DEUNA. En una transacción: COMPLETADA, Pago FINAL APROBADO con la fecha de la API, foto de referencia en nulo y auditoría CITA_COMPLETADA. Si el anticipo cubrió el precio (D-46), se envía solo `{ "estado": "COMPLETADA" }` y `pago` vuelve nulo.
+}

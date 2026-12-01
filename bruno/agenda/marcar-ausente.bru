@@ -1,0 +1,32 @@
+meta {
+  name: Marcar ausencia
+  type: http
+  seq: 13
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaAusenteId}}/estado
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estado": "AUSENTE"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.estado: eq AUSENTE
+  res.body.datos.pago: isNull
+  res.body.datos.puedeCancelar: eq false
+}
+
+docs {
+  AGE-05, HU-AGE-02, RN-18, RN-19, RN-36. Con la sesión del barbero asignado o del propietario. Pon en `citaAusenteId` una cita CONFIRMADA que ya empezó. Sin Pago FINAL; un anticipo APROBADO no se toca (la barbería lo conserva, RN-35). Foto de referencia en nulo y auditoría CITA_AUSENTE. El cliente dueño recibe ACCESO_DENEGADO; un compañero no asignado o personal de otra barbería, NO_ENCONTRADO (D-41).
+}

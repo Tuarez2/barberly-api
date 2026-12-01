@@ -1,0 +1,31 @@
+meta {
+  name: Cancelar como personal sin motivo
+  type: http
+  seq: 26
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaId}}/cancelar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "motivo": "   "
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+  res.body.error.detalles: isArray
+}
+
+docs {
+  RN-17. Con la sesión del barbero asignado o del propietario: el motivo es obligatorio (sin cuerpo, vacío o de solo espacios: DATOS_INVALIDOS) y la cita no cambia. Para el cliente sigue siendo opcional.
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Completar una cita ya completada
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaCierreId}}/estado
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estado": "COMPLETADA",
+    "metodo": "DEUNA",
+    "monto": "8.00"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.codigo: eq TRANSICION_INVALIDA
+}
+
+docs {
+  PO-13, PO-09, RN-16. Ejecuta antes "Completar una cita con el pago". Una cita COMPLETADA, AUSENTE o CANCELADA (o una CONFIRMADA que aún no empieza, RN-19) responde TRANSICION_INVALIDA y sigue con un solo Pago FINAL. PAGO_YA_REGISTRADO solo aparece si el índice único de la base detecta un FINAL previo.
+}

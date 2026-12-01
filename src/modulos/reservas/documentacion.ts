@@ -1,6 +1,8 @@
 // Rutas de reservas para OpenAPI (§10.7). T3.2: disponibilidad (RES-03, RES-04). T3.3: POST /citas.
 // T3.4: GET /citas/mias y GET /citas/{id} (RES-07 a RES-09; T4.2 lo amplía al personal, AGE-04).
-// T3.5: PATCH /citas/{id}/cancelar (RES-10).
+// T3.5: PATCH /citas/{id}/cancelar (RES-10). T4.3: el personal cancela con motivo (AGE-05, RN-14) y
+// el detalle del personal suma montoSugerido y pago (D-46). T4.11: PUT y DELETE
+// /citas/{id}/foto-referencia (RES-14, RN-31) y urlFotoReferencia en el detalle (D-38).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -11,6 +13,8 @@ import {
   esquemaCancelarCitaDoc,
   esquemaConsultaMisCitas,
   esquemaCrearCitaDoc,
+  esquemaEntradaFotoReferencia,
+  esquemaRespuestaCitaConFotoDoc,
   esquemaRespuestaCitaDoc,
   esquemaRespuestaDetalleCitaDoc,
   esquemaRespuestaDiasDisponiblesDoc,
@@ -145,7 +149,7 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
     tags: ['reservas'],
     summary: 'Detalle de una cita (RES-09, AGE-04)',
     description:
-      'Cliente dueño: `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar`: PENDIENTE o CONFIRMADA y faltan al menos `minutosMinCancelacion` de su barbería para el inicio, con el límite exacto incluido (D4, RN-13). Barbero asignado y propietario con membresía ACTIVO en la barbería de la cita (T4.2, AGE-04, AGE-07): `<cita>` más `cliente: { nombre, telefono }` (cita manual: `nombreCliente` y `telefonoCliente`; `telefono` nulo si no lo dio) y `pendienteDeCierre` (CONFIRMADA y `terminaEn` + 24 h ≤ ahora; el estado no cambia, RN-20); su `puedeCancelar` es activa e `iniciaEn` > ahora, sin plazo mínimo (RN-14, D-41). Si el usuario es personal con acceso y a la vez el cliente, recibe la vista del personal; un barbero no asignado que reservó como cliente recibe la del cliente (D-31).',
+      'Cliente dueño: `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar`: PENDIENTE o CONFIRMADA y faltan al menos `minutosMinCancelacion` de su barbería para el inicio, con el límite exacto incluido (D4, RN-13). Barbero asignado y propietario con membresía ACTIVO en la barbería de la cita (T4.2, AGE-04, AGE-07): `<cita>` más `cliente: { nombre, telefono }` (cita manual: `nombreCliente` y `telefonoCliente`; `telefono` nulo si no lo dio) y `pendienteDeCierre` (CONFIRMADA y `terminaEn` + 24 h ≤ ahora; el estado no cambia, RN-20); su `puedeCancelar` es activa e `iniciaEn` > ahora, sin plazo mínimo (RN-14, D-41). Para el personal también `montoSugerido` (texto decimal: `precioReserva` menos los ANTICIPO APROBADO, mínimo "0.00"; solo en CONFIRMADA, si no nulo; RN-32, RN-36) y `pago` (el FINAL APROBADO: `{ id, tipo, metodo, monto, motivoAjuste, registradoEn }`, o nulo; D-46); el cliente no recibe ninguno de los dos. Si el usuario es personal con acceso y a la vez el cliente, recibe la vista del personal; un barbero no asignado que reservó como cliente recibe la del cliente (D-31).',
     security: SEGURIDAD_BEARER,
     request: { params: parametrosCita },
     responses: {
@@ -164,9 +168,9 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
     method: 'patch',
     path: '/citas/{id}/cancelar',
     tags: ['reservas'],
-    summary: 'Cancelar una cita propia (RES-10)',
+    summary: 'Cancelar una cita (RES-10, AGE-05)',
     description:
-      'Solo el cliente dueño de la cita (B y P en la etapa 4). Cuerpo opcional `{ motivo? }`: se recorta, máximo 200 caracteres y sin caracteres de control; vacío = `null`. Orden: propiedad (404), estado PENDIENTE o CONFIRMADA (RN-16) y plazo: `iniciaEn − ahora ≥ minutosMinCancelacion` de la barbería de la cita, límite exacto incluido (RN-13). Una sola actualización condicionada en transacción y un solo registro de auditoría aunque lleguen varias solicitudes a la vez (RN-17). Guarda `canceladaPorId`, `canceladaEn` y `motivoCancelacion`; el horario queda libre al instante (RN-15). Responde la `<cita>` ya CANCELADA.',
+      'Cliente dueño: cuerpo opcional `{ motivo? }` (se recorta, máximo 200 caracteres, sin caracteres de control; vacío = `null`) y plazo `iniciaEn − ahora ≥ minutosMinCancelacion` de la barbería, límite exacto incluido (RN-13). Barbero asignado y propietario con membresía ACTIVO en la barbería de la cita (T4.3, RN-14, D-41): `motivo` obligatorio (1 a 200, RN-17) y sin plazo mínimo, pero solo antes del inicio (`iniciaEn` > ahora); un barbero no asignado recibe NO_ENCONTRADO. Orden: propiedad (404), motivo del personal (422), estado PENDIENTE o CONFIRMADA (RN-16) y momento. Bloquea la fila y hace una sola actualización condicionada en transacción, con un solo registro de auditoría aunque lleguen varias solicitudes a la vez (RN-17). Guarda `canceladaPorId`, `canceladaEn` y `motivoCancelacion`, pone `archivoFotoReferencia` en nulo (RN-AGE-A) y el horario queda libre al instante (RN-15). Tras el commit avisa CITA_CANCELADA al cliente y al barbero, sin avisar a quien canceló (D-30, RN-NOT-B). Responde la `<cita>` ya CANCELADA.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosCita,
@@ -182,14 +186,69 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
       },
       401: ERROR_SESION,
       404: respuestaError(
-        'NO_ENCONTRADO: cita inexistente, de otro usuario (también para el personal de la barbería en esta etapa) o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
+        'NO_ENCONTRADO: cita inexistente, de otro usuario, de otra barbería, de un compañero no asignado (D-41), personal con membresía INACTIVO (D-18) o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
       ),
       409: respuestaError(
-        'TRANSICION_INVALIDA: la cita ya está CANCELADA, COMPLETADA o AUSENTE (RN-16, PO-09). CANCELACION_TARDIA: faltan menos de `minutosMinCancelacion` para el inicio o ya empezó; `detalles.telefono` trae el teléfono de la barbería (RN-13, PO-08)',
+        'TRANSICION_INVALIDA: la cita ya está CANCELADA, COMPLETADA o AUSENTE (RN-16, PO-09), o el personal la cancela ya iniciada (RN-14, D-41). CANCELACION_TARDIA (solo el cliente): faltan menos de `minutosMinCancelacion` para el inicio o ya empezó; `detalles.telefono` trae el teléfono de la barbería (RN-13, PO-08)',
       ),
       422: respuestaError(
-        'DATOS_INVALIDOS: `motivo` que no es texto, de más de 200 caracteres o con caracteres de control o de formato, o campo extra',
+        'DATOS_INVALIDOS: `motivo` que no es texto, de más de 200 caracteres o con caracteres de control o de formato, campo extra, o el personal sin `motivo` (vacío o de solo espacios, RN-17)',
       ),
+    },
+  });
+  const ERROR_PROPIEDAD_FOTO = respuestaError(
+    'NO_ENCONTRADO: cita inexistente, de otro cliente, de otra barbería o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
+  );
+  const ERROR_PERSONAL_FOTO = respuestaError(
+    'ACCESO_DENEGADO: el barbero asignado o el propietario; solo el cliente dueño cambia la foto',
+  );
+
+  registro.registerPath({
+    method: 'put',
+    path: '/citas/{id}/foto-referencia',
+    tags: ['reservas'],
+    summary: 'Subir o reemplazar la foto de referencia (RES-14, RN-31)',
+    description:
+      'Solo el cliente dueño, con la cita PENDIENTE o CONFIRMADA y antes del inicio. Multipart con un solo archivo `imagen` (en memoria, hasta 5 MB, JPEG o PNG verificado por contenido), sin otros campos. Se guarda como JPEG de 1024 px en el lado mayor, calidad 80 y sin metadatos (SEG-14), con clave `citas/<id>/referencia-<uuid>.jpg`. Reemplaza la anterior, que se elimina tras el commit (RN-31). Si la cita llega a un estado final mientras se sube, el archivo nuevo se borra y responde TRANSICION_INVALIDA. Si el almacén falla, la cita queda igual (CU-07 A6) y responde 500 INTERNO. Responde la `<cita>` con `urlFotoReferencia` temporal de 10 minutos.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosCita,
+      body: {
+        required: true,
+        content: { 'multipart/form-data': { schema: esquemaEntradaFotoReferencia } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La cita con su nueva foto de referencia',
+        content: { 'application/json': { schema: esquemaRespuestaCitaConFotoDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_PERSONAL_FOTO,
+      404: ERROR_PROPIEDAD_FOTO,
+      409: respuestaError(
+        'TRANSICION_INVALIDA: la cita está CANCELADA, COMPLETADA o AUSENTE, o ya empezó (RN-16, RN-19)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: sin archivo, más de 5 MB, que no es JPEG ni PNG por contenido, más de un archivo, otro campo o un campo de texto extra (SEG-14)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/citas/{id}/foto-referencia',
+    tags: ['reservas'],
+    summary: 'Quitar la foto de referencia (RN-31)',
+    description:
+      'Solo el cliente dueño. Pone la foto en nulo y elimina el archivo tras el commit. Responde 204 también si no había foto o la cita está en estado final.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosCita },
+    responses: {
+      204: { description: 'Foto quitada (o no había)' },
+      401: ERROR_SESION,
+      403: ERROR_PERSONAL_FOTO,
+      404: ERROR_PROPIEDAD_FOTO,
     },
   });
 };

@@ -1,0 +1,28 @@
+meta {
+  name: Poner foto de referencia en cita ajena
+  type: http
+  seq: 28
+}
+
+put {
+  url: {{urlBase}}/citas/00000000-0000-4000-8000-000000000000/foto-referencia
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(referencia.jpg)
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  RN-18, PO-06. Cita inexistente, de otro cliente o de otra barbería: 404 NO_ENCONTRADO con el mismo cuerpo. El barbero asignado o el propietario reciben 403 ACCESO_DENEGADO; una cita en estado final o ya iniciada, 409 TRANSICION_INVALIDA.
+}
