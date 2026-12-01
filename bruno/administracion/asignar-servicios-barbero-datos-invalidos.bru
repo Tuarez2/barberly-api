@@ -1,0 +1,30 @@
+meta {
+  name: Asignar servicios al barbero con datos inválidos
+  type: http
+  seq: 26
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal/{{membresiaId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "serviciosIds": ["{{servicioId}}", "{{servicioId}}"]
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  ADM-03. UUID repetido, elemento que no es UUID, tipo distinto de arreglo o enviar `serviciosIds` a un propietario o membresía sin PerfilBarbero responde 422 DATOS_INVALIDOS.
+}

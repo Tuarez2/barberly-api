@@ -1,4 +1,4 @@
-// Esquemas de administracion (T2.2, ADM-01; T2.3, ADM-02, ADM-14, D-49; T2.5, ADM-04). La validacion vive en el
+// Esquemas de administracion (T2.2, ADM-01; T2.3, ADM-02, ADM-14, D-49; T2.5, ADM-04; T2.6, ADM-03). La validacion vive en el
 // contrato comun.
 import { z } from 'zod';
 
@@ -203,6 +203,10 @@ export const esquemaEdicionPersonalDoc = z
     estado: z.enum(ESTADOS_EDICION_PERSONAL).meta({
       description:
         'ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación',
+    }),
+    serviciosIds: z.array(z.uuid()).meta({
+      description:
+        'Solo barberos con PerfilBarbero; reemplaza el conjunto ([] lo vacía). Servicios de la barbería, activos o no (ADM-03, RN-23)',
     }),
     puedeEditarHorario: z
       .boolean()

@@ -351,9 +351,9 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     method: 'patch',
     path: '/barberias/{id}/personal/{membresiaId}',
     tags: ['administracion'],
-    summary: 'Activar, desactivar o editar a una persona del personal (ADM-04, ADM-12)',
+    summary: 'Activar, desactivar o editar a una persona del personal (ADM-03, ADM-04, ADM-12)',
     description:
-      'Solo el propietario. Al menos uno de `estado`, `puedeEditarHorario` y `nombreVisible`. `estado` ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación. `puedeEditarHorario` y `nombreVisible` solo para barberos con PerfilBarbero. Desactivar a un barbero con citas futuras: BARBERO_CON_CITAS con `detalles` = [{ id, iniciaEn }] (RN-25, PO-10); al último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si algo falla no se aplica ningún campo. Audita PERSONAL_EDITADO. El recálculo de `publicada` llega con T2.7.',
+      'Solo el propietario. Al menos uno de `estado`, `serviciosIds`, `puedeEditarHorario` y `nombreVisible`. `estado` ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación. `serviciosIds` reemplaza el conjunto de servicios del barbero (de la barbería, activos o no; si falta alguno o es de otra barbería: NO_ENCONTRADO; ADM-03, RN-23). `serviciosIds`, `puedeEditarHorario` y `nombreVisible` solo aplican a barberos con PerfilBarbero. Desactivar a un barbero con citas futuras: BARBERO_CON_CITAS con `detalles` = [{ id, iniciaEn }] (RN-25, PO-10); al último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si algo falla no se aplica ningún campo. Audita PERSONAL_EDITADO. El recálculo de `publicada` llega con T2.7.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosPersonal,
@@ -370,13 +370,13 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       401: ERROR_SESION,
       403: ERROR_ROL,
       404: respuestaError(
-        'NO_ENCONTRADO: como en la barbería, y además membresía inexistente, de otra barbería o id que no es UUID (PO-06)',
+        'NO_ENCONTRADO: como en la barbería, y además membresía inexistente, de otra barbería o id que no es UUID (PO-06), o algún servicio de `serviciosIds` inexistente o de otra barbería (ADM-03)',
       ),
       409: respuestaError(
         'BARBERO_CON_CITAS: el barbero tiene citas futuras (RN-25). ULTIMO_PROPIETARIO: es el último propietario ACTIVO (D-08)',
       ),
       422: respuestaError(
-        'DATOS_INVALIDOS: cuerpo vacío, campo extra o fuera de sus reglas, ACTIVO sin venir de INACTIVO con PerfilBarbero, o `puedeEditarHorario`/`nombreVisible` para un propietario o alguien sin PerfilBarbero',
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra o fuera de sus reglas, UUID inválido o repetido en `serviciosIds`, ACTIVO sin venir de INACTIVO con PerfilBarbero, o `serviciosIds`/`puedeEditarHorario`/`nombreVisible` para un propietario o alguien sin PerfilBarbero',
       ),
     },
   });
