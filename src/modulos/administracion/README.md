@@ -1,6 +1,6 @@
 # Módulo administracion
 
-Configuración de la barbería por el propietario (panel web, D-10). Especificación: `docs/especificaciones/administracion.md`. Entregas: T2.2 (ADM-01), T2.3 (ADM-02, ADM-14, D-49), T2.4 (ADM-05, ADM-06, D-44), T2.5 (ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45) y T2.6 (ADM-03, RN-23).
+Configuración de la barbería por el propietario (panel web, D-10). Especificación: `docs/especificaciones/administracion.md`. Entregas: T2.2 (ADM-01), T2.3 (ADM-02, ADM-14, D-49), T2.4 (ADM-05, ADM-06, D-44), T2.5 (ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45), T2.6 (ADM-03, RN-23) y T2.7 (ADM-13, D-07, RN-ADM-B).
 
 ## Endpoints
 
@@ -44,7 +44,7 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 - PATCH busca el servicio por id y barbería (`findFirst`); otra barbería, inexistente o id que no es UUID: 404.
 - GET `?incluirInactivos=true` (Hueco 3): `rutasBarberias` cede la petición (`next('route')`) cuando trae el parámetro y la atiende `rutasAdministracion` con la cadena de P. Sin el parámetro, el listado público no cambia. Otro valor o un parámetro extra: 422.
 - Auditoría: `SERVICIO_CREADO` (`despues` con el servicio) y `SERVICIO_EDITADO` (`antes` y `despues` de los campos enviados; precio como texto).
-- No recalcula `publicada` todavía: crear o cambiar `activo` sí afecta la regla (D-07, RN-ADM-B), pero llega con T2.7.
+- Recalcula `publicada` en la misma transacción al crear un servicio y al cambiar `activo` en PATCH (`recalcularPublicada` en `src/compartido/publicacion.ts`, D-07, RN-ADM-B).
 - Al proveedor de IA las etiquetas viajan como códigos unidos por coma (`asesor/servicio.ts`).
 
 ### Horarios (T2.4: ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44)
@@ -56,7 +56,7 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 - RN-24: `citasAfectadas` son las CONFIRMADA y PENDIENTE con anticipo vigente, con `iniciaEn` posterior a ahora, que ya no caben con los horarios guardados: mismo cálculo de jornada que la disponibilidad (general y propio del día local en `zonaHoraria`, intersección y sin tocar ninguna pausa). Con `barberoId`, solo las de ese barbero. No se cancela nada.
 - GET: P todas las filas (general y de cada barbero); B el general y el suyo. Con `barberoId`, solo las de ese perfil (B solo el suyo, aunque no tenga `puedeEditarHorario`). `barberoId` nulo = general; orden: general primero y luego por barbero y `diaSemana`.
 - Auditoría: `HORARIO_ACTUALIZADO` (entidad Barberia o PerfilBarbero) con `antes` y `despues` del horario y los ids de las citas afectadas.
-- No recalcula `publicada` todavía: el PUT del general sí afecta la regla (D-07, RN-ADM-B), pero llega con T2.7.
+- Recalcula `publicada` en la misma transacción solo cuando se reemplaza el horario general (`barberoId` ausente, D-07, RN-ADM-B).
 
 ### Personal y servicios del barbero (T2.5: ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45; T2.6: ADM-03, RN-23)
 
@@ -65,7 +65,12 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 - POST invitaciones: siempre 201 `{ datos: { correo } }` (RN-ADM-D). Con cuenta activa y sin membresía crea INVITADO (BARBERO); INACTIVO vuelve a INVITADO en la misma fila (D-06); ACTIVO o INVITADO, nada. Sin cuenta, nada y sin aviso (D-45). Límite por barbería por hora `INVITACIONES_LIMITE_POR_HORA` (20 por defecto, D-15) con `express-rate-limit` en memoria (`limitarInvitacionesPorBarberia`, después de `validar`: solo cuentan las válidas). Audita `PERSONAL_INVITADO` solo si cambia una membresía.
 - PATCH: al menos un campo. ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación; `serviciosIds`, `puedeEditarHorario` y `nombreVisible` solo para barberos con PerfilBarbero (si no, 422). `serviciosIds` reemplaza el conjunto de `ServicioBarbero` (admite `[]`, sin UUIDs repetidos); todos los servicios deben pertenecer a la barbería, activos o inactivos (si alguno no existe o es de otra barbería, 404 NO_ENCONTRADO). BARBERO_CON_CITAS 409 con `detalles` `[{ id, iniciaEn }]` (RN-25, PO-10); ULTIMO_PROPIETARIO 409 (D-08). Si algo falla no se aplica ningún campo. Audita `PERSONAL_EDITADO` con `antes` y `despues` de los campos enviados.
 - Concurrencia: en una transacción READ COMMITTED se bloquea la barbería (`FOR NO KEY UPDATE`, como PUT horarios), luego el PerfilBarbero y la Membresia (`FOR UPDATE`), y se revalida que quien actúa siga siendo propietario ACTIVO. POST /citas bloquea primero el PerfilBarbero: una reserva simultánea termina antes (y sale en BARBERO_CON_CITAS) o espera y ve al barbero INACTIVO o los servicios nuevos. Dos propietarios que se desactivan a la vez quedan en serie (D-08). Reintenta hasta 2 veces ante P2028, P2034 o 40P01.
-- No recalcula `publicada` (T2.7).
+- Recalcula `publicada` en la misma transacción cuando PATCH personal cambia `estado` o `serviciosIds` (`recalcularPublicada` en `src/compartido/publicacion.ts`, D-07, RN-ADM-B).
+
+### Estado de publicación (T2.7: ADM-13, D-07, D-33, RN-ADM-B)
+
+- Una sola función `recalcularPublicada(tx, barberiaId)` en `src/compartido/publicacion.ts` toma `FOR NO KEY UPDATE` sobre la barbería y evalúa la regla completa D-07: barbería `activo`, al menos un día con `HorarioAtencion` general (`perfilBarberoId` nulo) y al menos un `PerfilBarbero` con membresía `BARBERO` `ACTIVO` y `Usuario.activo` (D-33) que ofrezca un servicio `activo`.
+- Se llama dentro de la transacción de: crear servicio, PATCH servicio con `activo`, PUT horarios general, PATCH personal con `estado` o `serviciosIds`, PATCH `/invitaciones/:id` al `ACEPTAR` y cualquier futura desactivación de barbería. Las lecturas (`GET /barberias/:id`) y el resto de mutaciones no recalculan.
 
 ## Decisiones (para el PR)
 

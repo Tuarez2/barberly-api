@@ -117,7 +117,6 @@ beforeEach(async () => {
     nombreVisible: 'Luis',
     servicioIds: [CORTE],
   });
-  await crearHorarioDePrueba({ barberiaId: CENTRO });
   await crearHorarioDePrueba({ barberiaId: CENTRO, perfilBarberoId: LUIS });
 
   // Diego: barbero INVITADO sin PerfilBarbero.

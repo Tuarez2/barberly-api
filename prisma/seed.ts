@@ -1,6 +1,8 @@
 // Semillas de desarrollo (DERCAS §7.1, skill prisma-postgresql): npm run seed
 // Borra la base local y la vuelve a sembrar con las mismas fabricas que las pruebas.
 // Todos los usuarios entran con la clave CLAVE_PRUEBA de src/pruebas/fabricas.ts (solo desarrollo).
+import { pathToFileURL } from 'node:url';
+
 import { baseDatos } from '../src/compartido/base-datos';
 import { configuracion } from '../src/compartido/configuracion';
 import { registro } from '../src/compartido/registro';
@@ -151,8 +153,7 @@ async function sembrarUsuariosFirebase(): Promise<void> {
   }
 }
 
-async function sembrar(): Promise<void> {
-  verificarEntorno();
+export async function sembrarDatos(): Promise<void> {
   await limpiarBase();
   await escenarioBase();
 
@@ -279,6 +280,11 @@ async function sembrar(): Promise<void> {
   });
 
   await sembrarUsuariosFirebase();
+}
+
+async function sembrar(): Promise<void> {
+  verificarEntorno();
+  await sembrarDatos();
 
   const [usuarios, barberias, citas] = await Promise.all([
     baseDatos.usuario.count(),
@@ -288,9 +294,14 @@ async function sembrar(): Promise<void> {
   registro.info({ usuarios, barberias, citas }, 'Semillas cargadas');
 }
 
-sembrar()
-  .catch((error: unknown) => {
-    registro.error({ err: error }, 'No se pudieron cargar las semillas');
-    process.exitCode = 1;
-  })
-  .finally(() => baseDatos.$disconnect());
+const ejecutadoDirecto =
+  process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url;
+
+if (ejecutadoDirecto) {
+  sembrar()
+    .catch((error: unknown) => {
+      registro.error({ err: error }, 'No se pudieron cargar las semillas');
+      process.exitCode = 1;
+    })
+    .finally(() => baseDatos.$disconnect());
+}
