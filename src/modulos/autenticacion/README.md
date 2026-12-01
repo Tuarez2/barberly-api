@@ -103,7 +103,7 @@ Exige el token de acceso. Responde:
 - GET /invitaciones/mias: `{ datos: [{ id, rol, estado, barberia: { id, nombre } }] }` con las membresías INVITADO del usuario en barberías activas, por nombre de barbería; `id` es el de la membresía. Sin paginación ni parámetros.
 - PATCH /invitaciones/:id `{ "respuesta": "ACEPTAR" | "RECHAZAR" }` (`esquemaRespuestaInvitacion`, estricto; `:id` que no es UUID: 422). Solo el invitado: de otro usuario, inexistente, que ya no está INVITADO o de una barbería inactiva, NO_ENCONTRADO sin distinguir (D-06).
 - ACEPTAR: ACTIVO y PerfilBarbero nuevo (`nombreVisible` = nombre del usuario, `puedeEditarHorario` falso, sin servicios) o el que ya tenía (D-06). RECHAZAR: INACTIVO; el propietario puede reinvitar. Responde `{ id, rol, estado, barberia, barberoId }` (`barberoId` null al rechazar). Audita `INVITACION_ACEPTADA` o `INVITACION_RECHAZADA`.
-- Concurrencia: la membresía se bloquea con `FOR UPDATE` y se relee; de dos respuestas simultáneas gana una y la otra recibe NO_ENCONTRADO. El recálculo de `publicada` al aceptar llega con T2.7.
+- Concurrencia: con `ACEPTAR` bloquea primero `barberias` (`FOR NO KEY UPDATE`) y luego la membresía (`FOR UPDATE`, mismo orden que `editarPersonal`), y recalcula `publicada` en la misma transacción (`recalcularPublicada`, D-07). Con `RECHAZAR` solo bloquea la membresía y no recalcula. De dos respuestas simultáneas gana una y la otra recibe NO_ENCONTRADO.
 
 ### PATCH /usuarios/yo (AUT-05)
 

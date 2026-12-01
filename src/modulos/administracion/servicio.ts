@@ -1,9 +1,10 @@
 // Logica de administracion (T2.2: ADM-01, PO-06, PO-07, D-18, D-41; T2.3: ADM-02, ADM-14, RN-21,
 // RN-22, D-49; T2.4: ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44; T2.5: ADM-04, ADM-12, RN-25,
-// RN-ADM-D, D-06, D-08, D-45). La barberia y el rol llegan ya verificados por contextoBarberia (membresia ACTIVO en
-// una barberia activa) y exigirRol.
-// No recalcula `publicada`: editar datos, portada o foto no cambia la regla (D-07, RN-ADM-B); los
-// servicios y el horario general si la cambian, pero ese recalculo es de T2.7.
+// RN-ADM-D, D-06, D-08, D-45; T2.6: ADM-03, RN-23; T2.7: ADM-13, D-07, RN-ADM-B). La barberia y el
+// rol llegan ya verificados por contextoBarberia (membresia ACTIVO en una barberia activa) y exigirRol.
+// `publicada` se recalcula dentro de la transaccion solo en las mutaciones de D-07 (crear o editar
+// `activo` de servicio, horario general, `estado` o `serviciosIds` del personal); editar datos,
+// portada, foto, horario del barbero o invitar no la recalculan.
 import { randomUUID } from 'node:crypto';
 
 import { DateTime } from 'luxon';
@@ -14,6 +15,7 @@ import { baseDatos } from '../../compartido/base-datos';
 import { esCodigoEstiloCorte, esquemaUuid, type RolMembresia } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
+import { recalcularPublicada } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
@@ -377,13 +379,14 @@ async function conNombreUnico<T>(operacion: () => Promise<T>): Promise<T> {
   }
 }
 
-// ADM-02: crea el servicio activo y audita SERVICIO_CREADO en la misma transaccion.
+// ADM-02, D-07: crea el servicio activo, recalcula `publicada` y audita SERVICIO_CREADO en la misma transaccion.
 export async function crearServicio(
   contexto: ContextoAdministracion,
   entrada: EntradaServicio,
 ): Promise<ServicioGestion> {
   return conNombreUnico(() =>
     baseDatos.$transaction(async (tx) => {
+      await bloquearBarberia(tx, contexto.barberiaId);
       const fila = await tx.servicio.create({
         data: {
           barberiaId: contexto.barberiaId,
@@ -395,6 +398,7 @@ export async function crearServicio(
         },
         select: SELECCION_SERVICIO,
       });
+      await recalcularPublicada(tx, contexto.barberiaId);
       await tx.registroAuditoria.create({
         data: {
           barberiaId: contexto.barberiaId,
@@ -443,6 +447,7 @@ export async function editarServicio(
 
   return conNombreUnico(() =>
     baseDatos.$transaction(async (tx) => {
+      if (entrada.activo !== undefined) await bloquearBarberia(tx, contexto.barberiaId);
       const antes = await tx.servicio.findFirst({
         where: { id: id.data.toLowerCase(), barberiaId: contexto.barberiaId },
         select: SELECCION_SERVICIO,
@@ -454,6 +459,7 @@ export async function editarServicio(
         data: cambios,
         select: SELECCION_SERVICIO,
       });
+      if (entrada.activo !== undefined) await recalcularPublicada(tx, contexto.barberiaId);
       const auditableAntes = auditableServicio(antes);
       const auditableDespues = auditableServicio(fila);
       await tx.registroAuditoria.create({
@@ -666,11 +672,12 @@ async function citasAfectadas(
 // skill reservas-concurrencia: P2028, P2034 y 40P01 repiten la transaccion completa.
 const MAXIMO_REINTENTOS_HORARIOS = 2;
 
-// ADM-05, ADM-06, D-44: reemplaza todo el horario general (sin barberoId, solo P) o el de un barbero
-// (P, o B el suyo con puedeEditarHorario) en una transaccion con la barberia bloqueada, para que dos
-// PUT no se crucen. Barbero fuera del general: FUERA_DE_HORARIO (RN-05). Reducir el general no toca
-// los horarios de los barberos: la disponibilidad usa la interseccion. RN-24: lista las citas que
-// ya no caben y no cancela nada. Audita HORARIO_ACTUALIZADO. `publicada` se recalcula en T2.7.
+// ADM-05, ADM-06, D-44, D-07: reemplaza todo el horario general (sin barberoId, solo P) o el de un
+// barbero (P, o B el suyo con puedeEditarHorario) en una transaccion con la barberia bloqueada,
+// para que dos PUT no se crucen. Barbero fuera del general: FUERA_DE_HORARIO (RN-05). Reducir el
+// general no toca los horarios de los barberos: la disponibilidad usa la interseccion. RN-24: lista
+// las citas que ya no caben y no cancela nada. Recalcula `publicada` solo en el horario general.
+// Audita HORARIO_ACTUALIZADO.
 export async function ponerHorarios(
   contexto: ContextoAdministracion,
   entrada: EntradaHorarios,
@@ -751,6 +758,7 @@ async function ponerHorariosEnTransaccion(
     orderBy: ORDEN_HORARIOS,
     select: SELECCION_HORARIO,
   });
+  if (barberoId === null) await recalcularPublicada(tx, contexto.barberiaId);
   const afectadas = await citasAfectadas(tx, contexto.barberiaId, barberia.zonaHoraria, barberoId);
 
   const auditable = (filas: FilaHorario[]) => filas.map(({ perfilBarberoId: _id, ...dia }) => dia);
@@ -996,11 +1004,11 @@ function personalInvalido(campo: string, mensaje: string): ErrorNegocio {
 
 const MAXIMO_REINTENTOS_PERSONAL = 2;
 
-// ADM-03, ADM-04, ADM-12, RN-23, RN-25, PO-10, D-08: cambia estado, serviciosIds,
+// ADM-03, ADM-04, ADM-12, RN-23, RN-25, PO-10, D-07, D-08: cambia estado, serviciosIds,
 // puedeEditarHorario y nombreVisible de una membresia de la barberia. Membresia de otra barberia,
 // inexistente o id que no es UUID: NO_ENCONTRADO (PO-06). Un servicio ajeno o inexistente en
-// serviciosIds tambien da NO_ENCONTRADO. Si alguna regla falla no se aplica ningun campo. Audita
-// PERSONAL_EDITADO. `publicada` se recalcula en T2.7.
+// serviciosIds tambien da NO_ENCONTRADO. Si alguna regla falla no se aplica ningun campo. Recalcula
+// `publicada` si cambia `estado` o `serviciosIds`. Audita PERSONAL_EDITADO.
 export async function editarPersonal(
   contexto: ContextoAdministracion,
   membresiaId: string,
@@ -1156,6 +1164,10 @@ async function editarPersonalEnTransaccion(
         })),
       });
     }
+  }
+
+  if (entrada.estado !== undefined || entrada.serviciosIds !== undefined) {
+    await recalcularPublicada(tx, contexto.barberiaId);
   }
 
   const despues = await tx.membresia.findFirst({ where: donde, select: SELECCION_PERSONAL });

@@ -188,7 +188,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/servicios',
     tags: ['administracion'],
     summary: 'Crear un servicio (ADM-02, HU-ADM-01)',
-    description: `Solo el propietario. ${REGLAS_SERVICIO} Nace activo; \`etiquetasEstilo\` omitido es []. Audita SERVICIO_CREADO. El recálculo de \`publicada\` llega con T2.7.`,
+    description: `Solo el propietario. ${REGLAS_SERVICIO} Nace activo; \`etiquetasEstilo\` omitido es []. Recalcula \`publicada\` (D-07, RN-ADM-B). Audita SERVICIO_CREADO.`,
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
@@ -216,7 +216,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/servicios/{servicioId}',
     tags: ['administracion'],
     summary: 'Editar, desactivar o reactivar un servicio (ADM-02, ADM-14, RN-21)',
-    description: `Solo el propietario. Al menos uno de los campos de POST y \`activo\`; cambia solo los enviados y \`etiquetasEstilo\` reemplaza el conjunto ([] lo vacía). ${REGLAS_SERVICIO} Nunca se elimina (RN-21): desactivar con citas futuras es válido y las citas conservan su precio y duración (RN-02, RN-03). Audita SERVICIO_EDITADO con antes y después de los campos enviados.`,
+    description: `Solo el propietario. Al menos uno de los campos de POST y \`activo\`; cambia solo los enviados y \`etiquetasEstilo\` reemplaza el conjunto ([] lo vacía). ${REGLAS_SERVICIO} Nunca se elimina (RN-21): desactivar con citas futuras es válido y las citas conservan su precio y duración (RN-02, RN-03). Si cambia \`activo\`, recalcula \`publicada\` (D-07, RN-ADM-B). Audita SERVICIO_EDITADO con antes y después de los campos enviados.`,
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosServicio,
@@ -247,7 +247,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     tags: ['administracion'],
     summary: 'Reemplazar el horario general o el de un barbero (ADM-05, ADM-06, HU-ADM-02)',
     description:
-      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Audita HORARIO_ACTUALIZADO. El recálculo de `publicada` llega con T2.7.',
+      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Sin `barberoId`, recalcula `publicada` (D-07, RN-ADM-B). Audita HORARIO_ACTUALIZADO.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
@@ -353,7 +353,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     tags: ['administracion'],
     summary: 'Activar, desactivar o editar a una persona del personal (ADM-03, ADM-04, ADM-12)',
     description:
-      'Solo el propietario. Al menos uno de `estado`, `serviciosIds`, `puedeEditarHorario` y `nombreVisible`. `estado` ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación. `serviciosIds` reemplaza el conjunto de servicios del barbero (de la barbería, activos o no; si falta alguno o es de otra barbería: NO_ENCONTRADO; ADM-03, RN-23). `serviciosIds`, `puedeEditarHorario` y `nombreVisible` solo aplican a barberos con PerfilBarbero. Desactivar a un barbero con citas futuras: BARBERO_CON_CITAS con `detalles` = [{ id, iniciaEn }] (RN-25, PO-10); al último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si algo falla no se aplica ningún campo. Audita PERSONAL_EDITADO. El recálculo de `publicada` llega con T2.7.',
+      'Solo el propietario. Al menos uno de `estado`, `serviciosIds`, `puedeEditarHorario` y `nombreVisible`. `estado` ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación. `serviciosIds` reemplaza el conjunto de servicios del barbero (de la barbería, activos o no; si falta alguno o es de otra barbería: NO_ENCONTRADO; ADM-03, RN-23). `serviciosIds`, `puedeEditarHorario` y `nombreVisible` solo aplican a barberos con PerfilBarbero. Desactivar a un barbero con citas futuras: BARBERO_CON_CITAS con `detalles` = [{ id, iniciaEn }] (RN-25, PO-10); al último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si algo falla no se aplica ningún campo. Si cambia `estado` o `serviciosIds`, recalcula `publicada` (D-07, RN-ADM-B). Audita PERSONAL_EDITADO.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosPersonal,

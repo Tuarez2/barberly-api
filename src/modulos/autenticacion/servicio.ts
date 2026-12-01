@@ -9,6 +9,7 @@ import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado } from '../../compartido/errores-base-datos';
+import { recalcularPublicada } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import {
@@ -349,16 +350,27 @@ export async function listarInvitaciones(usuarioId: string): Promise<Invitacion[
 // otro caso es NO_ENCONTRADO sin decir cual. La fila se bloquea con FOR UPDATE y se relee: de dos
 // respuestas simultaneas gana la primera y la otra ya no la ve INVITADO (NO_ENCONTRADO).
 // ACEPTAR: ACTIVO y PerfilBarbero nuevo (nombreVisible = nombre del usuario, puedeEditarHorario
-// falso, sin servicios) o el que ya tenia (D-06). RECHAZAR: INACTIVO. Audita las dos.
-// El recalculo de `publicada` al aceptar es de T2.7.
+// falso, sin servicios) o el que ya tenia (D-06), y recalcula `publicada` (D-07). RECHAZAR:
+// INACTIVO sin recalcular. Audita las dos.
+// Con ACEPTAR bloquea primero `barberias` (FOR NO KEY UPDATE) y luego `membresias` (FOR UPDATE),
+// el mismo orden de `editarPersonal`, para evitar interbloqueos.
 export async function responderInvitacion(
   usuarioId: string,
   membresiaId: string,
   entrada: EntradaRespuestaInvitacion,
 ): Promise<InvitacionRespondida> {
   const id = membresiaId.toLowerCase();
+  const aceptar = entrada.respuesta === 'ACEPTAR';
   return baseDatos.$transaction(
     async (tx) => {
+      if (aceptar) {
+        const previa = await tx.membresia.findFirst({
+          where: { id, usuarioId },
+          select: { barberiaId: true },
+        });
+        if (!previa) throw invitacionNoEncontrada();
+        await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${previa.barberiaId}::uuid FOR NO KEY UPDATE`;
+      }
       await tx.$queryRaw`SELECT id FROM membresias WHERE id = ${id}::uuid AND "usuarioId" = ${usuarioId}::uuid FOR UPDATE`;
       const actual = await tx.membresia.findFirst({
         where: { id, usuarioId, estado: 'INVITADO', barberia: { activo: true } },
@@ -371,7 +383,6 @@ export async function responderInvitacion(
       });
       if (!actual) throw invitacionNoEncontrada();
 
-      const aceptar = entrada.respuesta === 'ACEPTAR';
       const fila = await tx.membresia.update({
         where: { id: actual.id },
         data: { estado: aceptar ? 'ACTIVO' : 'INACTIVO' },
@@ -392,6 +403,7 @@ export async function responderInvitacion(
               select: { id: true },
             })
           ).id;
+        await recalcularPublicada(tx, actual.barberiaId);
       }
       await tx.registroAuditoria.create({
         data: {
