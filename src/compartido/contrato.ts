@@ -600,6 +600,164 @@ export const esquemaRespuestaServiciosGestion = z.object({
 
 export type RespuestaServiciosGestion = z.infer<typeof esquemaRespuestaServiciosGestion>;
 
+// Horarios de la barberia y de cada barbero (ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44).
+// - PUT /barberias/:id/horarios `{ barberoId?, horarios }`: reemplaza todo el horario general (sin
+//   barberoId) o el del barbero (id del PerfilBarbero); un dia sin fila queda cerrado (D-31). Horas
+//   locales HH:mm en bloques de 15 minutos (RN-10), diaSemana 0 (domingo) a 6 sin repetir, cierre
+//   posterior a la apertura y pausa completa (las dos horas o ninguna) dentro del horario.
+//   El horario de un barbero fuera del general responde FUERA_DE_HORARIO (RN-05; lo revisa la API).
+// - GET /barberias/:id/horarios ?barberoId: barberoId nulo en la respuesta = horario general.
+const esquemaHoraBloque = (campo: string) =>
+  z
+    .string({ error: `${campo} debe ser una hora HH:mm` })
+    .regex(
+      /^([01]\d|2[0-3]):(00|15|30|45)$/,
+      `${campo} debe ser una hora HH:mm en bloques de 15 minutos`,
+    );
+
+export const esquemaDiaHorario = z
+  .strictObject(
+    {
+      diaSemana: z
+        .number({ error: 'diaSemana debe ser un número de 0 (domingo) a 6 (sábado)' })
+        .int('diaSemana debe ser un número entero de 0 a 6')
+        .min(0, 'diaSemana debe estar entre 0 y 6')
+        .max(6, 'diaSemana debe estar entre 0 y 6'),
+      horaApertura: esquemaHoraBloque('horaApertura'),
+      horaCierre: esquemaHoraBloque('horaCierre'),
+      inicioPausa: esquemaHoraBloque('inicioPausa').nullable().optional(),
+      finPausa: esquemaHoraBloque('finPausa').nullable().optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Envía cada día con diaSemana, horaApertura y horaCierre',
+    },
+  )
+  .superRefine((dia, contexto) => {
+    // Las horas HH:mm ya validadas se comparan como texto.
+    if (dia.horaCierre <= dia.horaApertura) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['horaCierre'],
+        message: 'La hora de cierre debe ser posterior a la de apertura',
+      });
+    }
+    const inicio = dia.inicioPausa ?? null;
+    const fin = dia.finPausa ?? null;
+    if (inicio === null && fin === null) return;
+    if (inicio === null || fin === null) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [inicio === null ? 'inicioPausa' : 'finPausa'],
+        message: 'La pausa necesita inicioPausa y finPausa',
+      });
+      return;
+    }
+    if (fin <= inicio) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['finPausa'],
+        message: 'El fin de la pausa debe ser posterior a su inicio',
+      });
+    }
+    if (inicio < dia.horaApertura || fin > dia.horaCierre) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [inicio < dia.horaApertura ? 'inicioPausa' : 'finPausa'],
+        message: 'La pausa debe estar dentro del horario',
+      });
+    }
+  });
+
+export type DiaHorario = z.infer<typeof esquemaDiaHorario>;
+
+export const esquemaEntradaHorarios = z.strictObject(
+  {
+    barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+    horarios: z
+      .array(esquemaDiaHorario, { error: 'horarios debe ser una lista de días' })
+      .max(7, 'Un horario tiene como máximo 7 días')
+      .superRefine((dias, contexto) => {
+        const vistos = new Set<number>();
+        dias.forEach((dia, indice) => {
+          if (vistos.has(dia.diaSemana)) {
+            contexto.addIssue({
+              code: 'custom',
+              path: [indice, 'diaSemana'],
+              message: 'Cada día de la semana puede ir una sola vez',
+            });
+          }
+          vistos.add(dia.diaSemana);
+        });
+      }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía la lista de horarios',
+  },
+);
+
+export type EntradaHorarios = z.infer<typeof esquemaEntradaHorarios>;
+
+export const esquemaConsultaHorarios = z.strictObject(
+  {
+    barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de la consulta',
+  },
+);
+
+export type ConsultaHorarios = z.infer<typeof esquemaConsultaHorarios>;
+
+// Una fila de HorarioAtencion; barberoId nulo = horario general de la barberia.
+export const esquemaHorarioAtencion = z.object({
+  barberoId: z.uuid().nullable(),
+  diaSemana: z.number().int().min(0).max(6),
+  horaApertura: esquemaHoraLocal,
+  horaCierre: esquemaHoraLocal,
+  inicioPausa: esquemaHoraLocal.nullable(),
+  finPausa: esquemaHoraLocal.nullable(),
+});
+
+export type HorarioAtencion = z.infer<typeof esquemaHorarioAtencion>;
+
+export const esquemaRespuestaHorarios = z.object({ datos: z.array(esquemaHorarioAtencion) });
+
+export type RespuestaHorarios = z.infer<typeof esquemaRespuestaHorarios>;
+
+// RN-24: cita PENDIENTE (vigente) o CONFIRMADA futura que ya no cabe en el horario nuevo. No se
+// cancela: el propietario decide qué hacer con ella.
+export const esquemaCitaAfectada = z.object({
+  id: z.uuid(),
+  iniciaEn: z.iso.datetime(),
+  terminaEn: z.iso.datetime(),
+  barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+  servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+});
+
+export type CitaAfectada = z.infer<typeof esquemaCitaAfectada>;
+
+export const esquemaHorariosActualizados = z.object({
+  horarios: z.array(esquemaHorarioAtencion),
+  citasAfectadas: z.array(esquemaCitaAfectada),
+});
+
+export type HorariosActualizados = z.infer<typeof esquemaHorariosActualizados>;
+
+export const esquemaRespuestaHorariosActualizados = z.object({
+  datos: esquemaHorariosActualizados,
+});
+
+export type RespuestaHorariosActualizados = z.infer<typeof esquemaRespuestaHorariosActualizados>;
+
 // Disponibilidad, GET /barberias/:id/disponibilidad y /disponibilidad/dias (RES-03, RES-04, D1, D5).
 // Fechas locales AAAA-MM-DD de la barberia (su zonaHoraria); instantes en ISO 8601 UTC.
 const FORMATO_FECHA_LOCAL = /^\d{4}-\d{2}-\d{2}$/;

@@ -1,26 +1,33 @@
 // Logica de administracion (T2.2: ADM-01, PO-06, PO-07, D-18, D-41; T2.3: ADM-02, ADM-14, RN-21,
-// RN-22, D-49). La barberia y el rol llegan ya verificados por contextoBarberia (membresia ACTIVO en
+// RN-22, D-49; T2.4: ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44). La barberia y el rol llegan ya verificados por contextoBarberia (membresia ACTIVO en
 // una barberia activa) y exigirRol.
 // No recalcula `publicada`: editar datos, portada o foto no cambia la regla (D-07, RN-ADM-B); los
-// servicios si la cambian, pero ese recalculo es de T2.7.
+// servicios y el horario general si la cambian, pero ese recalculo es de T2.7.
 import { randomUUID } from 'node:crypto';
 
+import { DateTime } from 'luxon';
 import sharp from 'sharp';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
 import { esCodigoEstiloCorte, esquemaUuid, type RolMembresia } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
-import { esDuplicado } from '../../compartido/errores-base-datos';
+import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { registro } from '../../compartido/registro';
+import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import type {
   BarberiaEditada,
+  CitaAfectada,
+  ConsultaHorarios,
   EntradaEdicionBarberia,
   EntradaEdicionServicio,
+  EntradaHorarios,
   EntradaServicio,
   FotoBarbero,
+  HorarioAtencion,
+  HorariosActualizados,
   PortadaBarberia,
   RespuestaServiciosGestion,
   ServicioGestion,
@@ -469,4 +476,322 @@ export async function listarServiciosGestion(
   });
   const datos = filas.map(servicioGestion);
   return { datos, meta: { total: datos.length } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Horarios: PUT y GET /barberias/:id/horarios (ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44)
+
+const accesoDenegado = () =>
+  new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para esta acción');
+
+const SELECCION_HORARIO = {
+  perfilBarberoId: true,
+  diaSemana: true,
+  horaApertura: true,
+  horaCierre: true,
+  inicioPausa: true,
+  finPausa: true,
+} satisfies Prisma.HorarioAtencionSelect;
+
+type FilaHorario = Prisma.HorarioAtencionGetPayload<{ select: typeof SELECCION_HORARIO }>;
+
+const ORDEN_HORARIOS = [
+  { perfilBarberoId: { sort: 'asc', nulls: 'first' } },
+  { diaSemana: 'asc' },
+] satisfies Prisma.HorarioAtencionOrderByWithRelationInput[];
+
+function horarioAtencion({ perfilBarberoId, ...resto }: FilaHorario): HorarioAtencion {
+  return { barberoId: perfilBarberoId, ...resto };
+}
+
+type ClienteBaseDatos = typeof baseDatos | Prisma.TransactionClient;
+
+// D-44: P cualquier PerfilBarbero de su barberia; B solo el suyo. El de un companero, de otra
+// barberia o inexistente: null (el llamador responde NO_ENCONTRADO).
+function perfilDeHorario(cliente: ClienteBaseDatos, contexto: ContextoAdministracion, id: string) {
+  return cliente.perfilBarbero.findFirst({
+    where: {
+      id: id.toLowerCase(),
+      barberiaId: contexto.barberiaId,
+      ...(contexto.rol === 'PROPIETARIO' ? {} : { membresia: { usuarioId: contexto.usuarioId } }),
+    },
+    select: { id: true, puedeEditarHorario: true },
+  });
+}
+
+// RN-05: cada dia del barbero dentro del general de ese dia; un dia en que la barberia no abre
+// tambien queda fuera. Las horas HH:mm se comparan como texto.
+function verificarDentroDelGeneral(
+  horarios: EntradaHorarios['horarios'],
+  general: FilaHorario[],
+): void {
+  const porDia = new Map(general.map((fila) => [fila.diaSemana, fila]));
+  const fuera = horarios.flatMap((dia, indice) => {
+    const delGeneral = porDia.get(dia.diaSemana);
+    const dentro =
+      delGeneral !== undefined &&
+      dia.horaApertura >= delGeneral.horaApertura &&
+      dia.horaCierre <= delGeneral.horaCierre;
+    return dentro
+      ? []
+      : [{ campo: `horarios.${indice}`, mensaje: 'Queda fuera del horario de la barbería' }];
+  });
+  if (fuera.length > 0) {
+    throw new ErrorNegocio(
+      'FUERA_DE_HORARIO',
+      422,
+      'El horario del barbero debe estar dentro del de la barbería',
+      fuera,
+    );
+  }
+}
+
+// Instante (ms UTC) de una hora local HH:mm en el dia local de `dia`.
+function instanteLocal(dia: DateTime, hora: string): number {
+  const [horas, minutos] = hora.split(':').map(Number) as [number, number];
+  return dia.set({ hour: horas, minute: minutos, second: 0, millisecond: 0 }).toMillis();
+}
+
+// La cita cabe si su dia local tiene horario general y propio (D-31), queda dentro de los dos
+// (RN-05) y no toca ninguna de sus pausas: el mismo calculo de jornada de la disponibilidad.
+function citaCabe(
+  cita: { iniciaEn: Date; terminaEn: Date },
+  general: FilaHorario | undefined,
+  propio: FilaHorario | undefined,
+  zonaHoraria: string,
+): boolean {
+  if (!general || !propio) return false;
+  const dia = DateTime.fromJSDate(cita.iniciaEn, { zone: zonaHoraria });
+  const inicio = cita.iniciaEn.getTime();
+  const fin = cita.terminaEn.getTime();
+  const apertura = Math.max(
+    instanteLocal(dia, general.horaApertura),
+    instanteLocal(dia, propio.horaApertura),
+  );
+  const cierre = Math.min(
+    instanteLocal(dia, general.horaCierre),
+    instanteLocal(dia, propio.horaCierre),
+  );
+  if (inicio < apertura || fin > cierre) return false;
+  return [general, propio].every(
+    ({ inicioPausa, finPausa }) =>
+      inicioPausa === null ||
+      finPausa === null ||
+      fin <= instanteLocal(dia, inicioPausa) ||
+      inicio >= instanteLocal(dia, finPausa),
+  );
+}
+
+// RN-24: PENDIENTE (con anticipo vigente) o CONFIRMADA futuras de la barberia, o solo del barbero,
+// que no caben con los horarios ya guardados. Dos lecturas: citas y horarios de sus barberos.
+async function citasAfectadas(
+  tx: Prisma.TransactionClient,
+  barberiaId: string,
+  zonaHoraria: string,
+  barberoId: string | null,
+): Promise<CitaAfectada[]> {
+  const momento = ahora();
+  const citas = await tx.cita.findMany({
+    where: {
+      barberiaId,
+      ...(barberoId !== null && { perfilBarberoId: barberoId }),
+      iniciaEn: { gt: momento },
+      OR: [
+        { estado: 'CONFIRMADA' },
+        {
+          estado: 'PENDIENTE',
+          // Mismo criterio que filtroCitaActiva de reservas: ocupa hasta anticipoVenceEn inclusive.
+          OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: momento } }],
+        },
+      ],
+    },
+    orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      iniciaEn: true,
+      terminaEn: true,
+      perfilBarbero: { select: { id: true, nombreVisible: true } },
+      servicio: { select: { id: true, nombre: true } },
+    },
+  });
+  if (citas.length === 0) return [];
+
+  const barberos = [...new Set(citas.map((cita) => cita.perfilBarbero.id))];
+  const horarios = await tx.horarioAtencion.findMany({
+    where: {
+      barberiaId,
+      OR: [{ perfilBarberoId: null }, { perfilBarberoId: { in: barberos } }],
+    },
+    select: SELECCION_HORARIO,
+  });
+  const general = new Map<number, FilaHorario>();
+  const propios = new Map<string, Map<number, FilaHorario>>();
+  for (const fila of horarios) {
+    if (fila.perfilBarberoId === null) {
+      general.set(fila.diaSemana, fila);
+    } else {
+      const propio = propios.get(fila.perfilBarberoId) ?? new Map<number, FilaHorario>();
+      propio.set(fila.diaSemana, fila);
+      propios.set(fila.perfilBarberoId, propio);
+    }
+  }
+
+  return citas
+    .filter((cita) => {
+      // D5: 0 = domingo (Luxon: 1 lunes a 7 domingo).
+      const diaSemana = DateTime.fromJSDate(cita.iniciaEn, { zone: zonaHoraria }).weekday % 7;
+      return !citaCabe(
+        cita,
+        general.get(diaSemana),
+        propios.get(cita.perfilBarbero.id)?.get(diaSemana),
+        zonaHoraria,
+      );
+    })
+    .map((cita) => ({
+      id: cita.id,
+      iniciaEn: cita.iniciaEn.toISOString(),
+      terminaEn: cita.terminaEn.toISOString(),
+      barbero: cita.perfilBarbero,
+      servicio: cita.servicio,
+    }));
+}
+
+// skill reservas-concurrencia: P2028, P2034 y 40P01 repiten la transaccion completa.
+const MAXIMO_REINTENTOS_HORARIOS = 2;
+
+// ADM-05, ADM-06, D-44: reemplaza todo el horario general (sin barberoId, solo P) o el de un barbero
+// (P, o B el suyo con puedeEditarHorario) en una transaccion con la barberia bloqueada, para que dos
+// PUT no se crucen. Barbero fuera del general: FUERA_DE_HORARIO (RN-05). Reducir el general no toca
+// los horarios de los barberos: la disponibilidad usa la interseccion. RN-24: lista las citas que
+// ya no caben y no cancela nada. Audita HORARIO_ACTUALIZADO. `publicada` se recalcula en T2.7.
+export async function ponerHorarios(
+  contexto: ContextoAdministracion,
+  entrada: EntradaHorarios,
+): Promise<HorariosActualizados> {
+  if (entrada.barberoId === undefined && contexto.rol !== 'PROPIETARIO') throw accesoDenegado();
+
+  for (let intento = 0; ; intento += 1) {
+    try {
+      return await baseDatos.$transaction(
+        (tx) => ponerHorariosEnTransaccion(tx, contexto, entrada),
+        OPCIONES_TRANSACCION,
+      );
+    } catch (error) {
+      // Tiempo agotado, conflicto o interbloqueo: se repite completa con lecturas nuevas.
+      if (esReintentable(error) && intento < MAXIMO_REINTENTOS_HORARIOS) continue;
+      throw error;
+    }
+  }
+}
+
+// RN-24, RN-05: tras la barberia se bloquean los PerfilBarbero que toma POST /citas (el del
+// barberoId, o en el general todos los de la barberia por id ascendente, como CU-07 A3). Asi una
+// reserva simultanea o termina antes (y sale en citasAfectadas) o espera y ve el horario nuevo.
+// La barberia va con FOR NO KEY UPDATE: serializa los PUT (y choca con el FOR UPDATE de la portada)
+// sin chocar con el FOR KEY SHARE que toma la clave foranea al insertar la cita o el bloqueo; con
+// FOR UPDATE, una reserva que ya tiene al barbero y el PUT que lo espera se interbloquearian.
+async function ponerHorariosEnTransaccion(
+  tx: Prisma.TransactionClient,
+  contexto: ContextoAdministracion,
+  entrada: EntradaHorarios,
+): Promise<HorariosActualizados> {
+  await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${contexto.barberiaId}::uuid FOR NO KEY UPDATE`;
+  const barberia = await tx.barberia.findFirst({
+    where: { id: contexto.barberiaId, activo: true },
+    select: { zonaHoraria: true },
+  });
+  if (!barberia) throw noEncontrado();
+
+  let barberoId: string | null = null;
+  if (entrada.barberoId !== undefined) {
+    const encontrado = await perfilDeHorario(tx, contexto, entrada.barberoId);
+    if (!encontrado) throw noEncontrado();
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${encontrado.id}::uuid FOR UPDATE`;
+    // D-44: puedeEditarHorario releido con el perfil ya bloqueado.
+    const perfil = await perfilDeHorario(tx, contexto, encontrado.id);
+    if (!perfil) throw noEncontrado();
+    if (contexto.rol !== 'PROPIETARIO' && !perfil.puedeEditarHorario) throw accesoDenegado();
+    barberoId = perfil.id;
+    const general = await tx.horarioAtencion.findMany({
+      where: { barberiaId: contexto.barberiaId, perfilBarberoId: null },
+      select: SELECCION_HORARIO,
+    });
+    verificarDentroDelGeneral(entrada.horarios, general);
+  } else {
+    // FOR UPDATE con ORDER BY bloquea las filas en ese orden (el mismo que reservas y cierres).
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE "barberiaId" = ${contexto.barberiaId}::uuid ORDER BY id FOR UPDATE`;
+  }
+
+  const filtro = { barberiaId: contexto.barberiaId, perfilBarberoId: barberoId };
+  const antes = await tx.horarioAtencion.findMany({
+    where: filtro,
+    orderBy: ORDEN_HORARIOS,
+    select: SELECCION_HORARIO,
+  });
+  await tx.horarioAtencion.deleteMany({ where: filtro });
+  await tx.horarioAtencion.createMany({
+    data: entrada.horarios.map((dia) => ({
+      ...filtro,
+      diaSemana: dia.diaSemana,
+      horaApertura: dia.horaApertura,
+      horaCierre: dia.horaCierre,
+      inicioPausa: dia.inicioPausa ?? null,
+      finPausa: dia.finPausa ?? null,
+    })),
+  });
+  const despues = await tx.horarioAtencion.findMany({
+    where: filtro,
+    orderBy: ORDEN_HORARIOS,
+    select: SELECCION_HORARIO,
+  });
+  const afectadas = await citasAfectadas(tx, contexto.barberiaId, barberia.zonaHoraria, barberoId);
+
+  const auditable = (filas: FilaHorario[]) => filas.map(({ perfilBarberoId: _id, ...dia }) => dia);
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: contexto.barberiaId,
+      actorId: contexto.usuarioId,
+      accion: 'HORARIO_ACTUALIZADO',
+      tipoEntidad: barberoId === null ? 'Barberia' : 'PerfilBarbero',
+      entidadId: barberoId ?? contexto.barberiaId,
+      antes: { horarios: auditable(antes) },
+      despues: {
+        horarios: auditable(despues),
+        citasAfectadas: afectadas.map((cita) => cita.id),
+      },
+    },
+  });
+
+  return { horarios: despues.map(horarioAtencion), citasAfectadas: afectadas };
+}
+
+// D-44: P todos (general y de cada barbero) o los de un barbero; B el general y el suyo, o solo el
+// suyo con barberoId (aunque no tenga puedeEditarHorario). barberoId ajeno: NO_ENCONTRADO.
+export async function listarHorarios(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaHorarios,
+): Promise<HorarioAtencion[]> {
+  let where: Prisma.HorarioAtencionWhereInput;
+  if (consulta.barberoId !== undefined) {
+    const perfil = await perfilDeHorario(baseDatos, contexto, consulta.barberoId);
+    if (!perfil) throw noEncontrado();
+    where = { barberiaId: contexto.barberiaId, perfilBarberoId: perfil.id };
+  } else if (contexto.rol === 'PROPIETARIO') {
+    where = { barberiaId: contexto.barberiaId };
+  } else {
+    const propio = await baseDatos.perfilBarbero.findFirst({
+      where: { barberiaId: contexto.barberiaId, membresia: { usuarioId: contexto.usuarioId } },
+      select: { id: true },
+    });
+    where = {
+      barberiaId: contexto.barberiaId,
+      OR: [{ perfilBarberoId: null }, ...(propio ? [{ perfilBarberoId: propio.id }] : [])],
+    };
+  }
+  const filas = await baseDatos.horarioAtencion.findMany({
+    where,
+    orderBy: ORDEN_HORARIOS,
+    select: SELECCION_HORARIO,
+  });
+  return filas.map(horarioAtencion);
 }

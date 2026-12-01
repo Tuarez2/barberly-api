@@ -4,10 +4,14 @@ import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagen } from '../../compartido/imagen-subida';
 import type {
   BarberiaEditada,
+  ConsultaHorarios,
   EntradaEdicionBarberia,
   EntradaEdicionServicio,
+  EntradaHorarios,
   EntradaServicio,
   FotoBarbero,
+  HorarioAtencion,
+  HorariosActualizados,
   PortadaBarberia,
   RespuestaExito,
   RespuestaServiciosGestion,
@@ -111,4 +115,22 @@ export async function listarServicios(
 ): Promise<void> {
   const { datos, meta } = await servicio.listarServiciosGestion(contextoDe(req));
   res.status(200).json({ datos, meta });
+}
+
+// ADM-05, ADM-06, D-44: 200 con el horario guardado y las citas que ya no caben (RN-24).
+export async function ponerHorarios(
+  req: Request,
+  res: Response<RespuestaExito<HorariosActualizados>>,
+): Promise<void> {
+  const datos = await servicio.ponerHorarios(contextoDe(req), req.validado as EntradaHorarios);
+  res.status(200).json({ datos });
+}
+
+// D-44: 200 con las filas de HorarioAtencion visibles para el rol.
+export async function listarHorarios(
+  req: Request,
+  res: Response<RespuestaExito<HorarioAtencion[]>>,
+): Promise<void> {
+  const datos = await servicio.listarHorarios(contextoDe(req), req.validado as ConsultaHorarios);
+  res.status(200).json({ datos });
 }

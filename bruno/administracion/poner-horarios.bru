@@ -1,0 +1,38 @@
+meta {
+  name: Poner horario general
+  type: http
+  seq: 13
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/horarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "horarios": [
+      { "diaSemana": 1, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 2, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 3, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 4, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 5, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 6, "horaApertura": "09:00", "horaCierre": "14:00" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.horarios: isArray
+  res.body.datos.citasAfectadas: isArray
+}
+
+docs {
+  ADM-05, D-31, RN-10, RN-24. Sin `barberoId` reemplaza todo el horario general (solo el propietario): el domingo, sin fila, queda cerrado. Horas HH:mm en bloques de 15. `citasAfectadas` lista las PENDIENTE o CONFIRMADA futuras que ya no caben; no se cancela ninguna. Audita HORARIO_ACTUALIZADO.
+}

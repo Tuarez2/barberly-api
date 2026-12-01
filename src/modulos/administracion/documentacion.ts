@@ -1,6 +1,7 @@
 // Rutas de administracion para OpenAPI (§10.7). T2.2: PATCH /barberias/{id}, PUT y DELETE
 // /barberias/{id}/portada y /barberias/{id}/barberos/{barberoId}/foto (ADM-01). T2.3: POST y PATCH
-// /barberias/{id}/servicios (ADM-02, ADM-14); el GET con incluirInactivos esta en barberias.
+// /barberias/{id}/servicios (ADM-02, ADM-14); el GET con incluirInactivos esta en barberias. T2.4:
+// PUT y GET /barberias/{id}/horarios (ADM-05, ADM-06, D-44).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -8,10 +9,14 @@ import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion
 import {
   esquemaEdicionBarberiaDoc,
   esquemaEdicionServicioDoc,
+  esquemaConsultaHorarios,
+  esquemaEntradaHorariosDoc,
   esquemaEntradaImagenDoc,
   esquemaEntradaServicioDoc,
   esquemaRespuestaBarberiaEditadaDoc,
   esquemaRespuestaFotoBarberoDoc,
+  esquemaRespuestaHorariosActualizadosDoc,
+  esquemaRespuestaHorariosDoc,
   esquemaRespuestaPortadaDoc,
   esquemaRespuestaServicioGestionDoc,
 } from './esquemas';
@@ -220,6 +225,61 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       422: respuestaError(
         'DATOS_INVALIDOS: cuerpo vacío, campo extra, un campo fuera de sus reglas o el nombre de otro servicio de la barbería',
       ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'put',
+    path: '/barberias/{id}/horarios',
+    tags: ['administracion'],
+    summary: 'Reemplazar el horario general o el de un barbero (ADM-05, ADM-06, HU-ADM-02)',
+    description:
+      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Audita HORARIO_ACTUALIZADO. El recálculo de `publicada` llega con T2.7.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEntradaHorariosDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'El horario guardado y las citas afectadas',
+        content: { 'application/json': { schema: esquemaRespuestaHorariosActualizadosDoc } },
+      },
+      401: ERROR_SESION,
+      403: respuestaError(
+        'ACCESO_DENEGADO: un barbero sin `barberoId` (horario general) o con el suyo sin `puedeEditarHorario` (D-44)',
+      ),
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además `barberoId` inexistente, de otra barbería o, para un barbero, el de un compañero (D-44, PO-06)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: campo faltante o extra, hora fuera de HH:mm en bloques de 15, diaSemana fuera de 0 a 6 o repetido, cierre no posterior a la apertura, o pausa incompleta o fuera del horario. FUERA_DE_HORARIO: el horario del barbero sale del general (RN-05)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/horarios',
+    tags: ['administracion'],
+    summary: 'Consultar horarios de la barbería y de los barberos (D-44)',
+    description:
+      'El propietario ve todos; el barbero, el general y el suyo (aunque no tenga `puedeEditarHorario`). Con `barberoId`, solo el de ese barbero. `barberoId` nulo en la respuesta = horario general. Sin filas un día, ese día no atiende (D-31).',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaHorarios },
+    responses: {
+      200: {
+        description: 'Filas de horario',
+        content: { 'application/json': { schema: esquemaRespuestaHorariosDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además `barberoId` inexistente, de otra barbería o, para un barbero, el de un compañero (D-44, PO-06)',
+      ),
+      422: respuestaError('DATOS_INVALIDOS: parámetro extra o `barberoId` que no es UUID'),
     },
   });
 };

@@ -5,23 +5,32 @@ import { z } from 'zod';
 import {
   ESTADOS_MEMBRESIA,
   ESTILOS_CORTE,
+  esquemaRespuestaHorarios,
+  esquemaRespuestaHorariosActualizados,
   esquemaRespuestaServicioGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
 export {
+  esquemaConsultaHorarios,
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
   esquemaEdicionServicio,
+  esquemaEntradaHorarios,
   esquemaEntradaServicio,
 } from '../../compartido/contrato';
 export type {
   BarberiaEditada,
+  CitaAfectada,
+  ConsultaHorarios,
   ConsultaServiciosGestion,
   EntradaEdicionBarberia,
   EntradaEdicionServicio,
+  EntradaHorarios,
   EntradaServicio,
   FotoBarbero,
+  HorarioAtencion,
+  HorariosActualizados,
   PortadaBarberia,
   RespuestaExito,
   RespuestaServiciosGestion,
@@ -124,4 +133,45 @@ export const esquemaEdicionServicioDoc = z
 
 export const esquemaRespuestaServicioGestionDoc = esquemaRespuestaServicioGestion.meta({
   id: 'RespuestaServicioGestion',
+});
+
+// ---------------------------------------------------------------------------------------------
+// Horarios (T2.4). Solo para la documentacion OpenAPI: el cuerpo sin los refine.
+
+const horaDoc = (descripcion: string) =>
+  z
+    .string()
+    .meta({ example: '09:00', description: `${descripcion}; HH:mm en bloques de 15 (RN-10)` });
+
+export const esquemaEntradaHorariosDoc = z
+  .strictObject({
+    barberoId: z.uuid().optional().meta({
+      description: 'Id del PerfilBarbero; sin él se reemplaza el horario general (D-44)',
+    }),
+    horarios: z
+      .array(
+        z.strictObject({
+          diaSemana: z
+            .number()
+            .int()
+            .min(0)
+            .max(6)
+            .meta({ description: '0 = domingo, sin repetir' }),
+          horaApertura: horaDoc('Hora local de apertura'),
+          horaCierre: horaDoc('Posterior a la apertura'),
+          inicioPausa: horaDoc('Con finPausa, dentro del horario').nullable().optional(),
+          finPausa: horaDoc('Posterior a inicioPausa, dentro del horario').nullable().optional(),
+        }),
+      )
+      .max(7)
+      .meta({ description: 'Reemplaza todo el horario; un día sin fila queda cerrado (D-31)' }),
+  })
+  .meta({ id: 'EntradaHorarios' });
+
+export const esquemaRespuestaHorariosDoc = esquemaRespuestaHorarios.meta({
+  id: 'RespuestaHorarios',
+});
+
+export const esquemaRespuestaHorariosActualizadosDoc = esquemaRespuestaHorariosActualizados.meta({
+  id: 'RespuestaHorariosActualizados',
 });
