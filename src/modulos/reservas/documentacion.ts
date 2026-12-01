@@ -1,7 +1,8 @@
 // Rutas de reservas para OpenAPI (§10.7). T3.2: disponibilidad (RES-03, RES-04). T3.3: POST /citas.
 // T3.4: GET /citas/mias y GET /citas/{id} (RES-07 a RES-09; T4.2 lo amplía al personal, AGE-04).
 // T3.5: PATCH /citas/{id}/cancelar (RES-10). T4.3: el personal cancela con motivo (AGE-05, RN-14) y
-// el detalle del personal suma montoSugerido y pago (D-46).
+// el detalle del personal suma montoSugerido y pago (D-46). T4.11: PUT y DELETE
+// /citas/{id}/foto-referencia (RES-14, RN-31) y urlFotoReferencia en el detalle (D-38).
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -12,6 +13,8 @@ import {
   esquemaCancelarCitaDoc,
   esquemaConsultaMisCitas,
   esquemaCrearCitaDoc,
+  esquemaEntradaFotoReferencia,
+  esquemaRespuestaCitaConFotoDoc,
   esquemaRespuestaCitaDoc,
   esquemaRespuestaDetalleCitaDoc,
   esquemaRespuestaDiasDisponiblesDoc,
@@ -191,6 +194,61 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
       422: respuestaError(
         'DATOS_INVALIDOS: `motivo` que no es texto, de más de 200 caracteres o con caracteres de control o de formato, campo extra, o el personal sin `motivo` (vacío o de solo espacios, RN-17)',
       ),
+    },
+  });
+  const ERROR_PROPIEDAD_FOTO = respuestaError(
+    'NO_ENCONTRADO: cita inexistente, de otro cliente, de otra barbería o id que no es UUID; mismo cuerpo en todos los casos (PO-06)',
+  );
+  const ERROR_PERSONAL_FOTO = respuestaError(
+    'ACCESO_DENEGADO: el barbero asignado o el propietario; solo el cliente dueño cambia la foto',
+  );
+
+  registro.registerPath({
+    method: 'put',
+    path: '/citas/{id}/foto-referencia',
+    tags: ['reservas'],
+    summary: 'Subir o reemplazar la foto de referencia (RES-14, RN-31)',
+    description:
+      'Solo el cliente dueño, con la cita PENDIENTE o CONFIRMADA y antes del inicio. Multipart con un solo archivo `imagen` (en memoria, hasta 5 MB, JPEG o PNG verificado por contenido), sin otros campos. Se guarda como JPEG de 1024 px en el lado mayor, calidad 80 y sin metadatos (SEG-14), con clave `citas/<id>/referencia-<uuid>.jpg`. Reemplaza la anterior, que se elimina tras el commit (RN-31). Si la cita llega a un estado final mientras se sube, el archivo nuevo se borra y responde TRANSICION_INVALIDA. Si el almacén falla, la cita queda igual (CU-07 A6) y responde 500 INTERNO. Responde la `<cita>` con `urlFotoReferencia` temporal de 10 minutos.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosCita,
+      body: {
+        required: true,
+        content: { 'multipart/form-data': { schema: esquemaEntradaFotoReferencia } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La cita con su nueva foto de referencia',
+        content: { 'application/json': { schema: esquemaRespuestaCitaConFotoDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_PERSONAL_FOTO,
+      404: ERROR_PROPIEDAD_FOTO,
+      409: respuestaError(
+        'TRANSICION_INVALIDA: la cita está CANCELADA, COMPLETADA o AUSENTE, o ya empezó (RN-16, RN-19)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: sin archivo, más de 5 MB, que no es JPEG ni PNG por contenido, más de un archivo, otro campo o un campo de texto extra (SEG-14)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/citas/{id}/foto-referencia',
+    tags: ['reservas'],
+    summary: 'Quitar la foto de referencia (RN-31)',
+    description:
+      'Solo el cliente dueño. Pone la foto en nulo y elimina el archivo tras el commit. Responde 204 también si no había foto o la cita está en estado final.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosCita },
+    responses: {
+      204: { description: 'Foto quitada (o no había)' },
+      401: ERROR_SESION,
+      403: ERROR_PERSONAL_FOTO,
+      404: ERROR_PROPIEDAD_FOTO,
     },
   });
 };

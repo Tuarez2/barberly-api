@@ -1,0 +1,29 @@
+meta {
+  name: Poner foto de referencia
+  type: http
+  seq: 27
+}
+
+put {
+  url: {{urlBase}}/citas/{{citaId}}/foto-referencia
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(referencia.jpg)
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.id: eq {{citaId}}
+  res.body.datos.urlFotoReferencia: isString
+}
+
+docs {
+  RES-14, RN-31, SEG-14. Ejecuta antes "Mis citas próximas" (guarda `citaId`) y elige un JPEG o PNG de hasta 5 MB. Solo el cliente dueño, con la cita PENDIENTE o CONFIRMADA y antes del inicio. Se guarda como JPEG de 1024 px, calidad 80 y sin metadatos; una segunda foto reemplaza a la anterior. `urlFotoReferencia` dura 10 minutos (con `ALMACEN_TIPO=local` se abre en GET /api/v1/almacen/...).
+}
