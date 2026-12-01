@@ -1,0 +1,32 @@
+meta {
+  name: Cancelar una cita como personal
+  type: http
+  seq: 25
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaId}}/cancelar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "motivo": "Me enfermé"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.estado: eq CANCELADA
+  res.body.datos.motivoCancelacion: eq Me enfermé
+  res.body.datos.canceladaEn: isString
+}
+
+docs {
+  AGE-05, RN-14, RN-17, D-30, D-41. Con la sesión del barbero asignado o del propietario y una cita PENDIENTE o CONFIRMADA en `citaId` que aún no empieza. Sin plazo mínimo (no hay CANCELACION_TARDIA para el personal); ya iniciada: TRANSICION_INVALIDA. Guarda quién, cuándo y el motivo, pone la foto de referencia en nulo, libera el horario y avisa CITA_CANCELADA al cliente (y al barbero si cancela el propietario).
+}

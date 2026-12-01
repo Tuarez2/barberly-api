@@ -1,6 +1,8 @@
 import { Router } from 'express';
 
 import { autenticar, validar } from '../../compartido/middleware';
+import * as controladorAgenda from '../agenda/controlador';
+import { esquemaCambiarEstadoCita } from '../agenda/esquemas';
 import * as controlador from './controlador';
 import {
   esquemaCancelarCita,
@@ -52,12 +54,23 @@ rutasCitas.get(
 // cita o propiedad en el servicio (404, PO-06, D-41). El id que no es UUID responde NO_ENCONTRADO.
 rutasCitas.get('/:id', autenticar, controlador.detalleCita);
 
-// RES-10 (C; B y P en la etapa 4): autenticar (401) → validar el cuerpo (422) → servicio:
-// propiedad (404, PO-06), estado (409 TRANSICION_INVALIDA, RN-16) y plazo (409 CANCELACION_TARDIA,
-// RN-13). El id que no es UUID responde NO_ENCONTRADO.
+// RES-10 (C), AGE-05 (B asignado y P, T4.3): autenticar (401) → validar el cuerpo (422) → servicio:
+// propiedad (404, PO-06, D-41), motivo del personal (422, RN-17), estado (409 TRANSICION_INVALIDA,
+// RN-16) y momento (C: 409 CANCELACION_TARDIA, RN-13; B y P: iniciada → TRANSICION_INVALIDA, RN-14).
+// El id que no es UUID responde NO_ENCONTRADO.
 rutasCitas.patch(
   '/:id/cancelar',
   autenticar,
   validar(esquemaCancelarCita),
   controlador.cancelarCita,
+);
+
+// AGE-05, AGE-13, PAG-01 (B asignado y P, T4.3; logica en el modulo agenda): autenticar (401) →
+// validar el cuerpo (422) → servicio: propiedad (404), rol (403 del cliente duenio, PO-07), asignado
+// (404, D-41), estado e inicio (409, RN-16, RN-19), monto (422, RN-32) y respaldo del pago (409).
+rutasCitas.patch(
+  '/:id/estado',
+  autenticar,
+  validar(esquemaCambiarEstadoCita),
+  controladorAgenda.cambiarEstadoCita,
 );

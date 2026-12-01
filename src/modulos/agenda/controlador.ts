@@ -5,9 +5,11 @@ import type {
   ConsultaAgenda,
   ConsultaBloqueos,
   CrearBloqueo,
+  EntradaCambiarEstadoCita,
   RespuestaAgenda,
   RespuestaBloqueo,
   RespuestaBloqueos,
+  RespuestaCitaPersonal,
 } from './esquemas';
 import * as servicio from './servicio';
 
@@ -57,4 +59,20 @@ export async function eliminarBloqueo(req: Request, res: Response): Promise<void
   const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
   await servicio.eliminarBloqueo(contextoDe(req), bloqueoId);
   res.status(204).end();
+}
+
+// AGE-05, AGE-13, PAG-01: completar (con el Pago FINAL) o marcar ausencia. Se monta en /citas desde
+// reservas/rutas.ts; la barberia sale de la cita, no de la ruta.
+export async function cambiarEstadoCita(
+  req: Request,
+  res: Response<RespuestaCitaPersonal>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const id = typeof req.params.id === 'string' ? req.params.id : '';
+  const datos = await servicio.cambiarEstadoCita(
+    req.usuario.id,
+    id,
+    req.validado as EntradaCambiarEstadoCita,
+  );
+  res.status(200).json({ datos });
 }

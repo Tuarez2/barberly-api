@@ -22,5 +22,5 @@ assert {
 }
 
 docs {
-  RES-09, D4. Ejecuta antes "Mis citas próximas" (guarda `citaId`). `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar` (activa y faltan al menos `minutosMinCancelacion`, exacto incluido, RN-13). Con la sesión del barbero asignado o del propietario (T4.2, AGE-04, AGE-07) suma `cliente: { nombre, telefono }` y `pendienteDeCierre` (RN-20), y `puedeCancelar` es activa e `iniciaEn` > ahora (RN-14).
+  RES-09, D4. Ejecuta antes "Mis citas próximas" (guarda `citaId`). `<cita>` completa con `notas`, `canceladaEn`, `motivoCancelacion` y `puedeCancelar` (activa y faltan al menos `minutosMinCancelacion`, exacto incluido, RN-13). Con la sesión del barbero asignado o del propietario (T4.2, AGE-04, AGE-07) suma `cliente: { nombre, telefono }` y `pendienteDeCierre` (RN-20), y `puedeCancelar` es activa e `iniciaEn` > ahora (RN-14). T4.3 (D-46, RN-32, RN-36): el personal también recibe `montoSugerido` (precio menos anticipos APROBADO, mínimo "0.00", solo en CONFIRMADA; si no, nulo) y `pago` (el FINAL APROBADO o nulo); el cliente no los recibe.
 }

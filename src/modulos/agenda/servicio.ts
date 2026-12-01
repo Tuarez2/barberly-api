@@ -9,18 +9,29 @@ import { baseDatos } from '../../compartido/base-datos';
 import type { MetaPaginacion, RolMembresia } from '../../compartido/contrato';
 import { esquemaUuid, MAXIMO_DIAS_AGENDA } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
-import { esReintentable } from '../../compartido/errores-base-datos';
+import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
-import { clienteDeCita, huecosDeBarbero, pendienteDeCierre } from '../reservas/servicio';
+import {
+  aCitaPersonal,
+  accesoPersonal,
+  clienteDeCita,
+  eliminarFotosReferencia,
+  huecosDeBarbero,
+  montoSugerido,
+  pendienteDeCierre,
+  SELECCION_DETALLE,
+} from '../reservas/servicio';
 import type {
   Agenda,
   Bloqueo,
   CitaAgenda,
+  CitaPersonal,
   ConsultaAgenda,
   ConsultaBloqueos,
   CrearBloqueo,
   DiaAgenda,
+  EntradaCambiarEstadoCita,
 } from './esquemas';
 
 export interface ContextoAgenda {
@@ -450,4 +461,178 @@ export async function eliminarBloqueo(contexto: ContextoAgenda, bloqueoId: strin
       },
     });
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// PATCH /citas/:id/estado (T4.3, AGE-05, AGE-13, PAG-01, HU-AGE-02, HU-PAG-01, RN-16, RN-18, RN-19,
+// RN-32, RN-33, RN-36, RN-AGE-A, RN-PAG-A a RN-PAG-C, D-18, D-41, D-46, PO-06, PO-07, PO-09, PO-13).
+
+const noEncontradaCita = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa cita');
+const transicionInvalida = () =>
+  new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esta cita ya no puede cambiar a ese estado');
+const datosInvalidos = (campo: string, mensaje: string) =>
+  new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [{ campo, mensaje }]);
+
+interface DatosPagoFinal {
+  metodo: 'EFECTIVO' | 'TRANSFERENCIA' | 'DEUNA';
+  monto: Prisma.Decimal;
+  motivoAjuste: string | null;
+}
+
+// RN-32, RN-33, D-46, RN-PAG-A: lo que depende del monto sugerido, tras comprobar estado e inicio.
+// Sugerido 0 (el anticipo cubrio el precio): sin metodo ni monto y sin Pago FINAL. Si no: metodo y
+// monto obligatorios; motivoAjuste obligatorio si el monto difiere y prohibido si coincide.
+function pagoFinal(
+  entrada: EntradaCambiarEstadoCita,
+  sugerido: Prisma.Decimal,
+): DatosPagoFinal | null {
+  if (entrada.estado === 'AUSENTE') return null;
+  if (sugerido.isZero()) {
+    if (entrada.metodo !== undefined || entrada.monto !== undefined) {
+      throw datosInvalidos(
+        'monto',
+        'El anticipo ya cubrió el precio: completa sin método ni monto',
+      );
+    }
+    return null;
+  }
+  if (entrada.metodo === undefined || entrada.monto === undefined) {
+    throw datosInvalidos('monto', 'Indica el método y el monto del pago');
+  }
+  const monto = new Prisma.Decimal(entrada.monto);
+  const igual = monto.equals(sugerido);
+  if (!igual && entrada.motivoAjuste === undefined) {
+    throw datosInvalidos(
+      'motivoAjuste',
+      `El monto difiere del sugerido (${sugerido.toFixed(2)}): indica el motivo del ajuste`,
+    );
+  }
+  if (igual && entrada.motivoAjuste !== undefined) {
+    throw datosInvalidos('motivoAjuste', 'El monto coincide con el sugerido: quita el motivo');
+  }
+  return { metodo: entrada.metodo, monto, motivoAjuste: entrada.motivoAjuste ?? null };
+}
+
+interface CitaCerrada {
+  cita: CitaPersonal;
+  fotoReferencia: string | null;
+}
+
+async function cerrarEnTransaccion(
+  tx: Prisma.TransactionClient,
+  usuarioId: string,
+  id: string,
+  entrada: EntradaCambiarEstadoCita,
+): Promise<CitaCerrada> {
+  // Bloquea la fila: las solicitudes simultaneas esperan aqui y despues ven la cita ya cerrada
+  // (PO-13: TRANSICION_INVALIDA); la clave de la foto que se lee es la que se suelta (RN-AGE-A).
+  await tx.$queryRaw`SELECT id FROM citas WHERE id = ${id}::uuid FOR UPDATE`;
+  const instante = ahora();
+  const fila = await tx.cita.findFirst({
+    where: { id },
+    select: { ...SELECCION_DETALLE, archivoFotoReferencia: true },
+  });
+  if (!fila) throw noEncontradaCita();
+
+  // Orden de agenda.md: (2) sin membresia ACTIVO en la barberia de la cita: NO_ENCONTRADO salvo el
+  // cliente duenio, que (3) recibe ACCESO_DENEGADO (RN-18, PO-07); (4) barbero no asignado:
+  // NO_ENCONTRADO (D-41).
+  const acceso = await accesoPersonal(tx, usuarioId, fila);
+  if (acceso === 'SIN_MEMBRESIA') {
+    if (fila.clienteId === usuarioId) {
+      throw new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para esta acción');
+    }
+    throw noEncontradaCita();
+  }
+  if (acceso === 'NO_ASIGNADO') throw noEncontradaCita();
+  // (5) Solo desde CONFIRMADA (RN-16, PO-09) y desde la hora de inicio (RN-19, D-41).
+  if (fila.estado !== 'CONFIRMADA' || fila.iniciaEn.getTime() > instante.getTime()) {
+    throw transicionInvalida();
+  }
+  const datosPago = pagoFinal(entrada, montoSugerido(fila.precioReserva, fila.pagos));
+
+  // Una sola actualizacion condicionada a CONFIRMADA (respaldo del bloqueo); estado final: la foto
+  // de referencia se suelta aqui y se borra tras el commit (RN-31, RN-AGE-A).
+  const { count } = await tx.cita.updateMany({
+    where: { id, estado: 'CONFIRMADA', iniciaEn: { lte: instante } },
+    data: { estado: entrada.estado, archivoFotoReferencia: null },
+  });
+  if (count === 0) throw transicionInvalida();
+
+  // RN-PAG-B: el Pago FINAL nace APROBADO en la misma transaccion; la fecha sale del reloj de la API.
+  // Respaldo: el indice unico (citaId, tipo) rechaza un segundo FINAL (PAGO_YA_REGISTRADO).
+  let pago: { id: string } | null = null;
+  if (datosPago) {
+    try {
+      pago = await tx.pago.create({
+        data: {
+          citaId: id,
+          barberiaId: fila.barberiaId,
+          tipo: 'FINAL',
+          metodo: datosPago.metodo,
+          monto: datosPago.monto,
+          estado: 'APROBADO',
+          motivoAjuste: datosPago.motivoAjuste,
+          creadoEn: instante,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      if (esDuplicado(error)) {
+        throw new ErrorNegocio('PAGO_YA_REGISTRADO', 409, 'La cita ya tiene un pago registrado');
+      }
+      throw error;
+    }
+  }
+
+  // SEG-10, RN-PAG-C: cierre de la cita con el pago en despues.
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: fila.barberiaId,
+      actorId: usuarioId,
+      accion: entrada.estado === 'COMPLETADA' ? 'CITA_COMPLETADA' : 'CITA_AUSENTE',
+      tipoEntidad: 'Cita',
+      entidadId: id,
+      antes: { estado: fila.estado },
+      despues: {
+        estado: entrada.estado,
+        pago:
+          pago && datosPago
+            ? {
+                id: pago.id,
+                tipo: 'FINAL',
+                metodo: datosPago.metodo,
+                monto: datosPago.monto.toFixed(2),
+                motivoAjuste: datosPago.motivoAjuste,
+              }
+            : null,
+      },
+    },
+  });
+
+  const cerrada = await tx.cita.findFirstOrThrow({ where: { id }, select: SELECCION_DETALLE });
+  return { cita: aCitaPersonal(cerrada, instante), fotoReferencia: fila.archivoFotoReferencia };
+}
+
+// AGE-05, AGE-13, PAG-01. Solo el barbero asignado o el propietario con membresia ACTIVO. Responde la
+// vista del personal con pago (nulo en AUSENTE o si el anticipo cubrio todo, D-46).
+export async function cambiarEstadoCita(
+  usuarioId: string,
+  id: string,
+  entrada: EntradaCambiarEstadoCita,
+): Promise<CitaPersonal> {
+  const resultado = esquemaUuid.safeParse(id);
+  if (!resultado.success) throw noEncontradaCita();
+
+  const cerrada = await baseDatos.$transaction(
+    (tx) => cerrarEnTransaccion(tx, usuarioId, resultado.data.toLowerCase(), entrada),
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      maxWait: 10_000,
+      timeout: 10_000,
+    },
+  );
+  // Gancho tras el commit (T4.11 borra el archivo con AlmacenArchivos).
+  eliminarFotosReferencia(cerrada.fotoReferencia === null ? [] : [cerrada.fotoReferencia]);
+  return cerrada.cita;
 }
