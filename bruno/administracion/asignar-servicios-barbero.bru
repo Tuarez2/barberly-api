@@ -1,0 +1,31 @@
+meta {
+  name: Asignar servicios a un barbero
+  type: http
+  seq: 24
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal/{{membresiaId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "serviciosIds": ["{{servicioId}}"]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.membresiaId: eq {{membresiaId}}
+  res.body.datos.barbero.servicios: isArray
+}
+
+docs {
+  ADM-03, RN-23. Define `membresiaId` con el de un barbero (con PerfilBarbero) de Listar personal. `serviciosIds` reemplaza el conjunto de servicios que ofrece el barbero ([] lo vacía). Acepta servicios activos o inactivos de la barbería; un servicio inexistente o de otra barbería responde 404 NO_ENCONTRADO; UUID repetido, mal formado o sobre un propietario/sin PerfilBarbero responde 422 DATOS_INVALIDOS.
+}

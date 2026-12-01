@@ -809,15 +809,16 @@ export const esquemaRespuestaHorariosActualizados = z.object({
 
 export type RespuestaHorariosActualizados = z.infer<typeof esquemaRespuestaHorariosActualizados>;
 
-// Personal de la barberia (ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45; rol P).
+// Personal de la barberia (ADM-03, ADM-04, ADM-12, RN-23, RN-25, RN-ADM-D, D-06, D-08, D-15, D-45; rol P).
 // - GET /barberias/:id/personal ?pagina&limite (maximo 50): por nombre del usuario. barbero es null
 //   en INVITADO o sin PerfilBarbero; citasFuturas = PENDIENTE (vigente) y CONFIRMADA futuras.
 // - POST /barberias/:id/personal/invitaciones { correo }: 201 { datos: { correo } } identico exista
 //   o no la cuenta (RN-ADM-D). Limite por barberia: INVITACIONES_LIMITE_POR_HORA (D-15).
 // - PATCH /barberias/:id/personal/:membresiaId: al menos un campo. estado ACTIVO solo desde
-//   INACTIVO con PerfilBarbero; INACTIVO tambien cancela una invitacion. puedeEditarHorario y
-//   nombreVisible solo para barberos con PerfilBarbero. BARBERO_CON_CITAS (RN-25), ULTIMO_PROPIETARIO
-//   (D-08). serviciosIds llega con T2.6.
+//   INACTIVO con PerfilBarbero; INACTIVO tambien cancela una invitacion. serviciosIds reemplaza el
+//   conjunto de servicios del barbero (de la barberia, activos o no; si no, NO_ENCONTRADO).
+//   serviciosIds, puedeEditarHorario y nombreVisible solo para barberos con PerfilBarbero.
+//   BARBERO_CON_CITAS (RN-25), ULTIMO_PROPIETARIO (D-08).
 export const ESTADOS_EDICION_PERSONAL = ['ACTIVO', 'INACTIVO'] as const;
 
 export const esquemaConsultaPersonal = z.strictObject(esquemaPaginacion.shape, {
@@ -848,10 +849,20 @@ export const esquemaNombreVisible = z
   .max(80, 'El nombre visible debe tener como máximo 80 caracteres')
   .regex(SIN_CONTROL, 'El nombre visible no puede tener caracteres de control');
 
+const esquemaServiciosIds = z
+  .array(z.uuid('Cada servicio debe ser un identificador válido'), {
+    error: 'serviciosIds debe ser una lista de identificadores',
+  })
+  .refine(
+    (ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length,
+    'Los servicios no se pueden repetir',
+  );
+
 export const esquemaEdicionPersonal = z
   .strictObject(
     {
       estado: z.enum(ESTADOS_EDICION_PERSONAL, { error: 'El estado debe ser ACTIVO o INACTIVO' }),
+      serviciosIds: esquemaServiciosIds,
       puedeEditarHorario: z.boolean({ error: 'puedeEditarHorario debe ser verdadero o falso' }),
       nombreVisible: esquemaNombreVisible,
     },

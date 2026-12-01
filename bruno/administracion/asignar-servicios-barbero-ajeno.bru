@@ -1,0 +1,30 @@
+meta {
+  name: Asignar servicio de otra barbería a un barbero
+  type: http
+  seq: 25
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/personal/{{membresiaId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "serviciosIds": ["00000000-0000-4000-8000-000000000999"]
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  ADM-03, PO-06. Si algún servicio de `serviciosIds` no existe o pertenece a otra barbería, responde 404 NO_ENCONTRADO y no aplica ningún cambio.
+}

@@ -996,10 +996,11 @@ function personalInvalido(campo: string, mensaje: string): ErrorNegocio {
 
 const MAXIMO_REINTENTOS_PERSONAL = 2;
 
-// ADM-04, ADM-12, RN-25, PO-10, D-08: cambia estado, puedeEditarHorario y nombreVisible de una
-// membresia de la barberia. Membresia de otra barberia, inexistente o id que no es UUID:
-// NO_ENCONTRADO (PO-06). Si alguna regla falla no se aplica ningun campo. Audita PERSONAL_EDITADO.
-// `publicada` se recalcula en T2.7.
+// ADM-03, ADM-04, ADM-12, RN-23, RN-25, PO-10, D-08: cambia estado, serviciosIds,
+// puedeEditarHorario y nombreVisible de una membresia de la barberia. Membresia de otra barberia,
+// inexistente o id que no es UUID: NO_ENCONTRADO (PO-06). Un servicio ajeno o inexistente en
+// serviciosIds tambien da NO_ENCONTRADO. Si alguna regla falla no se aplica ningun campo. Audita
+// PERSONAL_EDITADO. `publicada` se recalcula en T2.7.
 export async function editarPersonal(
   contexto: ContextoAdministracion,
   membresiaId: string,
@@ -1056,17 +1057,23 @@ async function verificarDesactivacion(
   }
 }
 
-function auditablePersonal(fila: FilaPersonal): Record<string, string | boolean | null> {
+function auditablePersonal(
+  fila: FilaPersonal,
+): Record<string, string | boolean | string[] | null> {
   return {
     estado: fila.estado,
     puedeEditarHorario: fila.perfilBarbero?.puedeEditarHorario ?? null,
     nombreVisible: fila.perfilBarbero?.nombreVisible ?? null,
+    serviciosIds: fila.perfilBarbero
+      ? fila.perfilBarbero.servicios.map((servicio) => servicio.servicioId)
+      : null,
   };
 }
 
 // Orden de bloqueo: barberia (FOR NO KEY UPDATE), PerfilBarbero y Membresia (FOR UPDATE). POST /citas
 // toma primero el FOR UPDATE del PerfilBarbero y despues lee la membresia: una reserva simultanea o
-// termina antes (y su cita sale en BARBERO_CON_CITAS) o espera y ve al barbero INACTIVO (RN-25).
+// termina antes (y su cita sale en BARBERO_CON_CITAS) o espera y ve al barbero INACTIVO (RN-25) o
+// los servicios nuevos (RN-23).
 async function editarPersonalEnTransaccion(
   tx: Prisma.TransactionClient,
   contexto: ContextoAdministracion,
@@ -1089,10 +1096,16 @@ async function editarPersonalEnTransaccion(
   if (!antes) throw noEncontrado();
   const perfil = perfilVisible(antes);
 
-  const tocaPerfil =
+  const actualizaDatosPerfil =
     entrada.puedeEditarHorario !== undefined || entrada.nombreVisible !== undefined;
+  const tocaPerfil = actualizaDatosPerfil || entrada.serviciosIds !== undefined;
   if (tocaPerfil) {
-    const campo = entrada.puedeEditarHorario !== undefined ? 'puedeEditarHorario' : 'nombreVisible';
+    const campo =
+      entrada.serviciosIds !== undefined
+        ? 'serviciosIds'
+        : entrada.puedeEditarHorario !== undefined
+          ? 'puedeEditarHorario'
+          : 'nombreVisible';
     if (antes.rol !== 'BARBERO') throw personalInvalido(campo, 'No aplica a un propietario');
     if (!perfil) throw personalInvalido(campo, 'Todavía no tiene perfil de barbero');
   }
@@ -1106,10 +1119,20 @@ async function editarPersonalEnTransaccion(
     await verificarDesactivacion(tx, antes, contexto.barberiaId);
   }
 
+  // ADM-03, RN-23: todos los servicios deben ser de esta barberia (activos o inactivos); si no, 404.
+  const serviciosIds = entrada.serviciosIds?.map((id) => id.toLowerCase());
+  if (serviciosIds && serviciosIds.length > 0) {
+    const existentes = await tx.servicio.findMany({
+      where: { barberiaId: contexto.barberiaId, id: { in: serviciosIds } },
+      select: { id: true },
+    });
+    if (existentes.length !== serviciosIds.length) throw noEncontrado();
+  }
+
   if (entrada.estado !== undefined && entrada.estado !== antes.estado) {
     await tx.membresia.update({ where: { id: antes.id }, data: { estado: entrada.estado } });
   }
-  if (tocaPerfil && perfil) {
+  if (actualizaDatosPerfil && perfil) {
     await tx.perfilBarbero.update({
       where: { id: perfil.id },
       data: {
@@ -1120,12 +1143,26 @@ async function editarPersonalEnTransaccion(
       },
     });
   }
+  if (serviciosIds !== undefined && perfil) {
+    await tx.servicioBarbero.deleteMany({
+      where: { perfilBarberoId: perfil.id, barberiaId: contexto.barberiaId },
+    });
+    if (serviciosIds.length > 0) {
+      await tx.servicioBarbero.createMany({
+        data: serviciosIds.map((servicioId) => ({
+          perfilBarberoId: perfil.id,
+          servicioId,
+          barberiaId: contexto.barberiaId,
+        })),
+      });
+    }
+  }
 
   const despues = await tx.membresia.findFirst({ where: donde, select: SELECCION_PERSONAL });
   if (!despues) throw noEncontrado();
-  const campos = (['estado', 'puedeEditarHorario', 'nombreVisible'] as const).filter(
-    (campo) => entrada[campo] !== undefined,
-  );
+  const campos = (
+    ['estado', 'puedeEditarHorario', 'nombreVisible', 'serviciosIds'] as const
+  ).filter((campo) => entrada[campo] !== undefined);
   const valoresAntes = auditablePersonal(antes);
   const valoresDespues = auditablePersonal(despues);
   await tx.registroAuditoria.create({
