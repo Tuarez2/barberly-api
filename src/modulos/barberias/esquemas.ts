@@ -9,6 +9,7 @@ import {
   esquemaRespuestaDetalleBarberia,
   esquemaRespuestaListadoBarberias,
   esquemaRespuestaServiciosBarberia,
+  esquemaRespuestaServiciosGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
@@ -52,6 +53,16 @@ export const esquemaRespuestaDetalleBarberiaDoc = esquemaRespuestaDetalleBarberi
 });
 export const esquemaRespuestaServiciosBarberiaDoc = esquemaRespuestaServiciosBarberia.meta({
   id: 'RespuestaServiciosBarberia',
+});
+// GET /barberias/:id/servicios?incluirInactivos=true (Hueco 3, solo P): lo atiende administracion.
+export const esquemaRespuestaServiciosGestionDoc = esquemaRespuestaServiciosGestion.meta({
+  id: 'RespuestaServiciosGestion',
+});
+export const esquemaConsultaServiciosDoc = z.strictObject({
+  incluirInactivos: z.literal('true').optional().meta({
+    description:
+      'Solo el propietario (Hueco 3): activos e inactivos con etiquetasEstilo y activo. Sin él, el listado público.',
+  }),
 });
 export const esquemaRespuestaBarberosBarberiaDoc = esquemaRespuestaBarberosBarberia.meta({
   id: 'RespuestaBarberosBarberia',

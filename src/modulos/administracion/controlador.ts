@@ -1,13 +1,17 @@
 import type { Request, Response } from 'express';
 
 import { ErrorNegocio } from '../../compartido/errores';
-import { leerImagen } from '../asesor/imagen';
+import { leerImagen } from '../../compartido/imagen-subida';
 import type {
   BarberiaEditada,
   EntradaEdicionBarberia,
+  EntradaEdicionServicio,
+  EntradaServicio,
   FotoBarbero,
   PortadaBarberia,
   RespuestaExito,
+  RespuestaServiciosGestion,
+  ServicioGestion,
 } from './esquemas';
 import * as servicio from './servicio';
 
@@ -23,6 +27,11 @@ function contextoDe(req: Request): servicio.ContextoAdministracion {
 // Express tipa :barberoId como string; si faltara, el servicio responde NO_ENCONTRADO.
 function barberoRuta(req: Request): string {
   return typeof req.params.barberoId === 'string' ? req.params.barberoId : '';
+}
+
+// Express tipa :servicioId como string; si faltara, el servicio responde NO_ENCONTRADO.
+function servicioRuta(req: Request): string {
+  return typeof req.params.servicioId === 'string' ? req.params.servicioId : '';
 }
 
 // ADM-01: 200 con la forma del 201 de POST /barberias mas urlPortada.
@@ -71,4 +80,35 @@ export async function quitarFotoBarbero(req: Request, res: Response): Promise<vo
   const perfilId = await servicio.perfilConFotoEditable(contexto, barberoRuta(req));
   await servicio.quitarFotoBarbero(contexto, perfilId);
   res.status(204).end();
+}
+
+// ADM-02: 201 con <servicio>.
+export async function crearServicio(
+  req: Request,
+  res: Response<RespuestaExito<ServicioGestion>>,
+): Promise<void> {
+  const datos = await servicio.crearServicio(contextoDe(req), req.validado as EntradaServicio);
+  res.status(201).json({ datos });
+}
+
+// ADM-02, ADM-14, RN-21: 200 con <servicio>.
+export async function editarServicio(
+  req: Request,
+  res: Response<RespuestaExito<ServicioGestion>>,
+): Promise<void> {
+  const datos = await servicio.editarServicio(
+    contextoDe(req),
+    servicioRuta(req),
+    req.validado as EntradaEdicionServicio,
+  );
+  res.status(200).json({ datos });
+}
+
+// Hueco 3: activos e inactivos con <servicio>.
+export async function listarServicios(
+  req: Request,
+  res: Response<RespuestaServiciosGestion>,
+): Promise<void> {
+  const { datos, meta } = await servicio.listarServiciosGestion(contextoDe(req));
+  res.status(200).json({ datos, meta });
 }

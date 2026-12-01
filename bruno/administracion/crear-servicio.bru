@@ -1,0 +1,36 @@
+meta {
+  name: Crear servicio
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/servicios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "nombre": "Fade con diseño",
+    "descripcion": "Degradado con navaja",
+    "etiquetasEstilo": ["fade", "undercut"],
+    "precio": "12.00",
+    "duracionMinutos": 45
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.datos.activo: eq true
+  res.body.datos.precio: eq 12.00
+  res.body.datos.etiquetasEstilo: isArray
+}
+
+docs {
+  ADM-02, HU-ADM-01, D-49. Con la sesión del propietario. `nombre` 1 a 80 y único en la barbería, `descripcion` hasta 300, `etiquetasEstilo` códigos de ESTILOS_CORTE sin repetir (omitido: []), `precio` > 0 con 2 decimales y `duracionMinutos` múltiplo de 15 de 15 a 240 (RN-22). Repetirla da 422 por el nombre. Un barbero: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404.
+}

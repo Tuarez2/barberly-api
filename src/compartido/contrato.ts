@@ -414,6 +414,192 @@ export const esquemaRespuestaBarberosBarberia = z.object({
 
 export type RespuestaBarberosBarberia = z.infer<typeof esquemaRespuestaBarberosBarberia>;
 
+// Estilos de corte (D-49): lista fija para `etiquetasEstilo` de los servicios. `codigo` en
+// minusculas con guiones y sin tildes; `nombre` y `descripcion` en español, como se muestran.
+export interface EstiloCorte {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+}
+
+export const ESTILOS_CORTE = [
+  {
+    codigo: 'fade',
+    nombre: 'Fade clásico',
+    descripcion: 'Degradado de la piel al largo superior',
+  },
+  {
+    codigo: 'fade-bajo',
+    nombre: 'Fade bajo',
+    descripcion: 'Degradado que empieza sobre la oreja',
+  },
+  { codigo: 'fade-alto', nombre: 'Fade alto', descripcion: 'Degradado desde las sienes' },
+  {
+    codigo: 'taper',
+    nombre: 'Taper',
+    descripcion: 'Laterales y nuca que se acortan poco a poco',
+  },
+  {
+    codigo: 'undercut',
+    nombre: 'Undercut',
+    descripcion: 'Laterales cortos y arriba largo, con contraste',
+  },
+  {
+    codigo: 'buzz-cut',
+    nombre: 'Buzz cut',
+    descripcion: 'Todo el cabello muy corto con máquina',
+  },
+  { codigo: 'pompadour', nombre: 'Pompadour', descripcion: 'Volumen alto hacia arriba y atrás' },
+  { codigo: 'quiff', nombre: 'Quiff', descripcion: 'Flequillo levantado hacia el frente' },
+  {
+    codigo: 'crew-cut',
+    nombre: 'Crew cut',
+    descripcion: 'Corto a los lados y algo más largo arriba',
+  },
+  { codigo: 'french-crop', nombre: 'French crop', descripcion: 'Corte corto con flequillo recto' },
+  { codigo: 'side-part', nombre: 'Side part', descripcion: 'Raya al lado, estilo clásico' },
+  { codigo: 'slick-back', nombre: 'Slick back', descripcion: 'Peinado liso hacia atrás' },
+  { codigo: 'mohicano', nombre: 'Mohicano', descripcion: 'Franja central alta y lados rapados' },
+  { codigo: 'cesar', nombre: 'César', descripcion: 'Corte corto con flequillo horizontal' },
+  { codigo: 'flat-top', nombre: 'Flat top', descripcion: 'Parte superior plana y lados rapados' },
+  { codigo: 'mullet', nombre: 'Mullet', descripcion: 'Corto adelante y largo atrás' },
+  {
+    codigo: 'texturizado',
+    nombre: 'Texturizado',
+    descripcion: 'Capas desfiladas con acabado mate',
+  },
+  {
+    codigo: 'afro-natural',
+    nombre: 'Afro natural',
+    descripcion: 'Rizo natural con forma y volumen',
+  },
+] as const satisfies readonly EstiloCorte[];
+
+export type CodigoEstiloCorte = (typeof ESTILOS_CORTE)[number]['codigo'];
+
+const CODIGOS_ESTILOS_CORTE = ESTILOS_CORTE.map((estilo) => estilo.codigo) as [
+  CodigoEstiloCorte,
+  ...CodigoEstiloCorte[],
+];
+
+export function esCodigoEstiloCorte(codigo: string): codigo is CodigoEstiloCorte {
+  return (CODIGOS_ESTILOS_CORTE as readonly string[]).includes(codigo);
+}
+
+// Servicios de la barberia en Gestion (ADM-02, ADM-14, RN-21, RN-22, D-49): rol P.
+// - POST /barberias/:id/servicios: nombre 1 a 80 (unico en la barberia; lo revisa la API),
+//   descripcion hasta 300 (vacia: null), etiquetasEstilo codigos de ESTILOS_CORTE sin repetir
+//   (por defecto []), precio > 0 con 2 decimales y duracionMinutos multiplo de 15 de 15 a 240.
+// - PATCH /barberias/:id/servicios/:servicioId: los mismos y `activo`, al menos uno; etiquetasEstilo
+//   reemplaza el conjunto. Nunca se elimina (RN-21).
+const esquemaEtiquetasEstilo = z
+  .array(z.enum(CODIGOS_ESTILOS_CORTE, { error: 'Usa un código de la lista de estilos' }), {
+    error: 'Las etiquetas deben ser una lista de códigos de estilo',
+  })
+  .refine(
+    (codigos) => new Set(codigos).size === codigos.length,
+    'Las etiquetas no se pueden repetir',
+  );
+
+const camposServicio = {
+  nombre: z
+    .string({ error: 'El nombre es obligatorio' })
+    .trim()
+    .min(1, 'El nombre es obligatorio')
+    .max(80, 'El nombre debe tener como máximo 80 caracteres')
+    .regex(SIN_CONTROL, 'El nombre no puede tener caracteres de control'),
+  descripcion: z
+    .string({ error: 'La descripción debe ser texto' })
+    .trim()
+    .max(300, 'La descripción debe tener como máximo 300 caracteres')
+    .regex(SIN_CONTROL, 'La descripción no puede tener caracteres de control')
+    .transform((descripcion) => (descripcion === '' ? null : descripcion)),
+  // Decimal(8,2): hasta 999999.99.
+  precio: z
+    .string({ error: 'El precio es obligatorio, como texto (por ejemplo "25.00")' })
+    .regex(/^\d{1,6}\.\d{2}$/, 'El precio debe tener 2 decimales, por ejemplo "25.00"')
+    .refine((precio) => Number(precio) > 0, 'El precio debe ser mayor que 0'),
+  duracionMinutos: z
+    .number({ error: 'La duración es obligatoria, en minutos' })
+    .int('La duración debe ser un número entero de minutos')
+    .min(15, 'La duración mínima es 15 minutos')
+    .max(240, 'La duración máxima es 240 minutos')
+    .multipleOf(15, 'La duración debe ser múltiplo de 15 minutos'),
+};
+
+const errorCuerpoServicio = (problema: { code: string; keys?: string[] }) =>
+  problema.code === 'unrecognized_keys'
+    ? `Campos no permitidos: ${(problema.keys ?? []).join(', ')}`
+    : 'Envía los datos del servicio';
+
+export const esquemaEntradaServicio = z.strictObject(
+  {
+    ...camposServicio,
+    descripcion: camposServicio.descripcion.optional(),
+    etiquetasEstilo: esquemaEtiquetasEstilo.default([]),
+  },
+  { error: errorCuerpoServicio },
+);
+
+export type EntradaServicio = z.infer<typeof esquemaEntradaServicio>;
+
+export const esquemaEdicionServicio = z
+  .strictObject(
+    {
+      ...camposServicio,
+      etiquetasEstilo: esquemaEtiquetasEstilo,
+      activo: z.boolean({ error: 'activo debe ser verdadero o falso' }),
+    },
+    { error: errorCuerpoServicio },
+  )
+  .partial()
+  .refine(
+    (servicio) => Object.values(servicio).some((valor) => valor !== undefined),
+    'Envía al menos un dato del servicio',
+  );
+
+export type EntradaEdicionServicio = z.infer<typeof esquemaEdicionServicio>;
+
+// GET /barberias/:id/servicios?incluirInactivos=true (Hueco 3): solo P. Sin el parametro es el
+// listado publico (esquemaServicioBarberia).
+export const esquemaConsultaServiciosGestion = z.strictObject(
+  {
+    incluirInactivos: z.literal('true', { error: 'incluirInactivos solo acepta true' }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de la consulta',
+  },
+);
+
+export type ConsultaServiciosGestion = z.infer<typeof esquemaConsultaServiciosGestion>;
+
+// <servicio> de Gestion: con etiquetasEstilo y activo (el publico no los trae).
+export const esquemaServicioGestion = z.object({
+  id: z.uuid(),
+  nombre: z.string(),
+  descripcion: z.string().nullable(),
+  etiquetasEstilo: z.array(z.enum(CODIGOS_ESTILOS_CORTE)),
+  precio: z.string().regex(/^\d+\.\d{2}$/), // dinero como texto con 2 decimales ("25.00")
+  duracionMinutos: z.number().int(),
+  activo: z.boolean(),
+});
+
+export type ServicioGestion = z.infer<typeof esquemaServicioGestion>;
+
+export const esquemaRespuestaServicioGestion = z.object({ datos: esquemaServicioGestion });
+
+export type RespuestaServicioGestion = z.infer<typeof esquemaRespuestaServicioGestion>;
+
+export const esquemaRespuestaServiciosGestion = z.object({
+  datos: z.array(esquemaServicioGestion),
+  meta: esquemaMetaTotal,
+});
+
+export type RespuestaServiciosGestion = z.infer<typeof esquemaRespuestaServiciosGestion>;
+
 // Disponibilidad, GET /barberias/:id/disponibilidad y /disponibilidad/dias (RES-03, RES-04, D1, D5).
 // Fechas locales AAAA-MM-DD de la barberia (su zonaHoraria); instantes en ISO 8601 UTC.
 const FORMATO_FECHA_LOCAL = /^\d{4}-\d{2}-\d{2}$/;

@@ -1,8 +1,9 @@
 import type { Request, Response } from 'express';
 
 import { ErrorNegocio } from '../../compartido/errores';
+import { leerImagen } from '../../compartido/imagen-subida';
 import type { EntradaConsentimientoIa } from './esquemas';
-import { leerFormularioPruebatelo, leerImagen } from './imagen';
+import { leerFormularioPruebatelo } from './imagen';
 import * as servicio from './servicio';
 
 export async function cambiarConsentimientoIa(req: Request, res: Response): Promise<void> {

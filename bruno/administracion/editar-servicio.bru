@@ -1,0 +1,33 @@
+meta {
+  name: Editar o desactivar servicio
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/servicios/{{servicioId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "precio": "9.00",
+    "etiquetasEstilo": ["buzz-cut"],
+    "activo": false
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.id: eq {{servicioId}}
+  res.body.datos.activo: eq false
+}
+
+docs {
+  ADM-02, ADM-14, RN-21, D-49. Al menos uno de los campos de POST y `activo`; cambia solo los enviados y `etiquetasEstilo` reemplaza el conjunto ([] lo vacía). Nunca se elimina: las citas conservan su precio y duración, y el listado público deja de mostrarlo. `{ "activo": true }` lo reactiva. Servicio de otra barbería: 404 NO_ENCONTRADO.
+}
