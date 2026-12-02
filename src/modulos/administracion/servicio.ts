@@ -1065,9 +1065,7 @@ async function verificarDesactivacion(
   }
 }
 
-function auditablePersonal(
-  fila: FilaPersonal,
-): Record<string, string | boolean | string[] | null> {
+function auditablePersonal(fila: FilaPersonal): Record<string, string | boolean | string[] | null> {
   return {
     estado: fila.estado,
     puedeEditarHorario: fila.perfilBarbero?.puedeEditarHorario ?? null,

@@ -4,20 +4,20 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 
 ## Endpoints
 
-| Método | Ruta                                                  | Rol           | Éxito | Errores                                                                                                         | Tarea |
-| ------ | ----------------------------------------------------- | ------------- | ----- | --------------------------------------------------------------------------------------------------------------- | ----- |
-| PATCH  | /api/v1/barberias/:id                                 | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.2  |
-| PUT    | /api/v1/barberias/:id/portada                         | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                                   | T2.2  |
-| DELETE | /api/v1/barberias/:id/portada                         | P             | 204   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, 401                                                                     | T2.2  |
-| PUT    | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                                                        | T2.2  |
-| DELETE | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 204   | NO_ENCONTRADO 404, 401                                                                                          | T2.2  |
-| POST   | /api/v1/barberias/:id/servicios                       | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3  |
-| PATCH  | /api/v1/barberias/:id/servicios/:servicioId           | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3  |
-| GET    | /api/v1/barberias/:id/servicios?incluirInactivos=true | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3  |
-| PUT    | /api/v1/barberias/:id/horarios                        | P, B (D-44)   | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, FUERA_DE_HORARIO 422, 401                          | T2.4  |
-| GET    | /api/v1/barberias/:id/horarios                        | P, B          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                                     | T2.4  |
-| GET    | /api/v1/barberias/:id/personal                        | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.5  |
-| POST   | /api/v1/barberias/:id/personal/invitaciones           | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, DEMASIADAS_SOLICITUDES 429, 401                    | T2.5  |
+| Método | Ruta                                                  | Rol           | Éxito | Errores                                                                                                         | Tarea      |
+| ------ | ----------------------------------------------------- | ------------- | ----- | --------------------------------------------------------------------------------------------------------------- | ---------- |
+| PATCH  | /api/v1/barberias/:id                                 | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.2       |
+| PUT    | /api/v1/barberias/:id/portada                         | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                                   | T2.2       |
+| DELETE | /api/v1/barberias/:id/portada                         | P             | 204   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, 401                                                                     | T2.2       |
+| PUT    | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, INTERNO 500, 401                                                        | T2.2       |
+| DELETE | /api/v1/barberias/:id/barberos/:barberoId/foto        | B (propia), P | 204   | NO_ENCONTRADO 404, 401                                                                                          | T2.2       |
+| POST   | /api/v1/barberias/:id/servicios                       | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3       |
+| PATCH  | /api/v1/barberias/:id/servicios/:servicioId           | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3       |
+| GET    | /api/v1/barberias/:id/servicios?incluirInactivos=true | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.3       |
+| PUT    | /api/v1/barberias/:id/horarios                        | P, B (D-44)   | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, FUERA_DE_HORARIO 422, 401                          | T2.4       |
+| GET    | /api/v1/barberias/:id/horarios                        | P, B          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                                     | T2.4       |
+| GET    | /api/v1/barberias/:id/personal                        | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                | T2.5       |
+| POST   | /api/v1/barberias/:id/personal/invitaciones           | P             | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, DEMASIADAS_SOLICITUDES 429, 401                    | T2.5       |
 | PATCH  | /api/v1/barberias/:id/personal/:membresiaId           | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, DATOS_INVALIDOS 422, BARBERO_CON_CITAS 409, ULTIMO_PROPIETARIO 409, 401 | T2.5, T2.6 |
 
 `rutasAdministracion` se monta en `/barberias` junto a `rutasBarberias`, `rutasDisponibilidad`, `rutasAsesorEstilo` y `rutasAgenda` (no se pisan). Orden por solicitud: `autenticar` (401) → `contextoBarberia`: membresía ACTIVO en `:id` de una barbería activa (404, D-18, PO-06) → `exigirRol` (403, §2.4) → cuerpo (422) → propiedad del perfil (404, D-41) → negocio y auditoría.
