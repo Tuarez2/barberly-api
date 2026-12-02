@@ -1,7 +1,8 @@
 // Envio de avisos push detras de una interfaz propia (D-21, D-30).
-// Implementaciones: Expo Push Service (produccion con EXPO_ACCESS_TOKEN) y en memoria (desarrollo,
-// pruebas y sin credenciales). Las pruebas la reemplazan con fijarEnvioNotificaciones().
-// Ningun log incluye los tokens de los dispositivos.
+// Implementaciones: Expo Push Service (ENVIO_PUSH=expo; por defecto en produccion) y en memoria
+// (ENVIO_PUSH=memoria; por defecto fuera de produccion). EXPO_ACCESS_TOKEN es opcional: si viene,
+// va en la cabecera Authorization; si no, se envia sin ella. Las pruebas la reemplazan con
+// fijarEnvioNotificaciones(). Ningun log incluye los tokens de los dispositivos.
 import { z } from 'zod';
 
 import { configuracion } from './configuracion';
@@ -48,17 +49,18 @@ const esquemaRespuestaExpo = z.object({
 });
 
 async function enviarLoteExpo(
-  tokenAcceso: string,
+  tokenAcceso: string | undefined,
   lote: string[],
   aviso: AvisoPush,
 ): Promise<string[]> {
+  const cabeceras: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  if (tokenAcceso) cabeceras.Authorization = `Bearer ${tokenAcceso}`;
   const respuesta = await fetch(URL_EXPO, {
     method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${tokenAcceso}`,
-    },
+    headers: cabeceras,
     body: JSON.stringify(
       lote.map((to) => ({
         to,
@@ -82,7 +84,7 @@ async function enviarLoteExpo(
   });
 }
 
-function crearEnvioExpo(tokenAcceso: string): EnvioNotificaciones {
+function crearEnvioExpo(tokenAcceso: string | undefined): EnvioNotificaciones {
   return {
     async enviar(tokens, aviso) {
       const tokensInvalidos: string[] = [];
@@ -135,12 +137,12 @@ const envioEnMemoria: EnvioNotificaciones = {
 
 // ---------------------------------------------------------------------------------------------
 
-let envioExpo: { tokenAcceso: string; envio: EnvioNotificaciones } | null = null;
+let envioExpo: { tokenAcceso: string | undefined; envio: EnvioNotificaciones } | null = null;
 
 function envioPorDefecto(): EnvioNotificaciones {
-  const tokenAcceso = configuracion.EXPO_ACCESS_TOKEN;
-  if (configuracion.NODE_ENV !== 'production' || !tokenAcceso) return envioEnMemoria;
-  if (envioExpo?.tokenAcceso !== tokenAcceso) {
+  if (configuracion.ENVIO_PUSH !== 'expo') return envioEnMemoria;
+  const tokenAcceso = configuracion.EXPO_ACCESS_TOKEN?.trim() || undefined;
+  if (!envioExpo || envioExpo.tokenAcceso !== tokenAcceso) {
     envioExpo = { tokenAcceso, envio: crearEnvioExpo(tokenAcceso) };
   }
   return envioExpo.envio;

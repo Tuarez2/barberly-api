@@ -22,7 +22,7 @@ export const variablesAsesorEstilo = {
   // Modelo estable fijo: un alias "latest" cambia de version sin aviso en el codigo.
   GEMINI_MODELO: z.string().min(1).max(80).default('gemini-3.8-flash'),
   // IA-10, D-23, D-36: modelo de edicion de imagenes de Google para "Pruebatelo"; tambien fijo.
-  GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-3.8-flash-image'),
+  GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-3.1-flash-image'),
 };
 
 // Con IA_PROVEEDOR=gemini la clave es obligatoria: la API no arranca sin ella.
