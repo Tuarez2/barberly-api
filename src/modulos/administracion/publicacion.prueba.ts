@@ -371,7 +371,11 @@ describe('D-07, HU-AUT-03: flujo completo de configuracion e invitaciones', () =
     const registro = await request(app)
       .post(RUTA)
       .set(cabeceraDePrueba(tokenDePrueba(dueno)))
-      .send({ nombre: 'Barberia Nueva', direccion: 'Av. 9 de Octubre 200', telefono: '0991112233' });
+      .send({
+        nombre: 'Barberia Nueva',
+        direccion: 'Av. 9 de Octubre 200',
+        telefono: '0991112233',
+      });
     expect(registro.status).toBe(201);
     const nuevaId = registro.body.datos.id as string;
     expect(registro.body.datos.publicada).toBe(false);

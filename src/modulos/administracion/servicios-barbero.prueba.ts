@@ -109,7 +109,11 @@ beforeEach(async () => {
   });
 
   // Luis: barbero ACTIVO en Centro que inicialmente ofrece solo CORTE y tiene horario.
-  await crearUsuarioDePrueba({ id: USUARIO_LUIS, nombre: 'Luis Gomez', correo: 'luis@centro.test' });
+  await crearUsuarioDePrueba({
+    id: USUARIO_LUIS,
+    nombre: 'Luis Gomez',
+    correo: 'luis@centro.test',
+  });
   await crearBarberoDePrueba({
     usuarioId: USUARIO_LUIS,
     barberiaId: CENTRO,
@@ -120,13 +124,27 @@ beforeEach(async () => {
   await crearHorarioDePrueba({ barberiaId: CENTRO, perfilBarberoId: LUIS });
 
   // Diego: barbero INVITADO sin PerfilBarbero.
-  await crearUsuarioDePrueba({ id: USUARIO_DIEGO, nombre: 'Diego Ruiz', correo: 'diego@centro.test' });
+  await crearUsuarioDePrueba({
+    id: USUARIO_DIEGO,
+    nombre: 'Diego Ruiz',
+    correo: 'diego@centro.test',
+  });
   await baseDatos.membresia.create({
-    data: { id: MEMBRESIA_DIEGO, usuarioId: USUARIO_DIEGO, barberiaId: CENTRO, rol: 'BARBERO', estado: 'INVITADO' },
+    data: {
+      id: MEMBRESIA_DIEGO,
+      usuarioId: USUARIO_DIEGO,
+      barberiaId: CENTRO,
+      rol: 'BARBERO',
+      estado: 'INVITADO',
+    },
   });
 
   // Mario: barbero INACTIVO con PerfilBarbero y sin servicios.
-  await crearUsuarioDePrueba({ id: USUARIO_MARIO, nombre: 'Mario Vega', correo: 'mario@centro.test' });
+  await crearUsuarioDePrueba({
+    id: USUARIO_MARIO,
+    nombre: 'Mario Vega',
+    correo: 'mario@centro.test',
+  });
   const { membresia: membresiaMario } = await crearBarberoDePrueba({
     usuarioId: USUARIO_MARIO,
     barberiaId: CENTRO,
