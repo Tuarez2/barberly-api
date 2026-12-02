@@ -32,4 +32,9 @@ Cuerpo `{ "token": "ExponentPushToken[abc]" }`. Borra la fila si es del usuario;
 - Un envío por usuario a todos sus dispositivos activos. Texto con la fecha en la zona horaria de la barbería: `Nueva cita: Corte clásico, mar 8 dic, 10:00`. `datos` = `{ tipo, citaId }`.
 - Los tokens que Expo responde `DeviceNotRegistered` quedan `activo` falso. Un fallo solo va al log, sin tokens.
 
-`EnvioNotificaciones` (`src/compartido/envio-notificaciones.ts`): Expo Push Service en producción con `EXPO_ACCESS_TOKEN` (lotes de 100); en desarrollo, pruebas o sin esa variable, la implementación en memoria (guarda los últimos 100 avisos y los registra en el log). Las pruebas la reemplazan con el doble de `src/pruebas/envio-notificaciones.ts`.
+`EnvioNotificaciones` (`src/compartido/envio-notificaciones.ts`): controlado por `ENVIO_PUSH` (`memoria` o `expo`; por defecto `memoria` fuera de producción y `expo` en producción).
+
+- `ENVIO_PUSH=expo`: envía siempre a Expo Push Service (lotes de 100), incluso en desarrollo para recibir avisos reales en el teléfono. `EXPO_ACCESS_TOKEN` es opcional: si viene definido, se envía en la cabecera `Authorization`; si no, se envía sin ella (Expo solo exige el token cuando se activa la seguridad reforzada de push en el panel de Expo).
+- `ENVIO_PUSH=memoria`: guarda los últimos 100 avisos en memoria (sin tokens) y los registra en el log.
+
+Las pruebas reemplazan `EnvioNotificaciones` con el doble de `src/pruebas/envio-notificaciones.ts`.
