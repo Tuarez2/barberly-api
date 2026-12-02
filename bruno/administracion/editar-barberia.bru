@@ -1,0 +1,33 @@
+meta {
+  name: Editar barbería
+  type: http
+  seq: 1
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "nombre": "Corte Fino Centro",
+    "telefono": "0991234567"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.id: eq {{barberiaId}}
+  res.body.datos.telefono: eq +593991234567
+  res.body.datos.membresia.rol: eq PROPIETARIO
+}
+
+docs {
+  ADM-01. Con la sesión del propietario. Al menos uno de `nombre`, `descripcion`, `direccion` y `telefono` (reglas de POST /barberias); cambia solo los enviados y no recalcula `publicada` (RN-ADM-B). Responde la forma de POST /barberias más `urlPortada`. Un barbero de la barbería: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404 NO_ENCONTRADO.
+}

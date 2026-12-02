@@ -116,6 +116,7 @@ describe('HU-AUT-03: POST /api/v1/barberias', () => {
         id: body.datos.membresia.id,
         rol: 'PROPIETARIO',
         barberoId: null,
+        puedeEditarHorario: null,
         barberia: { id: body.datos.id, nombre: 'Corte Fino' },
       },
     ]);

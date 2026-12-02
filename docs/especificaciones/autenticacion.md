@@ -66,7 +66,7 @@ Renovar y cerrar sesión (D-17):
 - Cliente (T1.10 y el panel): una sola renovación a la vez; las solicitudes que reciben TOKEN_VENCIDO mientras tanto esperan esa renovación. Solo AUTENTICACION_REQUERIDA borra la sesión local; un error de red o un 500 no la borra.
 
 Perfil y membresías (D-18):
-- GET /usuarios/yo: `{ datos: { id, nombre, correo, telefono, perfilCompleto, consentimientoIaEn, membresias: [{ id, rol, barberoId, barberia: { id, nombre } }] } }`. Solo membresías ACTIVO de barberías activas, por nombre de barbería; `barberoId` es el PerfilBarbero o null.
+- GET /usuarios/yo: `{ datos: { id, nombre, correo, telefono, perfilCompleto, consentimientoIaEn, membresias: [{ id, rol, barberoId, puedeEditarHorario, barberia: { id, nombre } }] } }`. Solo membresías ACTIVO de barberías activas, por nombre de barbería; `barberoId` es el PerfilBarbero o null. `puedeEditarHorario` es el booleano del PerfilBarbero (lo cambia el propietario, ADM-12) o null si el rol no es BARBERO; la app lo usa en Mi disponibilidad (79:1206, 79:1274; bloquear día completo) y el panel. Se lee en cada petición, sin guardarlo en el token. Amplía D-18 y el contrato común.
 - `contextoBarberia`: barbería del parámetro `:id`, con membresía ACTIVO en una barbería activa; si no, NO_ENCONTRADO 404 (también con un id que no es UUID).
 - `autenticar`: un usuario inexistente o inactivo responde AUTENTICACION_REQUERIDA 401 aunque su token sea válido (D-05).
 
@@ -78,6 +78,14 @@ Registrar barbería, POST /barberias (AUT-10, D-13, D-07):
 
 Editar perfil, PATCH /usuarios/yo (AUT-05):
 - Cuerpo `{ nombre?, telefono? }` con al menos uno; vacío o con un campo extra (también `correo`, que no cambia en el MVP) → DATOS_INVALIDOS. Mismas validaciones y normalización del registro. Responde 200 `{ datos: { id, nombre, correo, telefono } }`.
+
+Invitaciones, GET /invitaciones/mias y PATCH /invitaciones/:id (ADM-04, CU-20, D-06, D-45; Pub):
+- `<invitacion>`: `{ id, rol, estado, barberia: { id, nombre } }`; `id` es el de la Membresia.
+- GET: 200 `{ datos: [<invitacion>] }` con las membresías del usuario autenticado en estado INVITADO de barberías activas, por nombre de barbería; sin invitaciones, `[]`. Sin paginación (pocas por usuario) ni parámetros.
+- PATCH: cuerpo `{ respuesta }` con `respuesta` `"ACEPTAR"` o `"RECHAZAR"`; otro valor, ausente o un campo extra → DATOS_INVALIDOS. Un `:id` que no es UUID también.
+- Solo el usuario invitado responde: una Membresia de otro usuario, inexistente, que no está en INVITADO (ya aceptada, rechazada, cancelada por el propietario o INACTIVO) o de una barbería inactiva da NO_ENCONTRADO 404, sin revelar cuál (D-06). Sin token, AUTENTICACION_REQUERIDA.
+- ACEPTAR: en una transacción, la membresía pasa a ACTIVO, se crea su PerfilBarbero (`nombreVisible` = nombre del usuario, `puedeEditarHorario` falso, sin servicios) o se reutiliza el existente si el usuario ya fue barbero ahí, y se recalcula `publicada` (administracion.md, D-07). RECHAZAR: pasa a INACTIVO; no crea nada ni recalcula. El propietario puede reinvitar (D-06). Dos respuestas simultáneas: solo una gana, la otra recibe NO_ENCONTRADO. Ambas se auditan.
+- 200 `{ datos: { id, rol, estado, barberia: { id, nombre }, barberoId } }` con el estado nuevo; `barberoId` es el PerfilBarbero al aceptar y null al rechazar. El cliente vuelve a pedir GET /usuarios/yo para ver la membresía y su `puedeEditarHorario`.
 
 Cambiar contraseña (AUT-06) y recuperar contraseña con código (AUT-07, D-01): retirados (D-40). La recuperación usa sendPasswordResetEmail de Firebase, sin endpoint de la API.
 
@@ -134,6 +142,12 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - HU-AUT-03: Dado un usuario autenticado y `{ nombre: "Corte Fino", direccion: "Av. Amazonas 123", telefono: "0991234567" }`, cuando hace POST /barberias, entonces 201 con `publicada` falso, telefono `+593991234567` y una Membresia PROPIETARIO ACTIVO; GET /usuarios/yo la incluye.
 - HU-AUT-03: Dado `nombre` de 2 caracteres, `direccion` ausente o un campo extra, cuando hace POST /barberias, entonces DATOS_INVALIDOS y no se crea barbería ni membresía; sin token, AUTENTICACION_REQUERIDA.
 - AUT-05: Dado `{ telefono: "099 123 4567" }`, cuando hace PATCH /usuarios/yo, entonces 200 con el teléfono normalizado y el nombre intacto; con `{ correo: "otro@x.com" }` o `{}`, DATOS_INVALIDOS.
+- D-44: Dado un barbero ACTIVO con `puedeEditarHorario` verdadero y un propietario ACTIVO, cuando GET /usuarios/yo, entonces su membresía BARBERO trae `puedeEditarHorario: true` y la del propietario `null`; tras quitarle el permiso, `false`.
+- ADM-04, CU-20: Dado un usuario con una Membresia INVITADO en una barbería activa y otra ACTIVO, cuando GET /invitaciones/mias, entonces `datos` trae solo la INVITADO con el nombre de la barbería; el propietario invitador o un tercero no ven la ajena.
+- CU-20: Dada una invitación INVITADO, cuando el invitado hace PATCH `{ respuesta: "ACEPTAR" }`, entonces 200 con `estado` ACTIVO y `barberoId`, existe un PerfilBarbero con `nombreVisible` igual a su nombre y `puedeEditarHorario` falso, y GET /usuarios/yo la lista con `puedeEditarHorario: false`.
+- CU-20, D-06: Dada una invitación INVITADO, cuando PATCH `{ respuesta: "RECHAZAR" }`, entonces 200 con `estado` INACTIVO y `barberoId` null, sin PerfilBarbero nuevo; si el propietario reinvita, la misma fila vuelve a INVITADO y la nueva invitación aparece.
+- D-06: Dada una membresía ya ACTIVO o INACTIVO, cuando el usuario hace PATCH, o la responde un usuario distinto del invitado, o el `:id` no existe, entonces NO_ENCONTRADO 404 y nada cambia; `{ respuesta: "TAL VEZ" }` o un campo extra: DATOS_INVALIDOS; sin token, AUTENTICACION_REQUERIDA.
+- D-07: Dado un barbero que acepta en una barbería con servicios y horario pero sin barbero ACTIVO, cuando ACEPTAR, entonces `publicada` se recalcula y sigue falso (sin servicios asignados); rechazar no lo recalcula.
 - AUT-09: Dado un usuario con membresías ACTIVO en dos barberías, cuando consulta /usuarios/yo, entonces ve ambas por nombre y la app o el panel elige una; con una sola, se elige sola; ante una barbería ajena en la ruta, NO_ENCONTRADO.
 
 ## Pruebas

@@ -3,9 +3,14 @@ import { Router } from 'express';
 import { configuracion } from './compartido/configuracion';
 import { generarDocumentacion } from './compartido/documentacion';
 import { rutasAlmacen } from './compartido/rutas-almacen';
+import { rutasAdministracion } from './modulos/administracion/rutas';
 import { rutasAgenda } from './modulos/agenda/rutas';
 import { rutasAsesorEstilo, rutasConsentimientoIa } from './modulos/asesor/rutas';
-import { rutasAutenticacion, rutasUsuarios } from './modulos/autenticacion/rutas';
+import {
+  rutasAutenticacion,
+  rutasInvitaciones,
+  rutasUsuarios,
+} from './modulos/autenticacion/rutas';
 import { rutasBarberias } from './modulos/barberias/rutas';
 import { rutasTokenPush } from './modulos/notificaciones/rutas';
 import { rutasCitas, rutasDisponibilidad } from './modulos/reservas/rutas';
@@ -32,10 +37,12 @@ rutas.use('/autenticacion', rutasAutenticacion);
 rutas.use('/usuarios', rutasUsuarios);
 rutas.use('/usuarios', rutasTokenPush);
 rutas.use('/usuarios', rutasConsentimientoIa);
+rutas.use('/invitaciones', rutasInvitaciones);
 rutas.use('/barberias', rutasBarberias);
 rutas.use('/barberias', rutasDisponibilidad);
 rutas.use('/barberias', rutasAsesorEstilo);
 rutas.use('/barberias', rutasAgenda);
+rutas.use('/barberias', rutasAdministracion);
 rutas.use('/citas', rutasCitas);
 // §8.7: archivos del AlmacenLocal, solo con ALMACEN_TIPO=local (si no, 404).
 rutas.use('/almacen', rutasAlmacen);

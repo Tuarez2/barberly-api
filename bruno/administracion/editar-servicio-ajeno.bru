@@ -1,0 +1,30 @@
+meta {
+  name: Editar un servicio de otra barbería
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/servicios/00000000-0000-4000-8000-000000000999
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "activo": false
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  PO-06. Servicio inexistente, de otra barbería o id que no es UUID: 404 NO_ENCONTRADO y nada cambia.
+}

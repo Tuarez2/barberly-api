@@ -1,0 +1,24 @@
+meta {
+  name: Mis invitaciones
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{urlBase}}/invitaciones/mias
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+}
+
+docs {
+  ADM-04, CU-20, D-06. Ejecuta antes Canjear ID token de Firebase con la cuenta invitada. Devuelve las membresías en estado INVITADO del usuario autenticado en barberías activas, ordenadas por nombre de barbería (`id` es el de la membresía). Sin invitaciones responde `[]`. Sin paginación ni parámetros.
+}

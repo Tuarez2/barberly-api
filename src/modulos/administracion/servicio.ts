@@ -1,0 +1,1191 @@
+// Logica de administracion (T2.2: ADM-01, PO-06, PO-07, D-18, D-41; T2.3: ADM-02, ADM-14, RN-21,
+// RN-22, D-49; T2.4: ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44; T2.5: ADM-04, ADM-12, RN-25,
+// RN-ADM-D, D-06, D-08, D-45; T2.6: ADM-03, RN-23; T2.7: ADM-13, D-07, RN-ADM-B). La barberia y el
+// rol llegan ya verificados por contextoBarberia (membresia ACTIVO en una barberia activa) y exigirRol.
+// `publicada` se recalcula dentro de la transaccion solo en las mutaciones de D-07 (crear o editar
+// `activo` de servicio, horario general, `estado` o `serviciosIds` del personal); editar datos,
+// portada, foto, horario del barbero o invitar no la recalculan.
+import { randomUUID } from 'node:crypto';
+
+import { DateTime } from 'luxon';
+import sharp from 'sharp';
+
+import { almacenArchivos } from '../../compartido/almacen-archivos';
+import { baseDatos } from '../../compartido/base-datos';
+import { esCodigoEstiloCorte, esquemaUuid, type RolMembresia } from '../../compartido/contrato';
+import { ErrorNegocio } from '../../compartido/errores';
+import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
+import { recalcularPublicada } from '../../compartido/publicacion';
+import { registro } from '../../compartido/registro';
+import { ahora } from '../../compartido/reloj';
+import { urlPublicaArchivo } from '../../compartido/urls-archivos';
+import { Prisma } from '../../generado/prisma/client';
+import type {
+  BarberiaEditada,
+  CitaAfectada,
+  ConsultaHorarios,
+  ConsultaPersonal,
+  ElementoPersonal,
+  EntradaEdicionBarberia,
+  EntradaEdicionPersonal,
+  EntradaInvitacionPersonal,
+  EntradaEdicionServicio,
+  EntradaHorarios,
+  EntradaServicio,
+  FotoBarbero,
+  HorarioAtencion,
+  HorariosActualizados,
+  InvitacionEnviada,
+  PortadaBarberia,
+  RespuestaPersonal,
+  RespuestaServiciosGestion,
+  ServicioGestion,
+} from './esquemas';
+
+export interface ContextoAdministracion {
+  usuarioId: string;
+  barberiaId: string;
+  rol: RolMembresia;
+}
+
+const noEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese recurso');
+
+const OPCIONES_TRANSACCION = {
+  isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+  maxWait: 10_000,
+  timeout: 10_000,
+};
+
+// ---------------------------------------------------------------------------------------------
+// PATCH /barberias/:id (ADM-01)
+
+const SELECCION_BARBERIA = {
+  id: true,
+  nombre: true,
+  descripcion: true,
+  direccion: true,
+  telefono: true,
+  publicada: true,
+  activo: true,
+  archivoPortada: true,
+} satisfies Prisma.BarberiaSelect;
+
+type CampoEditable = 'nombre' | 'descripcion' | 'direccion' | 'telefono';
+const CAMPOS_EDITABLES: CampoEditable[] = ['nombre', 'descripcion', 'direccion', 'telefono'];
+
+// Cambia solo los campos enviados y audita antes/despues de esos campos, en una transaccion.
+export async function editarBarberia(
+  contexto: ContextoAdministracion,
+  entrada: EntradaEdicionBarberia,
+): Promise<BarberiaEditada> {
+  const cambios: Prisma.BarberiaUpdateInput = {
+    ...(entrada.nombre !== undefined && { nombre: entrada.nombre }),
+    ...(entrada.descripcion !== undefined && { descripcion: entrada.descripcion }),
+    ...(entrada.direccion !== undefined && { direccion: entrada.direccion }),
+    ...(entrada.telefono !== undefined && { telefono: entrada.telefono }),
+  };
+
+  return baseDatos.$transaction(async (tx) => {
+    const antes = await tx.barberia.findFirst({
+      where: { id: contexto.barberiaId, activo: true },
+      select: SELECCION_BARBERIA,
+    });
+    if (!antes) throw noEncontrado();
+    const membresia = await tx.membresia.findFirst({
+      where: { usuarioId: contexto.usuarioId, barberiaId: contexto.barberiaId, estado: 'ACTIVO' },
+      select: { id: true, rol: true, estado: true },
+    });
+    if (!membresia) throw noEncontrado();
+
+    const fila = await tx.barberia.update({
+      where: { id: antes.id },
+      data: cambios,
+      select: SELECCION_BARBERIA,
+    });
+    const campos = CAMPOS_EDITABLES.filter((campo) => campo in cambios);
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion: 'BARBERIA_EDITADA',
+        tipoEntidad: 'Barberia',
+        entidadId: fila.id,
+        antes: Object.fromEntries(campos.map((campo) => [campo, antes[campo]])),
+        despues: Object.fromEntries(campos.map((campo) => [campo, fila[campo]])),
+      },
+    });
+
+    const { archivoPortada, ...datos } = fila;
+    return { ...datos, membresia, urlPortada: urlPublicaArchivo(archivoPortada) };
+  }, OPCIONES_TRANSACCION);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Imagenes publicas (§8.7, skill almacen-archivos): portada y foto del barbero.
+
+// §8.7: 1024 px en el lado mayor (sin agrandar), JPEG calidad 80 y sin metadatos (sharp no copia
+// EXIF ni XMP salvo que se pida; rotate() aplica antes la orientacion). SEG-14: limitInputPixels
+// corta las bombas de descompresion; una imagen mayor sale como invalida. Un PNG con transparencia
+// se aplana sobre blanco antes del JPEG (si no, el fondo transparente sale negro).
+const PIXELES_MAXIMOS = 40_000_000;
+
+async function procesarImagen(imagen: Buffer): Promise<Buffer> {
+  try {
+    return await sharp(imagen, { failOn: 'none', limitInputPixels: PIXELES_MAXIMOS })
+      .rotate()
+      .resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 80 })
+      .toBuffer();
+  } catch {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa la foto enviada', [
+      { campo: 'imagen', mensaje: 'No pudimos leer la foto' },
+    ]);
+  }
+}
+
+function codigoDeError(error: unknown): string {
+  if (!(error instanceof Error)) return 'desconocido';
+  const codigo: unknown = (error as Error & { code?: unknown }).code;
+  return typeof codigo === 'string' ? codigo : error.name;
+}
+
+// Tras el commit: borra los archivos sin bloquear la respuesta. Si falla, solo una advertencia con el
+// id de la entidad y el codigo del error (ni la clave ni el mensaje, que puede traer rutas de disco).
+function eliminarArchivos(claves: (string | null)[], entidadId: string): void {
+  for (const clave of claves) {
+    if (clave === null) continue;
+    Promise.resolve()
+      .then(() => almacenArchivos().eliminar(clave))
+      .catch((error: unknown) => {
+        registro.warn(
+          { entidadId, error: codigoDeError(error) },
+          'No se pudo eliminar una imagen reemplazada o quitada',
+        );
+      });
+  }
+}
+
+interface Reemplazo {
+  // Clave nueva (o null para quitar) y su auditoria.
+  clave: string | null;
+  accion: string;
+}
+
+// Lee la clave actual con la fila bloqueada, la cambia y audita; devuelve la anterior.
+type Cambiar = (tx: Prisma.TransactionClient, reemplazo: Reemplazo) => Promise<string | null>;
+
+// Sube primero el archivo procesado; si la transaccion falla, borra el nuevo y la imagen anterior
+// queda. La anterior se borra tras el commit.
+async function reemplazarImagen(
+  imagen: Buffer,
+  clave: string,
+  accion: string,
+  entidadId: string,
+  cambiar: Cambiar,
+): Promise<string> {
+  const procesada = await procesarImagen(imagen);
+  await almacenArchivos().guardar(clave, procesada, 'image/jpeg');
+  let anterior: string | null;
+  try {
+    anterior = await baseDatos.$transaction(
+      (tx) => cambiar(tx, { clave, accion }),
+      OPCIONES_TRANSACCION,
+    );
+  } catch (error) {
+    eliminarArchivos([clave], entidadId);
+    throw error;
+  }
+  if (anterior !== clave) eliminarArchivos([anterior], entidadId);
+  return almacenArchivos().urlPublica(clave);
+}
+
+// Quitar: 204 tambien sin imagen (y entonces no audita). El archivo se borra tras el commit.
+async function quitarImagen(accion: string, entidadId: string, cambiar: Cambiar): Promise<void> {
+  const anterior = await baseDatos.$transaction(
+    (tx) => cambiar(tx, { clave: null, accion }),
+    OPCIONES_TRANSACCION,
+  );
+  eliminarArchivos([anterior], entidadId);
+}
+
+// ---------------------------------------------------------------------------------------------
+// PUT y DELETE /barberias/:id/portada (ADM-01, rol P)
+
+function cambiarPortada(contexto: ContextoAdministracion): Cambiar {
+  return async (tx, { clave, accion }) => {
+    await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${contexto.barberiaId}::uuid FOR UPDATE`;
+    const actual = await tx.barberia.findFirst({
+      where: { id: contexto.barberiaId, activo: true },
+      select: { archivoPortada: true },
+    });
+    if (!actual) throw noEncontrado();
+    const anterior = actual.archivoPortada;
+    if (anterior === clave) return anterior;
+    await tx.barberia.update({
+      where: { id: contexto.barberiaId },
+      data: { archivoPortada: clave },
+    });
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion,
+        tipoEntidad: 'Barberia',
+        entidadId: contexto.barberiaId,
+        antes: { archivoPortada: anterior },
+        despues: { archivoPortada: clave },
+      },
+    });
+    return anterior;
+  };
+}
+
+export async function ponerPortada(
+  contexto: ContextoAdministracion,
+  imagen: Buffer,
+): Promise<PortadaBarberia> {
+  const clave = `barberias/${contexto.barberiaId}/portada-${randomUUID()}.jpg`;
+  const urlPortada = await reemplazarImagen(
+    imagen,
+    clave,
+    'PORTADA_CAMBIADA',
+    contexto.barberiaId,
+    cambiarPortada(contexto),
+  );
+  return { urlPortada };
+}
+
+export async function quitarPortada(contexto: ContextoAdministracion): Promise<void> {
+  await quitarImagen('PORTADA_ELIMINADA', contexto.barberiaId, cambiarPortada(contexto));
+}
+
+// ---------------------------------------------------------------------------------------------
+// PUT y DELETE /barberias/:id/barberos/:barberoId/foto (ADM-01, B propia o P, D-41)
+
+// P: cualquier PerfilBarbero de su barberia. B: solo el suyo; el de un companero, de otra barberia,
+// inexistente o un id que no es UUID: NO_ENCONTRADO (D-41, PO-06).
+export async function perfilConFotoEditable(
+  contexto: ContextoAdministracion,
+  barberoId: string,
+): Promise<string> {
+  const id = esquemaUuid.safeParse(barberoId);
+  if (!id.success) throw noEncontrado();
+  const perfil = await baseDatos.perfilBarbero.findFirst({
+    where: {
+      id: id.data.toLowerCase(),
+      barberiaId: contexto.barberiaId,
+      ...(contexto.rol === 'PROPIETARIO' ? {} : { membresia: { usuarioId: contexto.usuarioId } }),
+    },
+    select: { id: true },
+  });
+  if (!perfil) throw noEncontrado();
+  return perfil.id;
+}
+
+function cambiarFoto(contexto: ContextoAdministracion, perfilId: string): Cambiar {
+  return async (tx, { clave, accion }) => {
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${perfilId}::uuid FOR UPDATE`;
+    const actual = await tx.perfilBarbero.findFirst({
+      where: { id: perfilId, barberiaId: contexto.barberiaId },
+      select: { archivoFoto: true },
+    });
+    if (!actual) throw noEncontrado();
+    const anterior = actual.archivoFoto;
+    if (anterior === clave) return anterior;
+    await tx.perfilBarbero.update({ where: { id: perfilId }, data: { archivoFoto: clave } });
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion,
+        tipoEntidad: 'PerfilBarbero',
+        entidadId: perfilId,
+        antes: { archivoFoto: anterior },
+        despues: { archivoFoto: clave },
+      },
+    });
+    return anterior;
+  };
+}
+
+export async function ponerFotoBarbero(
+  contexto: ContextoAdministracion,
+  perfilId: string,
+  imagen: Buffer,
+): Promise<FotoBarbero> {
+  const clave = `barberos/${perfilId}/foto-${randomUUID()}.jpg`;
+  const urlFoto = await reemplazarImagen(
+    imagen,
+    clave,
+    'FOTO_BARBERO_CAMBIADA',
+    perfilId,
+    cambiarFoto(contexto, perfilId),
+  );
+  return { urlFoto };
+}
+
+export async function quitarFotoBarbero(
+  contexto: ContextoAdministracion,
+  perfilId: string,
+): Promise<void> {
+  await quitarImagen('FOTO_BARBERO_ELIMINADA', perfilId, cambiarFoto(contexto, perfilId));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Servicios: POST, PATCH y GET ?incluirInactivos=true (ADM-02, ADM-14, RN-21, RN-22, D-49, rol P)
+
+const SELECCION_SERVICIO = {
+  id: true,
+  nombre: true,
+  descripcion: true,
+  etiquetasEstilo: true,
+  precio: true,
+  duracionMinutos: true,
+  activo: true,
+} satisfies Prisma.ServicioSelect;
+
+type FilaServicio = Prisma.ServicioGetPayload<{ select: typeof SELECCION_SERVICIO }>;
+
+// Precio como texto con 2 decimales. Las etiquetas se filtran por la lista fija: un codigo que ya no
+// este en ESTILOS_CORTE no sale (la entrada solo guarda codigos de la lista).
+function servicioGestion(fila: FilaServicio): ServicioGestion {
+  return {
+    ...fila,
+    etiquetasEstilo: fila.etiquetasEstilo.filter(esCodigoEstiloCorte),
+    precio: fila.precio.toFixed(2),
+  };
+}
+
+// Lo que se audita del servicio: el precio como texto (cambios de precio, §2.5).
+function auditableServicio(fila: FilaServicio): Prisma.InputJsonObject {
+  return { ...fila, precio: fila.precio.toFixed(2) };
+}
+
+// HU-ADM-01: el nombre es unico en la barberia, tambien frente a los inactivos (indice unico
+// barberiaId + nombre). El choque llega como P2002 al guardar.
+function nombreRepetido(): ErrorNegocio {
+  return new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+    { campo: 'nombre', mensaje: 'Ya tienes un servicio con ese nombre' },
+  ]);
+}
+
+async function conNombreUnico<T>(operacion: () => Promise<T>): Promise<T> {
+  try {
+    return await operacion();
+  } catch (error) {
+    if (esDuplicado(error)) throw nombreRepetido();
+    throw error;
+  }
+}
+
+// ADM-02, D-07: crea el servicio activo, recalcula `publicada` y audita SERVICIO_CREADO en la misma transaccion.
+export async function crearServicio(
+  contexto: ContextoAdministracion,
+  entrada: EntradaServicio,
+): Promise<ServicioGestion> {
+  return conNombreUnico(() =>
+    baseDatos.$transaction(async (tx) => {
+      await bloquearBarberia(tx, contexto.barberiaId);
+      const fila = await tx.servicio.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          nombre: entrada.nombre,
+          descripcion: entrada.descripcion ?? null,
+          etiquetasEstilo: entrada.etiquetasEstilo,
+          precio: new Prisma.Decimal(entrada.precio),
+          duracionMinutos: entrada.duracionMinutos,
+        },
+        select: SELECCION_SERVICIO,
+      });
+      await recalcularPublicada(tx, contexto.barberiaId);
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          actorId: contexto.usuarioId,
+          accion: 'SERVICIO_CREADO',
+          tipoEntidad: 'Servicio',
+          entidadId: fila.id,
+          despues: auditableServicio(fila),
+        },
+      });
+      return servicioGestion(fila);
+    }, OPCIONES_TRANSACCION),
+  );
+}
+
+type CampoServicio = keyof EntradaEdicionServicio;
+const CAMPOS_SERVICIO: CampoServicio[] = [
+  'nombre',
+  'descripcion',
+  'etiquetasEstilo',
+  'precio',
+  'duracionMinutos',
+  'activo',
+];
+
+// ADM-02, ADM-14, RN-21: cambia solo los campos enviados; desactivar nunca elimina y las citas
+// conservan su precio y duracion de reserva (RN-02, RN-03). Servicio de otra barberia, inexistente o
+// id que no es UUID: NO_ENCONTRADO (PO-06). Audita SERVICIO_EDITADO con antes y despues de los
+// campos enviados.
+export async function editarServicio(
+  contexto: ContextoAdministracion,
+  servicioId: string,
+  entrada: EntradaEdicionServicio,
+): Promise<ServicioGestion> {
+  const id = esquemaUuid.safeParse(servicioId);
+  if (!id.success) throw noEncontrado();
+  const cambios: Prisma.ServicioUpdateInput = {
+    ...(entrada.nombre !== undefined && { nombre: entrada.nombre }),
+    ...(entrada.descripcion !== undefined && { descripcion: entrada.descripcion }),
+    ...(entrada.etiquetasEstilo !== undefined && { etiquetasEstilo: entrada.etiquetasEstilo }),
+    ...(entrada.precio !== undefined && { precio: new Prisma.Decimal(entrada.precio) }),
+    ...(entrada.duracionMinutos !== undefined && { duracionMinutos: entrada.duracionMinutos }),
+    ...(entrada.activo !== undefined && { activo: entrada.activo }),
+  };
+  const campos = CAMPOS_SERVICIO.filter((campo) => campo in cambios);
+
+  return conNombreUnico(() =>
+    baseDatos.$transaction(async (tx) => {
+      if (entrada.activo !== undefined) await bloquearBarberia(tx, contexto.barberiaId);
+      const antes = await tx.servicio.findFirst({
+        where: { id: id.data.toLowerCase(), barberiaId: contexto.barberiaId },
+        select: SELECCION_SERVICIO,
+      });
+      if (!antes) throw noEncontrado();
+
+      const fila = await tx.servicio.update({
+        where: { id: antes.id },
+        data: cambios,
+        select: SELECCION_SERVICIO,
+      });
+      if (entrada.activo !== undefined) await recalcularPublicada(tx, contexto.barberiaId);
+      const auditableAntes = auditableServicio(antes);
+      const auditableDespues = auditableServicio(fila);
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          actorId: contexto.usuarioId,
+          accion: 'SERVICIO_EDITADO',
+          tipoEntidad: 'Servicio',
+          entidadId: fila.id,
+          antes: Object.fromEntries(campos.map((campo) => [campo, auditableAntes[campo]])),
+          despues: Object.fromEntries(campos.map((campo) => [campo, auditableDespues[campo]])),
+        },
+      });
+      return servicioGestion(fila);
+    }, OPCIONES_TRANSACCION),
+  );
+}
+
+// Hueco 3: activos e inactivos de la barberia, por nombre y sin paginar (como el listado publico).
+export async function listarServiciosGestion(
+  contexto: ContextoAdministracion,
+): Promise<RespuestaServiciosGestion> {
+  const filas = await baseDatos.servicio.findMany({
+    where: { barberiaId: contexto.barberiaId },
+    orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+    select: SELECCION_SERVICIO,
+  });
+  const datos = filas.map(servicioGestion);
+  return { datos, meta: { total: datos.length } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Horarios: PUT y GET /barberias/:id/horarios (ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44)
+
+const accesoDenegado = () =>
+  new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para esta acción');
+
+const SELECCION_HORARIO = {
+  perfilBarberoId: true,
+  diaSemana: true,
+  horaApertura: true,
+  horaCierre: true,
+  inicioPausa: true,
+  finPausa: true,
+} satisfies Prisma.HorarioAtencionSelect;
+
+type FilaHorario = Prisma.HorarioAtencionGetPayload<{ select: typeof SELECCION_HORARIO }>;
+
+const ORDEN_HORARIOS = [
+  { perfilBarberoId: { sort: 'asc', nulls: 'first' } },
+  { diaSemana: 'asc' },
+] satisfies Prisma.HorarioAtencionOrderByWithRelationInput[];
+
+function horarioAtencion({ perfilBarberoId, ...resto }: FilaHorario): HorarioAtencion {
+  return { barberoId: perfilBarberoId, ...resto };
+}
+
+type ClienteBaseDatos = typeof baseDatos | Prisma.TransactionClient;
+
+// D-44: P cualquier PerfilBarbero de su barberia; B solo el suyo. El de un companero, de otra
+// barberia o inexistente: null (el llamador responde NO_ENCONTRADO).
+function perfilDeHorario(cliente: ClienteBaseDatos, contexto: ContextoAdministracion, id: string) {
+  return cliente.perfilBarbero.findFirst({
+    where: {
+      id: id.toLowerCase(),
+      barberiaId: contexto.barberiaId,
+      ...(contexto.rol === 'PROPIETARIO' ? {} : { membresia: { usuarioId: contexto.usuarioId } }),
+    },
+    select: { id: true, puedeEditarHorario: true },
+  });
+}
+
+// RN-05: cada dia del barbero dentro del general de ese dia; un dia en que la barberia no abre
+// tambien queda fuera. Las horas HH:mm se comparan como texto.
+function verificarDentroDelGeneral(
+  horarios: EntradaHorarios['horarios'],
+  general: FilaHorario[],
+): void {
+  const porDia = new Map(general.map((fila) => [fila.diaSemana, fila]));
+  const fuera = horarios.flatMap((dia, indice) => {
+    const delGeneral = porDia.get(dia.diaSemana);
+    const dentro =
+      delGeneral !== undefined &&
+      dia.horaApertura >= delGeneral.horaApertura &&
+      dia.horaCierre <= delGeneral.horaCierre;
+    return dentro
+      ? []
+      : [{ campo: `horarios.${indice}`, mensaje: 'Queda fuera del horario de la barbería' }];
+  });
+  if (fuera.length > 0) {
+    throw new ErrorNegocio(
+      'FUERA_DE_HORARIO',
+      422,
+      'El horario del barbero debe estar dentro del de la barbería',
+      fuera,
+    );
+  }
+}
+
+// Instante (ms UTC) de una hora local HH:mm en el dia local de `dia`.
+function instanteLocal(dia: DateTime, hora: string): number {
+  const [horas, minutos] = hora.split(':').map(Number) as [number, number];
+  return dia.set({ hour: horas, minute: minutos, second: 0, millisecond: 0 }).toMillis();
+}
+
+// La cita cabe si su dia local tiene horario general y propio (D-31), queda dentro de los dos
+// (RN-05) y no toca ninguna de sus pausas: el mismo calculo de jornada de la disponibilidad.
+function citaCabe(
+  cita: { iniciaEn: Date; terminaEn: Date },
+  general: FilaHorario | undefined,
+  propio: FilaHorario | undefined,
+  zonaHoraria: string,
+): boolean {
+  if (!general || !propio) return false;
+  const dia = DateTime.fromJSDate(cita.iniciaEn, { zone: zonaHoraria });
+  const inicio = cita.iniciaEn.getTime();
+  const fin = cita.terminaEn.getTime();
+  const apertura = Math.max(
+    instanteLocal(dia, general.horaApertura),
+    instanteLocal(dia, propio.horaApertura),
+  );
+  const cierre = Math.min(
+    instanteLocal(dia, general.horaCierre),
+    instanteLocal(dia, propio.horaCierre),
+  );
+  if (inicio < apertura || fin > cierre) return false;
+  return [general, propio].every(
+    ({ inicioPausa, finPausa }) =>
+      inicioPausa === null ||
+      finPausa === null ||
+      fin <= instanteLocal(dia, inicioPausa) ||
+      inicio >= instanteLocal(dia, finPausa),
+  );
+}
+
+// RN-24: PENDIENTE (con anticipo vigente) o CONFIRMADA futuras de la barberia, o solo del barbero,
+// que no caben con los horarios ya guardados. Dos lecturas: citas y horarios de sus barberos.
+async function citasAfectadas(
+  tx: Prisma.TransactionClient,
+  barberiaId: string,
+  zonaHoraria: string,
+  barberoId: string | null,
+): Promise<CitaAfectada[]> {
+  const momento = ahora();
+  const citas = await tx.cita.findMany({
+    where: {
+      barberiaId,
+      ...(barberoId !== null && { perfilBarberoId: barberoId }),
+      iniciaEn: { gt: momento },
+      OR: [
+        { estado: 'CONFIRMADA' },
+        {
+          estado: 'PENDIENTE',
+          // Mismo criterio que filtroCitaActiva de reservas: ocupa hasta anticipoVenceEn inclusive.
+          OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: momento } }],
+        },
+      ],
+    },
+    orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      iniciaEn: true,
+      terminaEn: true,
+      perfilBarbero: { select: { id: true, nombreVisible: true } },
+      servicio: { select: { id: true, nombre: true } },
+    },
+  });
+  if (citas.length === 0) return [];
+
+  const barberos = [...new Set(citas.map((cita) => cita.perfilBarbero.id))];
+  const horarios = await tx.horarioAtencion.findMany({
+    where: {
+      barberiaId,
+      OR: [{ perfilBarberoId: null }, { perfilBarberoId: { in: barberos } }],
+    },
+    select: SELECCION_HORARIO,
+  });
+  const general = new Map<number, FilaHorario>();
+  const propios = new Map<string, Map<number, FilaHorario>>();
+  for (const fila of horarios) {
+    if (fila.perfilBarberoId === null) {
+      general.set(fila.diaSemana, fila);
+    } else {
+      const propio = propios.get(fila.perfilBarberoId) ?? new Map<number, FilaHorario>();
+      propio.set(fila.diaSemana, fila);
+      propios.set(fila.perfilBarberoId, propio);
+    }
+  }
+
+  return citas
+    .filter((cita) => {
+      // D5: 0 = domingo (Luxon: 1 lunes a 7 domingo).
+      const diaSemana = DateTime.fromJSDate(cita.iniciaEn, { zone: zonaHoraria }).weekday % 7;
+      return !citaCabe(
+        cita,
+        general.get(diaSemana),
+        propios.get(cita.perfilBarbero.id)?.get(diaSemana),
+        zonaHoraria,
+      );
+    })
+    .map((cita) => ({
+      id: cita.id,
+      iniciaEn: cita.iniciaEn.toISOString(),
+      terminaEn: cita.terminaEn.toISOString(),
+      barbero: cita.perfilBarbero,
+      servicio: cita.servicio,
+    }));
+}
+
+// skill reservas-concurrencia: P2028, P2034 y 40P01 repiten la transaccion completa.
+const MAXIMO_REINTENTOS_HORARIOS = 2;
+
+// ADM-05, ADM-06, D-44, D-07: reemplaza todo el horario general (sin barberoId, solo P) o el de un
+// barbero (P, o B el suyo con puedeEditarHorario) en una transaccion con la barberia bloqueada,
+// para que dos PUT no se crucen. Barbero fuera del general: FUERA_DE_HORARIO (RN-05). Reducir el
+// general no toca los horarios de los barberos: la disponibilidad usa la interseccion. RN-24: lista
+// las citas que ya no caben y no cancela nada. Recalcula `publicada` solo en el horario general.
+// Audita HORARIO_ACTUALIZADO.
+export async function ponerHorarios(
+  contexto: ContextoAdministracion,
+  entrada: EntradaHorarios,
+): Promise<HorariosActualizados> {
+  if (entrada.barberoId === undefined && contexto.rol !== 'PROPIETARIO') throw accesoDenegado();
+
+  for (let intento = 0; ; intento += 1) {
+    try {
+      return await baseDatos.$transaction(
+        (tx) => ponerHorariosEnTransaccion(tx, contexto, entrada),
+        OPCIONES_TRANSACCION,
+      );
+    } catch (error) {
+      // Tiempo agotado, conflicto o interbloqueo: se repite completa con lecturas nuevas.
+      if (esReintentable(error) && intento < MAXIMO_REINTENTOS_HORARIOS) continue;
+      throw error;
+    }
+  }
+}
+
+// RN-24, RN-05: tras la barberia se bloquean los PerfilBarbero que toma POST /citas (el del
+// barberoId, o en el general todos los de la barberia por id ascendente, como CU-07 A3). Asi una
+// reserva simultanea o termina antes (y sale en citasAfectadas) o espera y ve el horario nuevo.
+// La barberia va con FOR NO KEY UPDATE: serializa los PUT (y choca con el FOR UPDATE de la portada)
+// sin chocar con el FOR KEY SHARE que toma la clave foranea al insertar la cita o el bloqueo; con
+// FOR UPDATE, una reserva que ya tiene al barbero y el PUT que lo espera se interbloquearian.
+async function ponerHorariosEnTransaccion(
+  tx: Prisma.TransactionClient,
+  contexto: ContextoAdministracion,
+  entrada: EntradaHorarios,
+): Promise<HorariosActualizados> {
+  await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${contexto.barberiaId}::uuid FOR NO KEY UPDATE`;
+  const barberia = await tx.barberia.findFirst({
+    where: { id: contexto.barberiaId, activo: true },
+    select: { zonaHoraria: true },
+  });
+  if (!barberia) throw noEncontrado();
+
+  let barberoId: string | null = null;
+  if (entrada.barberoId !== undefined) {
+    const encontrado = await perfilDeHorario(tx, contexto, entrada.barberoId);
+    if (!encontrado) throw noEncontrado();
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${encontrado.id}::uuid FOR UPDATE`;
+    // D-44: puedeEditarHorario releido con el perfil ya bloqueado.
+    const perfil = await perfilDeHorario(tx, contexto, encontrado.id);
+    if (!perfil) throw noEncontrado();
+    if (contexto.rol !== 'PROPIETARIO' && !perfil.puedeEditarHorario) throw accesoDenegado();
+    barberoId = perfil.id;
+    const general = await tx.horarioAtencion.findMany({
+      where: { barberiaId: contexto.barberiaId, perfilBarberoId: null },
+      select: SELECCION_HORARIO,
+    });
+    verificarDentroDelGeneral(entrada.horarios, general);
+  } else {
+    // FOR UPDATE con ORDER BY bloquea las filas en ese orden (el mismo que reservas y cierres).
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE "barberiaId" = ${contexto.barberiaId}::uuid ORDER BY id FOR UPDATE`;
+  }
+
+  const filtro = { barberiaId: contexto.barberiaId, perfilBarberoId: barberoId };
+  const antes = await tx.horarioAtencion.findMany({
+    where: filtro,
+    orderBy: ORDEN_HORARIOS,
+    select: SELECCION_HORARIO,
+  });
+  await tx.horarioAtencion.deleteMany({ where: filtro });
+  await tx.horarioAtencion.createMany({
+    data: entrada.horarios.map((dia) => ({
+      ...filtro,
+      diaSemana: dia.diaSemana,
+      horaApertura: dia.horaApertura,
+      horaCierre: dia.horaCierre,
+      inicioPausa: dia.inicioPausa ?? null,
+      finPausa: dia.finPausa ?? null,
+    })),
+  });
+  const despues = await tx.horarioAtencion.findMany({
+    where: filtro,
+    orderBy: ORDEN_HORARIOS,
+    select: SELECCION_HORARIO,
+  });
+  if (barberoId === null) await recalcularPublicada(tx, contexto.barberiaId);
+  const afectadas = await citasAfectadas(tx, contexto.barberiaId, barberia.zonaHoraria, barberoId);
+
+  const auditable = (filas: FilaHorario[]) => filas.map(({ perfilBarberoId: _id, ...dia }) => dia);
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: contexto.barberiaId,
+      actorId: contexto.usuarioId,
+      accion: 'HORARIO_ACTUALIZADO',
+      tipoEntidad: barberoId === null ? 'Barberia' : 'PerfilBarbero',
+      entidadId: barberoId ?? contexto.barberiaId,
+      antes: { horarios: auditable(antes) },
+      despues: {
+        horarios: auditable(despues),
+        citasAfectadas: afectadas.map((cita) => cita.id),
+      },
+    },
+  });
+
+  return { horarios: despues.map(horarioAtencion), citasAfectadas: afectadas };
+}
+
+// D-44: P todos (general y de cada barbero) o los de un barbero; B el general y el suyo, o solo el
+// suyo con barberoId (aunque no tenga puedeEditarHorario). barberoId ajeno: NO_ENCONTRADO.
+export async function listarHorarios(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaHorarios,
+): Promise<HorarioAtencion[]> {
+  let where: Prisma.HorarioAtencionWhereInput;
+  if (consulta.barberoId !== undefined) {
+    const perfil = await perfilDeHorario(baseDatos, contexto, consulta.barberoId);
+    if (!perfil) throw noEncontrado();
+    where = { barberiaId: contexto.barberiaId, perfilBarberoId: perfil.id };
+  } else if (contexto.rol === 'PROPIETARIO') {
+    where = { barberiaId: contexto.barberiaId };
+  } else {
+    const propio = await baseDatos.perfilBarbero.findFirst({
+      where: { barberiaId: contexto.barberiaId, membresia: { usuarioId: contexto.usuarioId } },
+      select: { id: true },
+    });
+    where = {
+      barberiaId: contexto.barberiaId,
+      OR: [{ perfilBarberoId: null }, ...(propio ? [{ perfilBarberoId: propio.id }] : [])],
+    };
+  }
+  const filas = await baseDatos.horarioAtencion.findMany({
+    where,
+    orderBy: ORDEN_HORARIOS,
+    select: SELECCION_HORARIO,
+  });
+  return filas.map(horarioAtencion);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Personal: GET, POST invitaciones y PATCH (ADM-04, ADM-12, RN-25, RN-ADM-D, D-06, D-08, D-45)
+
+const SELECCION_PERSONAL = {
+  id: true,
+  rol: true,
+  estado: true,
+  usuario: { select: { nombre: true, correo: true } },
+  perfilBarbero: {
+    select: {
+      id: true,
+      nombreVisible: true,
+      archivoFoto: true,
+      puedeEditarHorario: true,
+      servicios: { select: { servicioId: true }, orderBy: { servicioId: 'asc' } },
+    },
+  },
+} satisfies Prisma.MembresiaSelect;
+
+type FilaPersonal = Prisma.MembresiaGetPayload<{ select: typeof SELECCION_PERSONAL }>;
+
+// RN-25: citas futuras que impiden desactivar y que cuenta citasFuturas: CONFIRMADA, o PENDIENTE con
+// anticipo vigente (mismo criterio que filtroCitaActiva de reservas y citasAfectadas), con iniciaEn
+// posterior a ahora.
+function filtroCitasFuturas(momento: Date): Prisma.CitaWhereInput {
+  return {
+    iniciaEn: { gt: momento },
+    OR: [
+      { estado: 'CONFIRMADA' },
+      {
+        estado: 'PENDIENTE',
+        OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: momento } }],
+      },
+    ],
+  };
+}
+
+// El PerfilBarbero que se muestra: ninguno en INVITADO (aunque un ex barbero reinvitado lo conserve).
+function perfilVisible(fila: FilaPersonal): FilaPersonal['perfilBarbero'] {
+  return fila.estado === 'INVITADO' ? null : fila.perfilBarbero;
+}
+
+async function contarCitasFuturas(
+  cliente: ClienteBaseDatos,
+  filas: FilaPersonal[],
+): Promise<Map<string, number>> {
+  const perfiles = filas.flatMap((fila) => {
+    const perfil = perfilVisible(fila);
+    return perfil ? [perfil.id] : [];
+  });
+  if (perfiles.length === 0) return new Map();
+  const grupos = await cliente.cita.groupBy({
+    by: ['perfilBarberoId'],
+    where: { perfilBarberoId: { in: perfiles }, ...filtroCitasFuturas(ahora()) },
+    _count: { _all: true },
+  });
+  return new Map(grupos.map((grupo) => [grupo.perfilBarberoId, grupo._count._all]));
+}
+
+// RNF-17: del usuario solo nombre y correo (el propietario invito por correo); nunca su id.
+function elementoPersonal(fila: FilaPersonal, citasFuturas: Map<string, number>): ElementoPersonal {
+  const perfil = perfilVisible(fila);
+  return {
+    membresiaId: fila.id,
+    rol: fila.rol,
+    estado: fila.estado,
+    usuario: { nombre: fila.usuario.nombre, correo: fila.usuario.correo },
+    barbero: perfil && {
+      id: perfil.id,
+      nombreVisible: perfil.nombreVisible,
+      urlFoto: urlPublicaArchivo(perfil.archivoFoto),
+      puedeEditarHorario: perfil.puedeEditarHorario,
+      servicios: perfil.servicios.map((servicio) => servicio.servicioId),
+    },
+    citasFuturas: perfil ? (citasFuturas.get(perfil.id) ?? 0) : 0,
+  };
+}
+
+// ADM-04: todo el personal de la barberia (INVITADO, ACTIVO e INACTIVO) por nombre del usuario.
+export async function listarPersonal(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaPersonal,
+): Promise<RespuestaPersonal> {
+  const where = { barberiaId: contexto.barberiaId } satisfies Prisma.MembresiaWhereInput;
+  const [total, filas] = await Promise.all([
+    baseDatos.membresia.count({ where }),
+    baseDatos.membresia.findMany({
+      where,
+      orderBy: [{ usuario: { nombre: 'asc' } }, { id: 'asc' }],
+      skip: (consulta.pagina - 1) * consulta.limite,
+      take: consulta.limite,
+      select: SELECCION_PERSONAL,
+    }),
+  ]);
+  const citasFuturas = await contarCitasFuturas(baseDatos, filas);
+  return {
+    datos: filas.map((fila) => elementoPersonal(fila, citasFuturas)),
+    meta: { pagina: consulta.pagina, limite: consulta.limite, total },
+  };
+}
+
+// Dentro de la transaccion y con la barberia ya bloqueada: quien actua sigue siendo propietario
+// ACTIVO (otro propietario pudo desactivarlo mientras esperaba). Si no, NO_ENCONTRADO (D-18).
+async function verificarPropietario(
+  tx: Prisma.TransactionClient,
+  contexto: ContextoAdministracion,
+): Promise<void> {
+  const propia = await tx.membresia.findFirst({
+    where: {
+      usuarioId: contexto.usuarioId,
+      barberiaId: contexto.barberiaId,
+      rol: 'PROPIETARIO',
+      estado: 'ACTIVO',
+      barberia: { activo: true },
+    },
+    select: { id: true },
+  });
+  if (!propia) throw noEncontrado();
+}
+
+// La barberia va con FOR NO KEY UPDATE, como en ponerHorarios: serializa las mutaciones de personal
+// de la barberia (D-08 entre dos propietarios, invitaciones repetidas) sin chocar con el FOR KEY
+// SHARE de las claves foraneas al reservar.
+async function bloquearBarberia(tx: Prisma.TransactionClient, barberiaId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${barberiaId}::uuid FOR NO KEY UPDATE`;
+}
+
+// HU-ADM-03, RN-ADM-D, D-06, D-40, D-45: la misma respuesta exista o no la cuenta y sea o no miembro.
+// Con cuenta activa y sin membresia: INVITADO con rol BARBERO; INACTIVO vuelve a INVITADO en la
+// misma fila; ACTIVO o INVITADO, sin cambios. Sin cuenta no se crea nada ni se avisa. Audita
+// PERSONAL_INVITADO solo cuando cambia una membresia. El limite por barberia va en la ruta (D-15).
+export async function invitarPersonal(
+  contexto: ContextoAdministracion,
+  entrada: EntradaInvitacionPersonal,
+): Promise<InvitacionEnviada> {
+  try {
+    await baseDatos.$transaction(async (tx) => {
+      await bloquearBarberia(tx, contexto.barberiaId);
+      await verificarPropietario(tx, contexto);
+      const usuario = await tx.usuario.findFirst({
+        where: { correo: entrada.correo, activo: true },
+        select: { id: true },
+      });
+      if (!usuario) return;
+
+      const actual = await tx.membresia.findUnique({
+        where: { usuarioId_barberiaId: { usuarioId: usuario.id, barberiaId: contexto.barberiaId } },
+        select: { id: true, rol: true, estado: true },
+      });
+      if (actual && actual.estado !== 'INACTIVO') return;
+
+      const fila = actual
+        ? await tx.membresia.update({
+            where: { id: actual.id },
+            data: { estado: 'INVITADO' },
+            select: { id: true, rol: true, estado: true },
+          })
+        : await tx.membresia.create({
+            data: {
+              usuarioId: usuario.id,
+              barberiaId: contexto.barberiaId,
+              rol: 'BARBERO',
+              estado: 'INVITADO',
+            },
+            select: { id: true, rol: true, estado: true },
+          });
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: contexto.barberiaId,
+          actorId: contexto.usuarioId,
+          accion: 'PERSONAL_INVITADO',
+          tipoEntidad: 'Membresia',
+          entidadId: fila.id,
+          ...(actual && { antes: { rol: actual.rol, estado: actual.estado } }),
+          despues: { rol: fila.rol, estado: fila.estado },
+        },
+      });
+    }, OPCIONES_TRANSACCION);
+  } catch (error) {
+    // Otra invitacion simultanea ya creo la membresia: para quien invita es lo mismo.
+    if (!esDuplicado(error)) throw error;
+  }
+  return { correo: entrada.correo };
+}
+
+function personalInvalido(campo: string, mensaje: string): ErrorNegocio {
+  return new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+    { campo, mensaje },
+  ]);
+}
+
+const MAXIMO_REINTENTOS_PERSONAL = 2;
+
+// ADM-03, ADM-04, ADM-12, RN-23, RN-25, PO-10, D-07, D-08: cambia estado, serviciosIds,
+// puedeEditarHorario y nombreVisible de una membresia de la barberia. Membresia de otra barberia,
+// inexistente o id que no es UUID: NO_ENCONTRADO (PO-06). Un servicio ajeno o inexistente en
+// serviciosIds tambien da NO_ENCONTRADO. Si alguna regla falla no se aplica ningun campo. Recalcula
+// `publicada` si cambia `estado` o `serviciosIds`. Audita PERSONAL_EDITADO.
+export async function editarPersonal(
+  contexto: ContextoAdministracion,
+  membresiaId: string,
+  entrada: EntradaEdicionPersonal,
+): Promise<ElementoPersonal> {
+  const id = esquemaUuid.safeParse(membresiaId);
+  if (!id.success) throw noEncontrado();
+
+  for (let intento = 0; ; intento += 1) {
+    try {
+      return await baseDatos.$transaction(
+        (tx) => editarPersonalEnTransaccion(tx, contexto, id.data.toLowerCase(), entrada),
+        OPCIONES_TRANSACCION,
+      );
+    } catch (error) {
+      if (esReintentable(error) && intento < MAXIMO_REINTENTOS_PERSONAL) continue;
+      throw error;
+    }
+  }
+}
+
+// RN-25: desactivar a un barbero ACTIVO con citas futuras; D-08: al ultimo propietario ACTIVO.
+async function verificarDesactivacion(
+  tx: Prisma.TransactionClient,
+  antes: FilaPersonal,
+  barberiaId: string,
+): Promise<void> {
+  if (antes.rol === 'PROPIETARIO') {
+    const otros = await tx.membresia.count({
+      where: { barberiaId, rol: 'PROPIETARIO', estado: 'ACTIVO', id: { not: antes.id } },
+    });
+    if (otros === 0) {
+      throw new ErrorNegocio(
+        'ULTIMO_PROPIETARIO',
+        409,
+        'La barbería necesita al menos un propietario activo',
+      );
+    }
+  }
+  if (antes.perfilBarbero) {
+    const citas = await tx.cita.findMany({
+      where: { perfilBarberoId: antes.perfilBarbero.id, ...filtroCitasFuturas(ahora()) },
+      orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+      select: { id: true, iniciaEn: true },
+    });
+    if (citas.length > 0) {
+      throw new ErrorNegocio(
+        'BARBERO_CON_CITAS',
+        409,
+        'El barbero tiene citas futuras: cancélalas antes de desactivarlo',
+        citas.map((cita) => ({ id: cita.id, iniciaEn: cita.iniciaEn.toISOString() })),
+      );
+    }
+  }
+}
+
+function auditablePersonal(fila: FilaPersonal): Record<string, string | boolean | string[] | null> {
+  return {
+    estado: fila.estado,
+    puedeEditarHorario: fila.perfilBarbero?.puedeEditarHorario ?? null,
+    nombreVisible: fila.perfilBarbero?.nombreVisible ?? null,
+    serviciosIds: fila.perfilBarbero
+      ? fila.perfilBarbero.servicios.map((servicio) => servicio.servicioId)
+      : null,
+  };
+}
+
+// Orden de bloqueo: barberia (FOR NO KEY UPDATE), PerfilBarbero y Membresia (FOR UPDATE). POST /citas
+// toma primero el FOR UPDATE del PerfilBarbero y despues lee la membresia: una reserva simultanea o
+// termina antes (y su cita sale en BARBERO_CON_CITAS) o espera y ve al barbero INACTIVO (RN-25) o
+// los servicios nuevos (RN-23).
+async function editarPersonalEnTransaccion(
+  tx: Prisma.TransactionClient,
+  contexto: ContextoAdministracion,
+  membresiaId: string,
+  entrada: EntradaEdicionPersonal,
+): Promise<ElementoPersonal> {
+  await bloquearBarberia(tx, contexto.barberiaId);
+  await verificarPropietario(tx, contexto);
+  const donde = { id: membresiaId, barberiaId: contexto.barberiaId };
+  const previa = await tx.membresia.findFirst({
+    where: donde,
+    select: { perfilBarbero: { select: { id: true } } },
+  });
+  if (!previa) throw noEncontrado();
+  if (previa.perfilBarbero) {
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${previa.perfilBarbero.id}::uuid FOR UPDATE`;
+  }
+  await tx.$queryRaw`SELECT id FROM membresias WHERE id = ${membresiaId}::uuid FOR UPDATE`;
+  const antes = await tx.membresia.findFirst({ where: donde, select: SELECCION_PERSONAL });
+  if (!antes) throw noEncontrado();
+  const perfil = perfilVisible(antes);
+
+  const actualizaDatosPerfil =
+    entrada.puedeEditarHorario !== undefined || entrada.nombreVisible !== undefined;
+  const tocaPerfil = actualizaDatosPerfil || entrada.serviciosIds !== undefined;
+  if (tocaPerfil) {
+    const campo =
+      entrada.serviciosIds !== undefined
+        ? 'serviciosIds'
+        : entrada.puedeEditarHorario !== undefined
+          ? 'puedeEditarHorario'
+          : 'nombreVisible';
+    if (antes.rol !== 'BARBERO') throw personalInvalido(campo, 'No aplica a un propietario');
+    if (!perfil) throw personalInvalido(campo, 'Todavía no tiene perfil de barbero');
+  }
+  if (entrada.estado === 'ACTIVO' && (antes.estado !== 'INACTIVO' || !antes.perfilBarbero)) {
+    throw personalInvalido(
+      'estado',
+      'Solo se reactiva a quien ya fue barbero aquí; a los demás invítalos de nuevo',
+    );
+  }
+  if (entrada.estado === 'INACTIVO' && antes.estado === 'ACTIVO') {
+    await verificarDesactivacion(tx, antes, contexto.barberiaId);
+  }
+
+  // ADM-03, RN-23: todos los servicios deben ser de esta barberia (activos o inactivos); si no, 404.
+  const serviciosIds = entrada.serviciosIds?.map((id) => id.toLowerCase());
+  if (serviciosIds && serviciosIds.length > 0) {
+    const existentes = await tx.servicio.findMany({
+      where: { barberiaId: contexto.barberiaId, id: { in: serviciosIds } },
+      select: { id: true },
+    });
+    if (existentes.length !== serviciosIds.length) throw noEncontrado();
+  }
+
+  if (entrada.estado !== undefined && entrada.estado !== antes.estado) {
+    await tx.membresia.update({ where: { id: antes.id }, data: { estado: entrada.estado } });
+  }
+  if (actualizaDatosPerfil && perfil) {
+    await tx.perfilBarbero.update({
+      where: { id: perfil.id },
+      data: {
+        ...(entrada.puedeEditarHorario !== undefined && {
+          puedeEditarHorario: entrada.puedeEditarHorario,
+        }),
+        ...(entrada.nombreVisible !== undefined && { nombreVisible: entrada.nombreVisible }),
+      },
+    });
+  }
+  if (serviciosIds !== undefined && perfil) {
+    await tx.servicioBarbero.deleteMany({
+      where: { perfilBarberoId: perfil.id, barberiaId: contexto.barberiaId },
+    });
+    if (serviciosIds.length > 0) {
+      await tx.servicioBarbero.createMany({
+        data: serviciosIds.map((servicioId) => ({
+          perfilBarberoId: perfil.id,
+          servicioId,
+          barberiaId: contexto.barberiaId,
+        })),
+      });
+    }
+  }
+
+  if (entrada.estado !== undefined || entrada.serviciosIds !== undefined) {
+    await recalcularPublicada(tx, contexto.barberiaId);
+  }
+
+  const despues = await tx.membresia.findFirst({ where: donde, select: SELECCION_PERSONAL });
+  if (!despues) throw noEncontrado();
+  const campos = (
+    ['estado', 'puedeEditarHorario', 'nombreVisible', 'serviciosIds'] as const
+  ).filter((campo) => entrada[campo] !== undefined);
+  const valoresAntes = auditablePersonal(antes);
+  const valoresDespues = auditablePersonal(despues);
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: contexto.barberiaId,
+      actorId: contexto.usuarioId,
+      accion: 'PERSONAL_EDITADO',
+      tipoEntidad: 'Membresia',
+      entidadId: antes.id,
+      antes: Object.fromEntries(campos.map((campo) => [campo, valoresAntes[campo]])),
+      despues: Object.fromEntries(campos.map((campo) => [campo, valoresDespues[campo]])),
+    },
+  });
+
+  return elementoPersonal(despues, await contarCitasFuturas(tx, [despues]));
+}

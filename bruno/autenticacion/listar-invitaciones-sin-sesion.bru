@@ -1,0 +1,20 @@
+meta {
+  name: Mis invitaciones sin sesión
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{urlBase}}/invitaciones/mias
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.error.codigo: eq AUTENTICACION_REQUERIDA
+}
+
+docs {
+  ADM-04, CU-20. Sin token de acceso responde 401 AUTENTICACION_REQUERIDA.
+}

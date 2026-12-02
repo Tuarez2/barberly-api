@@ -4,17 +4,30 @@ import { z } from 'zod';
 import {
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
+  esquemaParametroInvitacion,
+  esquemaRespuestaInvitacion,
+  esquemaRespuestaInvitacionRespondida,
+  esquemaRespuestaInvitaciones,
   esquemaTokenSesion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
-export { esquemaCanjeFirebase, esquemaEdicionPerfil, esquemaTokenSesion };
+export {
+  esquemaCanjeFirebase,
+  esquemaEdicionPerfil,
+  esquemaParametroInvitacion,
+  esquemaRespuestaInvitacion,
+  esquemaTokenSesion,
+};
 export type {
   DatosRenovacion,
   DatosSesionFirebase,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
+  EntradaRespuestaInvitacion,
   EntradaTokenSesion,
+  Invitacion,
+  InvitacionRespondida,
   PerfilUsuario,
   UsuarioFirebase,
   UsuarioSesion,
@@ -81,6 +94,10 @@ export const esquemaRespuestaPerfil = z
               .uuid()
               .nullable()
               .meta({ description: 'PerfilBarbero; solo si rol es BARBERO' }),
+            puedeEditarHorario: z.boolean().nullable().meta({
+              description:
+                'Del PerfilBarbero si rol es BARBERO (ADM-12, D-44); null si no. Se lee en cada petición',
+            }),
             barberia: z.object({ id: z.uuid(), nombre: z.string() }),
           }),
         )
@@ -99,3 +116,12 @@ export const esquemaRespuestaPerfil = z
 export const esquemaRespuestaEdicionPerfil = z
   .object({ datos: esquemaUsuarioSesion })
   .meta({ id: 'RespuestaEdicionPerfil' });
+
+// Invitaciones (ADM-04, CU-20). Solo para la documentacion OpenAPI.
+export const esquemaRespuestaInvitacionesDoc = esquemaRespuestaInvitaciones.meta({
+  id: 'RespuestaInvitaciones',
+});
+
+export const esquemaRespuestaInvitacionRespondidaDoc = esquemaRespuestaInvitacionRespondida.meta({
+  id: 'RespuestaInvitacionRespondida',
+});

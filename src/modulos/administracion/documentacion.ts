@@ -1,0 +1,383 @@
+// Rutas de administracion para OpenAPI (§10.7). T2.2: PATCH /barberias/{id}, PUT y DELETE
+// /barberias/{id}/portada y /barberias/{id}/barberos/{barberoId}/foto (ADM-01). T2.3: POST y PATCH
+// /barberias/{id}/servicios (ADM-02, ADM-14); el GET con incluirInactivos esta en barberias. T2.4:
+// PUT y GET /barberias/{id}/horarios (ADM-05, ADM-06, D-44). T2.5: GET, POST invitaciones y PATCH
+// /barberias/{id}/personal (ADM-04, ADM-12, RN-25, RN-ADM-D, D-08, D-15).
+import { z } from 'zod';
+
+import type { RegistrarDocumentacion } from '../../compartido/documentacion';
+import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
+import {
+  esquemaConsultaPersonal,
+  esquemaEdicionBarberiaDoc,
+  esquemaEdicionPersonalDoc,
+  esquemaInvitacionPersonalDoc,
+  esquemaRespuestaElementoPersonalDoc,
+  esquemaRespuestaInvitacionEnviadaDoc,
+  esquemaRespuestaPersonalDoc,
+  esquemaEdicionServicioDoc,
+  esquemaConsultaHorarios,
+  esquemaEntradaHorariosDoc,
+  esquemaEntradaImagenDoc,
+  esquemaEntradaServicioDoc,
+  esquemaRespuestaBarberiaEditadaDoc,
+  esquemaRespuestaFotoBarberoDoc,
+  esquemaRespuestaHorariosActualizadosDoc,
+  esquemaRespuestaHorariosDoc,
+  esquemaRespuestaPortadaDoc,
+  esquemaRespuestaServicioGestionDoc,
+} from './esquemas';
+
+const parametrosBarberia = z.object({
+  id: z.string().meta({ description: 'Id de la barbería (UUID); otro texto responde 404' }),
+});
+
+const parametrosFoto = parametrosBarberia.extend({
+  barberoId: z
+    .string()
+    .meta({ description: 'Id del PerfilBarbero (UUID); otro texto responde 404' }),
+});
+
+const parametrosServicio = parametrosBarberia.extend({
+  servicioId: z.string().meta({ description: 'Id del servicio (UUID); otro texto responde 404' }),
+});
+
+const parametrosPersonal = parametrosBarberia.extend({
+  membresiaId: z
+    .string()
+    .meta({ description: 'Id de la membresía (UUID); otro texto responde 404' }),
+});
+
+const REGLAS_SERVICIO =
+  '`nombre` 1 a 80 y único en la barbería (también frente a los inactivos), `descripcion` hasta 300 (vacía: null), `etiquetasEstilo` códigos de ESTILOS_CORTE sin repetir (D-49), `precio` texto > 0 con 2 decimales y `duracionMinutos` múltiplo de 15 de 15 a 240 (RN-22).';
+
+const IMAGEN =
+  'Multipart con un solo archivo `imagen` (en memoria, hasta 5 MB, JPEG o PNG verificado por contenido), sin otros campos. Se guarda como JPEG de 1024 px en el lado mayor, calidad 80 y sin metadatos (§8.7); un PNG con transparencia se aplana sobre blanco. Reemplaza la anterior, que se elimina tras el commit. Si el almacén falla, la imagen anterior queda y responde 500 INTERNO. No recalcula `publicada` (RN-ADM-B). Audita.';
+
+export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
+  // Dentro de la funcion: compartido/documentacion importa este modulo (ciclo de importacion).
+  const ERROR_SESION = respuestaError(
+    'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+  );
+  const ERROR_NO_ENCONTRADO = respuestaError(
+    'NO_ENCONTRADO: sin membresía ACTIVO en la barbería (cliente, otra barbería o INACTIVO), barbería inexistente o inactiva, o id que no es UUID (D-18, PO-06)',
+  );
+  const ERROR_ROL = respuestaError('ACCESO_DENEGADO: un barbero de la barbería (§2.4)');
+  const ERROR_IMAGEN = respuestaError(
+    'DATOS_INVALIDOS: sin archivo, más de 5 MB, que no es JPEG ni PNG por contenido, más de un archivo, otro campo o un campo de texto extra',
+  );
+  const ERROR_NO_ENCONTRADO_FOTO = respuestaError(
+    'NO_ENCONTRADO: como en la barbería, y además barbero inexistente, de otra barbería o, para un barbero, el perfil de un compañero (D-41)',
+  );
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}',
+    tags: ['administracion'],
+    summary: 'Editar los datos de la barbería (ADM-01)',
+    description:
+      'Solo el propietario. Al menos uno de `nombre`, `descripcion`, `direccion` y `telefono`, con las reglas de POST /barberias; cambia solo los enviados. No recalcula `publicada` (D-07, RN-ADM-B). Audita BARBERIA_EDITADA. Responde la forma de POST /barberias más `urlPortada`.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEdicionBarberiaDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La barbería editada',
+        content: { 'application/json': { schema: esquemaRespuestaBarberiaEditadaDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError(
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra o un campo que no cumple las reglas de POST /barberias',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'put',
+    path: '/barberias/{id}/portada',
+    tags: ['administracion'],
+    summary: 'Subir o reemplazar la portada (ADM-01)',
+    description: `Solo el propietario. ${IMAGEN} Clave \`barberias/<id>/portada-<uuid>.jpg\`; responde \`urlPortada\` pública.`,
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'multipart/form-data': { schema: esquemaEntradaImagenDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La URL pública de la portada nueva',
+        content: { 'application/json': { schema: esquemaRespuestaPortadaDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: ERROR_IMAGEN,
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/barberias/{id}/portada',
+    tags: ['administracion'],
+    summary: 'Quitar la portada (ADM-01)',
+    description:
+      'Solo el propietario. Pone la portada en nulo y elimina el archivo tras el commit. 204 también sin portada.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia },
+    responses: {
+      204: { description: 'Portada quitada (o no había)' },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+    },
+  });
+
+  registro.registerPath({
+    method: 'put',
+    path: '/barberias/{id}/barberos/{barberoId}/foto',
+    tags: ['administracion'],
+    summary: 'Subir o reemplazar la foto de un barbero (ADM-01)',
+    description: `El propietario, de cualquier barbero de su barbería; el barbero, solo la suya (D-41). ${IMAGEN} Clave \`barberos/<barberoId>/foto-<uuid>.jpg\`; responde \`urlFoto\` pública.`,
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosFoto,
+      body: {
+        required: true,
+        content: { 'multipart/form-data': { schema: esquemaEntradaImagenDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La URL pública de la foto nueva',
+        content: { 'application/json': { schema: esquemaRespuestaFotoBarberoDoc } },
+      },
+      401: ERROR_SESION,
+      404: ERROR_NO_ENCONTRADO_FOTO,
+      422: ERROR_IMAGEN,
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/barberias/{id}/barberos/{barberoId}/foto',
+    tags: ['administracion'],
+    summary: 'Quitar la foto de un barbero (ADM-01)',
+    description:
+      'El propietario o el barbero dueño del perfil (D-41). Pone la foto en nulo y elimina el archivo tras el commit. 204 también sin foto.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosFoto },
+    responses: {
+      204: { description: 'Foto quitada (o no había)' },
+      401: ERROR_SESION,
+      404: ERROR_NO_ENCONTRADO_FOTO,
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/servicios',
+    tags: ['administracion'],
+    summary: 'Crear un servicio (ADM-02, HU-ADM-01)',
+    description: `Solo el propietario. ${REGLAS_SERVICIO} Nace activo; \`etiquetasEstilo\` omitido es []. Recalcula \`publicada\` (D-07, RN-ADM-B). Audita SERVICIO_CREADO.`,
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEntradaServicioDoc } },
+      },
+    },
+    responses: {
+      201: {
+        description: 'El servicio creado',
+        content: { 'application/json': { schema: esquemaRespuestaServicioGestionDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError(
+        'DATOS_INVALIDOS: campo faltante o extra, un campo fuera de sus reglas o un nombre repetido en la barbería',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/servicios/{servicioId}',
+    tags: ['administracion'],
+    summary: 'Editar, desactivar o reactivar un servicio (ADM-02, ADM-14, RN-21)',
+    description: `Solo el propietario. Al menos uno de los campos de POST y \`activo\`; cambia solo los enviados y \`etiquetasEstilo\` reemplaza el conjunto ([] lo vacía). ${REGLAS_SERVICIO} Nunca se elimina (RN-21): desactivar con citas futuras es válido y las citas conservan su precio y duración (RN-02, RN-03). Si cambia \`activo\`, recalcula \`publicada\` (D-07, RN-ADM-B). Audita SERVICIO_EDITADO con antes y después de los campos enviados.`,
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosServicio,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEdicionServicioDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'El servicio editado',
+        content: { 'application/json': { schema: esquemaRespuestaServicioGestionDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además servicio inexistente, de otra barbería o id que no es UUID (PO-06)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra, un campo fuera de sus reglas o el nombre de otro servicio de la barbería',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'put',
+    path: '/barberias/{id}/horarios',
+    tags: ['administracion'],
+    summary: 'Reemplazar el horario general o el de un barbero (ADM-05, ADM-06, HU-ADM-02)',
+    description:
+      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Sin `barberoId`, recalcula `publicada` (D-07, RN-ADM-B). Audita HORARIO_ACTUALIZADO.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEntradaHorariosDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'El horario guardado y las citas afectadas',
+        content: { 'application/json': { schema: esquemaRespuestaHorariosActualizadosDoc } },
+      },
+      401: ERROR_SESION,
+      403: respuestaError(
+        'ACCESO_DENEGADO: un barbero sin `barberoId` (horario general) o con el suyo sin `puedeEditarHorario` (D-44)',
+      ),
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además `barberoId` inexistente, de otra barbería o, para un barbero, el de un compañero (D-44, PO-06)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: campo faltante o extra, hora fuera de HH:mm en bloques de 15, diaSemana fuera de 0 a 6 o repetido, cierre no posterior a la apertura, o pausa incompleta o fuera del horario. FUERA_DE_HORARIO: el horario del barbero sale del general (RN-05)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/horarios',
+    tags: ['administracion'],
+    summary: 'Consultar horarios de la barbería y de los barberos (D-44)',
+    description:
+      'El propietario ve todos; el barbero, el general y el suyo (aunque no tenga `puedeEditarHorario`). Con `barberoId`, solo el de ese barbero. `barberoId` nulo en la respuesta = horario general. Sin filas un día, ese día no atiende (D-31).',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaHorarios },
+    responses: {
+      200: {
+        description: 'Filas de horario',
+        content: { 'application/json': { schema: esquemaRespuestaHorariosDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además `barberoId` inexistente, de otra barbería o, para un barbero, el de un compañero (D-44, PO-06)',
+      ),
+      422: respuestaError('DATOS_INVALIDOS: parámetro extra o `barberoId` que no es UUID'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/personal',
+    tags: ['administracion'],
+    summary: 'Listar el personal de la barbería (ADM-04)',
+    description:
+      'Solo el propietario. Todas las membresías (INVITADO, ACTIVO e INACTIVO) por nombre del usuario, paginadas (`limite` máximo 50). `barbero` es null en INVITADO o sin PerfilBarbero; `servicios` son ids de servicio. `citasFuturas` cuenta CONFIRMADA y PENDIENTE (con anticipo vigente) con `iniciaEn` posterior a ahora.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaPersonal },
+    responses: {
+      200: {
+        description: 'Personal paginado',
+        content: { 'application/json': { schema: esquemaRespuestaPersonalDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: `pagina` o `limite` fuera de rango, o parámetro extra'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/personal/invitaciones',
+    tags: ['administracion'],
+    summary: 'Invitar a un barbero por correo (HU-ADM-03, CU-20, RN-ADM-D)',
+    description:
+      'Solo el propietario. Responde lo mismo exista o no la cuenta y sea o no miembro (RN-ADM-D). Con cuenta y sin membresía crea una INVITADO con rol BARBERO; una INACTIVO vuelve a INVITADO (D-06); ACTIVO o INVITADO, sin cambios. Sin cuenta no se crea nada ni se envía aviso (D-45). El invitado la ve en GET /invitaciones/mias. Límite por barbería por hora: INVITACIONES_LIMITE_POR_HORA, 20 por defecto (D-15). Audita PERSONAL_INVITADO cuando cambia una membresía.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaInvitacionPersonalDoc } },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Invitación registrada (o nada que hacer)',
+        content: { 'application/json': { schema: esquemaRespuestaInvitacionEnviadaDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: sin correo, correo mal formado o campo extra'),
+      429: respuestaError(
+        'DEMASIADAS_SOLICITUDES: la barbería superó INVITACIONES_LIMITE_POR_HORA (D-15)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/personal/{membresiaId}',
+    tags: ['administracion'],
+    summary: 'Activar, desactivar o editar a una persona del personal (ADM-03, ADM-04, ADM-12)',
+    description:
+      'Solo el propietario. Al menos uno de `estado`, `serviciosIds`, `puedeEditarHorario` y `nombreVisible`. `estado` ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación. `serviciosIds` reemplaza el conjunto de servicios del barbero (de la barbería, activos o no; si falta alguno o es de otra barbería: NO_ENCONTRADO; ADM-03, RN-23). `serviciosIds`, `puedeEditarHorario` y `nombreVisible` solo aplican a barberos con PerfilBarbero. Desactivar a un barbero con citas futuras: BARBERO_CON_CITAS con `detalles` = [{ id, iniciaEn }] (RN-25, PO-10); al último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si algo falla no se aplica ningún campo. Si cambia `estado` o `serviciosIds`, recalcula `publicada` (D-07, RN-ADM-B). Audita PERSONAL_EDITADO.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosPersonal,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEdicionPersonalDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'El elemento de personal actualizado',
+        content: { 'application/json': { schema: esquemaRespuestaElementoPersonalDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además membresía inexistente, de otra barbería o id que no es UUID (PO-06), o algún servicio de `serviciosIds` inexistente o de otra barbería (ADM-03)',
+      ),
+      409: respuestaError(
+        'BARBERO_CON_CITAS: el barbero tiene citas futuras (RN-25). ULTIMO_PROPIETARIO: es el último propietario ACTIVO (D-08)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra o fuera de sus reglas, UUID inválido o repetido en `serviciosIds`, ACTIVO sin venir de INACTIVO con PerfilBarbero, o `serviciosIds`/`puedeEditarHorario`/`nombreVisible` para un propietario o alguien sin PerfilBarbero',
+      ),
+    },
+  });
+};

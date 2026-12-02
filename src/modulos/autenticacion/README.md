@@ -11,6 +11,8 @@ Acceso con Firebase (D-40), sesiones, perfil e invitaciones. El registro, el ini
 | POST   | /api/v1/autenticacion/cerrar-sesion | Pub     | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                           | T1.7  |
 | GET    | /api/v1/usuarios/yo                 | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T1.8  |
 | PATCH  | /api/v1/usuarios/yo                 | Pub     | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                           | T1.13 |
+| GET    | /api/v1/invitaciones/mias           | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T2.5  |
+| PATCH  | /api/v1/invitaciones/:id            | Pub     | 200   | DATOS_INVALIDOS 422, NO_ENCONTRADO 404, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                        | T2.5  |
 
 ### POST /autenticacion/firebase (AUT-01, AUT-02, D-40)
 
@@ -80,6 +82,7 @@ Exige el token de acceso. Responde:
         "id": "…",
         "rol": "BARBERO",
         "barberoId": "…",
+        "puedeEditarHorario": false,
         "barberia": { "id": "…", "nombre": "Barberia Centro" }
       }
     ],
@@ -91,9 +94,16 @@ Exige el token de acceso. Responde:
 
 - Solo membresías ACTIVO de barberías activas, ordenadas por el nombre de la barbería. Las INVITADO van por `/invitaciones/mias`; un cliente recibe la lista vacía.
 - `perfilCompleto` es verdadero si `telefono` no es nulo (D-40); un usuario creado por Firebase empieza con `telefono` null.
-- `barberoId` es el PerfilBarbero (§10.1), solo con rol BARBERO; si no, `null`. `consentimientoIaEn` es la fecha del consentimiento del asesor (RN-28) o `null`.
+- `barberoId` es el PerfilBarbero (§10.1), solo con rol BARBERO; si no, `null`. `puedeEditarHorario` (D-44, ADM-12, T2.5) es el del PerfilBarbero con rol BARBERO y `null` si no; se lee en cada petición, así que un cambio del propietario se ve sin renovar el token. `consentimientoIaEn` es la fecha del consentimiento del asesor (RN-28) o `null`.
 - `consultasIaRestantes` y `renuevaEn` (IA-07, D-35, T5.8), para cualquier rol: `IA_LIMITE_DIARIO` (leído en cada consulta, RN-29) menos las ConsultaEstilo del usuario hoy en todas las barberías, sin bajar de 0; el día y `renuevaEn` (próxima medianoche de America/Guayaquil en UTC) son los del asesor (D-34), con el mismo conteo de `asesor/servicio.ts`.
 - La app elige la interfaz del rol con esta lista y el panel muestra Sin acceso si no hay ninguna PROPIETARIO (D-10).
+
+### Invitaciones (T2.5: ADM-04, CU-20, D-06, D-40, D-45)
+
+- GET /invitaciones/mias: `{ datos: [{ id, rol, estado, barberia: { id, nombre } }] }` con las membresías INVITADO del usuario en barberías activas, por nombre de barbería; `id` es el de la membresía. Sin paginación ni parámetros.
+- PATCH /invitaciones/:id `{ "respuesta": "ACEPTAR" | "RECHAZAR" }` (`esquemaRespuestaInvitacion`, estricto; `:id` que no es UUID: 422). Solo el invitado: de otro usuario, inexistente, que ya no está INVITADO o de una barbería inactiva, NO_ENCONTRADO sin distinguir (D-06).
+- ACEPTAR: ACTIVO y PerfilBarbero nuevo (`nombreVisible` = nombre del usuario, `puedeEditarHorario` falso, sin servicios) o el que ya tenía (D-06). RECHAZAR: INACTIVO; el propietario puede reinvitar. Responde `{ id, rol, estado, barberia, barberoId }` (`barberoId` null al rechazar). Audita `INVITACION_ACEPTADA` o `INVITACION_RECHAZADA`.
+- Concurrencia: con `ACEPTAR` bloquea primero `barberias` (`FOR NO KEY UPDATE`) y luego la membresía (`FOR UPDATE`, mismo orden que `editarPersonal`), y recalcula `publicada` en la misma transacción (`recalcularPublicada`, D-07). Con `RECHAZAR` solo bloquea la membresía y no recalcula. De dos respuestas simultáneas gana una y la otra recibe NO_ENCONTRADO.
 
 ### PATCH /usuarios/yo (AUT-05)
 

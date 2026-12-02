@@ -1,10 +1,16 @@
-// Rutas de autenticacion para OpenAPI (§10.7). Las de clave propia se retiraron (D-40).
+// Rutas de autenticacion para OpenAPI (§10.7). Las de clave propia se retiraron (D-40). T2.5:
+// GET /invitaciones/mias y PATCH /invitaciones/{id} (ADM-04, CU-20).
+import { z } from 'zod';
+
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaRespuestaEdicionPerfil,
+  esquemaRespuestaInvitacion,
+  esquemaRespuestaInvitacionesDoc,
+  esquemaRespuestaInvitacionRespondidaDoc,
   esquemaRespuestaPerfil,
   esquemaRespuestaRenovacion,
   esquemaRespuestaSesionFirebase,
@@ -141,6 +147,61 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
       ),
       422: respuestaError('DATOS_INVALIDOS: los detalles dicen qué campo falla'),
+    },
+  });
+
+  const ERROR_SESION = respuestaError(
+    'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+  );
+
+  registro.registerPath({
+    method: 'get',
+    path: '/invitaciones/mias',
+    tags: ['autenticacion'],
+    summary: 'Ver mis invitaciones pendientes (ADM-04, CU-20)',
+    description:
+      'Las membresías INVITADO del usuario autenticado en barberías activas, por nombre de barbería; `id` es el de la membresía. Sin paginación ni parámetros.',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      200: {
+        description: 'Invitaciones pendientes (puede ser [])',
+        content: { 'application/json': { schema: esquemaRespuestaInvitacionesDoc } },
+      },
+      401: ERROR_SESION,
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/invitaciones/{id}',
+    tags: ['autenticacion'],
+    summary: 'Aceptar o rechazar una invitación (CU-20, D-06)',
+    description:
+      'Solo el invitado. ACEPTAR: la membresía pasa a ACTIVO y se crea su PerfilBarbero (`nombreVisible` = su nombre, `puedeEditarHorario` falso, sin servicios) o se reutiliza el que tenía (D-06). RECHAZAR: pasa a INACTIVO; el propietario puede reinvitar. De dos respuestas simultáneas gana una; la otra recibe NO_ENCONTRADO. Audita INVITACION_ACEPTADA o INVITACION_RECHAZADA. Después, GET /usuarios/yo muestra la membresía.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: z.object({ id: z.string().meta({ description: 'Id de la membresía (UUID)' }) }),
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaInvitacion.meta({ id: 'EntradaRespuestaInvitacion' }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Invitación respondida; `barberoId` es null al rechazar',
+        content: { 'application/json': { schema: esquemaRespuestaInvitacionRespondidaDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError(
+        'NO_ENCONTRADO: de otro usuario, inexistente, que ya no está INVITADO o de una barbería inactiva, sin distinguir (D-06)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: `respuesta` ausente o distinta de ACEPTAR/RECHAZAR, campo extra o id que no es UUID',
+      ),
     },
   });
 };

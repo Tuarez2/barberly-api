@@ -1,4 +1,5 @@
-// Logica de autenticacion (AUT-01, AUT-03 a AUT-05, AUT-08, §11.4, D-02 a D-05, D-17, D-18, D-40).
+// Logica de autenticacion (AUT-01, AUT-03 a AUT-05, AUT-08, §11.4, D-02 a D-05, D-17, D-18, D-40)
+// e invitaciones del usuario (ADM-04, CU-20, D-06, D-45).
 // Registro, inicio de sesion, cambio y recuperacion de la clave propia se retiraron (D-40).
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -8,6 +9,7 @@ import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado } from '../../compartido/errores-base-datos';
+import { recalcularPublicada } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import {
@@ -22,7 +24,10 @@ import type {
   DatosSesionFirebase,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
+  EntradaRespuestaInvitacion,
   EntradaTokenSesion,
+  Invitacion,
+  InvitacionRespondida,
   PerfilUsuario,
   UsuarioFirebase,
   UsuarioSesion,
@@ -271,6 +276,8 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
       id: membresia.id,
       rol: membresia.rol,
       barberoId: membresia.rol === 'BARBERO' ? (membresia.perfilBarbero?.id ?? null) : null,
+      puedeEditarHorario:
+        membresia.rol === 'BARBERO' ? (membresia.perfilBarbero?.puedeEditarHorario ?? null) : null,
       barberia: { id: membresia.barberia.id, nombre: membresia.barberia.nombre },
     })),
     consultasIaRestantes: Math.max(0, configuracion.IA_LIMITE_DIARIO - usadasHoy),
@@ -290,7 +297,7 @@ function consultarUsuarioPerfil(usuarioId: string) {
         select: {
           id: true,
           rol: true,
-          perfilBarbero: { select: { id: true } },
+          perfilBarbero: { select: { id: true, puedeEditarHorario: true } },
           barberia: { select: { id: true, nombre: true } },
         },
       },
@@ -314,4 +321,107 @@ export async function editarPerfil(
     if (esNoEncontrado(error)) throw sesionInvalida();
     throw error;
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Invitaciones: GET /invitaciones/mias y PATCH /invitaciones/:id (ADM-04, CU-20, D-06, D-40, D-45)
+
+const SELECCION_INVITACION = {
+  id: true,
+  rol: true,
+  estado: true,
+  barberia: { select: { id: true, nombre: true } },
+} satisfies Prisma.MembresiaSelect;
+
+const invitacionNoEncontrada = () =>
+  new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa invitación');
+
+// CU-20: las INVITADO del usuario en barberias activas, por nombre de barberia. Sin datos de otros
+// usuarios (RNF-17).
+export async function listarInvitaciones(usuarioId: string): Promise<Invitacion[]> {
+  return baseDatos.membresia.findMany({
+    where: { usuarioId, estado: 'INVITADO', barberia: { activo: true } },
+    orderBy: [{ barberia: { nombre: 'asc' } }, { id: 'asc' }],
+    select: SELECCION_INVITACION,
+  });
+}
+
+// CU-20, D-06: solo el invitado responde su Membresia INVITADO de una barberia activa; cualquier
+// otro caso es NO_ENCONTRADO sin decir cual. La fila se bloquea con FOR UPDATE y se relee: de dos
+// respuestas simultaneas gana la primera y la otra ya no la ve INVITADO (NO_ENCONTRADO).
+// ACEPTAR: ACTIVO y PerfilBarbero nuevo (nombreVisible = nombre del usuario, puedeEditarHorario
+// falso, sin servicios) o el que ya tenia (D-06), y recalcula `publicada` (D-07). RECHAZAR:
+// INACTIVO sin recalcular. Audita las dos.
+// Con ACEPTAR bloquea primero `barberias` (FOR NO KEY UPDATE) y luego `membresias` (FOR UPDATE),
+// el mismo orden de `editarPersonal`, para evitar interbloqueos.
+export async function responderInvitacion(
+  usuarioId: string,
+  membresiaId: string,
+  entrada: EntradaRespuestaInvitacion,
+): Promise<InvitacionRespondida> {
+  const id = membresiaId.toLowerCase();
+  const aceptar = entrada.respuesta === 'ACEPTAR';
+  return baseDatos.$transaction(
+    async (tx) => {
+      if (aceptar) {
+        const previa = await tx.membresia.findFirst({
+          where: { id, usuarioId },
+          select: { barberiaId: true },
+        });
+        if (!previa) throw invitacionNoEncontrada();
+        await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${previa.barberiaId}::uuid FOR NO KEY UPDATE`;
+      }
+      await tx.$queryRaw`SELECT id FROM membresias WHERE id = ${id}::uuid AND "usuarioId" = ${usuarioId}::uuid FOR UPDATE`;
+      const actual = await tx.membresia.findFirst({
+        where: { id, usuarioId, estado: 'INVITADO', barberia: { activo: true } },
+        select: {
+          ...SELECCION_INVITACION,
+          barberiaId: true,
+          perfilBarbero: { select: { id: true } },
+          usuario: { select: { nombre: true } },
+        },
+      });
+      if (!actual) throw invitacionNoEncontrada();
+
+      const fila = await tx.membresia.update({
+        where: { id: actual.id },
+        data: { estado: aceptar ? 'ACTIVO' : 'INACTIVO' },
+        select: SELECCION_INVITACION,
+      });
+      let barberoId: string | null = null;
+      if (aceptar) {
+        barberoId =
+          actual.perfilBarbero?.id ??
+          (
+            await tx.perfilBarbero.create({
+              data: {
+                membresiaId: actual.id,
+                barberiaId: actual.barberiaId,
+                nombreVisible: actual.usuario.nombre,
+                puedeEditarHorario: false,
+              },
+              select: { id: true },
+            })
+          ).id;
+        await recalcularPublicada(tx, actual.barberiaId);
+      }
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: actual.barberiaId,
+          actorId: usuarioId,
+          accion: aceptar ? 'INVITACION_ACEPTADA' : 'INVITACION_RECHAZADA',
+          tipoEntidad: 'Membresia',
+          entidadId: actual.id,
+          antes: { estado: actual.estado },
+          despues: { estado: fila.estado, barberoId },
+        },
+      });
+      return { ...fila, barberoId };
+    },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      maxWait: 10_000,
+      timeout: 10_000,
+    },
+  );
 }

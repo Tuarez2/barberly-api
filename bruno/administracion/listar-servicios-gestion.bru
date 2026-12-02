@@ -1,0 +1,29 @@
+meta {
+  name: Servicios de Gestión (con inactivos)
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/servicios?incluirInactivos=true
+  body: none
+  auth: bearer
+}
+
+params:query {
+  incluirInactivos: true
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+  res.body.meta.total: isNumber
+}
+
+docs {
+  Hueco 3, ADM-02. Solo el propietario: activos e inactivos por nombre, cada uno con `etiquetasEstilo` y `activo`. Un barbero: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404. Otro valor o un parámetro extra: 422. Sin el parámetro es el listado público (barberias/Servicios de una barbería).
+}

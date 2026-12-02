@@ -1,0 +1,28 @@
+meta {
+  name: Poner foto del barbero
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/{{barberoId}}/foto
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(foto.jpg)
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.urlFoto: isString
+}
+
+docs {
+  ADM-01, D-41. Con la sesión del propietario o del propio barbero; elige un JPEG o PNG de hasta 5 MB. Mismas reglas que la portada; GET /barberias/:id/barberos muestra la foto nueva.
+}

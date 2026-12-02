@@ -399,6 +399,7 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
         id: expect.any(String),
         rol: 'PROPIETARIO',
         barberoId: null,
+        puedeEditarHorario: null,
         barberia: { id: IDS_PRUEBA.barberia, nombre: 'Barberia Centro' },
       },
     ]);
@@ -412,6 +413,7 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
         id: expect.any(String),
         rol: 'BARBERO',
         barberoId: IDS_PRUEBA.perfilBarbero,
+        puedeEditarHorario: false,
         barberia: { id: IDS_PRUEBA.barberia, nombre: 'Barberia Centro' },
       },
     ]);

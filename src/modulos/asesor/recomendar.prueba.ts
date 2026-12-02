@@ -285,7 +285,7 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
     expect(llamada?.catalogo.find((servicio) => servicio.id === CORTE)).toMatchObject({
       id: CORTE,
       nombre: 'Corte clasico',
-      etiquetasEstilo: 'clasico,corto,ejecutivo',
+      etiquetasEstilo: 'side-part,crew-cut,taper',
     });
   });
 

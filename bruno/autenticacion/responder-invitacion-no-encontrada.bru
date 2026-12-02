@@ -1,0 +1,30 @@
+meta {
+  name: Responder invitación inexistente o ajena
+  type: http
+  seq: 20
+}
+
+patch {
+  url: {{urlBase}}/invitaciones/00000000-0000-4000-8000-000000000999
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "respuesta": "ACEPTAR"
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  D-06. Invitación inexistente, de otro usuario, que ya no está en INVITADO o de una barbería inactiva responde 404 NO_ENCONTRADO sin revelar cuál.
+}

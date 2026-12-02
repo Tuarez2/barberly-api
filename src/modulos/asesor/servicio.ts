@@ -20,6 +20,7 @@ import {
   type RecomendacionEstilo,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { type ImagenRecibida, tipoPorContenido } from '../../compartido/imagen-subida';
 import {
   type EntradaAsesorEstilo,
   proveedorAsesorEstilo,
@@ -39,7 +40,7 @@ import {
   type EntradaConsentimientoIa,
   esquemaCamposPruebatelo,
 } from './esquemas';
-import { type FormularioPruebatelo, type ImagenRecibida, tipoPorContenido } from './imagen';
+import type { FormularioPruebatelo } from './imagen';
 
 function enIso(fecha: Date | null): string | null {
   return fecha ? fecha.toISOString() : null;
@@ -325,7 +326,9 @@ export async function recomendarEstilo(
     id: servicio.id,
     nombre: servicio.nombre,
     ...(servicio.descripcion ? { descripcion: servicio.descripcion } : {}),
-    ...(servicio.etiquetasEstilo ? { etiquetasEstilo: servicio.etiquetasEstilo } : {}),
+    ...(servicio.etiquetasEstilo.length > 0
+      ? { etiquetasEstilo: servicio.etiquetasEstilo.join(',') }
+      : {}),
   }));
 
   const salida = await analizar({ imagen, tipoMime, catalogo });
@@ -467,7 +470,9 @@ export async function prepararPruebatelo(
       id: servicio.id,
       nombre: servicio.nombre,
       ...(servicio.descripcion ? { descripcion: servicio.descripcion } : {}),
-      ...(servicio.etiquetasEstilo ? { etiquetasEstilo: servicio.etiquetasEstilo } : {}),
+      ...(servicio.etiquetasEstilo.length > 0
+        ? { etiquetasEstilo: servicio.etiquetasEstilo.join(',') }
+        : {}),
     },
   };
 }
