@@ -98,7 +98,8 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Servicios | 17:1367 | `/gestion/servicios` | `GET /barberias/:id/servicios?incluirInactivos=true` |
 | Editar servicio | 18:1233 | `/gestion/servicios/:servicioId` | `PATCH /barberias/:id/servicios/:servicioId` |
 | Personal | 18:1273 | `/gestion/personal` | `GET /barberias/:id/personal` |
-| Detalle de barbero con citas | 18:1315 | `/gestion/personal/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
+| Detalle de barbero con citas | 18:1315 | `/gestion/personal/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto`, `GET /barberias/:id/horarios` |
+| Editar día del barbero (Hueco 9) | — | `/gestion/personal/:membresiaId/horarios/:dia` | `GET` y `PUT /barberias/:id/horarios` con `barberoId` (D-44) |
 | Invitar barbero | 18:1347 | `/gestion/personal/invitar` | `POST /barberias/:id/personal/invitaciones` |
 | Horarios | 18:1365 | `/gestion/horarios` | `GET` y `PUT /barberias/:id/horarios` (D-44) |
 | Horario con citas afectadas | 18:1424 | `/gestion/horarios` | `PUT /barberias/:id/horarios` |
@@ -138,6 +139,7 @@ Pantallas con diseño que §10.2 todavía no cubre. No se inventan rutas: se dec
 6. Panel web (D-10): Figma solo tiene el diseño móvil del propietario. Falta el diseño de escritorio (menú lateral, tablas y gráficos) con los mismos tokens de `docs/identidad-visual.md`, y la pantalla Sin acceso.
 7. Panel: no hay diseño para bloquear el horario o un día de un barbero, ni para Citas sin cerrar; se arman con los componentes de Feriados y cierres y de Agenda (docs/especificaciones/agenda.md).
 8. Panel: no hay Registrar pago; el propietario completa desde Detalle de cita (17:1190) reutilizando el diseño móvil 78:1113 (docs/especificaciones/pagos.md).
+9. Panel: no hay diseño en Figma para editar el horario propio de un barbero (D-31: un barbero sin horario propio no trabaja, y un barbero recién aceptado nace sin horario). Se resuelve en `/gestion/personal/:membresiaId` y `/gestion/personal/:membresiaId/horarios/:dia` reutilizando el formulario de Editar día (23:2025) con `PUT /barberias/:id/horarios` y `barberoId` (D-44).
 
 ## Componentes (marco "Componentes 2.0", nodo 53:4)
 

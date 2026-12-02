@@ -139,8 +139,8 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | T2.5 | API: invitar, aceptar y desactivar barberos | ADM-04, RN-25, HU-ADM-03, PO-10 | `feat/administracion-personal` | T2.2 | hecha |
 | T2.6 | API: servicios que ofrece cada barbero | ADM-03, RN-23 | `feat/administracion-servicios-barbero` | T2.3, T2.5 | hecha |
 | T2.7 | API: estado de publicación de la barbería | ADM-13, HU-AUT-03 | `feat/administracion-publicacion` | T2.4, T2.6 | hecha |
-| T2.10 | Panel: barbería, servicios y horarios | ADM-01, ADM-02, ADM-05, ADM-14, D-10 | `feat/panel-administracion` | T2.4 | pendiente |
-| T2.11 | Panel: personal e invitaciones | ADM-03, ADM-04, D-10 | `feat/panel-personal` | T2.6 | pendiente |
+| T2.10 | Panel: barbería, servicios y horarios | ADM-01, ADM-02, ADM-05, ADM-14, D-10 | `feat/panel-administracion` | T2.4 | hecha |
+| T2.11 | Panel: personal e invitaciones | ADM-03, ADM-04, D-10 | `feat/panel-personal` | T2.6 | hecha |
 | T2.17 | App: invitaciones del barbero y permiso de horario en la sesión | ADM-04, CU-20, D-44 | `feat/movil-invitaciones` | T2.5 | pendiente |
 | T2.18 | App barbero: Mi disponibilidad con horario semanal y Editar mi día | ADM-06, D-44 | `feat/movil-disponibilidad-horario` | T2.4, T2.17 | pendiente |
 | T4.9 | API: cola pg-boss, recordatorios 24 h y 1 h, y vencimiento de anticipos | NOT-01, RN-34, D-22 | `feat/tareas-cola` | T2.14 | pendiente |
