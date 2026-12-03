@@ -1,9 +1,45 @@
 import { app } from './app';
+import { baseDatos } from './compartido/base-datos';
 import { configuracion } from './compartido/configuracion';
 import { registro } from './compartido/registro';
-import { iniciarTareas } from './tareas';
+import { detenerTareas, iniciarTareas } from './tareas';
 
-app.listen(configuracion.PUERTO, () => {
+const servidor = app.listen(configuracion.PUERTO, () => {
   registro.info(`API en el puerto ${configuracion.PUERTO}`);
-  iniciarTareas();
+  void iniciarTareas().catch((error: unknown) => {
+    registro.error(
+      { error: error instanceof Error ? error.message : 'desconocido' },
+      'Fallo critico al iniciar las tareas programadas',
+    );
+    process.exit(1);
+  });
+});
+
+let cerrando = false;
+
+async function cerrarOrdenadamente(senal: NodeJS.Signals): Promise<void> {
+  if (cerrando) return;
+  cerrando = true;
+  registro.info({ senal }, 'Deteniendo API');
+  try {
+    await new Promise<void>((resolver, rechazar) => {
+      servidor.close((error) => (error ? rechazar(error) : resolver()));
+    });
+    await detenerTareas();
+    await baseDatos.$disconnect();
+    process.exit(0);
+  } catch (error) {
+    registro.error(
+      { error: error instanceof Error ? error.message : 'desconocido' },
+      'Error al detener la API',
+    );
+    process.exit(1);
+  }
+}
+
+process.on('SIGINT', () => {
+  void cerrarOrdenadamente('SIGINT');
+});
+process.on('SIGTERM', () => {
+  void cerrarOrdenadamente('SIGTERM');
 });

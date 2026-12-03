@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { configuracion } from './configuracion';
 import { registro } from './registro';
 
-export type TipoAvisoPush = 'CITA_CREADA' | 'CITA_CANCELADA';
+export type TipoAvisoPush = 'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA';
 
 // Solo tipo y citaId: nunca telefono, correo ni notas (NOT-02).
 export interface DatosAvisoPush {

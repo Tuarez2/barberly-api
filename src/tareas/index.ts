@@ -1,2 +1,72 @@
-// Las tareas programadas (por ejemplo limpiarArchivos) se arrancan aqui desde sus fases.
-export function iniciarTareas(): void {}
+// Cola de tareas programadas sobre PostgreSQL con pg-boss (D-22, D-51, NOT-01, RN-34).
+// Crea sus tablas automaticamente en el esquema `pgboss` de DATABASE_URL. En pruebas (NODE_ENV=test)
+// nunca se arranca: las funciones puras recordarCitas y vencerAnticipos se prueban directamente.
+import { PgBoss } from 'pg-boss';
+
+import { configuracion } from '../compartido/configuracion';
+import { registro } from '../compartido/registro';
+import { recordarCitas } from './recordar-citas';
+import { vencerAnticipos } from './vencer-anticipos';
+
+export const COLA_RECORDAR_CITAS = 'recordar-citas';
+export const COLA_VENCER_ANTICIPOS = 'vencer-anticipos';
+const CRON_CADA_MINUTO = '* * * * *';
+const ESPERA_CIERRE_MS = 10_000;
+
+let cola: PgBoss | null = null;
+
+// Si un trabajo falla (p. ej. deadlock 40P01 con POST /citas), se registra y se reintenta al minuto.
+export async function ejecutarTrabajo(
+  nombre: string,
+  trabajo: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await trabajo();
+  } catch (error) {
+    registro.error(
+      { tarea: nombre, error: error instanceof Error ? error.message : 'desconocido' },
+      'Error al ejecutar tarea programada; se reintentara en el siguiente minuto',
+    );
+  }
+}
+
+export async function iniciarTareas(): Promise<void> {
+  if (configuracion.NODE_ENV === 'test' || cola !== null) return;
+
+  const boss = new PgBoss({ connectionString: configuracion.DATABASE_URL });
+  boss.on('error', (error: Error) => {
+    registro.error({ error: error.message }, 'Error en la cola de tareas pg-boss');
+  });
+
+  try {
+    await boss.start();
+    await boss.createQueue(COLA_VENCER_ANTICIPOS);
+    await boss.createQueue(COLA_RECORDAR_CITAS);
+    await boss.work(COLA_VENCER_ANTICIPOS, () =>
+      ejecutarTrabajo(COLA_VENCER_ANTICIPOS, vencerAnticipos),
+    );
+    await boss.work(COLA_RECORDAR_CITAS, () => ejecutarTrabajo(COLA_RECORDAR_CITAS, recordarCitas));
+    await boss.schedule(COLA_VENCER_ANTICIPOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
+    await boss.schedule(COLA_RECORDAR_CITAS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
+    cola = boss;
+    registro.info('Cola de tareas pg-boss iniciada');
+  } catch (error) {
+    await boss.stop({ graceful: false }).catch(() => undefined);
+    registro.error(
+      { error: error instanceof Error ? error.message : 'desconocido' },
+      'No se pudo iniciar la cola de tareas pg-boss',
+    );
+    // En desarrollo la API sigue funcionando aunque la cola no arranque (D-51).
+    if (configuracion.NODE_ENV === 'production') throw error;
+  }
+}
+
+export async function detenerTareas(): Promise<void> {
+  if (cola === null) return;
+  const instancia = cola;
+  cola = null;
+  await instancia.stop({ graceful: true, timeout: ESPERA_CIERRE_MS });
+  registro.info('Cola de tareas pg-boss detenida');
+}
+
+export { recordarCitas, vencerAnticipos };
