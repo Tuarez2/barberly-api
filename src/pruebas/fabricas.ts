@@ -260,6 +260,10 @@ interface DatosCita {
   telefonoCliente?: string;
   estado?: EstadoCita;
   anticipoVenceEn?: Date | null;
+  archivoFotoReferencia?: string | null;
+  recordatorio24hEnviadoEn?: Date | null;
+  recordatorio1hEnviadoEn?: Date | null;
+  creadoEn?: Date;
 }
 
 // Congela precio y duracion del servicio (RN-02, RN-03); terminaEn = iniciaEn + duracion.
@@ -280,6 +284,10 @@ export async function crearCitaDePrueba(datos: DatosCita) {
       duracionReserva: servicio.duracionMinutos,
       estado: datos.estado ?? 'CONFIRMADA',
       anticipoVenceEn: datos.anticipoVenceEn ?? null,
+      archivoFotoReferencia: datos.archivoFotoReferencia ?? null,
+      recordatorio24hEnviadoEn: datos.recordatorio24hEnviadoEn ?? null,
+      recordatorio1hEnviadoEn: datos.recordatorio1hEnviadoEn ?? null,
+      ...(datos.creadoEn ? { creadoEn: datos.creadoEn } : {}),
     },
   });
 }

@@ -254,10 +254,12 @@ model Cita {
   canceladaEn           DateTime?  @db.Timestamptz(3)
   motivoCancelacion     String?    @db.VarChar(200)
   claveIdempotencia     String?    @db.VarChar(64)
-  archivoFotoReferencia String?    @db.VarChar(255)
-  anticipoVenceEn       DateTime?  @db.Timestamptz(3)
-  creadoEn              DateTime   @default(now()) @db.Timestamptz(3)
-  actualizadoEn         DateTime   @updatedAt @db.Timestamptz(3)
+  archivoFotoReferencia    String?    @db.VarChar(255)
+  anticipoVenceEn          DateTime?  @db.Timestamptz(3)
+  recordatorio24hEnviadoEn DateTime?  @db.Timestamptz(3)
+  recordatorio1hEnviadoEn  DateTime?  @db.Timestamptz(3)
+  creadoEn                 DateTime   @default(now()) @db.Timestamptz(3)
+  actualizadoEn            DateTime   @updatedAt @db.Timestamptz(3)
 
   barberia        Barberia         @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cliente         Usuario?         @relation("CitaCliente", fields: [clienteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -274,6 +276,8 @@ model Cita {
   @@index([barberiaId, iniciaEn])
   @@index([servicioId, barberiaId])
   @@index([canceladaPorId])
+  @@index([estado, iniciaEn])
+  @@index([estado, anticipoVenceEn])
   @@map("citas")
 }
 

@@ -120,7 +120,7 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | E4.B | `funcionalidad/agenda` | T4.2, T4.4, T4.6, T4.8 | HU-AGE-01, HU-AGE-03 |
 | E4.C | `funcionalidad/completar-cobrar` | T4.3, T4.7, T4.11, T5.6 | HU-AGE-02, HU-PAG-01, HU-IA-03 |
 | E4.D | `funcionalidad/configurar-barberia` | T2.2, T2.3, T2.4, T2.5, T2.6, T2.7, T2.10, T2.11, T2.17, T2.18 | HU-ADM-01 a HU-ADM-03 |
-| E4.E | `funcionalidad/recordatorios` | T4.9, T4.10 | NOT-01, NOT-04, D-22 |
+| E4.E | `funcionalidad/recordatorios` | T4.9, T4.12, T4.10 | NOT-01, NOT-04, D-22, D-51 |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -143,7 +143,8 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | T2.11 | Panel: personal e invitaciones | ADM-03, ADM-04, D-10 | `feat/panel-personal` | T2.6 | hecha |
 | T2.17 | App: invitaciones del barbero y permiso de horario en la sesión | ADM-04, CU-20, D-44 | `feat/movil-invitaciones` | T2.5 | hecha |
 | T2.18 | App barbero: Mi disponibilidad con horario semanal y Editar mi día | ADM-06, D-44 | `feat/movil-disponibilidad-horario` | T2.4, T2.17 | hecha |
-| T4.9 | API: cola pg-boss, recordatorios 24 h y 1 h, y vencimiento de anticipos | NOT-01, RN-34, D-22 | `feat/tareas-cola` | T2.14 | pendiente |
+| T4.9 | API: cola pg-boss, recordatorios 24 h y 1 h, y vencimiento de anticipos | NOT-01, RN-34, D-22, D-51 | `feat/tareas-cola` | T2.14 | hecha |
+| T4.12 | App: abrir el detalle de la cita al tocar un recordatorio (RECORDATORIO_CITA) | NOT-01, D-51 | `feat/movil-recordatorios` | T4.9 | pendiente |
 | T4.10 | API y app: lista de espera inteligente | NOT-04, D-21 | `feat/lista-espera` | T4.9 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio

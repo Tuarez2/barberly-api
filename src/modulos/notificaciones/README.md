@@ -1,6 +1,6 @@
 # Módulo notificaciones
 
-Token push del dispositivo y avisos push de citas (T2.14, D-21, D-30). Especificación: `docs/especificaciones/notificaciones.md`.
+Token push del dispositivo, avisos push de citas y recordatorios automáticos (T2.14, T4.9, D-21, D-22, D-30, D-51). Especificación: `docs/especificaciones/notificaciones.md`.
 
 ## Endpoints
 
@@ -38,3 +38,14 @@ Cuerpo `{ "token": "ExponentPushToken[abc]" }`. Borra la fila si es del usuario;
 - `ENVIO_PUSH=memoria`: guarda los últimos 100 avisos en memoria (sin tokens) y los registra en el log.
 
 Las pruebas reemplazan `EnvioNotificaciones` con el doble de `src/pruebas/envio-notificaciones.ts`.
+
+## Tareas programadas (T4.9, NOT-01, RN-34, D-22, D-51)
+
+Viven en `src/tareas/` y se ejecutan cada minuto (cron `* * * * *`, UTC) mediante `pg-boss` sobre la misma base PostgreSQL (esquema `pgboss`). En `NODE_ENV=test` la cola no se arranca y las funciones puras se prueban directamente.
+
+- `recordarCitas()` (`cola: recordar-citas`, `src/tareas/recordar-citas.ts`): busca citas `CONFIRMADA` con `clienteId` e `iniciaEn > ahora` y envía recordatorios push solo al cliente:
+  - 24 h: `iniciaEn - ahora <= 24 h`, `iniciaEn - ahora > 1 h`, `iniciaEn - creadoEn >= 24 h` y `recordatorio24hEnviadoEn` nulo → título `"Recordatorio de cita"`.
+  - 1 h: `iniciaEn - ahora <= 1 h`, `iniciaEn - creadoEn > 1 h` y `recordatorio1hEnviadoEn` nulo → título `"Tu cita es pronto"`.
+  - Cuerpo (ambos): `"<servicio> en <barberia>, <fechaLocal>"` en la zona horaria de la barbería. `datos` = `{ tipo: "RECORDATORIO_CITA", citaId }`.
+  - Marca atómicamente `recordatorio24hEnviadoEn` / `recordatorio1hEnviadoEn` antes de enviar (solo envía si `count === 1`). Si Expo falla, se registra sin reintentar y sin frenar las demás citas.
+- `vencerAnticipos()` (`cola: vencer-anticipos`, `src/tareas/vencer-anticipos.ts`): reutiliza `cancelarVencidas` de `reservas` en una transacción para cancelar las `PENDIENTE` con `anticipoVenceEn < ahora` (`"Anticipo vencido"`, `canceladaPorId` nulo, auditoría `ANTICIPO_VENCIDO`), borra sus fotos de referencia (RN-AGE-A) y avisa `CITA_CANCELADA` al cliente y al barbero.

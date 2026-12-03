@@ -73,9 +73,11 @@ export async function borrarTokenPush(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Avisos de cita (NOT-02)
+// Avisos de cita (NOT-02) y utilidades reutilizadas por recordatorios (NOT-01, D-51)
 
-const TITULOS: Record<TipoAvisoPush, string> = {
+type TipoAvisoCambioCita = 'CITA_CREADA' | 'CITA_CANCELADA';
+
+const TITULOS: Record<TipoAvisoCambioCita, string> = {
   CITA_CREADA: 'Nueva cita',
   CITA_CANCELADA: 'Cita cancelada',
 };
@@ -85,12 +87,12 @@ const DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 // "mar 8 dic, 10:00" en la zona horaria de la barberia.
-function fechaLocal(instante: Date, zonaHoraria: string): string {
+export function fechaLocal(instante: Date, zonaHoraria: string): string {
   const local = DateTime.fromJSDate(instante, { zone: zonaHoraria });
   return `${DIAS[local.weekday - 1]} ${local.day} ${MESES[local.month - 1]}, ${local.toFormat('HH:mm')}`;
 }
 
-async function enviarAUsuario(usuarioId: string, aviso: AvisoPush): Promise<void> {
+export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): Promise<void> {
   const dispositivos = await baseDatos.dispositivoPush.findMany({
     where: { usuarioId, activo: true },
     select: { token: true },
@@ -118,7 +120,7 @@ function registrarFallo(tipo: TipoAvisoPush, citaId: string, error: unknown): vo
 
 // Destinos: el barbero (PerfilBarbero → Membresia → Usuario) y el cliente si tiene cuenta. En la
 // cancelacion se excluye a quien cancelo (RN-NOT-B); el sistema (canceladaPorId nulo) no excluye.
-async function avisar(tipo: TipoAvisoPush, citaId: string): Promise<void> {
+async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> {
   const cita = await baseDatos.cita.findUnique({
     where: { id: citaId },
     select: {
@@ -144,7 +146,7 @@ async function avisar(tipo: TipoAvisoPush, citaId: string): Promise<void> {
   // Un envio por usuario: el fallo de uno no impide el del otro.
   await Promise.all(
     [...destinos].map((usuarioId) =>
-      enviarAUsuario(usuarioId, aviso).catch((error: unknown) =>
+      enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
         registrarFallo(tipo, citaId, error),
       ),
     ),
@@ -152,6 +154,6 @@ async function avisar(tipo: TipoAvisoPush, citaId: string): Promise<void> {
 }
 
 // RN-NOT-A: llamar tras el commit. No espera el resultado ni lanza: el fallo solo va al log.
-export function avisarCita(tipo: TipoAvisoPush, citaId: string): void {
+export function avisarCita(tipo: TipoAvisoCambioCita, citaId: string): void {
   void avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error));
 }
