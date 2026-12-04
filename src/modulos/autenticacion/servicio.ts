@@ -1,10 +1,12 @@
 // Logica de autenticacion (AUT-01, AUT-03 a AUT-05, AUT-08, §11.4, D-02 a D-05, D-17, D-18, D-40)
 // e invitaciones del usuario (ADM-04, CU-20, D-06, D-45).
 // Registro, inicio de sesion, cambio y recuperacion de la clave propia se retiraron (D-40).
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import jwt from 'jsonwebtoken';
+import sharp from 'sharp';
 
+import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { VERSION_TERMINOS_VIGENTE } from '../../compartido/contrato';
@@ -30,6 +32,7 @@ import type {
   EntradaEdicionPerfil,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
+  FotoPerfil,
   Invitacion,
   InvitacionRespondida,
   PerfilUsuario,
@@ -38,9 +41,17 @@ import type {
 } from './esquemas';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
+const SEGUNDOS_URL_FOTO_PERFIL = 600; // 10 min, igual que la foto de referencia (dato personal, D-56)
+const PIXELES_MAXIMOS_FOTO = 40_000_000;
 
 // RNF-17: nunca claveHash ni tokenHash.
 const seleccionUsuario = { id: true, nombre: true, correo: true, telefono: true } as const;
+
+export function urlFotoPerfil(clave: string | null): Promise<string | null> {
+  return clave === null
+    ? Promise.resolve(null)
+    : almacenArchivos().urlTemporal(clave, SEGUNDOS_URL_FOTO_PERFIL);
+}
 
 const correoRegistrado = () =>
   new ErrorNegocio('CORREO_REGISTRADO', 409, 'Ya existe una cuenta con ese correo');
@@ -85,9 +96,10 @@ async function abrirSesion(
   return tokenRenovacion;
 }
 
-// D-40, D-53: los datos del usuario que devuelve el canje. RNF-17: nunca firebaseUid ni claveHash.
+// D-40, D-53, D-56: los datos del usuario que devuelve el canje. RNF-17: nunca firebaseUid ni claveHash.
 const seleccionUsuarioFirebase = {
   ...seleccionUsuario,
+  archivoFoto: true,
   activo: true,
   firebaseUid: true,
   versionTerminos: true,
@@ -211,6 +223,7 @@ export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<Da
     nombre: hallado.nombre,
     correo: hallado.correo,
     telefono: hallado.telefono,
+    urlFoto: await urlFotoPerfil(hallado.archivoFoto),
     perfilCompleto: hallado.telefono !== null,
     terminosVigentes: versionTerminos === VERSION_TERMINOS_VIGENTE,
     versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
@@ -337,11 +350,14 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
   ]);
   if (!usuario) throw sesionInvalida();
 
+  const urlFoto = await urlFotoPerfil(usuario.archivoFoto);
+
   return {
     id: usuario.id,
     nombre: usuario.nombre,
     correo: usuario.correo,
     telefono: usuario.telefono,
+    urlFoto,
     perfilCompleto: usuario.telefono !== null,
     terminosVigentes: usuario.versionTerminos === VERSION_TERMINOS_VIGENTE,
     versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
@@ -365,6 +381,7 @@ function consultarUsuarioPerfil(usuarioId: string) {
     where: { id: usuarioId },
     select: {
       ...seleccionUsuario,
+      archivoFoto: true,
       versionTerminos: true,
       consentimientoIaEn: true,
       membresias: {
@@ -500,4 +517,95 @@ export async function responderInvitacion(
       timeout: 10_000,
     },
   );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Foto de perfil privada del usuario (E4B.E, D-56, SEG-14): JPEG calidad 80, lado mayor 1024 px,
+// sin EXIF/XMP; clave privada `usuarios/<usuarioId>/foto-<uuid>.jpg` servida solo con urlTemporal.
+
+async function procesarFotoPerfil(imagen: Buffer): Promise<Buffer> {
+  try {
+    return await sharp(imagen, { failOn: 'none', limitInputPixels: PIXELES_MAXIMOS_FOTO })
+      .rotate()
+      .resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 80 })
+      .toBuffer();
+  } catch {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa la foto enviada', [
+      { campo: 'imagen', mensaje: 'No pudimos leer la foto' },
+    ]);
+  }
+}
+
+export async function eliminarArchivosSilencioso(claves: readonly string[]): Promise<void> {
+  const almacen = almacenArchivos();
+  await Promise.all(
+    claves.map((clave) =>
+      almacen.eliminar(clave).catch((error: unknown) => {
+        registro.warn(
+          {
+            modulo: 'autenticacion',
+            error: error instanceof Error ? error.message : 'desconocido',
+          },
+          'No se pudo eliminar archivo de usuario del almacen',
+        );
+      }),
+    ),
+  );
+}
+
+export async function actualizarFotoPerfil(usuarioId: string, imagen: Buffer): Promise<FotoPerfil> {
+  const procesada = await procesarFotoPerfil(imagen);
+  const clave = `usuarios/${usuarioId}/foto-${randomUUID()}.jpg`;
+  const almacen = almacenArchivos();
+  await almacen.guardar(clave, procesada, 'image/jpeg');
+
+  let claveAnterior: string | null = null;
+  try {
+    claveAnterior = await baseDatos.$transaction(async (tx) => {
+      const actual = await tx.usuario.findUnique({
+        where: { id: usuarioId },
+        select: { activo: true, archivoFoto: true },
+      });
+      if (!actual?.activo) throw sesionInvalida();
+      await tx.usuario.update({
+        where: { id: usuarioId },
+        data: { archivoFoto: clave },
+        select: { id: true },
+      });
+      return actual.archivoFoto;
+    });
+  } catch (error) {
+    await eliminarArchivosSilencioso([clave]);
+    throw error;
+  }
+
+  if (claveAnterior && claveAnterior !== clave) {
+    await eliminarArchivosSilencioso([claveAnterior]);
+  }
+
+  const urlFoto = await almacen.urlTemporal(clave, SEGUNDOS_URL_FOTO_PERFIL);
+  return { urlFoto };
+}
+
+export async function eliminarFotoPerfil(usuarioId: string): Promise<void> {
+  const claveAnterior = await baseDatos.$transaction(async (tx) => {
+    const actual = await tx.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { activo: true, archivoFoto: true },
+    });
+    if (!actual?.activo) throw sesionInvalida();
+    if (!actual.archivoFoto) return null;
+    await tx.usuario.update({
+      where: { id: usuarioId },
+      data: { archivoFoto: null },
+      select: { id: true },
+    });
+    return actual.archivoFoto;
+  });
+
+  if (claveAnterior) {
+    await eliminarArchivosSilencioso([claveAnterior]);
+  }
 }

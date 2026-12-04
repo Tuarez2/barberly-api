@@ -10,6 +10,7 @@ import {
   esquemaEdicionPerfil,
   esquemaRespuestaAceptarTerminos,
   esquemaRespuestaEdicionPerfil,
+  esquemaRespuestaFotoPerfilDoc,
   esquemaRespuestaInvitacion,
   esquemaRespuestaInvitacionesDoc,
   esquemaRespuestaInvitacionRespondidaDoc,
@@ -181,6 +182,51 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
       ),
       422: respuestaError('DATOS_INVALIDOS: los detalles dicen qué campo falla'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'put',
+    path: '/usuarios/yo/foto',
+    tags: ['autenticacion'],
+    summary: 'Subir o reemplazar mi foto de perfil (E4B.E, D-56)',
+    description:
+      'Multipart con un único campo `imagen` (JPEG o PNG por contenido, máx. 5 MB). Se recomprime a JPEG calidad 80 máx. 1024 px sin metadatos y se guarda como archivo privado bajo `usuarios/<usuarioId>/`. Devuelve una URL temporal firmada (10 min).',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'multipart/form-data': {
+            schema: z.object({ imagen: z.string().meta({ format: 'binary' }) }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Foto guardada',
+        content: { 'application/json': { schema: esquemaRespuestaFotoPerfilDoc } },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+      ),
+      422: respuestaError('DATOS_INVALIDOS: formato distinto de JPEG/PNG, archivo vacío o > 5 MB'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/usuarios/yo/foto',
+    tags: ['autenticacion'],
+    summary: 'Eliminar mi foto de perfil (E4B.E, D-56)',
+    description: 'Quita la foto de perfil del usuario autenticado (204 también si no tenía foto).',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      204: { description: 'Foto eliminada' },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+      ),
     },
   });
 

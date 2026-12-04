@@ -1,0 +1,23 @@
+meta {
+  name: Editar preferencias de notificaciones
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{urlBase}}/usuarios/yo/preferencias-notificaciones
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "recordatorios": false,
+    "listaEspera": true,
+    "resenas": true
+  }
+}

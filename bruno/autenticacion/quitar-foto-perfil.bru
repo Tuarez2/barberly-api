@@ -1,0 +1,15 @@
+meta {
+  name: Quitar foto de perfil
+  type: http
+  seq: 12
+}
+
+delete {
+  url: {{urlBase}}/usuarios/yo/foto
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

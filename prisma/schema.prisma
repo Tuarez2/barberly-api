@@ -61,8 +61,9 @@ model Usuario {
   nombre             String    @db.VarChar(80)
   correo             String    @unique @db.VarChar(120)
   firebaseUid        String?   @unique @db.VarChar(128)
-  telefono           String?   @db.VarChar(20)
-  claveHash          String?   @db.VarChar(100)
+  telefono            String?   @db.VarChar(20)
+  claveHash           String?   @db.VarChar(100)
+  archivoFoto         String?   @db.VarChar(255)
   activo              Boolean   @default(true)
   consentimientoIaEn  DateTime? @db.Timestamptz(3)
   terminosAceptadosEn DateTime? @db.Timestamptz(3)
@@ -70,16 +71,17 @@ model Usuario {
   creadoEn            DateTime  @default(now()) @db.Timestamptz(3)
   actualizadoEn       DateTime  @updatedAt @db.Timestamptz(3)
 
-  membresias         Membresia[]
-  citas              Cita[]              @relation("CitaCliente")
-  citasCanceladas    Cita[]              @relation("CitaCanceladaPor")
-  consultasEstilo    ConsultaEstilo[]
-  usosPruebatelo     UsoPruebatelo[]
-  tokensRenovacion   TokenRenovacion[]
-  registrosAuditoria RegistroAuditoria[]
-  dispositivosPush   DispositivoPush[]
-  listasEspera       ListaEspera[]
-  notificaciones     Notificacion[]
+  membresias              Membresia[]
+  citas                   Cita[]                   @relation("CitaCliente")
+  citasCanceladas         Cita[]                   @relation("CitaCanceladaPor")
+  consultasEstilo         ConsultaEstilo[]
+  usosPruebatelo          UsoPruebatelo[]
+  tokensRenovacion        TokenRenovacion[]
+  registrosAuditoria      RegistroAuditoria[]
+  dispositivosPush        DispositivoPush[]
+  listasEspera            ListaEspera[]
+  notificaciones          Notificacion[]
+  preferenciaNotificacion PreferenciaNotificacion?
 
   @@map("usuarios")
 }
@@ -449,4 +451,18 @@ model Notificacion {
   @@index([usuarioId, creadoEn(sort: Desc), id(sort: Desc)], map: "idx_notificaciones_usuario_creado_id")
   @@index([usuarioId], where: { leidaEn: null }, map: "idx_notificaciones_usuario_no_leidas")
   @@map("notificaciones")
+}
+
+// Preferencias de notificaciones opcionales por usuario (NOT-07, E4B.E, D-55, RN-NOT-D).
+model PreferenciaNotificacion {
+  usuarioId     String   @id @db.Uuid
+  recordatorios Boolean  @default(true)
+  listaEspera   Boolean  @default(true)
+  resenas       Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("preferencias_notificacion")
 }
