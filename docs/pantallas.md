@@ -73,7 +73,8 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |
 | --- | --- | --- | --- |
-| Hoy | 60:151 | `(barbero)/agenda/hoy` | `GET /barberias/:id/agenda` |
+| Hoy (campana con punto rojo si hay no leídas) | 60:151 | `(barbero)/agenda/(pestanas)/hoy` | `GET /barberias/:id/agenda`, `GET /usuarios/yo` (D-54) |
+| Bandeja de notificaciones (barbero) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/notificaciones` | `GET /notificaciones`, `PATCH /notificaciones/:id/leida`, `PATCH /notificaciones/leidas` (D-54) |
 | Hoy sin citas | 77:1047 | `(barbero)/agenda/hoy` | `GET /barberias/:id/agenda` |
 | Semana | 77:1120 | `(barbero)/agenda/semana` | `GET /barberias/:id/agenda` |
 | Detalle de cita iniciada | 77:1228 | `(barbero)/agenda/citas/[id]` | `GET /citas/:id`, `GET /citas/:id/ficha-estilo`, `PATCH /citas/:id/estado` |

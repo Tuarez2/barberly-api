@@ -92,7 +92,7 @@ Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C):
 - `PATCH /notificaciones/leidas` (Pub): marca `leidaEn = ahora` en todas las notificaciones del usuario autenticado donde `leidaEn` es nulo. Responde `204`.
 - `GET /usuarios/yo` agrega `notificacionesNoLeidas` (entero `>= 0` con el conteo de filas propias con `leidaEn` nulo).
 - Trabajo periódico `limpiarNotificaciones` (`cola: limpiar-notificaciones` en `pg-boss`, cron diario `0 8 * * *` UTC — 03:00 `America/Guayaquil`, función pura `limpiarNotificaciones()` probada sin cola): borra físicamente las filas de `Notificacion` con `creadoEn < ahora - 60 días`.
-- En la app: la campana en Explorar (`56:20`) muestra el punto rojo cuando `notificacionesNoLeidas > 0` y abre `(cliente)/notificaciones`. La bandeja agrupa por **Hoy**, **Esta semana** y **Anteriores** (en hora local del dispositivo), incluye acción `"Marcar todas como leídas"`, y al tocar una notificación la marca leída y navega usando `destinoDeAviso(notificacion.datos, esBarbero)` (el mismo destino que su push).
+- En la app: la campana en Explorar (`56:20`) y en Hoy del barbero (`60:151`) muestra el punto rojo cuando `notificacionesNoLeidas > 0` y abre `(cliente)/notificaciones` o `(barbero)/agenda/notificaciones` (pantalla compartida). La bandeja agrupa por **Hoy**, **Esta semana** y **Anteriores** (en hora local del dispositivo), incluye acción `"Marcar todas como leídas"`, y al tocar una notificación la marca leída y navega usando `destinoDeAviso(notificacion.datos, esBarbero)` (el mismo destino que su push). Además del listener de push en primer plano, el contador se recarga al volver la app a primer plano (`AppState` → `active`) y al regresar a Explorar/Hoy.
 
 Preferencias de notificaciones (NOT-07, E4B.E, D-55, RN-NOT-D):
 - `GET /usuarios/yo/preferencias-notificaciones` (Pub): `200 { datos: { recordatorios, listaEspera, resenas } }` (si no tiene fila, devuelve los 3 en `true`).
@@ -124,7 +124,7 @@ Tomadas de docs/pantallas.md. Sin nodos Figma para NOT-04, Bandeja ni Preferenci
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
 | Explorar (campana con punto rojo si hay no leídas) | 56:20 | (cliente)/(pestanas)/explorar |
-| Bandeja de notificaciones (Hoy, Esta semana, Anteriores) | sin nodo (App 2.0) | (cliente)/notificaciones |
+| Bandeja de notificaciones (Hoy, Esta semana, Anteriores) | sin nodo (App 2.0) | (cliente)/notificaciones, (barbero)/agenda/notificaciones |
 | Preferencias de notificaciones (NOT-07) | sin nodo (App 2.0) | (cliente)/perfil/notificaciones |
 | Detalle de cita (cliente) | 72:590 | (cliente)/citas/[id] |
 | Detalle de cita iniciada o futura (barbero) | 77:1228, 77:1283 | (barbero)/agenda/citas/[id] |
