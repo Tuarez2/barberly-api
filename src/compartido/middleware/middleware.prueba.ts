@@ -13,12 +13,22 @@ import {
   limpiarBase,
 } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
-import { autenticar, contextoBarberia, exigirRol, manejarErrores, validar } from './index';
+import {
+  autenticar,
+  autenticarSinExigirTerminos,
+  contextoBarberia,
+  exigirRol,
+  manejarErrores,
+  validar,
+} from './index';
 
 function appDePrueba() {
   const app = express();
   app.use(express.json());
   app.get('/privada', autenticar, (req, res) => {
+    res.status(200).json({ datos: req.usuario });
+  });
+  app.get('/privada-lista-blanca', autenticarSinExigirTerminos, (req, res) => {
     res.status(200).json({ datos: req.usuario });
   });
   app.get('/barberias/:id/interna', autenticar, contextoBarberia, (req, res) => {
@@ -127,6 +137,42 @@ describe('autenticar (SEG-02, D-05, D-18)', () => {
 
     expect(inexistente.status).toBe(401);
     expect(inexistente.body).toEqual(inactivo.body);
+  });
+
+  it('D-53, RN-CTA-A: sin aceptar terminos responde 403 TERMINOS_PENDIENTES en rutas protegidas', async () => {
+    await baseDatos.usuario.update({
+      where: { id: IDS_PRUEBA.cliente },
+      data: { versionTerminos: null, terminosAceptadosEn: null },
+    });
+
+    const respuesta = await pedir('/privada', IDS_PRUEBA.cliente);
+
+    expect(respuesta.status).toBe(403);
+    expect(respuesta.body.error.codigo).toBe('TERMINOS_PENDIENTES');
+  });
+
+  it('D-53, RN-CTA-A: con version de terminos desactualizada responde 403 TERMINOS_PENDIENTES', async () => {
+    await baseDatos.usuario.update({
+      where: { id: IDS_PRUEBA.cliente },
+      data: { versionTerminos: '2026-01' },
+    });
+
+    const respuesta = await pedir('/privada', IDS_PRUEBA.cliente);
+
+    expect(respuesta.status).toBe(403);
+    expect(respuesta.body.error.codigo).toBe('TERMINOS_PENDIENTES');
+  });
+
+  it('D-53, RN-CTA-A: autenticarSinExigirTerminos permite pasar aun sin terminos vigentes', async () => {
+    await baseDatos.usuario.update({
+      where: { id: IDS_PRUEBA.cliente },
+      data: { versionTerminos: null, terminosAceptadosEn: null },
+    });
+
+    const respuesta = await pedir('/privada-lista-blanca', IDS_PRUEBA.cliente);
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos).toEqual({ id: IDS_PRUEBA.cliente });
   });
 });
 

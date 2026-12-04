@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 
 import { baseDatos } from '../compartido/base-datos';
 import { configuracion } from '../compartido/configuracion';
+import { VERSION_TERMINOS_VIGENTE } from '../compartido/contrato';
 import { ahora } from '../compartido/reloj';
 import type { EstadoCita, PlataformaPush } from '../generado/prisma/client';
 
@@ -79,9 +80,20 @@ interface DatosUsuario {
   firebaseUid?: string | null;
   // D-40: falso para un usuario sin clave propia (claveHash nulo). Por defecto, con CLAVE_PRUEBA.
   conClave?: boolean;
+  // D-53: por defecto con terminos vigentes; pasar null o una version anterior en pruebas de TERMINOS_PENDIENTES.
+  versionTerminos?: string | null;
+  terminosAceptadosEn?: Date | null;
 }
 
 export async function crearUsuarioDePrueba(datos: DatosUsuario) {
+  const versionTerminos =
+    datos.versionTerminos === undefined ? VERSION_TERMINOS_VIGENTE : datos.versionTerminos;
+  const terminosAceptadosEn =
+    datos.terminosAceptadosEn === undefined
+      ? versionTerminos !== null
+        ? ahora()
+        : null
+      : datos.terminosAceptadosEn;
   return baseDatos.usuario.create({
     data: {
       id: datos.id ?? siguienteId(),
@@ -91,6 +103,8 @@ export async function crearUsuarioDePrueba(datos: DatosUsuario) {
       firebaseUid: datos.firebaseUid ?? null,
       claveHash: (datos.conClave ?? true) ? await hashClavePrueba() : null,
       activo: datos.activo ?? true,
+      versionTerminos,
+      terminosAceptadosEn,
     },
   });
 }

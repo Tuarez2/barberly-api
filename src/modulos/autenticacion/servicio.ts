@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
+import { VERSION_TERMINOS_VIGENTE } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado } from '../../compartido/errores-base-datos';
 import { recalcularPublicada } from '../../compartido/publicacion';
@@ -22,6 +23,8 @@ import { contarConsultasDelDia, diaLimite } from '../asesor/servicio';
 import type {
   DatosRenovacion,
   DatosSesionFirebase,
+  DatosTerminosAceptados,
+  EntradaAceptarTerminos,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
   EntradaRespuestaInvitacion,
@@ -81,8 +84,13 @@ async function abrirSesion(
   return tokenRenovacion;
 }
 
-// D-40: los datos del usuario que devuelve el canje. RNF-17: nunca firebaseUid ni claveHash.
-const seleccionUsuarioFirebase = { ...seleccionUsuario, activo: true, firebaseUid: true } as const;
+// D-40, D-53: los datos del usuario que devuelve el canje. RNF-17: nunca firebaseUid ni claveHash.
+const seleccionUsuarioFirebase = {
+  ...seleccionUsuario,
+  activo: true,
+  firebaseUid: true,
+  versionTerminos: true,
+} as const;
 
 type UsuarioHallado = Prisma.UsuarioGetPayload<{ select: typeof seleccionUsuarioFirebase }>;
 
@@ -187,15 +195,77 @@ export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<Da
   if (!hallado) throw correoRegistrado();
   if (!hallado.activo) throw sesionInvalida();
 
+  let versionTerminos = hallado.versionTerminos;
+  if (entrada.aceptarTerminos === true && versionTerminos !== VERSION_TERMINOS_VIGENTE) {
+    const aceptados = await registrarAceptacionTerminos(
+      hallado.id,
+      versionTerminos,
+      VERSION_TERMINOS_VIGENTE,
+    );
+    versionTerminos = aceptados.versionTerminos;
+  }
+
   const usuario: UsuarioFirebase = {
     id: hallado.id,
     nombre: hallado.nombre,
     correo: hallado.correo,
     telefono: hallado.telefono,
     perfilCompleto: hallado.telefono !== null,
+    terminosVigentes: versionTerminos === VERSION_TERMINOS_VIGENTE,
+    versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
   };
   const tokenRenovacion = await abrirSesion(baseDatos, usuario.id, entrada.dispositivo);
   return { usuario, tokenAcceso: firmarTokenAcceso(usuario.id), tokenRenovacion };
+}
+
+// D-53, RN-CTA-A: guarda fecha y version vigente y audita ACEPTAR_TERMINOS en la misma transaccion.
+async function registrarAceptacionTerminos(
+  usuarioId: string,
+  versionAnterior: string | null,
+  version: string,
+): Promise<DatosTerminosAceptados> {
+  const momento = ahora();
+  try {
+    await baseDatos.$transaction(async (tx) => {
+      await tx.usuario.update({
+        where: { id: usuarioId, activo: true },
+        data: { terminosAceptadosEn: momento, versionTerminos: version },
+        select: { id: true },
+      });
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: null,
+          actorId: usuarioId,
+          accion: 'ACEPTAR_TERMINOS',
+          tipoEntidad: 'Usuario',
+          entidadId: usuarioId,
+          antes: { versionTerminos: versionAnterior },
+          despues: { versionTerminos: version, terminosAceptadosEn: momento.toISOString() },
+        },
+      });
+    });
+  } catch (error) {
+    if (esNoEncontrado(error)) throw sesionInvalida();
+    throw error;
+  }
+  return {
+    terminosAceptadosEn: momento.toISOString(),
+    versionTerminos: version,
+    terminosVigentes: true,
+  };
+}
+
+// D-53, RN-CTA-A: POST /usuarios/yo/aceptar-terminos.
+export async function aceptarTerminos(
+  usuarioId: string,
+  entrada: EntradaAceptarTerminos,
+): Promise<DatosTerminosAceptados> {
+  const actual = await baseDatos.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { activo: true, versionTerminos: true },
+  });
+  if (!actual?.activo) throw sesionInvalida();
+  return registrarAceptacionTerminos(usuarioId, actual.versionTerminos, entrada.version);
 }
 
 // D-03 y D-17: rota la sesion. La fila anterior se revoca solo si sigue vigente: de dos
@@ -271,6 +341,8 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
     correo: usuario.correo,
     telefono: usuario.telefono,
     perfilCompleto: usuario.telefono !== null,
+    terminosVigentes: usuario.versionTerminos === VERSION_TERMINOS_VIGENTE,
+    versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
     consentimientoIaEn: usuario.consentimientoIaEn?.toISOString() ?? null,
     membresias: usuario.membresias.map((membresia) => ({
       id: membresia.id,
@@ -290,6 +362,7 @@ function consultarUsuarioPerfil(usuarioId: string) {
     where: { id: usuarioId },
     select: {
       ...seleccionUsuario,
+      versionTerminos: true,
       consentimientoIaEn: true,
       membresias: {
         where: { estado: 'ACTIVO', barberia: { activo: true } },

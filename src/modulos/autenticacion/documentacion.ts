@@ -5,8 +5,10 @@ import { z } from 'zod';
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
+  esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
+  esquemaRespuestaAceptarTerminos,
   esquemaRespuestaEdicionPerfil,
   esquemaRespuestaInvitacion,
   esquemaRespuestaInvitacionesDoc,
@@ -116,6 +118,38 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
       },
       401: respuestaError(
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/usuarios/yo/aceptar-terminos',
+    tags: ['autenticacion'],
+    summary: 'Aceptar la versión vigente de Términos y Política de privacidad (D-53, RN-CTA-A)',
+    description:
+      'Registra la fecha y la versión vigente de Términos y Política de privacidad LOPDP, audita ACEPTAR_TERMINOS y desbloquea las rutas protegidas por TERMINOS_PENDIENTES. Lista blanca de TERMINOS_PENDIENTES.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaAceptarTerminos.meta({ id: 'EntradaAceptarTerminos' }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Términos vigentes aceptados',
+        content: { 'application/json': { schema: esquemaRespuestaAceptarTerminos } },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: versión ausente, distinta de VERSION_TERMINOS_VIGENTE o campo extra',
       ),
     },
   });
