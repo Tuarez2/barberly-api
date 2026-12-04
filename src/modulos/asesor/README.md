@@ -4,13 +4,15 @@ Asesor de estilo por IA (T5.1, D-23). Especificación: `docs/especificaciones/as
 
 ## Endpoints
 
-| Método | Ruta                                           | Rol | Éxito | Errores                                                             | Tarea |
-| ------ | ---------------------------------------------- | --- | ----- | ------------------------------------------------------------------- | ----- |
-| PUT    | /api/v1/usuarios/yo/consentimiento-ia          | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T5.2  |
-| POST   | /api/v1/barberias/:id/asesor-estilo            | Pub | 200   | Ver la sección de abajo                                             | T5.3  |
-| POST   | /api/v1/barberias/:id/asesor-estilo/pruebatelo | Pub | 200   | Ver la sección de abajo                                             | T5.7  |
+| Método | Ruta                                  | Rol | Éxito | Errores                                                             | Tarea      |
+| ------ | ------------------------------------- | --- | ----- | ------------------------------------------------------------------- | ---------- |
+| PUT    | /api/v1/usuarios/yo/consentimiento-ia | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T5.2       |
+| POST   | /api/v1/asesor-estilo                 | Pub | 200   | Ver la sección de abajo                                             | T5.11      |
+| GET    | /api/v1/asesor-estilo/barberias       | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401                    | T5.11      |
+| POST   | /api/v1/asesor-estilo/pruebatelo      | Pub | 200   | Ver la sección de abajo                                             | T5.7/T5.11 |
+| POST   | /api/v1/barberias/:id/asesor-estilo   | Pub | 200   | Ver la sección de abajo                                             | T5.3/T5.11 |
 
-Las rutas viven en `rutas.ts` de este módulo: `rutasConsentimientoIa` se monta en `/usuarios` junto a las de `autenticacion` y `notificaciones`, y `rutasAsesorEstilo` en `/barberias` junto a las de `barberias` y `reservas` (no se pisan).
+Las rutas viven en `rutas.ts` de este módulo: `rutasConsentimientoIa` se monta en `/usuarios`, `rutasAsesorEstiloApp` en `/asesor-estilo` y `rutasAsesorEstilo` en `/barberias`. Todos los endpoints multipart leen el cuerpo completo en memoria (drenando hasta 10 MB si excede 5 MB y cortando la conexión más allá) antes de responder errores de negocio y limpian el `Buffer` con `fill(0)` en `finally` (RN-27).
 
 ### POST /barberias/:id/asesor-estilo (IA-03, IA-04, IA-07, T5.3)
 

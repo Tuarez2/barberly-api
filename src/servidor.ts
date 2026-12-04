@@ -14,6 +14,20 @@ const servidor = app.listen(configuracion.PUERTO, () => {
     process.exit(1);
   });
 });
+// Evita cierres a los 5 s (default de Node) en sockets keep-alive reutilizados por OkHttp/Android.
+servidor.keepAliveTimeout = 65_000;
+servidor.headersTimeout = 66_000;
+
+// Registra rechazos de Node antes de Express (sin cabeceras ni cuerpo, RN-27).
+servidor.on('clientError', (error: NodeJS.ErrnoException, socket) => {
+  const codigo = error.code ?? error.name ?? 'DESCONOCIDO';
+  registro.warn({ modulo: 'servidor', codigo }, 'Error de cliente HTTP antes de Express');
+  if (codigo === 'ECONNRESET' || !socket.writable) {
+    socket.destroy();
+    return;
+  }
+  socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+});
 
 let cerrando = false;
 

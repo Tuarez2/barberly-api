@@ -1,46 +1,65 @@
-// Asesor de estilo (T5.2, T5.3, D-23, D-31).
+// Asesor de estilo (T5.2, T5.3, T5.7, T5.11, D-23, D-31, D-48 a D-50).
 // - Consentimiento (IA-01, RN-28): PUT /usuarios/yo/consentimiento-ia. true guarda ahora (si ya
 //   habia fecha, la conserva); false la pone en nulo. Cada cambio queda en RegistroAuditoria sin
 //   barberia: es un dato del usuario, no de una barberia.
-// - Consulta (IA-03, IA-04, IA-07, RN-27, RN-29, RN-30, RN-IA-A a RN-IA-C): POST
+// - Asesor de la app (D-48, D-49): POST /asesor-estilo recomienda hasta 3 estilos de ESTILOS_CORTE
+//   (barberiaId = null) y GET /asesor-estilo/barberias devuelve barberias publicadas que lo ofrecen.
+// - Consulta desde barberia (IA-03, IA-04, IA-07, RN-27, RN-29, RN-30, RN-IA-A a RN-IA-C): POST
 //   /barberias/:id/asesor-estilo. La imagen solo pasa por memoria hacia el proveedor; se guardan
-//   los rasgos y las recomendaciones.
-// - Pruebatelo (IA-10, D-36, RN-IA-B): POST /barberias/:id/asesor-estilo/pruebatelo. Detras de la
-//   bandera pruebatelo; la foto y la imagen generada solo pasan por memoria. Se guarda solo
-//   UsoPruebatelo (sin imagen), que cuenta su propio limite diario.
+//   los rasgos y las recomendaciones (con etiquetasEstilo para Pruebatelo en la app).
+// - Pruebatelo (IA-10, D-36, D-50, RN-IA-B): POST /asesor-estilo/pruebatelo. Detras de la bandera
+//   pruebatelo; la foto y la imagen generada solo pasan por memoria. Se guarda solo UsoPruebatelo
+//   con el codigo de estilo (sin imagen), que cuenta su propio limite diario.
 import { DateTime } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
 import { banderas } from '../../compartido/banderas';
 import { configuracion } from '../../compartido/configuracion';
 import {
+  type BarberiaPorEstilo,
+  type CodigoEstiloCorte,
+  type ConsultaBarberiasPorEstilo,
   type DatosConsultaEstilo,
+  type DatosConsultaEstiloApp,
   type DatosPruebatelo,
+  esCodigoEstiloCorte,
   esquemaUuid,
+  type EstiloCorte,
+  ESTILOS_CORTE,
   type RecomendacionEstilo,
+  type RecomendacionEstiloApp,
+  type RespuestaBarberiasPorEstilo,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { type ImagenRecibida, tipoPorContenido } from '../../compartido/imagen-subida';
 import {
   type EntradaAsesorEstilo,
+  type EntradaAsesorEstilos,
   proveedorAsesorEstilo,
   type ServicioCatalogoAsesor,
 } from '../../compartido/proveedores-ia/proveedor';
 import {
   esquemaSalidaAsesorEstilo,
+  esquemaSalidaAsesorEstilos,
   esquemaSalidaPruebatelo,
   type SalidaValidadaAsesorEstilo,
+  type SalidaValidadaAsesorEstilos,
   type SalidaValidadaPruebatelo,
 } from '../../compartido/proveedores-ia/salida';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
+import { Prisma } from '../../generado/prisma/client';
 import {
   type DatosConsentimientoIa,
   type EntradaConsentimientoIa,
   esquemaCamposPruebatelo,
 } from './esquemas';
 import type { FormularioPruebatelo } from './imagen';
+
+const ESTILOS_POR_CODIGO = new Map<CodigoEstiloCorte, EstiloCorte>(
+  ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo]),
+);
 
 function enIso(fecha: Date | null): string | null {
   return fecha ? fecha.toISOString() : null;
@@ -109,13 +128,24 @@ export interface ContextoConsultaEstilo {
   renuevaEn: Date;
 }
 
+export interface ContextoConsultaEstiloApp {
+  usuarioId: string;
+  barberiaId: null;
+  limite: number;
+  usadasHoy: number;
+  inicioDia: Date;
+  renuevaEn: Date;
+}
+
+type ContextoConsultaBase = ContextoConsultaEstilo | ContextoConsultaEstiloApp;
+
 // Dia local en curso como [inicio, renuevaEn), en UTC.
 export function diaLimite(instante: Date): { inicio: Date; renuevaEn: Date } {
   const inicio = DateTime.fromJSDate(instante, { zone: ZONA_LIMITE }).startOf('day');
   return { inicio: inicio.toJSDate(), renuevaEn: inicio.plus({ days: 1 }).toJSDate() };
 }
 
-// RN-29: consultas guardadas del usuario en el dia, sumando todas las barberias.
+// RN-29: consultas guardadas del usuario en el dia, sumando todas las barberias y las de la app.
 export function contarConsultasDelDia(
   usuarioId: string,
   inicio: Date,
@@ -131,9 +161,34 @@ const limiteAlcanzado = (renuevaEn: Date) =>
     renuevaEn: renuevaEn.toISOString(),
   });
 
-// Antes de leer la imagen (asesor.md, orden): barberia publicada y activa (404),
-// consentimiento (403) y limite diario (429 con detalles.renuevaEn). Lo comun a todas las barberias
-// y por usuario (RN-29); el limite se lee en cada consulta.
+const consentimientoRequerido = () =>
+  new ErrorNegocio(
+    'CONSENTIMIENTO_IA_REQUERIDO',
+    403,
+    'Acepta el uso del asesor de estilo antes de enviar tu foto',
+  );
+
+// Asesor de la app (sin barberia, D-48): consentimiento (403) y limite diario compartido (429).
+export async function prepararConsultaEstiloApp(
+  usuarioId: string,
+): Promise<ContextoConsultaEstiloApp> {
+  const { inicio, renuevaEn } = diaLimite(ahora());
+  const limite = configuracion.IA_LIMITE_DIARIO;
+
+  const [usuario, usadasHoy] = await Promise.all([
+    baseDatos.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { consentimientoIaEn: true },
+    }),
+    contarConsultasDelDia(usuarioId, inicio, renuevaEn),
+  ]);
+  if (!usuario?.consentimientoIaEn) throw consentimientoRequerido();
+  if (usadasHoy >= limite) throw limiteAlcanzado(renuevaEn);
+  return { usuarioId, barberiaId: null, limite, usadasHoy, inicioDia: inicio, renuevaEn };
+}
+
+// Flujo desde barberia (asesor.md): barberia publicada y activa (404), consentimiento (403) y
+// limite diario (429 con detalles.renuevaEn). Lo comun a todas las barberias y por usuario (RN-29).
 export async function prepararConsultaEstilo(
   usuarioId: string,
   id: string,
@@ -156,23 +211,16 @@ export async function prepararConsultaEstilo(
     contarConsultasDelDia(usuarioId, inicio, renuevaEn),
   ]);
   if (!barberia) throw noEncontrada();
-  if (!usuario?.consentimientoIaEn) {
-    throw new ErrorNegocio(
-      'CONSENTIMIENTO_IA_REQUERIDO',
-      403,
-      'Acepta el uso del asesor de estilo antes de enviar tu foto',
-    );
-  }
+  if (!usuario?.consentimientoIaEn) throw consentimientoRequerido();
   if (usadasHoy >= limite) throw limiteAlcanzado(renuevaEn);
   return { usuarioId, barberiaId, limite, usadasHoy, inicioDia: inicio, renuevaEn };
 }
 
 // RN-29 con RN-IA-C: ya con la consulta en curso reservada, se cuenta de nuevo. Otra consulta del
 // mismo usuario pudo terminar entre el primer conteo y la reserva; sin esto pasaria del limite.
-// Va antes de leer la imagen y de llamar al proveedor. Devuelve el contexto con el conteo nuevo.
-export async function confirmarLimiteDiario(
-  contexto: ContextoConsultaEstilo,
-): Promise<ContextoConsultaEstilo> {
+export async function confirmarLimiteDiario<T extends ContextoConsultaBase>(
+  contexto: T,
+): Promise<T> {
   const usadasHoy = await contarConsultasDelDia(
     contexto.usuarioId,
     contexto.inicioDia,
@@ -240,6 +288,17 @@ async function analizar(entrada: EntradaAsesorEstilo): Promise<SalidaValidadaAse
   return resultado.data;
 }
 
+async function analizarEstilos(
+  entrada: EntradaAsesorEstilos,
+): Promise<SalidaValidadaAsesorEstilos> {
+  const salida = await llamarProveedor('analizarEstilos', () =>
+    proveedorAsesorEstilo().analizarEstilos(entrada),
+  );
+  const resultado = esquemaSalidaAsesorEstilos.safeParse(salida);
+  if (!resultado.success) throw fallaProveedor('salida', 'analizarEstilos');
+  return resultado.data;
+}
+
 // D-36: el valor de la bandera para ese usuario. Ante cualquier fallo, apagada.
 function pruebateloActivo(usuarioId: string): Promise<boolean> {
   return Promise.resolve()
@@ -248,6 +307,221 @@ function pruebateloActivo(usuarioId: string): Promise<boolean> {
       (activa) => activa === true,
       () => false,
     );
+}
+
+// RN-30, D-49: solo codigos de ESTILOS_CORTE, sin repetidos, en el orden del proveedor, hasta 3 y
+// con el motivo recortado a 200 caracteres.
+function filtrarEstilosRecomendados(
+  recomendaciones: SalidaValidadaAsesorEstilos['recomendaciones'],
+): { codigoEstilo: CodigoEstiloCorte; motivo: string }[] {
+  const elegidas: { codigoEstilo: CodigoEstiloCorte; motivo: string }[] = [];
+  for (const recomendacion of recomendaciones) {
+    if (elegidas.length === MAXIMO_RECOMENDACIONES) break;
+    const codigo = recomendacion.codigoEstilo.trim().toLowerCase();
+    if (!esCodigoEstiloCorte(codigo)) continue;
+    if (elegidas.some((elegida) => elegida.codigoEstilo === codigo)) continue;
+    elegidas.push({ codigoEstilo: codigo, motivo: recomendacion.motivo.slice(0, MAXIMO_MOTIVO) });
+  }
+  return elegidas;
+}
+
+// POST /asesor-estilo (D-48, D-49): analiza la foto contra ESTILOS_CORTE y guarda ConsultaEstilo
+// con barberiaId = null. Descuenta solo si el analisis termina (RN-IA-A).
+export async function recomendarEstiloApp(
+  contexto: ContextoConsultaEstiloApp,
+  { imagen, tipoMime }: ImagenRecibida,
+): Promise<DatosConsultaEstiloApp> {
+  const salida = await analizarEstilos({ imagen, tipoMime, estilos: ESTILOS_CORTE });
+  if (!salida.imagenUtil) {
+    throw new ErrorNegocio(
+      'IMAGEN_NO_VALIDA',
+      422,
+      'No encontramos un solo rostro reconocible en la foto. Prueba con otra.',
+    );
+  }
+
+  const elegidas = filtrarEstilosRecomendados(salida.recomendaciones);
+  const rasgos = {
+    formaRostro: salida.rasgos.formaRostro,
+    tipoCabello: salida.rasgos.tipoCabello,
+    largoCabello: salida.rasgos.largoCabello,
+    notas: salida.rasgos.notas ?? null,
+  };
+  const [consulta, pruebateloDisponible] = await Promise.all([
+    baseDatos.consultaEstilo.create({
+      data: {
+        usuarioId: contexto.usuarioId,
+        barberiaId: null,
+        rasgos,
+        recomendaciones: elegidas,
+        creadoEn: ahora(),
+      },
+      select: { id: true },
+    }),
+    pruebateloActivo(contexto.usuarioId),
+  ]);
+
+  const recomendaciones: RecomendacionEstiloApp[] = elegidas.flatMap(({ codigoEstilo, motivo }) => {
+    const estilo = ESTILOS_POR_CODIGO.get(codigoEstilo);
+    if (!estilo) return [];
+    return [
+      {
+        estilo: {
+          codigo: codigoEstilo,
+          nombre: estilo.nombre,
+          descripcion: estilo.descripcion,
+        },
+        motivo,
+      },
+    ];
+  });
+
+  registro.info(
+    {
+      modulo: 'asesor',
+      operacion: 'analizarEstilos',
+      totalRecomendaciones: recomendaciones.length,
+      sinCoincidencias: recomendaciones.length === 0,
+    },
+    'Consulta de estilo completada',
+  );
+
+  return {
+    consultaId: consulta.id,
+    rasgos,
+    sinCoincidencias: recomendaciones.length === 0,
+    recomendaciones,
+    consultasRestantes: Math.max(0, contexto.limite - contexto.usadasHoy - 1),
+    renuevaEn: contexto.renuevaEn.toISOString(),
+    pruebateloDisponible,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Donde hacertelo": GET /asesor-estilo/barberias (D-48, D-49)
+
+function sqlMomentoLocal(instanteIso: string): Prisma.Sql {
+  return Prisma.sql`CROSS JOIN LATERAL (
+      SELECT (${instanteIso}::timestamptz AT TIME ZONE b."zonaHoraria") AS "momento"
+    ) l`;
+}
+
+function sqlAbierta(instanteIso: string): Prisma.Sql {
+  return Prisma.sql`(
+        EXISTS (
+          SELECT 1 FROM "horarios_atencion" h
+          WHERE h."barberiaId" = b."id" AND h."perfilBarberoId" IS NULL
+            AND h."diaSemana" = EXTRACT(DOW FROM l."momento")::int
+            AND h."horaApertura"::time <= l."momento"::time
+            AND l."momento"::time < h."horaCierre"::time
+            AND NOT (
+              h."inicioPausa" IS NOT NULL AND h."finPausa" IS NOT NULL
+              AND h."inicioPausa"::time <= l."momento"::time
+              AND l."momento"::time < h."finPausa"::time
+            )
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "bloqueos" k
+          WHERE k."barberiaId" = b."id" AND k."perfilBarberoId" IS NULL
+            AND k."iniciaEn" <= ${instanteIso}::timestamptz AND ${instanteIso}::timestamptz < k."terminaEn"
+        )
+      )`;
+}
+
+interface FilaBarberiaPorEstilo {
+  barberiaId: string;
+  barberiaNombre: string;
+  barberiaDireccion: string;
+  barberiaArchivoPortada: string | null;
+  barberiaAbierta: boolean;
+  servicioId: string;
+  servicioNombre: string;
+  servicioDescripcion: string | null;
+  servicioPrecio: string | number;
+  servicioDuracionMinutos: number;
+}
+
+// D-48, D-49, D-33: una fila por barberia publicada y activa que ofrece el estilo en al menos un
+// servicio activo asignado a un barbero ACTIVO con Usuario activo. Muestra el servicio elegible mas
+// economico y ordena por precioDesde ASC, barberia.nombre ASC, barberia.id ASC.
+export async function listarBarberiasPorEstilo(
+  consulta: ConsultaBarberiasPorEstilo,
+): Promise<RespuestaBarberiasPorEstilo> {
+  const instanteIso = ahora().toISOString();
+  const desplazamiento = (consulta.pagina - 1) * consulta.limite;
+
+  const candidatas = Prisma.sql`
+    SELECT
+      b."id" AS "barberiaId",
+      b."nombre" AS "barberiaNombre",
+      b."direccion" AS "barberiaDireccion",
+      b."archivoPortada" AS "barberiaArchivoPortada",
+      ${sqlAbierta(instanteIso)} AS "barberiaAbierta",
+      s."id" AS "servicioId",
+      s."nombre" AS "servicioNombre",
+      s."descripcion" AS "servicioDescripcion",
+      s."precio" AS "servicioPrecio",
+      s."duracionMinutos" AS "servicioDuracionMinutos"
+    FROM "barberias" b
+    ${sqlMomentoLocal(instanteIso)}
+    CROSS JOIN LATERAL (
+      SELECT s."id", s."nombre", s."descripcion", s."precio", s."duracionMinutos"
+      FROM "servicios" s
+      WHERE s."barberiaId" = b."id"
+        AND s."activo"
+        AND ${consulta.estilo} = ANY(s."etiquetasEstilo")
+        AND EXISTS (
+          SELECT 1
+          FROM "servicios_barbero" sb
+          JOIN "perfiles_barbero" pb
+            ON pb."id" = sb."perfilBarberoId" AND pb."barberiaId" = sb."barberiaId"
+          JOIN "membresias" m ON m."id" = pb."membresiaId"
+          JOIN "usuarios" u ON u."id" = m."usuarioId"
+          WHERE sb."barberiaId" = b."id"
+            AND sb."servicioId" = s."id"
+            AND m."estado" = 'ACTIVO'
+            AND u."activo"
+        )
+      ORDER BY s."precio" ASC, s."duracionMinutos" ASC, s."nombre" ASC, s."id" ASC
+      LIMIT 1
+    ) s
+    WHERE b."activo" AND b."publicada"`;
+
+  const [filas, conteo] = await baseDatos.$transaction([
+    baseDatos.$queryRaw<FilaBarberiaPorEstilo[]>`
+      SELECT c.* FROM (${candidatas}) c
+      ORDER BY c."servicioPrecio" ASC, c."barberiaNombre" ASC, c."barberiaId" ASC
+      LIMIT ${consulta.limite} OFFSET ${desplazamiento}`,
+    baseDatos.$queryRaw<{ total: number }[]>`
+      SELECT count(*)::int AS "total" FROM (${candidatas}) c`,
+  ]);
+
+  const datos: BarberiaPorEstilo[] = filas.map((fila) => {
+    const precio = Number(fila.servicioPrecio).toFixed(2);
+    return {
+      barberia: {
+        id: fila.barberiaId,
+        nombre: fila.barberiaNombre,
+        direccion: fila.barberiaDireccion,
+        urlPortada: urlPublicaArchivo(fila.barberiaArchivoPortada),
+        abierta: fila.barberiaAbierta,
+      },
+      servicio: {
+        id: fila.servicioId,
+        nombre: fila.servicioNombre,
+        descripcion: fila.servicioDescripcion,
+        precio,
+        duracionMinutos: fila.servicioDuracionMinutos,
+      },
+      precioDesde: precio,
+      duracionMinutos: fila.servicioDuracionMinutos,
+    };
+  });
+
+  return {
+    datos,
+    meta: { pagina: consulta.pagina, limite: consulta.limite, total: conteo[0]?.total ?? 0 },
+  };
 }
 
 // RN-30: solo servicios activos de la barberia (el catalogo enviado), sin repetidos, en el orden del
@@ -377,12 +651,24 @@ export async function recomendarEstilo(
           descripcion: servicio.descripcion,
           precio: servicio.precio.toFixed(2),
           duracionMinutos: servicio.duracionMinutos,
+          etiquetasEstilo: servicio.etiquetasEstilo.filter(esCodigoEstiloCorte),
         },
         motivo,
         barberos: barberos.get(servicioId) ?? [],
       },
     ];
   });
+
+  registro.info(
+    {
+      modulo: 'asesor',
+      operacion: 'analizar',
+      totalRecomendaciones: recomendaciones.length,
+      sinCoincidencias: recomendaciones.length === 0,
+    },
+    'Consulta de estilo completada',
+  );
+
   return {
     consultaId: consulta.id,
     rasgos,
@@ -395,10 +681,9 @@ export async function recomendarEstilo(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Pruebatelo (IA-10, D-36)
-// Orden (asesor.md): autenticacion, bandera, barberia y servicio, consentimiento, limite, archivo y
-// proveedor. El controlador lee el multipart (en memoria) despues de la barberia, porque servicioId
-// viaja en el cuerpo.
+// Pruebatelo (IA-10, D-36, D-50)
+// Orden (asesor.md): autenticacion, lectura completa multipart, bandera, estilo, consentimiento,
+// limite propio, archivo y proveedor.
 
 // D-36: bandera apagada para ese usuario = NO_ENCONTRADO, como si la ruta no existiera.
 export async function exigirPruebatelo(usuarioId: string): Promise<void> {
@@ -407,29 +692,15 @@ export async function exigirPruebatelo(usuarioId: string): Promise<void> {
   }
 }
 
-// SEG-02: barberia activa y publicada; `:id` que no es UUID, inexistente o no publicada: 404.
-export async function barberiaPublicaId(id: string): Promise<string> {
-  const uuid = esquemaUuid.safeParse(id);
-  if (!uuid.success) throw noEncontrada();
-  const barberia = await baseDatos.barberia.findFirst({
-    where: { id: uuid.data.toLowerCase(), activo: true, publicada: true },
-    select: { id: true },
-  });
-  if (!barberia) throw noEncontrada();
-  return barberia.id;
-}
-
 export interface ContextoPruebatelo {
   usuarioId: string;
-  barberiaId: string;
-  servicio: ServicioCatalogoAsesor;
+  estilo: EstiloCorte;
 }
 
-// servicioId (DATOS_INVALIDOS si falta o no es UUID), servicio activo de esa barberia (404) y
-// consentimiento (403). Si el multipart fallo y servicioId no sirve, manda el error del multipart.
+// estilo (DATOS_INVALIDOS si falta o no esta en ESTILOS_CORTE) y consentimiento (403).
+// Si el multipart fallo y estilo no sirve, manda el error del multipart.
 export async function prepararPruebatelo(
   usuarioId: string,
-  barberiaId: string,
   formulario: Pick<FormularioPruebatelo, 'campos' | 'errorFormulario'>,
 ): Promise<ContextoPruebatelo> {
   const campos = esquemaCamposPruebatelo.safeParse(formulario.campos);
@@ -440,44 +711,26 @@ export async function prepararPruebatelo(
       422,
       'Revisa los datos enviados',
       campos.error.issues.map((problema) => ({
-        campo: problema.path.join('.') || 'servicioId',
+        campo: problema.path.join('.') || 'estilo',
         mensaje: problema.message,
       })),
     );
   }
-  const [servicio, usuario] = await Promise.all([
-    baseDatos.servicio.findFirst({
-      where: { id: campos.data.servicioId.toLowerCase(), barberiaId, activo: true },
-      select: { id: true, nombre: true, descripcion: true, etiquetasEstilo: true },
-    }),
-    baseDatos.usuario.findUnique({
-      where: { id: usuarioId },
-      select: { consentimientoIaEn: true },
-    }),
-  ]);
-  if (!servicio) throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese servicio');
-  if (!usuario?.consentimientoIaEn) {
-    throw new ErrorNegocio(
-      'CONSENTIMIENTO_IA_REQUERIDO',
-      403,
-      'Acepta el uso del asesor de estilo antes de enviar tu foto',
-    );
+  const estilo = ESTILOS_POR_CODIGO.get(campos.data.estilo);
+  if (!estilo) {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+      { campo: 'estilo', mensaje: 'Usa un código de la lista de estilos' },
+    ]);
   }
-  return {
-    usuarioId,
-    barberiaId,
-    servicio: {
-      id: servicio.id,
-      nombre: servicio.nombre,
-      ...(servicio.descripcion ? { descripcion: servicio.descripcion } : {}),
-      ...(servicio.etiquetasEstilo.length > 0
-        ? { etiquetasEstilo: servicio.etiquetasEstilo.join(',') }
-        : {}),
-    },
-  };
+  const usuario = await baseDatos.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { consentimientoIaEn: true },
+  });
+  if (!usuario?.consentimientoIaEn) throw consentimientoRequerido();
+  return { usuarioId, estilo };
 }
 
-// D-36, D-34: usos terminados del usuario en el dia de America/Guayaquil, sumando las barberias.
+// D-36, D-34: usos terminados del usuario en el dia de America/Guayaquil.
 function contarUsosPruebatelo(
   cliente: Pick<typeof baseDatos, 'usoPruebatelo'>,
   usuarioId: string,
@@ -531,7 +784,7 @@ async function generar(
   { imagen, tipoMime }: ImagenRecibida,
 ): Promise<SalidaValidadaPruebatelo> {
   const salida = await llamarProveedor('pruebatelo', () =>
-    proveedorAsesorEstilo().generarPruebatelo({ imagen, tipoMime, servicio: contexto.servicio }),
+    proveedorAsesorEstilo().generarPruebatelo({ imagen, tipoMime, estilo: contexto.estilo }),
   );
   const resultado = esquemaSalidaPruebatelo.safeParse(salida);
   if (!resultado.success || tipoPorContenido(resultado.data.imagen) !== resultado.data.tipoMime) {
@@ -541,39 +794,44 @@ async function generar(
 }
 
 // Tras exigirPruebatelo, prepararPruebatelo, reservarPruebatelo y la lectura del archivo. Solo si
-// la generacion termina se inserta UsoPruebatelo (sin imagen) y descuenta. La insercion bloquea la
-// fila del usuario y cuenta de nuevo: si una carrera (u otra instancia) lleno el limite, la imagen
-// se descarta con LIMITE_IA_ALCANZADO. La imagen generada solo va en la respuesta (RN-IA-B).
+// la generacion termina se inserta UsoPruebatelo (con estilo, sin imagen) y descuenta. La insercion
+// bloquea la fila del usuario y cuenta de nuevo: si una carrera (u otra instancia) lleno el limite,
+// la imagen se descarta con LIMITE_IA_ALCANZADO. La imagen generada solo va en la respuesta (RN-IA-B).
 export async function generarPruebatelo(
   contexto: ContextoPruebatelo,
   reserva: ReservaPruebatelo,
   imagen: ImagenRecibida,
 ): Promise<DatosPruebatelo> {
   const salida = await generar(contexto, imagen);
-  const usadas = await baseDatos.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${contexto.usuarioId}::uuid FOR UPDATE`;
-    const previas = await contarUsosPruebatelo(
-      tx,
-      contexto.usuarioId,
-      reserva.inicioDia,
-      reserva.renuevaEn,
-    );
-    if (previas >= reserva.limite) throw limiteAlcanzado(reserva.renuevaEn);
-    await tx.usoPruebatelo.create({
-      data: {
-        usuarioId: contexto.usuarioId,
-        barberiaId: contexto.barberiaId,
-        servicioId: contexto.servicio.id,
-        creadoEn: ahora(),
-      },
-      select: { id: true },
+  try {
+    const usadas = await baseDatos.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${contexto.usuarioId}::uuid FOR UPDATE`;
+      const previas = await contarUsosPruebatelo(
+        tx,
+        contexto.usuarioId,
+        reserva.inicioDia,
+        reserva.renuevaEn,
+      );
+      if (previas >= reserva.limite) throw limiteAlcanzado(reserva.renuevaEn);
+      await tx.usoPruebatelo.create({
+        data: {
+          usuarioId: contexto.usuarioId,
+          barberiaId: null,
+          servicioId: null,
+          estilo: contexto.estilo.codigo,
+          creadoEn: ahora(),
+        },
+        select: { id: true },
+      });
+      return previas + 1;
     });
-    return previas + 1;
-  });
-  return {
-    imagen: salida.imagen.toString('base64'),
-    tipoMime: salida.tipoMime,
-    pruebasRestantes: Math.max(0, reserva.limite - usadas),
-    renuevaEn: reserva.renuevaEn.toISOString(),
-  };
+    return {
+      imagen: salida.imagen.toString('base64'),
+      tipoMime: salida.tipoMime,
+      pruebasRestantes: Math.max(0, reserva.limite - usadas),
+      renuevaEn: reserva.renuevaEn.toISOString(),
+    };
+  } finally {
+    salida.imagen.fill(0);
+  }
 }

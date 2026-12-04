@@ -1,0 +1,28 @@
+meta {
+  name: Donde hacertelo estilo invalido
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{urlBase}}/asesor-estilo/barberias?estilo=desconocido
+  body: none
+  auth: bearer
+}
+
+params:query {
+  estilo: desconocido
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.codigo: eq DATOS_INVALIDOS
+}
+
+docs {
+  D-49. Estilo ausente o fuera de ESTILOS_CORTE responde 422 DATOS_INVALIDOS.
+}

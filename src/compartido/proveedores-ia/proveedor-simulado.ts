@@ -3,8 +3,10 @@
 // "Pruebatelo" (IA-10, D-36) devuelve siempre la misma imagen fija, nunca la foto recibida.
 import type {
   EntradaAsesorEstilo,
+  EntradaAsesorEstilos,
   ProveedorAsesorEstilo,
   SalidaAsesorEstilo,
+  SalidaAsesorEstilos,
   SalidaPruebatelo,
 } from './proveedor';
 
@@ -27,6 +29,22 @@ export class ProveedorSimulado implements ProveedorAsesorEstilo {
       recomendaciones: entrada.catalogo.slice(0, 3).map((servicio) => ({
         servicioId: servicio.id,
         motivo: `${servicio.nombre} va bien con un rostro ovalado y cabello liso corto`,
+      })),
+    });
+  }
+
+  analizarEstilos(entrada: EntradaAsesorEstilos): Promise<SalidaAsesorEstilos> {
+    return Promise.resolve({
+      imagenUtil: true,
+      rasgos: {
+        formaRostro: 'ovalado',
+        tipoCabello: 'liso',
+        largoCabello: 'corto',
+        notas: 'Análisis simulado',
+      },
+      recomendaciones: entrada.estilos.slice(0, 3).map((estilo) => ({
+        codigoEstilo: estilo.codigo,
+        motivo: `${estilo.nombre} va bien con un rostro ovalado y cabello liso corto`,
       })),
     });
   }

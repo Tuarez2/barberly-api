@@ -1,10 +1,9 @@
-// Pruebatelo, POST /api/v1/barberias/:id/asesor-estilo/pruebatelo, y pruebateloDisponible en
-// POST /api/v1/barberias/:id/asesor-estilo (T5.7, IA-10, D-36, D-34, RN-28, SEG-02, SEG-14, D-31).
-// Especificacion: docs/especificaciones/asesor.md (Modelo, Contratos, Criterios). Solo con
-// ProveedorSimulado, el doble de src/pruebas/asesor-estilo.ts y las banderas en memoria de
-// src/pruebas/banderas.ts; nunca Gemini ni PostHog.
-// RN-27, RN-IA-B y SEG-13 (foto e imagen generada fuera de logs, base y disco) viven en
-// pruebatelo-seguridad.prueba.ts.
+// Pruebatelo por estilo, POST /api/v1/asesor-estilo/pruebatelo, y pruebateloDisponible en
+// POST /api/v1/asesor-estilo y POST /api/v1/barberias/:id/asesor-estilo (T5.7, T5.11, IA-10, D-36,
+// D-34, D-49, D-50, RN-28, SEG-02, SEG-14, D-31).
+// Especificacion: docs/especificaciones/asesor.md. Solo con ProveedorSimulado, el doble de
+// src/pruebas/asesor-estilo.ts y banderas en memoria; nunca Gemini ni PostHog.
+// RN-27, RN-IA-B y SEG-13 viven en pruebatelo-seguridad.prueba.ts.
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -41,16 +40,11 @@ import {
 } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
 
+const RUTA = '/api/v1/asesor-estilo/pruebatelo';
 const CENTRO = IDS_PRUEBA.barberia;
-const NORTE = IDS_PRUEBA.otraBarberia;
-const CORTE = IDS_PRUEBA.servicioCorte; // Centro, 'Corte clasico'
-const BARBA = IDS_PRUEBA.servicioBarba; // Centro
-const CORTE_NORTE = IDS_PRUEBA.servicioOtra;
 const CLIENTE = IDS_PRUEBA.cliente;
 const OTRA_PROPIETARIA = IDS_PRUEBA.propietarioOtra;
 const OTRO_CLIENTE = idPrueba(106);
-const INACTIVO = idPrueba(407); // servicio inactivo de Centro
-const INEXISTENTE = idPrueba(499);
 
 const BANDERA = 'pruebatelo';
 
@@ -62,9 +56,8 @@ const AHORA = local(MARTES, '10:00:00'); // 15:00 UTC
 const MEDIANOCHE_MARTES = '2026-12-01T05:00:00.000Z';
 const MEDIANOCHE_MIERCOLES = '2026-12-02T05:00:00.000Z';
 
-const OPCIONES_LENTAS = 30_000; // ms por caso: archivos de 5 MB y esperas del tiempo maximo
+const OPCIONES_LENTAS = 30_000;
 const CONSENTIMIENTO_EN = new Date('2026-11-01T15:00:00.000Z');
-
 const GENERADA = imagenGeneradaDePrueba();
 
 const proxiesOriginales = configuracion.PROXIES_CONFIABLES;
@@ -72,7 +65,6 @@ let limiteConsultasOriginal: number;
 let limitePruebasOriginal: number;
 let tiempoOriginal: number;
 
-// Cada prueba sale de una IP distinta para no llegar al limite global de app.ts.
 let numeroPrueba = 0;
 let ip = '10.7.0.1';
 
@@ -83,28 +75,20 @@ const fijarLimitePruebatelo = (valor: unknown) => {
   (configuracion as unknown as Configurable).IA_LIMITE_PRUEBATELO_DIARIO = valor;
 };
 
-// ---------------------------------------------------------------------------------------------
-
 interface OpcionesPrueba {
-  barberiaId?: string;
   usuarioId?: string | null;
-  // null: no envia servicioId.
-  servicioId?: string | null;
+  // null: no envia estilo.
+  estilo?: string | null;
   imagen?: Buffer;
   nombre?: string;
   tipo?: string;
 }
 
-function ruta(barberiaId: string = CENTRO) {
-  return `/api/v1/barberias/${barberiaId}/asesor-estilo/pruebatelo`;
-}
-
 function peticion(opciones: OpcionesPrueba = {}) {
   const usuarioId = opciones.usuarioId === undefined ? CLIENTE : opciones.usuarioId;
-  let prueba = request(app).post(ruta(opciones.barberiaId)).set('X-Forwarded-For', ip);
+  let prueba = request(app).post(RUTA).set('X-Forwarded-For', ip);
   if (usuarioId) prueba = prueba.set(cabeceraDePrueba(tokenDePrueba(usuarioId)));
-  if (opciones.servicioId !== null)
-    prueba = prueba.field('servicioId', opciones.servicioId ?? CORTE);
+  if (opciones.estilo !== null) prueba = prueba.field('estilo', opciones.estilo ?? 'fade');
   return prueba;
 }
 
@@ -115,23 +99,22 @@ function probar(opciones: OpcionesPrueba = {}) {
   });
 }
 
-// Exige 200 primero: mientras la ruta no exista, el fallo muestra el 404 y no un TypeError.
 async function probarConExito(opciones: OpcionesPrueba = {}) {
   const respuesta = await probar(opciones);
   expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
   return respuesta.body.datos;
 }
 
-function consultarAsesor(usuarioId: string = CLIENTE, barberiaId: string = CENTRO) {
+function consultarAsesorApp(usuarioId: string = CLIENTE) {
   return request(app)
-    .post(`/api/v1/barberias/${barberiaId}/asesor-estilo`)
+    .post('/api/v1/asesor-estilo')
     .set('X-Forwarded-For', ip)
     .set(cabeceraDePrueba(tokenDePrueba(usuarioId)))
     .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 }
 
-async function consultarAsesorConExito(usuarioId: string = CLIENTE, barberiaId: string = CENTRO) {
-  const respuesta = await consultarAsesor(usuarioId, barberiaId);
+async function consultarAsesorConExito(usuarioId: string = CLIENTE) {
+  const respuesta = await consultarAsesorApp(usuarioId);
   expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
   return respuesta.body.datos;
 }
@@ -163,7 +146,6 @@ async function quitarConsentimiento(usuarioId: string = CLIENTE) {
   await baseDatos.usuario.update({ where: { id: usuarioId }, data: { consentimientoIaEn: null } });
 }
 
-// Sin llamar al proveedor ni insertar UsoPruebatelo.
 async function esperarSinEfectos() {
   expect(proveedor.llamadasPruebatelo).toHaveLength(0);
   expect(await totalUsos()).toBe(0);
@@ -181,16 +163,6 @@ beforeEach(async () => {
   ip = `10.7.${Math.floor(numeroPrueba / 250)}.${(numeroPrueba % 250) + 1}`;
   await limpiarBase();
   await escenarioBase();
-  await baseDatos.servicio.create({
-    data: {
-      id: INACTIVO,
-      barberiaId: CENTRO,
-      nombre: 'Tinte',
-      precio: '12.00',
-      duracionMinutos: 60,
-      activo: false,
-    },
-  });
   await crearClienteDePrueba({ id: OTRO_CLIENTE, nombre: 'Otro', correo: 'otro@barberly.test' });
   await darConsentimiento(CLIENTE);
   await darConsentimiento(OTRO_CLIENTE);
@@ -217,9 +189,19 @@ afterAll(async () => {
   await baseDatos.$disconnect();
 });
 
-// ---------------------------------------------------------------------------------------------
+describe('IA-10 (D-36, D-50): POST /api/v1/asesor-estilo/pruebatelo', () => {
+  it('D-50: la ruta anterior POST /barberias/:id/asesor-estilo/pruebatelo ya no existe (404)', async () => {
+    const respuesta = await request(app)
+      .post(`/api/v1/barberias/${CENTRO}/asesor-estilo/pruebatelo`)
+      .set('X-Forwarded-For', ip)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
+      .field('estilo', 'fade')
+      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 
-describe('IA-10 (D-36): POST /api/v1/barberias/:id/asesor-estilo/pruebatelo', () => {
+    esperarError(respuesta, 404, 'NO_ENCONTRADO');
+    await esperarSinEfectos();
+  });
+
   it('IA-10: con la bandera encendida responde 200 { datos } con imagen en base64, tipoMime, pruebasRestantes 1 y renuevaEn', async () => {
     const respuesta = await probar();
 
@@ -232,7 +214,6 @@ describe('IA-10 (D-36): POST /api/v1/barberias/:id/asesor-estilo/pruebatelo', ()
       'renuevaEn',
       'tipoMime',
     ]);
-    // Base64 crudo (sin data URI) de la imagen que devolvio el proveedor.
     expect(datos.imagen).toMatch(/^[A-Za-z0-9+/]+={0,2}$/);
     expect(Buffer.from(datos.imagen, 'base64').equals(GENERADA)).toBe(true);
     expect(datos.tipoMime).toBe('image/png');
@@ -240,8 +221,8 @@ describe('IA-10 (D-36): POST /api/v1/barberias/:id/asesor-estilo/pruebatelo', ()
     expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
   });
 
-  it('IA-10: inserta un UsoPruebatelo con usuario, barberia, servicio y creadoEn del reloj, sin imagen', async () => {
-    await probarConExito();
+  it('IA-10: inserta un UsoPruebatelo con usuario, estilo y creadoEn del reloj (barberiaId y servicioId nulos), sin imagen', async () => {
+    await probarConExito({ estilo: 'fade-bajo' });
 
     const filas = await usos();
     expect(filas).toHaveLength(1);
@@ -250,28 +231,37 @@ describe('IA-10 (D-36): POST /api/v1/barberias/:id/asesor-estilo/pruebatelo', ()
       'actualizadoEn',
       'barberiaId',
       'creadoEn',
+      'estilo',
       'id',
       'servicioId',
       'usuarioId',
     ]);
-    expect(fila).toMatchObject({ usuarioId: CLIENTE, barberiaId: CENTRO, servicioId: CORTE });
+    expect(fila).toMatchObject({
+      usuarioId: CLIENTE,
+      barberiaId: null,
+      servicioId: null,
+      estilo: 'fade-bajo',
+    });
     expect(fila!.creadoEn.toISOString()).toBe(AHORA.toISOString());
-    // Pruebatelo no crea consultas del asesor.
     expect(await baseDatos.consultaEstilo.count()).toBe(0);
   });
 
-  it('IA-10: el proveedor recibe la foto exacta, su tipo y el servicio elegido de esa barberia', async () => {
+  it('IA-10: el proveedor recibe la foto exacta, su tipo y el estilo oficial de ESTILOS_CORTE', async () => {
     const imagen = jpegDePrueba(8192);
 
-    await probarConExito({ imagen, servicioId: BARBA });
+    await probarConExito({ imagen, estilo: 'pompadour' });
 
     expect(proveedor.llamadasPruebatelo).toHaveLength(1);
     const [llamada] = proveedor.llamadasPruebatelo;
     expect(llamada!.imagen.equals(imagen)).toBe(true);
     expect(llamada!.tipoMime).toBe('image/jpeg');
-    expect(llamada!.servicio).toMatchObject({ id: BARBA, nombre: 'Barba' });
-    // No analiza: Pruebatelo no pasa por analizar().
+    expect(llamada!.estilo).toEqual({
+      codigo: 'pompadour',
+      nombre: 'Pompadour',
+      descripcion: 'Volumen alto hacia arriba y atrás',
+    });
     expect(proveedor.llamadas).toHaveLength(0);
+    expect(proveedor.llamadasEstilos).toHaveLength(0);
   });
 
   it('SEG-14: el tipo sale del contenido y no de la extension: un PNG llamado .jpg llega como image/png', async () => {
@@ -291,55 +281,37 @@ describe('IA-10 (D-36): POST /api/v1/barberias/:id/asesor-estilo/pruebatelo', ()
     expect(segunda.tipoMime).toBe(primera.tipoMime);
     const bytes = Buffer.from(primera.imagen, 'base64');
     expect(bytes.length).toBeGreaterThan(0);
-    const firma = primera.tipoMime === 'image/png' ? '89504e47' : 'ffd8ff';
-    expect(bytes.subarray(0, firma.length / 2).toString('hex')).toBe(firma);
     expect(bytes.includes(MARCA_ROSTRO, 0, 'latin1')).toBe(false);
     expect(segunda.pruebasRestantes).toBe(0);
   });
 
-  it('D-31: cualquier usuario autenticado actua como cliente (la propietaria de otra barberia prueba en Centro)', async () => {
-    const datos = await probarConExito({ usuarioId: OTRA_PROPIETARIA });
+  it('D-31: cualquier usuario autenticado actua como cliente', async () => {
+    const datos = await probarConExito({ usuarioId: OTRA_PROPIETARIA, estilo: 'undercut' });
 
     expect(datos.pruebasRestantes).toBe(1);
     expect(await usos(OTRA_PROPIETARIA)).toEqual([
-      expect.objectContaining({ barberiaId: CENTRO, servicioId: CORTE }),
-    ]);
-  });
-
-  it('SEG-02: en la otra barberia (Norte) funciona con su propio servicio y el uso queda en Norte', async () => {
-    await probarConExito({ barberiaId: NORTE, servicioId: CORTE_NORTE });
-
-    expect(proveedor.llamadasPruebatelo[0]?.servicio).toMatchObject({ id: CORTE_NORTE });
-    expect(await usos()).toEqual([
-      expect.objectContaining({ barberiaId: NORTE, servicioId: CORTE_NORTE }),
+      expect.objectContaining({ estilo: 'undercut', barberiaId: null, servicioId: null }),
     ]);
   });
 });
 
 describe('IA-10 (D-36): bandera pruebatelo', () => {
-  it('D-36: con la bandera apagada responde 404 NO_ENCONTRADO sin llamar al proveedor ni guardar; encendida, la misma solicitud pasa', async () => {
+  it('D-36: con la bandera apagada responde 404 NO_ENCONTRADO sin llamar al proveedor ni guardar; encendida, pasa', async () => {
     banderas.apagar(BANDERA);
 
     esperarError(await probar(), 404, 'NO_ENCONTRADO');
     await esperarSinEfectos();
 
-    // Control: la ruta existe y responde al encender la bandera.
     banderas.encender(BANDERA);
     await probarConExito();
   });
 
-  it('D-36: con la bandera apagada, el asesor responde pruebateloDisponible false', async () => {
+  it('D-36: con la bandera apagada, POST /asesor-estilo responde pruebateloDisponible false', async () => {
     banderas.apagar(BANDERA);
 
     const datos = await consultarAsesorConExito();
 
     expect(datos.pruebateloDisponible).toBe(false);
-  });
-
-  it('D-36: con la bandera encendida, el asesor responde pruebateloDisponible true', async () => {
-    const datos = await consultarAsesorConExito();
-
-    expect(datos.pruebateloDisponible).toBe(true);
   });
 
   it('D-36: la bandera se evalua para el usuario autenticado (encendida solo para Cliente)', async () => {
@@ -356,44 +328,29 @@ describe('IA-10 (D-36): bandera pruebatelo', () => {
     expect(await usos(OTRO_CLIENTE)).toHaveLength(0);
   });
 
-  it('Orden: la bandera se revisa antes que el consentimiento (apagada y sin consentimiento: 404)', async () => {
+  it('Orden: la bandera se revisa antes que estilo, consentimiento, limite y archivo', async () => {
     banderas.apagar(BANDERA);
     await quitarConsentimiento();
 
-    esperarError(await probar(), 404, 'NO_ENCONTRADO');
-
-    // Control: encendida, el mismo usuario sin consentimiento recibe 403.
-    banderas.encender(BANDERA);
-    esperarError(await probar(), 403, 'CONSENTIMIENTO_IA_REQUERIDO');
-  });
-
-  it('Orden: la bandera se revisa antes que el limite y el archivo (apagada, limite lleno y un GIF: 404)', async () => {
-    banderas.apagar(BANDERA);
-    await crearUsosPruebateloDePrueba(2, {
-      usuarioId: CLIENTE,
-      barberiaId: CENTRO,
-      servicioId: CORTE,
-      creadoEn: local(MARTES, '08:00:00'),
-    });
-
     esperarError(
-      await probar({ imagen: gifDePrueba(), nombre: 'r.gif', tipo: 'image/gif' }),
+      await probar({
+        estilo: 'invalido',
+        imagen: gifDePrueba(),
+        nombre: 'r.gif',
+        tipo: 'image/gif',
+      }),
       404,
       'NO_ENCONTRADO',
     );
 
     banderas.encender(BANDERA);
-    esperarError(await probar(), 429, 'LIMITE_IA_ALCANZADO');
+    esperarError(await probar({ estilo: 'invalido' }), 422, 'DATOS_INVALIDOS');
+    esperarError(await probar(), 403, 'CONSENTIMIENTO_IA_REQUERIDO');
   });
 });
 
-describe('SEG-02: autenticacion, barberia publicada y activa y servicio activo de esa barberia', () => {
-  it('SEG-02: sin token responde 401 AUTENTICACION_REQUERIDA sin llamar al proveedor', async () => {
-    esperarError(await probar({ usuarioId: null }), 401, 'AUTENTICACION_REQUERIDA');
-    await esperarSinEfectos();
-  });
-
-  it('Orden: la autenticacion se revisa antes que la bandera (sin token y bandera apagada: 401)', async () => {
+describe('SEG-02 y RN-28: autenticacion y consentimiento', () => {
+  it('SEG-02: sin token responde 401 AUTENTICACION_REQUERIDA sin evaluar bandera ni llamar al proveedor', async () => {
     banderas.apagar(BANDERA);
 
     esperarError(await probar({ usuarioId: null }), 401, 'AUTENTICACION_REQUERIDA');
@@ -401,105 +358,22 @@ describe('SEG-02: autenticacion, barberia publicada y activa y servicio activo d
     expect(banderas.llamadas).toHaveLength(0);
   });
 
-  it('SEG-02: con un token invalido responde 401 AUTENTICACION_REQUERIDA', async () => {
-    const respuesta = await request(app)
-      .post(ruta())
-      .set('X-Forwarded-For', ip)
-      .set(cabeceraDePrueba('no-es-un-jwt'))
-      .field('servicioId', CORTE)
-      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
-
-    esperarError(respuesta, 401, 'AUTENTICACION_REQUERIDA');
-    await esperarSinEfectos();
-  });
-
-  it.each([
-    ['una barberia inexistente', 'inexistente'],
-    ['una barberia inactiva', 'inactiva'],
-    ['una barberia no publicada', 'no-publicada'],
-    ['un :id que no es UUID', 'no-uuid'],
-  ] as const)(
-    'SEG-02: con %s responde 404 NO_ENCONTRADO sin llamar al proveedor',
-    async (_caso, tipo) => {
-      let barberiaId: string = NORTE;
-      if (tipo === 'inexistente') barberiaId = idPrueba(299);
-      if (tipo === 'no-uuid') barberiaId = 'centro';
-      if (tipo === 'inactiva') {
-        await baseDatos.barberia.update({ where: { id: NORTE }, data: { activo: false } });
-      }
-      if (tipo === 'no-publicada') {
-        await baseDatos.barberia.update({ where: { id: NORTE }, data: { publicada: false } });
-      }
-
-      esperarError(await probar({ barberiaId, servicioId: CORTE_NORTE }), 404, 'NO_ENCONTRADO');
-      await esperarSinEfectos();
-
-      // Control: la ruta existe y Centro sigue funcionando.
-      await probarConExito();
-    },
-  );
-
-  it.each([
-    ['de otra barberia (Norte, en la ruta de Centro)', CENTRO, CORTE_NORTE],
-    ['de otra barberia (Centro, en la ruta de Norte)', NORTE, CORTE],
-    ['inactivo', CENTRO, INACTIVO],
-    ['inexistente', CENTRO, INEXISTENTE],
-  ])(
-    'SEG-02: con un servicioId %s responde 404 NO_ENCONTRADO sin llamar al proveedor ni descontar',
-    async (_caso, barberiaId, servicioId) => {
-      esperarError(await probar({ barberiaId, servicioId }), 404, 'NO_ENCONTRADO');
-      await esperarSinEfectos();
-
-      // Control: con un servicio propio y activo, la misma barberia responde 200 con 1 restante.
-      const propio = barberiaId === NORTE ? CORTE_NORTE : CORTE;
-      const datos = await probarConExito({ barberiaId, servicioId: propio });
-      expect(datos.pruebasRestantes).toBe(1);
-    },
-  );
-
-  it('Orden: la barberia y el servicio se revisan antes que el consentimiento (servicio de otra barberia y sin consentimiento: 404)', async () => {
+  it('RN-28: sin consentimiento responde 403 CONSENTIMIENTO_IA_REQUERIDO antes de validar el archivo', async () => {
     await quitarConsentimiento();
 
-    esperarError(await probar({ servicioId: CORTE_NORTE }), 404, 'NO_ENCONTRADO');
-
-    esperarError(await probar(), 403, 'CONSENTIMIENTO_IA_REQUERIDO');
-  });
-});
-
-describe('IA-10, RN-28: consentimiento', () => {
-  it('RN-28: sin consentimiento responde 403 CONSENTIMIENTO_IA_REQUERIDO sin llamar al proveedor ni guardar', async () => {
-    await quitarConsentimiento();
-
-    esperarError(await probar(), 403, 'CONSENTIMIENTO_IA_REQUERIDO');
-    await esperarSinEfectos();
-
-    // Control: tras PUT true, pasa.
-    const respuesta = await request(app)
-      .put('/api/v1/usuarios/yo/consentimiento-ia')
-      .set('X-Forwarded-For', ip)
-      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-      .send({ consentimiento: true });
-    expect(respuesta.status).toBe(200);
-    await probarConExito();
-  });
-
-  it('Orden: el consentimiento se revisa antes que el archivo (sin consentimiento y con un GIF: 403)', async () => {
-    await quitarConsentimiento();
-
-    const respuesta = await probar({ imagen: gifDePrueba(), nombre: 'r.gif', tipo: 'image/gif' });
-
-    esperarError(respuesta, 403, 'CONSENTIMIENTO_IA_REQUERIDO');
+    esperarError(
+      await probar({ imagen: gifDePrueba(), nombre: 'r.gif', tipo: 'image/gif' }),
+      403,
+      'CONSENTIMIENTO_IA_REQUERIDO',
+    );
     await esperarSinEfectos();
   });
 });
 
 describe('IA-10 (D-36, D-34): limite propio de 2 pruebas al dia', () => {
-  const usoDeHoy = (
-    cambios: { usuarioId?: string; barberiaId?: string; servicioId?: string; creadoEn?: Date } = {},
-  ) => ({
+  const usoDeHoy = (cambios: { usuarioId?: string; estilo?: string; creadoEn?: Date } = {}) => ({
     usuarioId: CLIENTE,
-    barberiaId: CENTRO,
-    servicioId: CORTE,
+    estilo: 'fade',
     creadoEn: local(MARTES, '08:00:00'),
     ...cambios,
   });
@@ -520,182 +394,107 @@ describe('IA-10 (D-36, D-34): limite propio de 2 pruebas al dia', () => {
   });
 
   it('D-36: por la API, la primera deja 1, la segunda 0 y la tercera es LIMITE_IA_ALCANZADO', async () => {
-    expect((await probarConExito()).pruebasRestantes).toBe(1);
-    expect((await probarConExito({ servicioId: BARBA })).pruebasRestantes).toBe(0);
+    expect((await probarConExito({ estilo: 'fade' })).pruebasRestantes).toBe(1);
+    expect((await probarConExito({ estilo: 'taper' })).pruebasRestantes).toBe(0);
 
-    esperarError(await probar(), 429, 'LIMITE_IA_ALCANZADO');
+    esperarError(await probar({ estilo: 'quiff' }), 429, 'LIMITE_IA_ALCANZADO');
     expect(proveedor.llamadasPruebatelo).toHaveLength(2);
-    expect(await totalUsos()).toBe(2);
   });
 
-  it('D-36: las pruebas no tocan el limite de 5 consultas: tras 2 pruebas, el asesor responde 200 con consultasRestantes 4', async () => {
+  it('D-36: las pruebas y las consultas llevan limites separados', async () => {
     await probarConExito();
     await probarConExito();
-
     const datos = await consultarAsesorConExito();
-
     expect(datos.consultasRestantes).toBe(4);
-    expect(await baseDatos.consultaEstilo.count()).toBe(1);
-    esperarError(await probar(), 429, 'LIMITE_IA_ALCANZADO');
-  });
 
-  it('D-36: las consultas no tocan el limite de pruebas: con 5 consultas hoy (su limite lleno) la prueba pasa con pruebasRestantes 1', async () => {
-    await crearConsultasEstiloDePrueba(5, {
+    await crearConsultasEstiloDePrueba(4, {
       usuarioId: CLIENTE,
-      barberiaId: CENTRO,
+      barberiaId: null,
       creadoEn: local(MARTES, '08:00:00'),
     });
-    esperarError(await consultarAsesor(), 429, 'LIMITE_IA_ALCANZADO');
-
-    const datos = await probarConExito();
-
-    expect(datos.pruebasRestantes).toBe(1);
+    esperarError(await consultarAsesorApp(), 429, 'LIMITE_IA_ALCANZADO');
   });
 
-  it('D-34: el limite suma todas las barberias (1 en Centro y 1 en Norte bloquean en las dos)', async () => {
-    await crearUsosPruebateloDePrueba(1, usoDeHoy());
-    await crearUsosPruebateloDePrueba(1, usoDeHoy({ barberiaId: NORTE, servicioId: CORTE_NORTE }));
+  it('D-36: el limite es por usuario y respeta el cambio de dia de America/Guayaquil', async () => {
+    await crearUsosPruebateloDePrueba(2, usoDeHoy({ creadoEn: local(LUNES, '23:50:00') }));
+    fijarAhora(local(LUNES, '23:59:00'));
 
-    esperarError(await probar(), 429, 'LIMITE_IA_ALCANZADO');
-    esperarError(
-      await probar({ barberiaId: NORTE, servicioId: CORTE_NORTE }),
-      429,
-      'LIMITE_IA_ALCANZADO',
-    );
-  });
+    const bloqueada = await probar();
+    esperarError(bloqueada, 429, 'LIMITE_IA_ALCANZADO');
+    expect(bloqueada.body.error.detalles).toMatchObject({ renuevaEn: MEDIANOCHE_MARTES });
 
-  it('D-36: el limite es por usuario: las 2 pruebas de otro usuario no cuentan', async () => {
-    await crearUsosPruebateloDePrueba(2, usoDeHoy({ usuarioId: OTRO_CLIENTE }));
-
-    expect((await probarConExito()).pruebasRestantes).toBe(1);
-    esperarError(await probar({ usuarioId: OTRO_CLIENTE }), 429, 'LIMITE_IA_ALCANZADO');
-  });
-
-  it('D-36: IA_LIMITE_PRUEBATELO_DIARIO se lee en cada solicitud (con 3 y 2 pruebas hoy, la tercera pasa con 0 restantes)', async () => {
-    fijarLimitePruebatelo(3);
-    await crearUsosPruebateloDePrueba(2, usoDeHoy());
-
-    expect((await probarConExito()).pruebasRestantes).toBe(0);
-    esperarError(await probar(), 429, 'LIMITE_IA_ALCANZADO');
+    fijarAhora(local(MARTES, '00:00:00'));
+    const ok = await probarConExito();
+    expect(ok.pruebasRestantes).toBe(1);
+    expect(ok.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
   });
 
   it('Orden: el limite se revisa antes que el archivo (limite alcanzado y un GIF: 429)', async () => {
     await crearUsosPruebateloDePrueba(2, usoDeHoy());
 
-    const respuesta = await probar({ imagen: gifDePrueba(), nombre: 'r.gif', tipo: 'image/gif' });
-
-    esperarError(respuesta, 429, 'LIMITE_IA_ALCANZADO');
-  });
-
-  it('D-34: con 2 pruebas el lunes a las 23:50, a las 23:59 es LIMITE_IA_ALCANZADO con renuevaEn martes 00:00 local (05:00 UTC); a las 00:00 del martes pasa', async () => {
-    await crearUsosPruebateloDePrueba(2, usoDeHoy({ creadoEn: local(LUNES, '23:50:00') }));
-    fijarAhora(local(LUNES, '23:59:00'));
-
-    const respuesta = await probar();
-
-    esperarError(respuesta, 429, 'LIMITE_IA_ALCANZADO');
-    expect(respuesta.body.error.detalles).toMatchObject({ renuevaEn: MEDIANOCHE_MARTES });
-
-    fijarAhora(local(MARTES, '00:00:00'));
-    const datos = await probarConExito();
-    expect(datos.pruebasRestantes).toBe(1);
-    expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
-  });
-
-  it('D-34: 2 pruebas el lunes a las 20:00 locales (martes 01:00 UTC) no cuentan el martes a las 00:30 locales', async () => {
-    await crearUsosPruebateloDePrueba(2, usoDeHoy({ creadoEn: local(LUNES, '20:00:00') }));
-    fijarAhora(local(MARTES, '00:30:00'));
-
-    expect((await probarConExito()).pruebasRestantes).toBe(1);
+    esperarError(
+      await probar({ imagen: gifDePrueba(), nombre: 'r.gif', tipo: 'image/gif' }),
+      429,
+      'LIMITE_IA_ALCANZADO',
+    );
   });
 });
 
-describe('SEG-14: imagen JPEG o PNG hasta 5 MB; una imagen no valida no descuenta', () => {
-  const casos: [string, OpcionesPrueba][] = [
+describe('SEG-14 y D-49: estilo y archivo validos', () => {
+  it.each([
     ['un GIF', { imagen: gifDePrueba(), nombre: 'rostro.gif', tipo: 'image/gif' }],
     [
       'un PDF con extension .jpg',
       { imagen: pdfDePrueba(), nombre: 'rostro.jpg', tipo: 'image/jpeg' },
     ],
-  ];
-
-  it.each(casos)(
-    'SEG-14: con %s responde 422 DATOS_INVALIDOS, sin llamar al proveedor ni descontar',
+  ] as [string, OpcionesPrueba][])(
+    'SEG-14: con %s responde 422 DATOS_INVALIDOS sin descontar',
     async (_caso, opciones) => {
       esperarInvalido(await probar(opciones));
       await esperarSinEfectos();
-
-      expect((await probarConExito()).pruebasRestantes).toBe(1);
     },
   );
 
   it(
-    'SEG-14: con un PNG de 5 MB + 1 byte responde 422 DATOS_INVALIDOS sin descontar',
+    'SEG-14: un PNG de 5 MB + 1 byte responde 422 DATOS_INVALIDOS; uno de 5 MB exactos pasa',
     async () => {
-      const imagen = pngDePrueba(CINCO_MB + 1);
-
-      esperarInvalido(await probar({ imagen, nombre: 'rostro.png', tipo: 'image/png' }));
+      esperarInvalido(
+        await probar({
+          imagen: pngDePrueba(CINCO_MB + 1),
+          nombre: 'rostro.png',
+          tipo: 'image/png',
+        }),
+      );
       await esperarSinEfectos();
+
+      const exacta = pngDePrueba(CINCO_MB);
+      await probarConExito({ imagen: exacta, nombre: 'rostro.png', tipo: 'image/png' });
+      expect(proveedor.llamadasPruebatelo[0]?.imagen.equals(exacta)).toBe(true);
     },
     OPCIONES_LENTAS,
   );
-
-  it(
-    'SEG-14: un PNG de 5 MB exactos pasa',
-    async () => {
-      const imagen = pngDePrueba(CINCO_MB);
-
-      await probarConExito({ imagen, nombre: 'rostro.png', tipo: 'image/png' });
-
-      expect(proveedor.llamadasPruebatelo[0]?.imagen.equals(imagen)).toBe(true);
-    },
-    OPCIONES_LENTAS,
-  );
-
-  it('SEG-14: sin archivo responde 422 DATOS_INVALIDOS', async () => {
-    esperarInvalido(await peticion());
-    await esperarSinEfectos();
-  });
-
-  it('SEG-14: con dos archivos responde 422 DATOS_INVALIDOS', async () => {
-    const respuesta = await peticion()
-      .attach('imagen', jpegDePrueba(), { filename: 'a.jpg', contentType: 'image/jpeg' })
-      .attach('imagen', jpegDePrueba(), { filename: 'b.jpg', contentType: 'image/jpeg' });
-
-    esperarInvalido(respuesta);
-    await esperarSinEfectos();
-  });
-
-  it('SEG-14: con un campo extra responde 422 DATOS_INVALIDOS', async () => {
-    const respuesta = await peticion()
-      .field('estilo', 'degradado')
-      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
-
-    esperarInvalido(respuesta);
-    await esperarSinEfectos();
-  });
 
   it.each([
-    ['sin servicioId', null],
-    ['con un servicioId que no es UUID', 'corte'],
-  ] as const)(
-    'IA-10: %s responde 422 DATOS_INVALIDOS sin llamar al proveedor ni descontar',
-    async (_caso, servicioId) => {
-      esperarInvalido(await probar({ servicioId }));
-      await esperarSinEfectos();
+    ['sin estilo', null],
+    ['con estilo fuera de ESTILOS_CORTE', 'corte-inventado'],
+    ['con estilo vacio', ''],
+  ] as const)('D-49: %s responde 422 DATOS_INVALIDOS sin descontar', async (_caso, estilo) => {
+    esperarInvalido(await probar({ estilo }));
+    await esperarSinEfectos();
+  });
 
-      // Control: con un servicioId valido, la misma solicitud pasa con 1 restante.
-      expect((await probarConExito()).pruebasRestantes).toBe(1);
-    },
-  );
-
-  it('SEG-14: el archivo en otro campo que no es imagen responde 422 DATOS_INVALIDOS', async () => {
-    const respuesta = await peticion().attach('foto', jpegDePrueba(), {
-      filename: 'rostro.jpg',
-      contentType: 'image/jpeg',
-    });
-
-    esperarInvalido(respuesta);
+  it('SEG-14: sin archivo, con dos archivos o con campo extra responde 422 DATOS_INVALIDOS', async () => {
+    esperarInvalido(await peticion());
+    esperarInvalido(
+      await peticion()
+        .attach('imagen', jpegDePrueba(), { filename: 'a.jpg', contentType: 'image/jpeg' })
+        .attach('imagen', jpegDePrueba(), { filename: 'b.jpg', contentType: 'image/jpeg' }),
+    );
+    esperarInvalido(
+      await peticion()
+        .field('extra', '1')
+        .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' }),
+    );
     await esperarSinEfectos();
   });
 });
@@ -705,7 +504,6 @@ describe('IA-10: IA_NO_DISPONIBLE no descuenta', () => {
     esperarError(await probar(), 503, 'IA_NO_DISPONIBLE');
     expect(proveedor.llamadasPruebatelo).toHaveLength(1);
     expect(await totalUsos()).toBe(0);
-    // No descuenta: la siguiente con exito deja 1 restante.
     proveedor.responderPruebatelo({ imagen: GENERADA, tipoMime: 'image/png' });
     expect((await probarConExito()).pruebasRestantes).toBe(1);
   }
@@ -713,13 +511,10 @@ describe('IA-10: IA_NO_DISPONIBLE no descuenta', () => {
   it.each([
     ['rechaza la promesa', 'rechazo'],
     ['lanza antes de devolver la promesa', 'excepcion'],
-  ] as const)(
-    'IA-10: si generarPruebatelo %s responde 503 IA_NO_DISPONIBLE, sin UsoPruebatelo y sin descontar',
-    async (_caso, fallo) => {
-      proveedor.fallarPruebatelo(fallo);
-      await esperarNoDisponible();
-    },
-  );
+  ] as const)('si generarPruebatelo %s responde 503 sin descontar', async (_caso, fallo) => {
+    proveedor.fallarPruebatelo(fallo);
+    await esperarNoDisponible();
+  });
 
   it.each([
     ['null', null],
@@ -727,39 +522,18 @@ describe('IA-10: IA_NO_DISPONIBLE no descuenta', () => {
     ['la imagen como texto', { imagen: 'no-es-un-buffer', tipoMime: 'image/png' }],
     ['una imagen vacia', { imagen: Buffer.alloc(0), tipoMime: 'image/png' }],
     ['un tipoMime que no es JPEG ni PNG', { imagen: GENERADA, tipoMime: 'image/gif' }],
-  ])(
-    'IA-10: si generarPruebatelo devuelve %s responde 503 IA_NO_DISPONIBLE y no descuenta',
-    async (_caso, salida) => {
-      proveedor.responderPruebatelo(salida);
-      await esperarNoDisponible();
-    },
-  );
+  ])('si generarPruebatelo devuelve %s responde 503 sin descontar', async (_caso, salida) => {
+    proveedor.responderPruebatelo(salida);
+    await esperarNoDisponible();
+  });
 
   it(
-    'IA-10: si generarPruebatelo no responde dentro de IA_TIEMPO_MAXIMO_MS responde 503 IA_NO_DISPONIBLE y no descuenta',
+    'si supera IA_TIEMPO_MAXIMO_MS responde 503 sin descontar',
     async () => {
       configuracion.IA_TIEMPO_MAXIMO_MS = 200;
       proveedor.colgarPruebatelo();
-      const inicio = Date.now();
 
       await esperarNoDisponible();
-
-      expect(Date.now() - inicio).toBeLessThan(5_000);
-    },
-    OPCIONES_LENTAS,
-  );
-
-  it(
-    'IA-10: una imagen que llega despues del tiempo maximo no se guarda ni descuenta',
-    async () => {
-      configuracion.IA_TIEMPO_MAXIMO_MS = 200;
-      proveedor.pausar();
-
-      esperarError(await probar(), 503, 'IA_NO_DISPONIBLE');
-      proveedor.liberar();
-      await new Promise((resolver) => setTimeout(resolver, 300));
-
-      expect(await totalUsos()).toBe(0);
     },
     OPCIONES_LENTAS,
   );

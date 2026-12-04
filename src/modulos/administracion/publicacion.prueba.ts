@@ -98,14 +98,14 @@ describe('D-07, RN-ADM-B: escenarioBase y semillas cumplen la regla de publicaci
     }
   });
 
-  it('seed.ts cumple D-07: Centro y Norte quedan publicadas y Borrador sin publicar al recalcular', async () => {
+  it('seed.ts cumple D-07: Centro, Norte y Urdesa quedan publicadas y Borrador sin publicar al recalcular', async () => {
     await sembrarDatos();
 
     const barberias = await baseDatos.barberia.findMany({
       orderBy: { id: 'asc' },
       select: { id: true, nombre: true, publicada: true },
     });
-    expect(barberias).toHaveLength(3);
+    expect(barberias).toHaveLength(4);
 
     for (const barberia of barberias) {
       const general = await baseDatos.horarioAtencion.count({
@@ -123,6 +123,7 @@ describe('D-07, RN-ADM-B: escenarioBase y semillas cumplen la regla de publicaci
     const porId = new Map(barberias.map((b) => [b.id, b.publicada]));
     expect(porId.get(CENTRO)).toBe(true);
     expect(porId.get(NORTE)).toBe(true);
+    expect(porId.get(idPrueba(204))).toBe(true); // Barberia Urdesa
     expect(porId.get(idPrueba(203))).toBe(false); // Barberia Borrador
   });
 });

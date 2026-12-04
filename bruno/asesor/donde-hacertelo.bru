@@ -1,0 +1,29 @@
+meta {
+  name: Donde hacertelo por estilo
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{urlBase}}/asesor-estilo/barberias?estilo=fade&pagina=1&limite=10
+  body: none
+  auth: bearer
+}
+
+params:query {
+  estilo: fade
+  pagina: 1
+  limite: 10
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  D-48, D-49. Barberías publicadas y activas con al menos un servicio activo del estilo pedido ofrecido por un barbero activo, ordenadas por precioDesde y nombre.
+}

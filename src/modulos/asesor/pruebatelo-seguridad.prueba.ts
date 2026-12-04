@@ -37,8 +37,6 @@ import {
 } from '../../pruebas/rastros';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
 
-const CENTRO = IDS_PRUEBA.barberia;
-const CORTE = IDS_PRUEBA.servicioCorte;
 const CLIENTE = IDS_PRUEBA.cliente;
 const AHORA = new Date('2026-12-01T15:00:00.000Z');
 const OPCIONES_LENTAS = 30_000;
@@ -53,10 +51,10 @@ let ip = '10.6.0.1';
 
 function probar(imagen: Buffer = FOTO, tipo = 'image/jpeg', nombre = 'rostro.jpg') {
   return request(app)
-    .post(`/api/v1/barberias/${CENTRO}/asesor-estilo/pruebatelo`)
+    .post('/api/v1/asesor-estilo/pruebatelo')
     .set('X-Forwarded-For', ip)
     .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-    .field('servicioId', CORTE)
+    .field('estilo', 'fade')
     .attach('imagen', imagen, { filename: nombre, contentType: tipo });
 }
 
@@ -140,6 +138,7 @@ describe('IA-10, RN-27, RN-IA-B, SEG-13: la foto y la imagen generada se procesa
       'actualizadoEn',
       'barberiaId',
       'creadoEn',
+      'estilo',
       'id',
       'servicioId',
       'usuarioId',

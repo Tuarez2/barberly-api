@@ -202,6 +202,34 @@ describe('IA-05, RES-13, D-37: POST /api/v1/citas con consultaEstiloId', () => {
     esperarError(respuesta, 409, 'HORARIO_OCUPADO');
     expect(await citaIdDe(consulta.id)).toBeNull();
   });
+
+  it('D-48: una consulta sin barberia (barberiaId = null) se acepta en cualquier barberia del cliente', async () => {
+    const consultaApp = await crearConsultaEstiloDePrueba({
+      usuarioId: CLIENTE,
+      barberiaId: null,
+      creadoEn: local(HOY, '09:30'),
+      recomendaciones: [{ codigoEstilo: 'fade', motivo: 'Equilibra tu rostro' }],
+    });
+
+    const respuesta = await reservar(cuerpo({ consultaEstiloId: consultaApp.id }));
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(201);
+    expect(await citaIdDe(consultaApp.id)).toBe(respuesta.body.datos.id);
+  });
+
+  it('D-48, SEG-02: una consulta sin barberia de otro usuario sigue respondiendo 404', async () => {
+    const consultaDeAna = await crearConsultaEstiloDePrueba({
+      usuarioId: ANA,
+      barberiaId: null,
+      creadoEn: local(HOY, '09:30'),
+      recomendaciones: [{ codigoEstilo: 'fade', motivo: 'Equilibra tu rostro' }],
+    });
+
+    const respuesta = await reservar(cuerpo({ consultaEstiloId: consultaDeAna.id }));
+
+    esperarError(respuesta, 404, 'NO_ENCONTRADO');
+    expect(await citaIdDe(consultaDeAna.id)).toBeNull();
+  });
 });
 
 describe('SEG-02, D-37: consultaEstiloId ajeno o inexistente responde NO_ENCONTRADO', () => {

@@ -25,16 +25,20 @@
 //   creadoEn, actualizadoEn.
 import { crc32, deflateSync } from 'node:zlib';
 
+import { baseDatos } from '../compartido/base-datos';
+import type { EstiloCorte } from '../compartido/contrato';
 import {
   type EntradaAsesorEstilo,
+  type EntradaAsesorEstilos,
+  type EntradaPruebatelo,
   fijarProveedorAsesorEstilo,
   type ProveedorAsesorEstilo,
   restaurarProveedorAsesorEstilo,
   type SalidaAsesorEstilo,
-  type ServicioCatalogoAsesor,
+  type SalidaAsesorEstilos,
+  type SalidaPruebatelo,
 } from '../compartido/proveedores-ia/proveedor';
 import { ProveedorSimulado } from '../compartido/proveedores-ia/proveedor-simulado';
-import { baseDatos } from '../compartido/base-datos';
 import { idPrueba } from './fabricas';
 
 // ---------------------------------------------------------------------------------------------
@@ -146,6 +150,21 @@ export function salidaDePrueba(
   };
 }
 
+export function salidaEstilosDePrueba(
+  codigos: string[],
+  cambios: Partial<SalidaAsesorEstilos> = {},
+): SalidaAsesorEstilos {
+  return {
+    imagenUtil: true,
+    rasgos: { ...RASGOS_PRUEBA },
+    recomendaciones: codigos.map((codigoEstilo, indice) => ({
+      codigoEstilo,
+      motivo: motivoDePrueba(indice),
+    })),
+    ...cambios,
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Doble
 
@@ -155,26 +174,16 @@ export interface LlamadaAsesor {
   catalogo: EntradaAsesorEstilo['catalogo'];
 }
 
-// Pruebatelo (D-36). Tipos locales hasta que proveedor.ts exporte los suyos.
-export interface EntradaPruebatelo {
+export interface LlamadaAsesorEstilos {
   imagen: Buffer;
   tipoMime: string;
-  servicio: ServicioCatalogoAsesor;
-}
-
-export interface SalidaPruebatelo {
-  imagen: Buffer;
-  tipoMime: string;
-}
-
-interface GeneradorPruebatelo {
-  generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo>;
+  estilos: EstiloCorte[];
 }
 
 export interface LlamadaPruebatelo {
   imagen: Buffer;
   tipoMime: string;
-  servicio: ServicioCatalogoAsesor;
+  estilo: EstiloCorte;
 }
 
 type Comportamiento =
@@ -190,6 +199,7 @@ const dormir = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms
 
 class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
   readonly llamadas: LlamadaAsesor[] = [];
+  readonly llamadasEstilos: LlamadaAsesorEstilos[] = [];
   readonly llamadasPruebatelo: LlamadaPruebatelo[] = [];
   private comportamiento: Comportamiento = { tipo: 'simulado' };
   private comportamientoPruebatelo: Comportamiento = { tipo: 'simulado' };
@@ -221,19 +231,42 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
     return this.pausa ? this.pausa.then(resultado) : resultado();
   }
 
-  // Pruebatelo (D-36): por defecto delega en ProveedorSimulado.generarPruebatelo.
+  analizarEstilos(entrada: EntradaAsesorEstilos): Promise<SalidaAsesorEstilos> {
+    this.llamadasEstilos.push({
+      imagen: Buffer.from(entrada.imagen),
+      tipoMime: entrada.tipoMime,
+      estilos: entrada.estilos.map((estilo) => ({ ...estilo })),
+    });
+    const comportamiento = this.comportamiento;
+    if (comportamiento.tipo === 'excepcion') throw new Error(comportamiento.mensaje);
+    const resultado = (): Promise<SalidaAsesorEstilos> => {
+      switch (comportamiento.tipo) {
+        case 'simulado':
+          return this.simulado.analizarEstilos(entrada);
+        case 'salida':
+          return Promise.resolve(structuredClone(comportamiento.salida) as SalidaAsesorEstilos);
+        case 'rechazo':
+          return Promise.reject(new Error(comportamiento.mensaje));
+        case 'colgado':
+          return new Promise<SalidaAsesorEstilos>(() => undefined);
+      }
+    };
+    return this.pausa ? this.pausa.then(resultado) : resultado();
+  }
+
+  // Pruebatelo (D-36, D-50): por defecto delega en ProveedorSimulado.generarPruebatelo.
   generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo> {
     this.llamadasPruebatelo.push({
       imagen: Buffer.from(entrada.imagen),
       tipoMime: entrada.tipoMime,
-      servicio: structuredClone(entrada.servicio),
+      estilo: { ...entrada.estilo },
     });
     const comportamiento = this.comportamientoPruebatelo;
     if (comportamiento.tipo === 'excepcion') throw new Error(comportamiento.mensaje);
     const resultado = (): Promise<SalidaPruebatelo> => {
       switch (comportamiento.tipo) {
         case 'simulado':
-          return (this.simulado as unknown as GeneradorPruebatelo).generarPruebatelo(entrada);
+          return this.simulado.generarPruebatelo();
         case 'salida': {
           const salida = comportamiento.salida as SalidaPruebatelo;
           return Promise.resolve(
@@ -311,9 +344,20 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
     }
   }
 
+  async esperarLlamadasEstilos(cantidad: number): Promise<void> {
+    const limite = Date.now() + ESPERA_MAXIMA_MS;
+    while (this.llamadasEstilos.length < cantidad && Date.now() < limite) await dormir(PAUSA_MS);
+    if (this.llamadasEstilos.length < cantidad) {
+      throw new Error(
+        `ProveedorAsesorEstilo recibio ${this.llamadasEstilos.length} llamadas de estilos; se esperaban ${cantidad}`,
+      );
+    }
+  }
+
   reiniciar(): void {
     this.liberar();
     this.llamadas.length = 0;
+    this.llamadasEstilos.length = 0;
     this.llamadasPruebatelo.length = 0;
     this.comportamiento = { tipo: 'simulado' };
     this.comportamientoPruebatelo = { tipo: 'simulado' };
@@ -346,9 +390,11 @@ let contadorConsultas = 0;
 
 interface DatosConsultaEstilo {
   usuarioId: string;
-  barberiaId: string;
+  barberiaId?: string | null;
   creadoEn: Date;
-  recomendaciones?: { servicioId: string; motivo: string }[];
+  recomendaciones?: (
+    { servicioId: string; motivo: string } | { codigoEstilo: string; motivo: string }
+  )[];
 }
 
 export async function crearConsultaEstiloDePrueba(datos: DatosConsultaEstilo) {
@@ -357,7 +403,7 @@ export async function crearConsultaEstiloDePrueba(datos: DatosConsultaEstilo) {
     data: {
       id: idPrueba(900_000 + contadorConsultas),
       usuarioId: datos.usuarioId,
-      barberiaId: datos.barberiaId,
+      barberiaId: datos.barberiaId ?? null,
       rasgos: { ...RASGOS_PRUEBA },
       recomendaciones: datos.recomendaciones ?? [],
       creadoEn: datos.creadoEn,
@@ -373,14 +419,15 @@ export async function crearConsultasEstiloDePrueba(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fabrica de UsoPruebatelo (T5.7, D-36): llena el limite de 2 al dia sin pasar por la API.
+// Fabrica de UsoPruebatelo (T5.7, T5.11, D-36, D-50): llena el limite de 2 al dia sin pasar por la API.
 
 let contadorUsos = 0;
 
 interface DatosUsoPruebatelo {
   usuarioId: string;
-  barberiaId: string;
-  servicioId: string;
+  barberiaId?: string | null;
+  servicioId?: string | null;
+  estilo?: string | null;
   creadoEn: Date;
 }
 
@@ -391,7 +438,14 @@ export async function crearUsosPruebateloDePrueba(
   for (let n = 0; n < cantidad; n += 1) {
     contadorUsos += 1;
     await baseDatos.usoPruebatelo.create({
-      data: { id: idPrueba(950_000 + contadorUsos), ...datos },
+      data: {
+        id: idPrueba(950_000 + contadorUsos),
+        usuarioId: datos.usuarioId,
+        barberiaId: datos.barberiaId ?? null,
+        servicioId: datos.servicioId ?? null,
+        estilo: datos.estilo ?? 'fade',
+        creadoEn: datos.creadoEn,
+      },
     });
   }
 }
