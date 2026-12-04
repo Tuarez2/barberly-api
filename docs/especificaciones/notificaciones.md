@@ -1,7 +1,7 @@
 # Especificación: notificaciones
 
 ## Propósito
-Registrar el token push del dispositivo, avisar por push al cliente y al barbero cuando una cita se crea o se cancela, y enviar recordatorios automáticos 24 h y 1 h antes junto con el vencimiento de anticipos (D-21, D-22, D-51).
+Registrar el token push del dispositivo, avisar por push al cliente y al barbero cuando una cita se crea o se cancela, enviar recordatorios automáticos 24 h y 1 h antes junto con el vencimiento de anticipos, y gestionar la lista de espera de horarios liberados (D-21, D-22, D-51, D-52).
 
 ## Funcionalidades
 | Código | Qué debe hacer | Prioridad |
@@ -9,14 +9,16 @@ Registrar el token push del dispositivo, avisar por push al cliente y al barbero
 | NOT-01 | Enviar recordatorios push 24 horas y 1 hora antes de cada cita confirmada (D-22, D-51) | Debe |
 | NOT-02 | Avisar por push al cliente y al barbero cuando una cita se crea o se cancela (esta etapa; otros cambios de estado, después) | Debe |
 | NOT-03 | Registrar y renovar el token de notificaciones del dispositivo al iniciar sesión, y borrarlo al cerrarla | Debe |
+| NOT-04 | Permitir unirse a una lista de espera de un barbero (o cualquiera) y día lleno; al liberarse un horario, avisar por push para que reserve el primero que llegue (D-21, D-22, D-52) | Debería |
 
 ## Reglas aplicables
-RN-NOT-A y RN-NOT-B (D-30), RN-34 y RN-AGE-A (vencimiento de anticipos y foto de referencia), D-22 y D-51. Ver docs/reglas.md.
+RN-NOT-A y RN-NOT-B (D-30), RN-11, RN-34 y RN-AGE-A, D-22, D-51 y D-52. Ver docs/reglas.md.
 
 ## Modelo
-Referencia: DERCAS §9.2 (no tiene DispositivoPush: se agrega por D-30). Todas las tablas incluyen `creadoEn` y `actualizadoEn` (§9.1).
+Referencia: DERCAS §9.2 (no tiene DispositivoPush ni ListaEspera: se agregan por D-30 y D-52). Todas las tablas incluyen `creadoEn` y `actualizadoEn` (§9.1).
 - DispositivoPush (D-30): id, usuarioId, token (único, hasta 200), plataforma (ANDROID, IOS), activo, ultimoUsoEn. Un token pertenece a un solo usuario: si otro usuario lo registra en el mismo teléfono, la fila pasa a él.
-- Cita (ampliación D-51): agrega `recordatorio24hEnviadoEn` y `recordatorio1hEnviadoEn` (`timestamptz(3)` nulas), más índices `(estado, iniciaEn)` y `(estado, anticipoVenceEn)` para los dos trabajos periódicos.
+- Cita (ampliación D-51): agrega `recordatorio24hEnviadoEn` y `recordatorio1hEnviadoEn` (`timestamptz(3)` nulas), más índices `(estado, iniciaEn)` y `(estado, anticipoVenceEn)` para los trabajos periódicos.
+- ListaEspera (D-52): id, barberiaId, clienteId, servicioId (FK compuesta con barberiaId), perfilBarberoId (opcional; nulo = "Cualquiera disponible", FK compuesta con barberiaId), fecha (`AAAA-MM-DD` local de la barbería). Unicidad `(clienteId, barberiaId, servicioId, perfilBarberoId, fecha)` con `UNIQUE NULLS NOT DISTINCT` en PostgreSQL; índices `(barberiaId, fecha)` y `(clienteId, fecha)`. Sin `ultimoAvisoEn` ni purga física por ahora.
 
 Registro (NOT-03):
 - PUT /usuarios/yo/token-push, cuerpo `{ token, plataforma }`; campo extra → DATOS_INVALIDOS. `token` con formato `ExponentPushToken[...]` o `ExpoPushToken[...]`, 1 a 200 caracteres; `plataforma` ANDROID o IOS. Responde 204. Es un upsert por `token`: lo crea o lo reasigna al usuario, con `activo` verdadero y `ultimoUsoEn` ahora. La app lo llama tras iniciar sesión o registrarse y en cada apertura con sesión vigente (el token puede cambiar).
@@ -57,7 +59,27 @@ Trabajo `vencerAnticipos` (RN-34, RN-AGE-A, PAG-06, D-22):
 - Trabajo periódico `vencer-anticipos` en `pg-boss` cada minuto (cron `* * * * *` en UTC) que llama a la función pura `vencerAnticipos()`.
 - Reutiliza `cancelarVencidas` de `reservas` (sin filtro de barberos) en una transacción `READ COMMITTED`: pasa a `CANCELADA` todas las `PENDIENTE` con `anticipoVenceEn < ahora` (ocupa hasta `anticipoVenceEn` inclusive), con `canceladaPorId` nulo, `canceladaEn = ahora`, `motivoCancelacion = "Anticipo vencido"`, `archivoFotoReferencia = null` y `RegistroAuditoria` (`accion: "ANTICIPO_VENCIDO"`, `actorId: null`).
 - Tras el commit: elimina del almacén las fotos de referencia liberadas (`eliminarFotosReferencia`, RN-AGE-A) y llama a `avisarCita("CITA_CANCELADA", id)` (avisa al cliente y al barbero asignado; el sistema no excluye a nadie, RN-NOT-B). Si `POST /citas` u otra ejecución la canceló antes, la actualización condicionada evita duplicar auditoría o avisos.
-- Cola (`pg-boss`): crea sus tablas en el esquema `pgboss` de la misma base PostgreSQL; no arranca en pruebas (`NODE_ENV=test`). Si no puede arrancar en desarrollo, registra el error y la API sigue funcionando; ante `SIGINT`/`SIGTERM` detiene con `boss.stop({ graceful: true })`. Si un worker lanza error (ej. deadlock `40P01`), lo registra y termina limpio para reintentar al minuto siguiente.
+- Cola (`pg-boss`): crea sus tablas en el esquema `pgboss` de la misma base PostgreSQL; no arranca en pruebas (`NODE_ENV=test`). Si no puede arrancar en desarrollo, registra el error y la API sigue funcionando; ante `SIGINT`/`SIGTERM` detiene con `boss.stop({ graceful: true })`. Si un worker lanza error (ej. deadlock `40P01`), lo registra y termina limpio para reintentar al minuto siguiente. Los tres workers periódicos sondean cada 30 s (`pollingIntervalSeconds: 30`).
+
+Lista de espera (NOT-04, D-21, D-22, D-52):
+- Inscripción (`POST /barberias/:id/lista-espera`, Pub): cuerpo estricto `{ servicioId, barberoId?, fecha }` (`fecha` `AAAA-MM-DD` local de la barbería). Orden de validación:
+  1. Barbería activa y publicada (`NO_ENCONTRADO` 404), servicio y barbero de esa barbería con usuario activo y no `INVITADO` (`NO_ENCONTRADO` 404), servicio/barbero activos (`RECURSO_INACTIVO` 409), barbero ofrece el servicio (`SERVICIO_NO_OFRECIDO` 422), `fecha` entre `hoyLocal` y `hoyLocal + diasMaxAnticipacion` (`HORARIO_PASADO` / `FECHA_DEMASIADO_LEJANA` 422), y horario de atención ese día de la semana para la barbería y el barbero si se indicó (`FUERA_DE_HORARIO` 422).
+  2. Si ya existe una inscripción idéntica del mismo cliente `(clienteId, barberiaId, servicioId, perfilBarberoId, fecha)`, responde `200 { datos: <inscripcion> }` sin duplicar (idempotente, incluso si ya tiene 5 inscripciones).
+  3. Límite por cliente: máximo 5 inscripciones vigentes (`fecha >= hoyLocal` de su barbería), serializado con `FOR UPDATE` sobre `usuarios`; si ya tiene 5, responde `LIMITE_LISTA_ESPERA` (409).
+  4. Solo días llenos: comprueba la disponibilidad real de `(barberiaId, servicioId, barberoId, fecha)` reutilizando `reservas`. Si hay al menos un horario disponible, responde `HAY_HORARIOS_DISPONIBLES` (409).
+  5. Inserta y responde `201 { datos: <inscripcion> }`, con `<inscripcion>` = `{ id, fecha, barberia: { id, nombre }, servicio: { id, nombre }, barbero: { id, nombreVisible } | null, creadoEn }`.
+- Consulta y baja:
+  - `GET /lista-espera/mias` (Pub): `200 { datos: [<inscripcion>] }` con las inscripciones vigentes (`fecha >= hoyLocal` de su barbería) del usuario autenticado, ordenadas por `fecha` ascendente y `creadoEn` ascendente.
+  - `DELETE /lista-espera/:id` (Pub): `204` si pertenece al usuario autenticado; inexistente, ajena o no UUID → `NO_ENCONTRADO` 404.
+- Caducidad: las filas con `fecha < hoyLocal` de su barbería caducan automáticamente (se excluyen de `GET /lista-espera/mias`, del límite de 5 y del trabajo periódico). Sin purga física por ahora.
+- Trabajo periódico `ofrecerHorariosLiberados` (`cola: ofrecer-horarios-liberados` en `pg-boss`, cron `* * * * *` en UTC, `pollingIntervalSeconds: 30`):
+  - Función pura `ofrecerHorariosLiberados()`, probada sin arrancar la cola. No engancha `cancelarCita`, `vencerAnticipos`, `eliminarBloqueo` ni `POST /citas`.
+  - Toma las inscripciones vigentes (`fecha >= hoyLocal` de su barbería) e ignora las de clientes que ya tienen una cita activa (`CONFIRMADA`, o `PENDIENTE` con anticipo no vencido) cuyo `iniciaEn` cae en esa fecha local en esa barbería.
+  - Agrupa por `(barberiaId, servicioId, perfilBarberoId ?? null, fecha)` y calcula la disponibilidad real reutilizando `reservas`:
+    - Si la disponibilidad lanza un error de negocio por recurso no vigente (`NO_ENCONTRADO`, `RECURSO_INACTIVO` o `SERVICIO_NO_OFRECIDO`: barbería no publicada/inactiva, servicio o barbero desactivado, barbero que dejó de ofrecer el servicio), borra las inscripciones de ese grupo sin avisar y sin registrar error.
+    - Si lanza otro error inesperado, lo registra en el log y continúa con los demás grupos.
+    - Si hay al menos un horario libre, avisa a **todos** los inscritos elegibles del grupo: antes de enviar cada aviso, borra la inscripción de forma atómica (`deleteMany({ where: { id } })`) y envía solo si `count === 1` (el aviso no reserva: el primero que reserva con `POST /citas` se lo queda, RN-11). Un fallo de Expo solo se registra en el log sin reintentar (RN-NOT-A).
+  - Push `HORARIO_LIBERADO`: `titulo` = `"Se liberó un horario"`, `cuerpo` = `"Hay espacio para <servicio> en <barberia>, <diaLocal>"` (ej. `"Hay espacio para Corte clásico en Barbería Centro, jue 4 dic"`), `datos` = `{ tipo: "HORARIO_LIBERADO", barberiaId, servicioId, fecha, barberoId? }` (sin teléfono, correo ni notas).
 
 ## API
 Prefijo /api/v1. Pub = cualquier usuario autenticado.
@@ -65,18 +87,23 @@ Prefijo /api/v1. Pub = cualquier usuario autenticado.
 | --- | --- | --- | --- |
 | PUT | /usuarios/yo/token-push (NOT-03, D-30) | Pub | 204 |
 | DELETE | /usuarios/yo/token-push (NOT-03, D-30) | Pub | 204 |
+| POST | /barberias/:id/lista-espera (NOT-04, D-52) | Pub | 201 / 200 |
+| GET | /lista-espera/mias (NOT-04, D-52) | Pub | 200 |
+| DELETE | /lista-espera/:id (NOT-04, D-52) | Pub | 204 |
 
 ## Errores
-DATOS_INVALIDOS, AUTENTICACION_REQUERIDA. Sin errores nuevos: los avisos no devuelven error al cliente. Ver docs/errores.md.
+DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, NO_ENCONTRADO, RECURSO_INACTIVO, SERVICIO_NO_OFRECIDO, HORARIO_PASADO, FECHA_DEMASIADO_LEJANA, FUERA_DE_HORARIO, HAY_HORARIOS_DISPONIBLES (409, D-52), LIMITE_LISTA_ESPERA (409, D-52). Los avisos no devuelven error al cliente. Ver docs/errores.md.
 
 ## Pantallas
-Tomadas de docs/pantallas.md. No hay pantalla nueva: el permiso y el registro ocurren al iniciar sesión, y el aviso abre una existente.
+Tomadas de docs/pantallas.md. Sin nodos Figma para NOT-04 (componentes App 2.0, T4.13).
 
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
 | Detalle de cita (cliente) | 11:387 | (cliente)/citas/[id] |
 | Detalle de cita iniciada o futura (barbero) | 15:903, 15:948 | (barbero)/citas/[id] |
-| Perfil (cierra sesión y borra el token) | 11:579, 16:1052 | (cliente)/perfil, (barbero)/perfil |
+| Reserva 3 Fecha y hora (botón "Avísame si se libera un horario" cuando el día elegido no tiene horarios; destino de `HORARIO_LIBERADO`) | 57:109 | (cliente)/barberias/[id]/reserva/fecha-hora |
+| Mi lista de espera (T4.13, accesible desde Perfil) | — | (cliente)/perfil/lista-espera |
+| Perfil (cierra sesión, borra el token y enlaza a Mi lista de espera) | 11:579, 16:1052 | (cliente)/perfil, (barbero)/perfil |
 
 El permiso de notificaciones no tiene diseño: se usa el diálogo del sistema (Huecos de docs/pantallas.md). El propietario recibe avisos solo si tiene un dispositivo en la app; el panel web no recibe push.
 
@@ -101,22 +128,28 @@ El permiso de notificaciones no tiene diseño: se usa el diálogo del sistema (H
 - NOT-01: Dada una cita elegible para 24 h (o 1 h), cuando `recordarCitas()` se ejecuta dos veces seguidas o en paralelo, entonces `EnvioNotificaciones` recibe un solo aviso.
 - NOT-01, RN-NOT-A: Dado `EnvioNotificaciones` fallando o devolviendo `DeviceNotRegistered`, cuando se ejecuta `recordarCitas()`, entonces no lanza error, registra el fallo, la cita sigue CONFIRMADA con `recordatorioXEnviadoEn` marcado (no se reintenta), las demás citas se procesan igual y el token inválido queda `activo` falso.
 - RN-34: Dada una PENDIENTE con `anticipoVenceEn < ahora` (con foto de referencia) y otra con `anticipoVenceEn >= ahora`, cuando se ejecuta `vencerAnticipos()`, entonces la vencida pasa a CANCELADA (`"Anticipo vencido"`, `canceladaPorId` nulo, `archivoFotoReferencia` nulo), se audita (`ANTICIPO_VENCIDO`), se borra su foto y se avisa `CITA_CANCELADA` al cliente y al barbero; la vigente y las CONFIRMADA no cambian; repetir `vencerAnticipos()` no duplica nada.
+- NOT-04 (inscripción e idempotencia): Dado un cliente autenticado y un día lleno para un servicio y barbero (o sin `barberoId`), cuando hace `POST /barberias/:id/lista-espera`, entonces `201` y aparece en `GET /lista-espera/mias`; repetir exactamente la misma solicitud (incluso en paralelo o teniendo ya 5 inscripciones vigentes) responde `200` con la misma inscripción y deja una sola fila (respaldado por `UNIQUE NULLS NOT DISTINCT` en BD).
+- NOT-04 (`HAY_HORARIOS_DISPONIBLES` y `LIMITE_LISTA_ESPERA`): Dado un día que sí tiene horarios disponibles, `POST /barberias/:id/lista-espera` responde `HAY_HORARIOS_DISPONIBLES` (409); dado un cliente con 5 inscripciones vigentes que intenta crear una 6.ª nueva, responde `LIMITE_LISTA_ESPERA` (409) antes de comprobar disponibilidad; las inscripciones caducadas (`fecha < hoyLocal`) no aparecen en `GET /lista-espera/mias` ni cuentan para el límite.
+- NOT-04 (validaciones y aislamiento): Barbería inactiva/no publicada o `servicioId`/`barberoId` ajeno (o barbero inactivo en usuario o `INVITADO`) → `NO_ENCONTRADO` 404; servicio o barbero inactivo → `RECURSO_INACTIVO` 409; barbero sin ese servicio → `SERVICIO_NO_OFRECIDO` 422; fecha pasada → `HORARIO_PASADO` 422; fecha > `diasMaxAnticipacion` → `FECHA_DEMASIADO_LEJANA` 422; día sin horario de atención → `FUERA_DE_HORARIO` 422; `DELETE /lista-espera/:id` ajeno o inexistente → `NO_ENCONTRADO` 404; propio → `204`.
+- NOT-04 (`ofrecerHorariosLiberados`): Dados dos clientes inscritos en el mismo `(barberiaId, servicioId, barberoId, fecha)` (o cualquiera), cuando sigue lleno no envía nada; cuando se libera un hueco real donde cabe el servicio, ambos reciben `HORARIO_LIBERADO` (`titulo: "Se liberó un horario"`, `cuerpo: "Hay espacio para <servicio> en <barberia>, <diaLocal>"`, `datos` con `tipo`, `barberiaId`, `servicioId`, `fecha` y `barberoId` solo si aplica) y sus inscripciones se borran atómicamente antes de enviar (en paralelo solo se avisa una vez). Un cliente con cita activa ese día en esa barbería es ignorado.
+- NOT-04 (recurso no vigente y fallos): Si al calcular disponibilidad de un grupo salta `NO_ENCONTRADO`, `RECURSO_INACTIVO` o `SERVICIO_NO_OFRECIDO`, `ofrecerHorariosLiberados()` borra las inscripciones del grupo sin avisar ni registrar error; ante un error inesperado o fallo de Expo en un cliente/grupo, registra el error y sigue con los demás.
 
 ## Pruebas
 - Casos PO: §15.1 no asigna ninguno; se verifica con los criterios de aceptación.
-- Por regla: aislamiento (un usuario no borra ni lee tokens ajenos); avisos con la implementación en memoria; envío posterior al commit; funciones puras `recordarCitas` y `vencerAnticipos` sin arrancar `pg-boss` (D-22), con `creadoEn` explícito y `fijarAhora`.
+- Por regla: aislamiento (un usuario no borra ni lee tokens ni inscripciones ajenas); avisos con la implementación en memoria; envío posterior al commit; funciones puras `recordarCitas`, `vencerAnticipos` y `ofrecerHorariosLiberados` sin arrancar `pg-boss` (D-22), con `creadoEn` explícito, `fijarAhora` y prueba directa de `P2002` con `perfilBarberoId` nulo.
 
 ## Fuera de alcance
-- Lista de espera (NOT-04), "ya toca tu corte" (NOT-05), WhatsApp (NOT-06) y preferencias (NOT-07). Avisos de otros cambios de estado (confirmada, completada, ausente) y push al panel web.
+- "Ya toca tu corte" (NOT-05), WhatsApp (NOT-06) y preferencias (NOT-07). Avisos de otros cambios de estado (confirmada, completada, ausente) y push al panel web.
 
 ## Dudas
-Ninguna abierta. Decidido (D-30 y D-51):
+Ninguna abierta. Decidido (D-30, D-51 y D-52):
 1. Entidad DispositivoPush y endpoints PUT y DELETE /usuarios/yo/token-push: D-30.
-2. RN-NOT-A y RN-NOT-B quedan en docs/reglas.md (D-30). Errores nuevos: ninguno.
+2. RN-NOT-A y RN-NOT-B quedan en docs/reglas.md (D-30).
 3. Máximo 10 dispositivos por usuario (D-30); formato de fecha "mar 3 dic": decidido, lo más simple.
 4. Cancelación por el propietario: se avisa al cliente y al barbero asignado (D-30).
 5. Cita PENDIENTE por anticipo: avisa al crearse como las demás; se revisa en la etapa 5 (D-30).
 6. Recordatorios periódicos (`recordar-citas`), solo al cliente en CONFIRMADA, columnas de envío y textos neutros: D-51.
+7. Lista de espera (`ListaEspera`, `ofrecerHorariosLiberados`, `HAY_HORARIOS_DISPONIBLES`, `LIMITE_LISTA_ESPERA`): D-52.
 
 ## Referencias
-DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-21, D-22, D-29, D-30, D-51. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.
+DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-21, D-22, D-29, D-30, D-51, D-52. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.

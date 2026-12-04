@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { esquemaCrearListaEspera } from '../../compartido/contrato';
 import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import { esquemaBorrarTokenPush, esquemaRegistroTokenPush } from './esquemas';
@@ -21,3 +22,19 @@ rutasTokenPush.delete(
   validar(esquemaBorrarTokenPush),
   controlador.borrarTokenPush,
 );
+
+// Montado en /barberias. NOT-04 (Pub): cualquier usuario autenticado.
+export const rutasListaEsperaBarberia = Router();
+
+rutasListaEsperaBarberia.post(
+  '/:id/lista-espera',
+  autenticar,
+  validar(esquemaCrearListaEspera),
+  controlador.crearListaEspera,
+);
+
+// Montado en /lista-espera. NOT-04 (Pub): solo inscripciones del usuario autenticado.
+export const rutasListaEspera = Router();
+
+rutasListaEspera.get('/mias', autenticar, controlador.misListasEspera);
+rutasListaEspera.delete('/:id', autenticar, controlador.eliminarListaEspera);

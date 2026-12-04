@@ -216,7 +216,11 @@ describe('NOT-02: aviso CITA_CREADA con POST /citas', () => {
   });
 
   it('RN-NOT-A: el envio ocurre despues del commit: al enviar, la cita ya se lee en la base', async () => {
-    envio.alEnviar(({ aviso }) => baseDatos.cita.findUnique({ where: { id: aviso.datos.citaId } }));
+    envio.alEnviar(({ aviso }) =>
+      'citaId' in aviso.datos
+        ? baseDatos.cita.findUnique({ where: { id: aviso.datos.citaId } })
+        : Promise.resolve(null),
+    );
 
     const cita = await crear();
 
@@ -336,7 +340,11 @@ describe('NOT-02, RN-NOT-B: aviso CITA_CANCELADA con PATCH /citas/:id/cancelar',
 
   it('RN-NOT-A: el aviso de cancelacion se envia despues del commit: la cita ya se lee CANCELADA', async () => {
     const { id } = await citaDelCliente();
-    envio.alEnviar(({ aviso }) => baseDatos.cita.findUnique({ where: { id: aviso.datos.citaId } }));
+    envio.alEnviar(({ aviso }) =>
+      'citaId' in aviso.datos
+        ? baseDatos.cita.findUnique({ where: { id: aviso.datos.citaId } })
+        : Promise.resolve(null),
+    );
 
     await cancelar(id);
 
@@ -392,7 +400,10 @@ describe('NOT-02, RN-NOT-B: aviso CITA_CANCELADA con PATCH /citas/:id/cancelar',
     await cancelar((await citaDelCliente('15:00')).id);
     await envio.esperar(() => envio.enviados.length > 0, 'el aviso del control');
     expect(
-      envio.enviados.every((capturado: EnvioPushCapturado) => capturado.aviso.datos.citaId !== id),
+      envio.enviados.every(
+        (capturado: EnvioPushCapturado) =>
+          !('citaId' in capturado.aviso.datos) || capturado.aviso.datos.citaId !== id,
+      ),
     ).toBe(true);
     esperarSinAvisos(T_ANA);
   });
@@ -446,7 +457,11 @@ describe('NOT-02, RN-34: la PENDIENTE vencida que POST /citas cancela avisa al c
       estado: 'PENDIENTE',
       anticipoVenceEn: new Date(AHORA.getTime() - MINUTO),
     });
-    envio.alEnviar(({ aviso }) => baseDatos.cita.findUnique({ where: { id: aviso.datos.citaId } }));
+    envio.alEnviar(({ aviso }) =>
+      'citaId' in aviso.datos
+        ? baseDatos.cita.findUnique({ where: { id: aviso.datos.citaId } })
+        : Promise.resolve(null),
+    );
 
     await crear();
 

@@ -1,7 +1,16 @@
-// Rutas de notificaciones para OpenAPI (§10.7).
+// Rutas de notificaciones y lista de espera para OpenAPI (§10.7).
+import { z } from 'zod';
+
+import {
+  esquemaCrearListaEspera,
+  esquemaRespuestaInscripcionEspera,
+  esquemaRespuestaListaEspera,
+} from '../../compartido/contrato';
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import { esquemaBorrarTokenPush, esquemaRegistroTokenPush } from './esquemas';
+
+const parametroId = z.object({ id: z.uuid() });
 
 export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
   registro.registerPath({
@@ -55,6 +64,89 @@ export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: falta el token de acceso o no sirve',
       ),
       422: respuestaError('DATOS_INVALIDOS: los detalles dicen qué campo falla'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/lista-espera',
+    tags: ['notificaciones'],
+    summary: 'Unirse a la lista de espera de un día lleno (NOT-04)',
+    description:
+      'Inscribe al usuario autenticado para un servicio, barbero opcional (omitido = cualquiera) y fecha local (AAAA-MM-DD) sin horarios libres. Repetir una inscripción idéntica devuelve 200 con la existente. Máximo 5 inscripciones vigentes por cliente (D-52).',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametroId,
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaCrearListaEspera.meta({ id: 'EntradaCrearListaEspera' }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La inscripción idéntica ya existía (idempotente)',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaInscripcionEspera.meta({ id: 'RespuestaInscripcionEspera' }),
+          },
+        },
+      },
+      201: {
+        description: 'Inscripción creada',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaInscripcionEspera,
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      404: respuestaError('NO_ENCONTRADO: barbería, servicio o barbero inexistente o ajeno'),
+      409: respuestaError(
+        'RECURSO_INACTIVO, LIMITE_LISTA_ESPERA (máx. 5) o HAY_HORARIOS_DISPONIBLES',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS, SERVICIO_NO_OFRECIDO, HORARIO_PASADO, FECHA_DEMASIADO_LEJANA o FUERA_DE_HORARIO',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/lista-espera/mias',
+    tags: ['notificaciones'],
+    summary: 'Listar mis inscripciones vigentes en lista de espera (NOT-04)',
+    description:
+      'Devuelve solo las inscripciones vigentes (fecha >= hoy local de su barbería) del usuario autenticado, ordenadas por fecha y creación ascendente (D-52).',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      200: {
+        description: 'Inscripciones vigentes del usuario',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaListaEspera.meta({ id: 'RespuestaListaEspera' }),
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/lista-espera/{id}',
+    tags: ['notificaciones'],
+    summary: 'Salir de una lista de espera (NOT-04)',
+    description: 'Elimina una inscripción propia. Si no existe o es de otro usuario responde 404.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroId },
+    responses: {
+      204: { description: 'Inscripción eliminada' },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      404: respuestaError('NO_ENCONTRADO: inscripción inexistente o ajena'),
     },
   });
 };
