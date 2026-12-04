@@ -54,6 +54,7 @@ export async function limpiarBase(): Promise<void> {
   await baseDatos.pago.deleteMany();
   await baseDatos.consultaEstilo.deleteMany();
   await baseDatos.usoPruebatelo.deleteMany(); // T5.7 (D-36)
+  await baseDatos.listaEspera.deleteMany(); // T4.10 (D-52)
   await baseDatos.cita.deleteMany();
   await baseDatos.bloqueo.deleteMany();
   await baseDatos.horarioAtencion.deleteMany();
@@ -260,6 +261,10 @@ interface DatosCita {
   telefonoCliente?: string;
   estado?: EstadoCita;
   anticipoVenceEn?: Date | null;
+  archivoFotoReferencia?: string | null;
+  recordatorio24hEnviadoEn?: Date | null;
+  recordatorio1hEnviadoEn?: Date | null;
+  creadoEn?: Date;
 }
 
 // Congela precio y duracion del servicio (RN-02, RN-03); terminaEn = iniciaEn + duracion.
@@ -280,6 +285,10 @@ export async function crearCitaDePrueba(datos: DatosCita) {
       duracionReserva: servicio.duracionMinutos,
       estado: datos.estado ?? 'CONFIRMADA',
       anticipoVenceEn: datos.anticipoVenceEn ?? null,
+      archivoFotoReferencia: datos.archivoFotoReferencia ?? null,
+      recordatorio24hEnviadoEn: datos.recordatorio24hEnviadoEn ?? null,
+      recordatorio1hEnviadoEn: datos.recordatorio1hEnviadoEn ?? null,
+      ...(datos.creadoEn ? { creadoEn: datos.creadoEn } : {}),
     },
   });
 }

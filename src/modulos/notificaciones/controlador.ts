@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 
+import type { EntradaCrearListaEspera } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import type { EntradaBorrarTokenPush, EntradaRegistroTokenPush } from './esquemas';
 import * as servicio from './servicio';
@@ -14,5 +15,27 @@ export async function registrarTokenPush(req: Request, res: Response): Promise<v
 export async function borrarTokenPush(req: Request, res: Response): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   await servicio.borrarTokenPush(req.usuario.id, req.validado as EntradaBorrarTokenPush);
+  res.status(204).end();
+}
+
+export async function crearListaEspera(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const { inscripcion, creada } = await servicio.crearListaEspera(
+    req.usuario.id,
+    String(req.params.id ?? ''),
+    req.validado as EntradaCrearListaEspera,
+  );
+  res.status(creada ? 201 : 200).json({ datos: inscripcion });
+}
+
+export async function misListasEspera(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.misListasEspera(req.usuario.id);
+  res.status(200).json({ datos });
+}
+
+export async function eliminarListaEspera(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.eliminarListaEspera(req.usuario.id, String(req.params.id ?? ''));
   res.status(204).end();
 }

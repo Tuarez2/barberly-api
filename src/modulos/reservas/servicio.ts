@@ -488,6 +488,13 @@ async function calcular(
   });
 }
 
+export async function prepararReserva(
+  id: string,
+  consulta: { servicioId: string; barberoId?: string | undefined },
+): Promise<Preparacion> {
+  return preparar(baseDatos, id, consulta);
+}
+
 // RES-04: inicios libres de una fecha local, ascendentes en ISO UTC, sin barbero asignado (D1).
 export async function disponibilidad(
   id: string,
@@ -711,22 +718,23 @@ function validarFecha(barberia: Barberia, inicio: Date, instante: Date): void {
   }
 }
 
-// Paso 2 de la skill: cancela las PENDIENTE vencidas de los barberos ya bloqueados (RN-34, §8.5),
+// Paso 2 de la skill y trabajo vencerAnticipos (RN-34, §8.5, D-22): cancela las PENDIENTE vencidas
+// (de los barberos bloqueados en POST /citas, o de todas las barberias si no se pasa `barberos`),
 // porque siguen ocupando ex_citas_barbero_sin_cruce. canceladaPorId nulo = Sistema; auditadas como
 // anticipo vencido (§11.7). Devuelve sus ids, para avisar tras el commit (NOT-02, RN-NOT-A), y las
 // claves de sus fotos de referencia para borrarlas tras el commit.
-interface Vencidas {
+export interface Vencidas {
   ids: string[];
   fotos: string[];
 }
 
-async function cancelarVencidas(
+export async function cancelarVencidas(
   tx: Prisma.TransactionClient,
-  barberos: string[],
   instante: Date,
+  barberos?: string[],
 ): Promise<Vencidas> {
   const vencidas = {
-    perfilBarberoId: { in: barberos },
+    ...(barberos === undefined ? {} : { perfilBarberoId: { in: barberos } }),
     estado: 'PENDIENTE' as const,
     anticipoVenceEn: { lt: instante },
   };
@@ -735,11 +743,12 @@ async function cancelarVencidas(
     select: { id: true, archivoFotoReferencia: true },
   });
   if (filas.length === 0) return { ids: [], fotos: [] };
-  // Solo las que esta actualizacion cambio (el proceso programado podria cancelarlas a la vez).
+  // Solo las que esta actualizacion cambio (el proceso programado o POST /citas pueden coincidir).
   const canceladas = await tx.cita.updateManyAndReturn({
     where: { ...vencidas, id: { in: filas.map((fila) => fila.id) } },
     data: {
       estado: 'CANCELADA',
+      canceladaPorId: null,
       canceladaEn: instante,
       motivoCancelacion: MOTIVO_ANTICIPO_VENCIDO,
       archivoFotoReferencia: null,
@@ -856,7 +865,7 @@ async function reservarEnTransaccion(
   // La hora de las reglas se toma despues de esperar el bloqueo, en cada intento.
   const instante = ahora();
   // 2. Cancelar sus PENDIENTE vencidas (RN-34).
-  const vencidas = await cancelarVencidas(tx, bloqueados, instante);
+  const vencidas = await cancelarVencidas(tx, instante, bloqueados);
   // 3. Bloquear al cliente, siempre despues de los barberos (sin interbloqueos).
   await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${clienteId}::uuid FOR UPDATE`;
 

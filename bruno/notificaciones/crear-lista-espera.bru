@@ -1,0 +1,31 @@
+meta {
+  name: Crear inscripcion en lista de espera
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/lista-espera
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "servicioId": "{{servicioId}}",
+    "barberoId": "{{barberoId}}",
+    "fecha": "2026-12-10"
+  }
+}
+
+assert {
+  res.status: in [200, 201]
+}
+
+docs {
+  NOT-04, D-52. Inscribe al cliente en la lista de espera de un dia lleno (barberoId opcional = cualquiera). Repetir responde 200 idempotente.
+}

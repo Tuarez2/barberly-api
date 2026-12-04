@@ -8,13 +8,22 @@ import { z } from 'zod';
 import { configuracion } from './configuracion';
 import { registro } from './registro';
 
-export type TipoAvisoPush = 'CITA_CREADA' | 'CITA_CANCELADA';
+export type TipoAvisoPush =
+  'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA' | 'HORARIO_LIBERADO';
 
-// Solo tipo y citaId: nunca telefono, correo ni notas (NOT-02).
-export interface DatosAvisoPush {
-  tipo: TipoAvisoPush;
-  citaId: string;
-}
+// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52).
+export type DatosAvisoPush =
+  | {
+      tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA';
+      citaId: string;
+    }
+  | {
+      tipo: 'HORARIO_LIBERADO';
+      barberiaId: string;
+      servicioId: string;
+      fecha: string;
+      barberoId?: string;
+    };
 
 export interface AvisoPush {
   titulo: string;
@@ -98,7 +107,9 @@ function crearEnvioExpo(tokenAcceso: string | undefined): EnvioNotificaciones {
             {
               mensajes: lote.length,
               tipo: aviso.datos.tipo,
-              citaId: aviso.datos.citaId,
+              ...('citaId' in aviso.datos
+                ? { citaId: aviso.datos.citaId }
+                : { barberiaId: aviso.datos.barberiaId, fecha: aviso.datos.fecha }),
               error: error instanceof Error ? error.message : 'desconocido',
             },
             'No se pudo enviar un lote de avisos push a Expo',

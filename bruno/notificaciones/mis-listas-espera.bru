@@ -1,0 +1,23 @@
+meta {
+  name: Mis listas de espera
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{urlBase}}/lista-espera/mias
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  NOT-04, D-52. Lista las inscripciones vigentes (fecha >= hoy local de cada barberia) del usuario autenticado.
+}
