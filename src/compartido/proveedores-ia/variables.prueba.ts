@@ -83,4 +83,21 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
 
     expect(await errorAlCargar()).toMatch(/^Variables de entorno invalidas: .*IA_PROVEEDOR/);
   });
+
+  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview'])(
+    'rechaza GEMINI_MODELO="%s" porque un modelo -image es solo para GEMINI_MODELO_IMAGEN',
+    async (modeloInvalido) => {
+      fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO: modeloInvalido });
+
+      expect(await errorAlCargar()).toMatch(/^Variables de entorno invalidas: .*GEMINI_MODELO/);
+    },
+  );
+
+  it('acepta modelos de texto/analisis validos en GEMINI_MODELO (ej. gemini-2.5-flash)', async () => {
+    fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO: 'gemini-2.5-flash' });
+
+    const configuracion = await cargarConfiguracion();
+
+    expect(configuracion.GEMINI_MODELO).toBe('gemini-2.5-flash');
+  });
 });
