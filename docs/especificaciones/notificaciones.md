@@ -21,7 +21,7 @@ Referencia: DERCAS §9.2 (no tiene DispositivoPush, ListaEspera, Notificacion ni
 - DispositivoPush (D-30): id, usuarioId, token (único, hasta 200), plataforma (ANDROID, IOS), activo, ultimoUsoEn. Un token pertenece a un solo usuario: si otro usuario lo registra en el mismo teléfono, la fila pasa a él.
 - Cita (ampliación D-51): agrega `recordatorio24hEnviadoEn` y `recordatorio1hEnviadoEn` (`timestamptz(3)` nulas), más índices `(estado, iniciaEn)` y `(estado, anticipoVenceEn)` para los trabajos periódicos.
 - ListaEspera (D-52): id, barberiaId, clienteId, servicioId (FK compuesta con barberiaId), perfilBarberoId (opcional; nulo = "Cualquiera disponible", FK compuesta con barberiaId), fecha (`AAAA-MM-DD` local de la barbería). Unicidad `(clienteId, barberiaId, servicioId, perfilBarberoId, fecha)` con `UNIQUE NULLS NOT DISTINCT` en PostgreSQL; índices `(barberiaId, fecha)` y `(clienteId, fecha)`. Sin `ultimoAvisoEn` ni purga física por ahora.
-- Notificacion (D-54): id (UUID), usuarioId (UUID, FK a `Usuario`), tipo (`VarChar(40)`: `"CITA_CREADA"`, `"CITA_CANCELADA"`, `"RECORDATORIO_CITA"`, `"HORARIO_LIBERADO"`, `"RESENA_SOLICITADA"` y futuros), titulo (`VarChar(120)`), cuerpo (`VarChar(300)`), datos (`jsonb`, mismo payload que el push), leidaEn (`Timestamptz(3)` nula), creadoEn (`Timestamptz(3)`). Índices `(usuarioId, creadoEn DESC)` y `(usuarioId, leidaEn)`.
+- Notificacion (D-54): id (UUID), usuarioId (UUID, FK a `Usuario`), tipo (`VarChar(40)`: `"CITA_CREADA"`, `"CITA_CANCELADA"`, `"RECORDATORIO_CITA"`, `"HORARIO_LIBERADO"`, `"RESENA_SOLICITADA"` y futuros), titulo (`VarChar(120)`), cuerpo (`VarChar(300)`), datos (`jsonb`, mismo payload que el push), leidaEn (`Timestamptz(3)` nula), creadoEn (`Timestamptz(3)`). Índices `(usuarioId, creadoEn DESC, id DESC)` y parcial `(usuarioId) WHERE "leidaEn" IS NULL`.
 - PreferenciaNotificacion (D-55): usuarioId (UUID, PK y FK a `Usuario`), recordatorios (`Boolean`, default `true`), listaEspera (`Boolean`, default `true`), resenas (`Boolean`, default `true`). Creación perezosa al editar; si no existe fila para el usuario, las tres valen `true`. Sin categoría `novedades` hasta que exista algo que las envíe.
 
 Registro (NOT-03):
@@ -87,12 +87,12 @@ Lista de espera (NOT-04, D-21, D-22, D-52):
 
 Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C):
 - Punto único de envío: toda emisión de aviso (`avisarCita`, `recordarCitas`, `ofrecerHorariosLiberados`, `solicitarResenas` y futuros) inserta su fila en `Notificacion` para cada usuario destinatario **antes** de enviar por `EnvioNotificaciones`, incluso si el usuario no tiene ningún `DispositivoPush` activo o si Expo falla (RN-NOT-A). Un fallo al guardar la notificación se registra en el log sin revertir la operación principal de la cita.
-- `GET /notificaciones` (`?pagina&limite`, Pub): `limite` por defecto 20, máximo 50 (`> 50` o parámetro desconocido → `DATOS_INVALIDOS`). Ordenadas por `creadoEn` descendente. Responde `200 { datos: [{ id, tipo, titulo, cuerpo, datos, leidaEn, creadoEn }], meta: { pagina, limite, total, noLeidas } }`.
+- `GET /notificaciones` (`?limite&antesDe`, Pub): paginación por cursor (`antesDe` = `<creadoEn ISO>|<id UUID>` de la última recibida), orden `creadoEn DESC, id DESC`; `limite` por defecto 20, máximo 50 (`> 50`, cursor malformado o parámetro desconocido → `DATOS_INVALIDOS`). Responde `200 { datos: [{ id, tipo, titulo, cuerpo, datos, leidaEn, creadoEn }], meta: { limite, siguienteCursor, noLeidas? } }` (`noLeidas` solo en la primera página, sin `antesDe`).
 - `PATCH /notificaciones/:id/leida` (Pub): `:id` UUID (`DATOS_INVALIDOS`); inexistente o de otro usuario → `NO_ENCONTRADO` 404. Si `leidaEn` es nulo, lo fija en `ahora`; si ya estaba leída, conserva `leidaEn` (idempotente). Responde `200 { datos: <notificacion> }`.
 - `PATCH /notificaciones/leidas` (Pub): marca `leidaEn = ahora` en todas las notificaciones del usuario autenticado donde `leidaEn` es nulo. Responde `204`.
 - `GET /usuarios/yo` agrega `notificacionesNoLeidas` (entero `>= 0` con el conteo de filas propias con `leidaEn` nulo).
 - Trabajo periódico `limpiarNotificaciones` (`cola: limpiar-notificaciones` en `pg-boss`, cron diario `0 8 * * *` UTC — 03:00 `America/Guayaquil`, función pura `limpiarNotificaciones()` probada sin cola): borra físicamente las filas de `Notificacion` con `creadoEn < ahora - 60 días`.
-- En la app: la campana en Explorar (`56:20`) muestra el punto rojo cuando `notificacionesNoLeidas > 0` y abre `(cliente)/notificaciones`. La bandeja agrupa por **Hoy**, **Esta semana** y **Anteriores** (en hora local del dispositivo), incluye acción `"Marcar todas como leídas"`, y al tocar una notificación la marca leída y navega usando `destinoDeAviso(notificacion.datos, esBarbero)` (el mismo destino que su push).
+- En la app: la campana en Explorar (`56:20`) y en Hoy del barbero (`60:151`) muestra el punto rojo cuando `notificacionesNoLeidas > 0` y abre `(cliente)/notificaciones` o `(barbero)/agenda/notificaciones` (pantalla compartida). La bandeja agrupa por **Hoy**, **Esta semana** y **Anteriores** (en hora local del dispositivo), incluye acción `"Marcar todas como leídas"`, y al tocar una notificación la marca leída y navega usando `destinoDeAviso(notificacion.datos, esBarbero)` (el mismo destino que su push). Además del listener de push en primer plano, el contador se recarga al volver la app a primer plano (`AppState` → `active`) y al regresar a Explorar/Hoy.
 
 Preferencias de notificaciones (NOT-07, E4B.E, D-55, RN-NOT-D):
 - `GET /usuarios/yo/preferencias-notificaciones` (Pub): `200 { datos: { recordatorios, listaEspera, resenas } }` (si no tiene fila, devuelve los 3 en `true`).
@@ -124,7 +124,7 @@ Tomadas de docs/pantallas.md. Sin nodos Figma para NOT-04, Bandeja ni Preferenci
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
 | Explorar (campana con punto rojo si hay no leídas) | 56:20 | (cliente)/(pestanas)/explorar |
-| Bandeja de notificaciones (Hoy, Esta semana, Anteriores) | sin nodo (App 2.0) | (cliente)/notificaciones |
+| Bandeja de notificaciones (Hoy, Esta semana, Anteriores) | sin nodo (App 2.0) | (cliente)/notificaciones, (barbero)/agenda/notificaciones |
 | Preferencias de notificaciones (NOT-07) | sin nodo (App 2.0) | (cliente)/perfil/notificaciones |
 | Detalle de cita (cliente) | 72:590 | (cliente)/citas/[id] |
 | Detalle de cita iniciada o futura (barbero) | 77:1228, 77:1283 | (barbero)/agenda/citas/[id] |

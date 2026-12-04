@@ -1,0 +1,15 @@
+meta {
+  name: Listar notificaciones (cursor)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{urlBase}}/notificaciones?limite=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

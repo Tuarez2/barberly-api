@@ -19,6 +19,7 @@ import { rutasBarberias } from './modulos/barberias/rutas';
 import {
   rutasListaEspera,
   rutasListaEsperaBarberia,
+  rutasNotificaciones,
   rutasTokenPush,
 } from './modulos/notificaciones/rutas';
 import { rutasCitas, rutasDisponibilidad } from './modulos/reservas/rutas';
@@ -54,6 +55,7 @@ rutas.use('/barberias', rutasAgenda);
 rutas.use('/barberias', rutasAdministracion);
 rutas.use('/barberias', rutasListaEsperaBarberia);
 rutas.use('/lista-espera', rutasListaEspera);
+rutas.use('/notificaciones', rutasNotificaciones);
 rutas.use('/citas', rutasCitas);
 // §8.7: archivos del AlmacenLocal, solo con ALMACEN_TIPO=local (si no, 404).
 rutas.use('/almacen', rutasAlmacen);

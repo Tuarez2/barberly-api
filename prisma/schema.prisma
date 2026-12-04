@@ -4,8 +4,9 @@
 // Las relaciones compuestas (id, barberiaId) obligan a que los datos enlazados sean de la misma barberia (§11.3).
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generado/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generado/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -78,6 +79,7 @@ model Usuario {
   registrosAuditoria RegistroAuditoria[]
   dispositivosPush   DispositivoPush[]
   listasEspera       ListaEspera[]
+  notificaciones     Notificacion[]
 
   @@map("usuarios")
 }
@@ -428,4 +430,23 @@ model ListaEspera {
   @@index([servicioId, barberiaId])
   @@index([perfilBarberoId, barberiaId])
   @@map("lista_espera")
+}
+
+// Bandeja de notificaciones persistente (E4B.D, D-54, RN-NOT-C).
+model Notificacion {
+  id            String    @id @default(uuid()) @db.Uuid
+  usuarioId     String    @db.Uuid
+  tipo          String    @db.VarChar(40)
+  titulo        String    @db.VarChar(120)
+  cuerpo        String    @db.VarChar(300)
+  datos         Json
+  leidaEn       DateTime? @db.Timestamptz(3)
+  creadoEn      DateTime  @default(now()) @db.Timestamptz(3)
+  actualizadoEn DateTime  @updatedAt @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([usuarioId, creadoEn(sort: Desc), id(sort: Desc)], map: "idx_notificaciones_usuario_creado_id")
+  @@index([usuarioId], where: { leidaEn: null }, map: "idx_notificaciones_usuario_no_leidas")
+  @@map("notificaciones")
 }

@@ -5,10 +5,16 @@ import {
   esquemaCrearListaEspera,
   esquemaRespuestaInscripcionEspera,
   esquemaRespuestaListaEspera,
+  esquemaRespuestaNotificacion,
+  esquemaRespuestaNotificaciones,
 } from '../../compartido/contrato';
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
-import { esquemaBorrarTokenPush, esquemaRegistroTokenPush } from './esquemas';
+import {
+  esquemaBorrarTokenPush,
+  esquemaConsultaNotificaciones,
+  esquemaRegistroTokenPush,
+} from './esquemas';
 
 const parametroId = z.object({ id: z.uuid() });
 
@@ -147,6 +153,68 @@ export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
       204: { description: 'Inscripción eliminada' },
       401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
       404: respuestaError('NO_ENCONTRADO: inscripción inexistente o ajena'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/notificaciones',
+    tags: ['notificaciones'],
+    summary: 'Listar mi bandeja de notificaciones con cursor (E4B.D, D-54)',
+    description:
+      'Devuelve las notificaciones del usuario autenticado ordenadas por creadoEn DESC, id DESC con paginación por cursor (`antesDe` = `<creadoEn ISO>|<id UUID>`). `meta.noLeidas` se incluye solo en la primera página (sin `antesDe`).',
+    security: SEGURIDAD_BEARER,
+    request: { query: esquemaConsultaNotificaciones },
+    responses: {
+      200: {
+        description: 'Página de notificaciones del usuario',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaNotificaciones.meta({ id: 'RespuestaNotificaciones' }),
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      422: respuestaError(
+        'DATOS_INVALIDOS: límite fuera de rango, cursor inválido o parámetro extra',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/notificaciones/leidas',
+    tags: ['notificaciones'],
+    summary: 'Marcar todas mis notificaciones como leídas (E4B.D, D-54)',
+    description: 'Fija leidaEn en todas las notificaciones propias con leidaEn nulo.',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      204: { description: 'Todas las notificaciones propias quedaron leídas' },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/notificaciones/{id}/leida',
+    tags: ['notificaciones'],
+    summary: 'Marcar una notificación como leída (E4B.D, D-54)',
+    description:
+      'Idempotente: si leidaEn es nulo lo fija en ahora; si ya estaba leída conserva su fecha. Ajena o inexistente responde 404.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroId },
+    responses: {
+      200: {
+        description: 'Notificación actualizada',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaNotificacion.meta({ id: 'RespuestaNotificacion' }),
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      404: respuestaError('NO_ENCONTRADO: notificación inexistente o ajena'),
+      422: respuestaError('DATOS_INVALIDOS: id no es UUID'),
     },
   });
 };

@@ -257,6 +257,8 @@ export interface PerfilUsuario extends UsuarioFirebase {
   // de America/Guayaquil en ISO UTC (D-34).
   consultasIaRestantes: number;
   renuevaEn: string;
+  // D-54, RN-NOT-C: cantidad de notificaciones propias con leidaEn nulo.
+  notificacionesNoLeidas: number;
 }
 
 // D-17: lo devuelve renovar.
@@ -1799,3 +1801,45 @@ export type RespuestaInscripcionEspera = z.infer<typeof esquemaRespuestaInscripc
 export const esquemaRespuestaListaEspera = z.object({ datos: z.array(esquemaInscripcionEspera) });
 
 export type RespuestaListaEspera = z.infer<typeof esquemaRespuestaListaEspera>;
+
+// Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C):
+// - GET /notificaciones?limite=&antesDe= → 200 `{ datos: [<notificacion>], meta: { limite, siguienteCursor, noLeidas? } }`.
+//   Cursor `antesDe` = `<creadoEn ISO>|<id UUID>` de la ultima recibida; orden `creadoEn DESC, id DESC`.
+//   `noLeidas` se devuelve solo en la primera pagina (sin `antesDe`).
+// - PATCH /notificaciones/:id/leida → 200 `{ datos: <notificacion> }` (idempotente; ajena/inexistente → 404).
+// - PATCH /notificaciones/leidas → 204.
+export const LIMITE_NOTIFICACIONES_DEFECTO = 20;
+export const LIMITE_NOTIFICACIONES_MAXIMO = 50;
+
+export const esquemaNotificacion = z.object({
+  id: z.uuid(),
+  tipo: z.string(),
+  titulo: z.string(),
+  cuerpo: z.string(),
+  datos: z.record(z.string(), z.unknown()),
+  leidaEn: z.iso.datetime().nullable(),
+  creadoEn: z.iso.datetime(),
+});
+
+export type NotificacionUsuario = z.infer<typeof esquemaNotificacion>;
+
+export const esquemaMetaNotificaciones = z.object({
+  limite: z.number().int().min(1).max(LIMITE_NOTIFICACIONES_MAXIMO),
+  siguienteCursor: z.string().nullable(),
+  noLeidas: z.number().int().min(0).optional(),
+});
+
+export type MetaNotificaciones = z.infer<typeof esquemaMetaNotificaciones>;
+
+export const esquemaRespuestaNotificaciones = z.object({
+  datos: z.array(esquemaNotificacion),
+  meta: esquemaMetaNotificaciones,
+});
+
+export type RespuestaNotificaciones = z.infer<typeof esquemaRespuestaNotificaciones>;
+
+export const esquemaRespuestaNotificacion = z.object({
+  datos: esquemaNotificacion,
+});
+
+export type RespuestaNotificacion = z.infer<typeof esquemaRespuestaNotificacion>;

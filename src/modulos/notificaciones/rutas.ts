@@ -3,7 +3,11 @@ import { Router } from 'express';
 import { esquemaCrearListaEspera } from '../../compartido/contrato';
 import { autenticar, autenticarSinExigirTerminos, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
-import { esquemaBorrarTokenPush, esquemaRegistroTokenPush } from './esquemas';
+import {
+  esquemaBorrarTokenPush,
+  esquemaConsultaNotificaciones,
+  esquemaRegistroTokenPush,
+} from './esquemas';
 
 // Montado en /usuarios junto a rutasUsuarios (no se pisan). NOT-03 (Pub): cualquier usuario
 // autenticado. autenticar (401) → validar (422) → servicio, que solo toca sus propios dispositivos.
@@ -39,3 +43,15 @@ export const rutasListaEspera = Router();
 
 rutasListaEspera.get('/mias', autenticar, controlador.misListasEspera);
 rutasListaEspera.delete('/:id', autenticar, controlador.eliminarListaEspera);
+
+// Montado en /notificaciones. E4B.D (D-54, Pub): bandeja persistente del usuario autenticado.
+export const rutasNotificaciones = Router();
+
+rutasNotificaciones.get(
+  '/',
+  autenticar,
+  validar(esquemaConsultaNotificaciones, 'query'),
+  controlador.listarNotificaciones,
+);
+rutasNotificaciones.patch('/leidas', autenticar, controlador.marcarTodasNotificacionesLeidas);
+rutasNotificaciones.patch('/:id/leida', autenticar, controlador.marcarNotificacionLeida);
