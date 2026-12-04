@@ -30,17 +30,17 @@ Referencia: DERCAS §9.2 y ampliaciones D-57, D-58. Tablas: Barberia, HorarioAte
 
 Listado, GET /barberias (BUS-01 a BUS-04, BUS-09, D-58):
 - Query:
-  - `q` (1 a 80 caracteres tras recortar; coincide si el nombre, dirección o algún servicio activo lo contiene, sin tildes ni mayúsculas, con `%` y `_` literales).
+  - `q` (1 a 80 caracteres tras recortar; coincide si `nombre` o `direccion` lo contienen, sin tildes ni mayúsculas, con `%` y `_` literales; así buscar `"Urdesa"` encuentra barberías cuya dirección lo incluya, BUS-02).
   - `servicio` (texto, 1 a 80 caracteres: barberías con un Servicio activo cuyo nombre lo contiene).
   - `abierta` (`true`: solo las abiertas ahora).
-  - `libreHoy` (`true`: solo barberías con al menos un horario libre hoy para algún servicio activo).
+  - `libreHoy` (`true`: solo barberías con al menos un horario libre hoy para la duración mínima de sus servicios activos ofrecidos por algún barbero activo).
   - `favoritas` (`true`: solo barberías marcadas en `Favorito` por el usuario autenticado).
   - `orden`: `nombre` (defecto, ascendente, luego `id`), `cercania` (requiere `lat` y `lng` válidos; ordena por distancia Haversine ascendente y coloca las barberías sin coordenadas al final, luego por nombre) o `valoracion` ("Mejor valoradas": filtra `totalResenas >= 3`, ordena por `calificacionPromedio` descendente, luego `totalResenas` descendente y `nombre`, RN-BUS-B).
   - `lat` y `lng`: opcionales (números finitos `-90..90` y `-180..180`; enviar solo uno, o usar `orden=cercania` sin ambos → `DATOS_INVALIDOS`). Si se envían, se calcula `distanciaKm` (redondeado a 1 decimal) en memoria sin guardarlos jamás en BD, caché ni logs (RN-BUS-A).
   - `pagina` y `limite` (§10.1: 1 y 10 por defecto, máximo 50). Parámetro desconocido, `limite` > 50 o `q` vacío → `DATOS_INVALIDOS`.
 - 200 `{ datos: [{ id, nombre, direccion, urlPortada, abierta, calificacionPromedio, totalResenas, esFavorita, distanciaKm, proximoHorarioHoy, precioDesde }], meta: { pagina, limite, total } }`.
   - `urlPortada` es `null` sin portada; `distanciaKm` es `number | null`; `precioDesde` es texto decimal (`"8.00"`) del servicio activo más económico.
-  - `proximoHorarioHoy`: primer horario libre de hoy (`HH:mm` en `zonaHoraria` de la barbería, o `null` si no hay hueco hoy), calculado reutilizando el servicio de disponibilidad de `reservas` **solo para las barberías de la página devuelta** (para mostrar `"Libre hoy 15:30"`).
+  - `proximoHorarioHoy`: primer horario libre de hoy (`HH:mm` en `zonaHoraria` de la barbería, o `null` si no hay hueco hoy), calculado reutilizando el servicio de disponibilidad de `reservas` con la **duración mínima de los servicios activos** ofrecidos por barberos activos de esa barbería, **solo para las barberías de la página devuelta** (para mostrar `"Libre hoy 15:30"`).
   - Sin coincidencias: `datos` vacío y `total` 0 (no es error).
 
 Favoritas (BUS-09, D-58):
@@ -85,12 +85,12 @@ Tomadas de docs/pantallas.md. Todas las vistas nuevas usan los estados globales 
 | Reserva 1 Servicio (destino de Reservar, BUS-10) | 69:261 | `(cliente)/barberias/[id]/reserva/servicio` |
 | Carga, Error de red, Sin conexión | 80:1309, 80:1331, 80:1344 | estados de cada pantalla |
 
-Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos de carga (D-26), campana con punto rojo (D-54), ticket oscuro `"PRÓXIMA CITA"` con cuenta regresiva y línea perforada si el cliente tiene una próxima cita activa, accesos rápidos (`Cerca de ti`, `Abierta ahora`, `Libre hoy`, `Mejor valoradas`, `Favoritas`), hoja de filtros (servicio y abierta ahora, BUS-03), tarjeta beige del asesor, sección con `"Ver todas"` (reemplaza `"Ver mapa"` de Figma) y carrusel de tarjetas con corazón de favorita, estrellas, distancia y `"Libre hoy HH:MM"`. La ubicación se solicita **únicamente** al tocar `"Cerca de ti"`. En el detalle, `"Cómo llegar"` abre Google Maps; Reservar del detalle abre Reserva 1 y Reservar de un servicio abre Reserva 2 con el servicio elegido.
+Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos de carga (D-26), campana con punto rojo (D-54), ticket oscuro `"PRÓXIMA CITA"` con cuenta regresiva y línea perforada si el cliente tiene una próxima cita activa, accesos rápidos (`Cerca de ti`, `Abierta ahora`, `Libre hoy`, `Mejor valoradas`, `Favoritas`), hoja de filtros (servicio y abierta ahora, BUS-03), tarjeta beige del asesor, sección con `"Ver todas"` (reemplaza `"Ver mapa"` de Figma) y carrusel de tarjetas con corazón de favorita, estrellas, ubicación/dirección y `"Libre hoy HH:MM"`. Sin campo `barrio`: tanto en las tarjetas como en el detalle (`56:132`), la línea bajo el nombre muestra `"★ promedio (conteo) · <distancia>"` si el cliente dio su ubicación (y la barbería tiene coordenadas) o `"★ promedio (conteo) · <direccion>"` si no, en una sola línea con elipsis. La ubicación se solicita **únicamente** al tocar `"Cerca de ti"`. En el detalle, `"Cómo llegar"` abre Google Maps; Reservar del detalle abre Reserva 1 y Reservar de un servicio abre Reserva 2 con el servicio elegido.
 
 ## Criterios de aceptación
 - HU-BUS-01: Dadas 12 barberías activas y publicadas y `limite` 10, cuando se pide GET /barberias, entonces 10 por nombre con `meta.total` 12; con `pagina=2`, 2 más.
 - HU-BUS-01: Dadas una barbería sin servicios activos (no publicada), una inactiva y una publicada, cuando se lista, entonces solo sale la publicada.
-- HU-BUS-03: Dadas "Clásica Norte" y "Barber Sur", cuando `q=clas` y `q=CLÁS`, entonces ambas veces solo "Clásica Norte"; con `q=zzz`, `datos` vacío y 200.
+- HU-BUS-03: Dadas "Clásica Norte" (dirección "Av. Amazonas, Urdesa") y "Barber Sur" (dirección "Centro"), cuando `q=clas`, `q=CLÁS` o `q=urdesa`, entonces las tres veces solo "Clásica Norte"; con `q=zzz`, `datos` vacío y 200.
 - BUS-03: Dado hoy martes 10:00 en America/Guayaquil con horario 09:00-18:00 y pausa 13:00-14:00, cuando `abierta=true`, entonces sale; a las 13:30 o con un Bloqueo de barbería vigente, no sale y su `abierta` es false.
 - BUS-03: Dado un servicio "Corte clásico" en una barbería, cuando `servicio=corte`, entonces solo salen barberías con un servicio activo así; uno desactivado no cuenta.
 - BUS-01: Dados `limite=51`, `pagina=0`, `q=`, `orden=invalido` o `orden=cercania` sin `lat`/`lng`, cuando se lista, entonces DATOS_INVALIDOS; sin token, AUTENTICACION_REQUERIDA.
@@ -113,11 +113,7 @@ Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos d
 - Mapa interactivo dentro de la app móvil (reemplazado por `"Ver todas"` y `"Cómo llegar"` en Google Maps), disponibilidad por día completo (módulo de reservas), servicios inactivos y lectura de horarios para el propietario (`administracion.md`).
 
 ## Dudas
-Abiertas (E4B.G):
-1. **Campo `barrio` en `Barberia`:** Figma `56:132` muestra `"★ 4,8 (312) · Urdesa, 1,2 km"`. Hoy `Barberia` solo tiene `direccion` (texto libre), sin `barrio`. Confirmar si se agrega `Barberia.barrio` opcional (editable en el panel) o se muestra la dirección resumida / solo la distancia.
-2. **Servicio de referencia para `libreHoy` y `proximoHorarioHoy`:** calcular el primer hueco libre de hoy puede variar según la duración del servicio (p. ej. 15 min vs 60 min). Proponemos evaluarlo con la duración mínima de los servicios activos ofrecidos por algún barbero activo de esa barbería (el hueco más temprano donde cabe al menos un servicio); confirmar si es correcto.
-
-Decididas:
+Ninguna abierta. Decididas:
 1. `servicio` filtra por texto del nombre, no por id: los ids son de cada barbería (§10.2 no define el filtro).
 2. Filtro `abierta` y `diaSemana` 0 = domingo; `abierta` usa solo el horario general.
 3. Búsqueda sin tildes con la extensión `unaccent` de PostgreSQL; si se usa `$queryRaw`, solo con plantilla etiquetada `Prisma.sql`.
@@ -125,7 +121,7 @@ Decididas:
 5. `precio` como texto "25.00"; `limite` > 50 es DATOS_INVALIDOS en vez de recortarse.
 6. Barbería no publicada o inactiva en el detalle: NO_ENCONTRADO salvo para miembros ACTIVO (D-32).
 7. BUS-08: cierres futuros de toda la barbería dentro de `diasMaxAnticipacion`, sin motivo (D-32).
-8. Explorar 2.0, favoritas `BUS-09`, ubicación sin almacenar y `"Libre hoy"`: D-58.
+8. Explorar 2.0, favoritas `BUS-09`, ubicación sin almacenar, búsqueda en `nombre` y `direccion` (sin campo `barrio`) y `"Libre hoy"` con la duración mínima de servicios activos: D-58.
 
 ## Referencias
 DERCAS §3.2, §6 (HU-BUS-01 a HU-BUS-03), §9.2, §10.1, §10.2, §11.6, D-07, D-10, D-26, D-32, D-33, D-57, D-58.

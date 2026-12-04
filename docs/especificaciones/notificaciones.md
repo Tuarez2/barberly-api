@@ -11,7 +11,7 @@ Registrar el token push del dispositivo, avisar por push al cliente y al barbero
 | NOT-03 | Registrar y renovar el token de notificaciones del dispositivo al iniciar sesión, y borrarlo al cerrarla | Debe |
 | NOT-04 | Permitir unirse a una lista de espera de un barbero (o cualquiera) y día lleno; al liberarse un horario, avisar por push para que reserve el primero que llegue (D-21, D-22, D-52) | Debería |
 | E4B.D-01 | Guardar todo aviso generado en la bandeja `Notificacion` (aunque no haya dispositivos), listarlo, marcarlo leído, contar no leídas en `/usuarios/yo` y purgarlo a los 60 días (D-54) | Debe |
-| NOT-07 | Permitir al usuario configurar qué categorías opcionales de notificaciones recibe (`recordatorios`, `listaEspera`, `resenas`, `novedades`); los avisos de cita creada o cancelada siempre llegan (D-55) | Debería |
+| NOT-07 | Permitir al usuario configurar qué categorías opcionales de notificaciones recibe (`recordatorios`, `listaEspera`, `resenas`); los avisos de cita creada o cancelada siempre llegan (D-55) | Debería |
 
 ## Reglas aplicables
 RN-NOT-A, RN-NOT-B (D-30), RN-NOT-C (D-54), RN-NOT-D (D-55), RN-11, RN-34 y RN-AGE-A, D-22, D-51, D-52, D-54 y D-55. Ver docs/reglas.md.
@@ -22,7 +22,7 @@ Referencia: DERCAS §9.2 (no tiene DispositivoPush, ListaEspera, Notificacion ni
 - Cita (ampliación D-51): agrega `recordatorio24hEnviadoEn` y `recordatorio1hEnviadoEn` (`timestamptz(3)` nulas), más índices `(estado, iniciaEn)` y `(estado, anticipoVenceEn)` para los trabajos periódicos.
 - ListaEspera (D-52): id, barberiaId, clienteId, servicioId (FK compuesta con barberiaId), perfilBarberoId (opcional; nulo = "Cualquiera disponible", FK compuesta con barberiaId), fecha (`AAAA-MM-DD` local de la barbería). Unicidad `(clienteId, barberiaId, servicioId, perfilBarberoId, fecha)` con `UNIQUE NULLS NOT DISTINCT` en PostgreSQL; índices `(barberiaId, fecha)` y `(clienteId, fecha)`. Sin `ultimoAvisoEn` ni purga física por ahora.
 - Notificacion (D-54): id (UUID), usuarioId (UUID, FK a `Usuario`), tipo (`VarChar(40)`: `"CITA_CREADA"`, `"CITA_CANCELADA"`, `"RECORDATORIO_CITA"`, `"HORARIO_LIBERADO"`, `"RESENA_SOLICITADA"` y futuros), titulo (`VarChar(120)`), cuerpo (`VarChar(300)`), datos (`jsonb`, mismo payload que el push), leidaEn (`Timestamptz(3)` nula), creadoEn (`Timestamptz(3)`). Índices `(usuarioId, creadoEn DESC)` y `(usuarioId, leidaEn)`.
-- PreferenciaNotificacion (D-55): usuarioId (UUID, PK y FK a `Usuario`), recordatorios (`Boolean`, default `true`), listaEspera (`Boolean`, default `true`), resenas (`Boolean`, default `true`), novedades (`Boolean`, default `true`). Creación perezosa al editar; si no existe fila para el usuario, todas valen `true`.
+- PreferenciaNotificacion (D-55): usuarioId (UUID, PK y FK a `Usuario`), recordatorios (`Boolean`, default `true`), listaEspera (`Boolean`, default `true`), resenas (`Boolean`, default `true`). Creación perezosa al editar; si no existe fila para el usuario, las tres valen `true`. Sin categoría `novedades` hasta que exista algo que las envíe.
 
 Registro (NOT-03):
 - PUT /usuarios/yo/token-push, cuerpo `{ token, plataforma }`; campo extra → DATOS_INVALIDOS. `token` con formato `ExponentPushToken[...]` o `ExpoPushToken[...]`, 1 a 200 caracteres; `plataforma` ANDROID o IOS. Responde 204. Es un upsert por `token`: lo crea o lo reasigna al usuario, con `activo` verdadero y `ultimoUsoEn` ahora. La app lo llama tras iniciar sesión o registrarse y en cada apertura con sesión vigente (el token puede cambiar).
@@ -95,11 +95,11 @@ Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C):
 - En la app: la campana en Explorar (`56:20`) muestra el punto rojo cuando `notificacionesNoLeidas > 0` y abre `(cliente)/notificaciones`. La bandeja agrupa por **Hoy**, **Esta semana** y **Anteriores** (en hora local del dispositivo), incluye acción `"Marcar todas como leídas"`, y al tocar una notificación la marca leída y navega usando `destinoDeAviso(notificacion.datos, esBarbero)` (el mismo destino que su push).
 
 Preferencias de notificaciones (NOT-07, E4B.E, D-55, RN-NOT-D):
-- `GET /usuarios/yo/preferencias-notificaciones` (Pub): `200 { datos: { recordatorios, listaEspera, resenas, novedades } }` (si no tiene fila, devuelve los 4 en `true`).
-- `PATCH /usuarios/yo/preferencias-notificaciones` (Pub): cuerpo estricto `{ recordatorios?, listaEspera?, resenas?, novedades? }` (al menos un campo booleano; vacío o campo extra → `DATOS_INVALIDOS`). Upsert de `PreferenciaNotificacion`; responde `200 { datos: { recordatorios, listaEspera, resenas, novedades } }`.
+- `GET /usuarios/yo/preferencias-notificaciones` (Pub): `200 { datos: { recordatorios, listaEspera, resenas } }` (si no tiene fila, devuelve los 3 en `true`).
+- `PATCH /usuarios/yo/preferencias-notificaciones` (Pub): cuerpo estricto `{ recordatorios?, listaEspera?, resenas? }` (al menos un campo booleano; vacío o campo extra → `DATOS_INVALIDOS`). Upsert de `PreferenciaNotificacion`; responde `200 { datos: { recordatorios, listaEspera, resenas } }`.
 - Aplicación al enviar:
-  - `CITA_CREADA` y `CITA_CANCELADA`: **siempre** se guardan y se envían (no dependen de preferencias).
-  - `RECORDATORIO_CITA` consulta `recordatorios`; `HORARIO_LIBERADO` consulta `listaEspera`; `RESENA_SOLICITADA` consulta `resenas`; avisos de novedades futuros consultan `novedades`. Si la preferencia es `false`, se omite el envío para ese usuario (en `recordarCitas` y `solicitarResenas` se marca igualmente la columna de control para no reevaluar la cita cada minuto; ver Duda 1).
+  - `CITA_CREADA` y `CITA_CANCELADA`: **siempre** se guardan en `Notificacion` y se envían por push (no dependen de preferencias).
+  - `RECORDATORIO_CITA` consulta `recordatorios`; `HORARIO_LIBERADO` consulta `listaEspera`; `RESENA_SOLICITADA` consulta `resenas`. Si la categoría está en `false`, **no** se envía push **ni** se guarda registro en la bandeja `Notificacion` para ese usuario (en `recordarCitas` y `solicitarResenas` se marca igualmente la columna de control para no reevaluar la cita cada minuto).
 
 ## API
 Prefijo /api/v1. Pub = cualquier usuario autenticado.
@@ -163,21 +163,17 @@ El permiso de notificaciones no tiene diseño: se usa el diálogo del sistema (H
 - E4B.D (RN-NOT-C, bandeja): Dado un usuario sin `DispositivoPush`, cuando se crea una cita para él, entonces se guarda una fila en `Notificacion` con `leidaEn: null`, `GET /usuarios/yo` devuelve `notificacionesNoLeidas: 1` y `GET /notificaciones` la lista primera; si tiene dispositivo, además recibe el push.
 - E4B.D (lectura y aislamiento): Dadas 3 notificaciones no leídas del usuario A y 1 del usuario B, cuando A hace `PATCH /notificaciones/:id/leida` en una suya, entonces `200` con `leidaEn` no nulo y `notificacionesNoLeidas` baja a 2; repetirlo conserva la misma fecha; intentarlo con la de B da `NO_ENCONTRADO` 404; `PATCH /notificaciones/leidas` deja las restantes de A leídas (`204`) sin tocar la de B.
 - E4B.D (purga 60 días): Dadas una notificación de hace 61 días y otra de hace 59 días, cuando corre `limpiarNotificaciones()`, entonces se borra solo la de 61 días y la de 59 permanece.
-- NOT-07 (RN-NOT-D, preferencias): Dado un usuario nuevo, `GET /usuarios/yo/preferencias-notificaciones` devuelve los 4 campos en `true`; tras `PATCH` `{ recordatorios: false }`, `recordarCitas()` no le envía recordatorio pero `CITA_CREADA` y `CITA_CANCELADA` le siguen llegando siempre; enviar `{}` o un campo extra responde `DATOS_INVALIDOS` 422.
+- NOT-07 (RN-NOT-D, preferencias): Dado un usuario nuevo, `GET /usuarios/yo/preferencias-notificaciones` devuelve los 3 campos (`recordatorios`, `listaEspera`, `resenas`) en `true`; tras `PATCH` `{ recordatorios: false }`, `recordarCitas()` no le envía push ni inserta fila en `Notificacion`, pero `CITA_CREADA` y `CITA_CANCELADA` le siguen llegando y guardándose siempre; enviar `{}` o un campo extra (`novedades`) responde `DATOS_INVALIDOS` 422.
 
 ## Pruebas
 - Casos PO: §15.1 no asigna ninguno; se verifica con los criterios de aceptación.
 - Por regla: aislamiento (un usuario no borra ni lee tokens, inscripciones ni notificaciones ajenas); avisos con la implementación en memoria; envío posterior al commit; funciones puras `recordarCitas`, `vencerAnticipos`, `ofrecerHorariosLiberados` y `limpiarNotificaciones` sin arrancar `pg-boss` (D-22), con `creadoEn` explícito, `fijarAhora` y prueba directa de `P2002` con `perfilBarberoId` nulo.
 
 ## Fuera de alcance
-- "Ya toca tu corte" (NOT-05) y WhatsApp (NOT-06). Avisos de otros cambios de estado (confirmada, completada, ausente) y push al panel web.
+- "Ya toca tu corte" (NOT-05), WhatsApp (NOT-06) y categoría `novedades` (hasta que exista algo que las envíe). Avisos de otros cambios de estado (confirmada, completada, ausente) y push al panel web.
 
 ## Dudas
-Abiertas (E4B.D y E4B.E):
-1. **Preferencia apagada vs bandeja `Notificacion`:** si el cliente desactiva una categoría opcional (p. ej. `recordatorios` o `resenas`), confirmar si tampoco se guarda en la bandeja `Notificacion` (asumido aquí) o si se guarda silenciosamente sin push.
-2. **Categoría `novedades`:** hoy no hay productor de avisos de novedades; confirmar si se conserva el interruptor guardado en BD y visible en Perfil desde E4B.E.
-
-Decididas (D-30, D-51, D-52, D-54 y D-55):
+Ninguna abierta. Decididas (D-30, D-51, D-52, D-54 y D-55):
 1. Entidad DispositivoPush y endpoints PUT y DELETE /usuarios/yo/token-push: D-30.
 2. RN-NOT-A y RN-NOT-B quedan en docs/reglas.md (D-30); RN-NOT-C y RN-NOT-D por D-54 y D-55.
 3. Máximo 10 dispositivos por usuario (D-30); formato de fecha "mar 3 dic": decidido, lo más simple.

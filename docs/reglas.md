@@ -102,8 +102,8 @@ Sin RN en el DERCAS (§15.1); reglas añadidas por D-30, D-54 y D-55.
 | --- | --- | --- |
 | RN-NOT-A | Los avisos de cita se envían tras confirmar la transacción y su fallo no afecta la cita. | — |
 | RN-NOT-B | Quien cancela una cita no recibe su propio aviso. | — |
-| RN-NOT-C | Todo aviso generado para un usuario se guarda en `Notificacion` aunque no tenga dispositivos push activos, y se purga automáticamente pasados 60 días (D-54). | — |
-| RN-NOT-D | Los avisos `CITA_CREADA` y `CITA_CANCELADA` siempre llegan y no pueden desactivarse; `recordatorios`, `listaEspera`, `resenas` y `novedades` respetan las preferencias del usuario (NOT-07, D-55). | — |
+| RN-NOT-C | Todo aviso generado para un usuario (con su categoría activa, RN-NOT-D) se guarda en `Notificacion` aunque no tenga dispositivos push activos, y se purga automáticamente pasados 60 días (D-54). | — |
+| RN-NOT-D | Los avisos `CITA_CREADA` y `CITA_CANCELADA` siempre llegan y no pueden desactivarse; `recordatorios`, `listaEspera` y `resenas` respetan las preferencias del usuario: si una está apagada, no hay push ni registro en la bandeja (NOT-07, D-55). | — |
 
 ## Asesor de estilo (D-23, T5.1)
 
@@ -151,9 +151,9 @@ Reglas añadidas al especificar términos LOPDP y eliminación de cuenta (`docs/
 
 | Código | Regla | Error |
 | --- | --- | --- |
-| RN-CTA-A | Todo usuario debe aceptar la versión vigente de Términos y Política de privacidad (`terminosAceptadosEn`, `versionTerminos`) en el registro, en Completa tu perfil y cuando la versión cambie (D-53). | DATOS_INVALIDOS, TERMINOS_PENDIENTES |
+| RN-CTA-A | Todo usuario debe aceptar la versión vigente de Términos y Política de privacidad (`terminosAceptadosEn`, `versionTerminos`) en el registro, en Completa tu perfil y cuando la versión cambie; `autenticar` rechaza el resto de rutas con `TERMINOS_PENDIENTES` hasta aceptar (D-53). | DATOS_INVALIDOS, TERMINOS_PENDIENTES |
 | RN-CTA-B | No se puede eliminar una cuenta si es propietario activo de una barbería activa o barbero con citas futuras asignadas (D-56). | PROPIETARIO_CON_BARBERIA_ACTIVA, CUENTA_BARBERO_CON_CITAS |
-| RN-CTA-C | Eliminar una cuenta exige reautenticación reciente con Firebase, cancela sus citas futuras como cliente (avisando al barbero), borra datos auxiliares (lista de espera, dispositivos, notificaciones, favoritas, preferencias y foto), desactiva membresías, anonimiza `Usuario` y conserva citas, pagos, reseñas y auditoría (D-56). | REAUTENTICACION_REQUERIDA |
+| RN-CTA-C | Eliminar una cuenta exige reautenticación reciente con Firebase, cancela sus citas futuras como cliente (avisando al barbero), borra datos auxiliares (lista de espera, dispositivos, notificaciones, favoritas, preferencias y foto), desactiva membresías, anonimiza `Usuario`, conserva citas, pagos, reseñas y auditoría, y la app ejecuta `user.delete()` en Firebase tras el `204` (D-56). | REAUTENTICACION_REQUERIDA |
 
 ## Reseñas (E4B.F; D-57)
 
@@ -161,9 +161,9 @@ Reglas añadidas al especificar reseñas (`docs/especificaciones/resenas.md`).
 
 | Código | Regla | Error |
 | --- | --- | --- |
-| RN-RES-A | Solo el cliente dueño de una cita `COMPLETADA` puede crear una única reseña (1 a 5 estrellas, comentario opcional de hasta 500 caracteres sin enlaces) dentro de los 30 días siguientes (D-57). | ACCESO_DENEGADO, TRANSICION_INVALIDA, RESENA_YA_EXISTE, PLAZO_RESENA_VENCIDO, DATOS_INVALIDOS |
-| RN-RES-B | El autor puede editar su reseña durante 7 días desde su creación y borrarla en cualquier momento; crear, editar o borrar recalcula promedio y conteo en `Barberia` dentro de la misma transacción (D-57). | PLAZO_EDICION_RESENA_VENCIDO |
-| RN-RES-C | La reseña pública solo muestra el nombre de pila y la inicial del apellido del autor; reportar una reseña guarda el reporte sin ocultarla automáticamente hasta revisión manual (D-57). | RESENA_YA_REPORTADA |
+| RN-RES-A | Solo el cliente dueño de una cita `COMPLETADA` puede crear una única reseña (1 a 5 estrellas, comentario opcional de hasta 500 caracteres sin enlaces) dentro de los 30 días siguientes a `completadaEn` (D-57). | ACCESO_DENEGADO, TRANSICION_INVALIDA, RESENA_YA_EXISTE, PLAZO_RESENA_VENCIDO, DATOS_INVALIDOS |
+| RN-RES-B | El autor puede editar su reseña durante 7 días desde su creación y borrarla en cualquier momento (pudiendo volver a reseñar dentro de los 30 días desde `completadaEn`); crear, editar o borrar recalcula promedio y conteo en `Barberia` dentro de la misma transacción (D-57). | PLAZO_EDICION_RESENA_VENCIDO |
+| RN-RES-C | La reseña pública solo muestra el nombre de pila y la inicial del apellido del autor (o `"Cliente de Barberly"` si la cuenta fue eliminada); reportar una reseña guarda el reporte sin ocultarla automáticamente hasta revisión manual (D-57). | RESENA_YA_REPORTADA |
 
 ## Búsqueda y ubicación (E4B.G; D-58)
 

@@ -57,7 +57,7 @@ Esta Política explica cómo `[Nombre o razón social del titular]` trata tus da
 
 ### 2.3 Finalidades y bases de legitimación (art. 7 LOPDP)
 - **Ejecución de la relación contractual:** crear tu cuenta, gestionar reservas, avisos esenciales de cita creada o cancelada, y permitir la operación de las barberías.
-- **Consentimiento explícito:** uso del Asesor de estilo con IA (consentimiento específico y revocable), recepción de notificaciones opcionales (recordatorios, lista de espera, reseñas y novedades), carga de foto de perfil o de referencia y uso puntual de ubicación.
+- **Consentimiento explícito:** uso del Asesor de estilo con IA (consentimiento específico y revocable), recepción de notificaciones opcionales (recordatorios, lista de espera y reseñas), carga de foto de perfil o de referencia y uso puntual de ubicación.
 - **Cumplimiento de obligaciones legales e interés legítimo:** conservación anonimizada de registros de citas, pagos y bitácora de auditoría para integridad contable y prevención de fraude.
 
 ### 2.4 Encargados y transferencias internacionales
@@ -99,4 +99,4 @@ Si ya desinstalaste la app o no puedes acceder, puedes solicitar la eliminación
 
 ### 3.3 Qué datos se eliminan y cuáles se conservan anonimizados
 - **Se eliminan de inmediato:** tus inscripciones en lista de espera, tus tokens de notificaciones push, tu bandeja de notificaciones, tus preferencias de aviso, tus barberías favoritas, tu foto de perfil, fotos de referencia activas, tus sesiones activas y tu cuenta de acceso en Firebase Authentication. Además, se cancelan automáticamente tus citas futuras como cliente y se avisa a los barberos afectados.
-- **Se conservan de forma anonimizada (sin tu nombre, correo ni teléfono):** el registro histórico de citas pasadas, pagos registrados, reseñas (mostradas como *"Usuario eliminado"*) y registros técnicos de auditoría, para preservar la integridad contable de las barberías y obligaciones legales. Tu registro interno de usuario queda anonimizado (`"Usuario eliminado"`, correo y teléfono irreconocibles) e inactivo de forma irreversible.
+- **Se conservan de forma anonimizada (sin tu nombre, correo ni teléfono):** el registro histórico de citas pasadas, pagos registrados, reseñas (mostradas como *"Cliente de Barberly"*) y registros técnicos de auditoría, para preservar la integridad contable de las barberías y obligaciones legales. Tu registro interno de usuario queda anonimizado (`"Usuario eliminado"`, correo y teléfono irreconocibles) e inactivo de forma irreversible.
