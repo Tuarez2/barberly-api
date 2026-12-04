@@ -17,7 +17,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Registro | 67:286 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` con `aceptarTerminos` (D-40, D-53) |
 | Registro con errores | 67:324 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` (D-40, D-53) |
 | Bienvenida (con "Continuar con Google") | 54:18 | `(autenticacion)/bienvenida` | Firebase y `POST /autenticacion/firebase` (D-40) |
-| Completa tu perfil | Sin nodo (base 67:286) | `(autenticacion)/completar-perfil` | `PATCH /usuarios/yo` con `aceptarTerminos` (D-40, D-53) |
+| Completa tu perfil | Sin nodo (base 67:286) | `(autenticacion)/completar-perfil` | `POST /usuarios/yo/aceptar-terminos` y `PATCH /usuarios/yo` (D-40, D-53) |
 | Aceptar términos vigentes (cuando cambia la versión) | Sin nodo (componentes App 2.0) | `(autenticacion)/aceptar-terminos` | `POST /usuarios/yo/aceptar-terminos` (D-53) |
 | ¿Cómo usarás Barberly? (primera vez tras registrarse) | Sin nodo (componentes App 2.0) | `(autenticacion)/como-usaras` | `GET /invitaciones/mias` (si elige "Soy barbero", D-53) |
 

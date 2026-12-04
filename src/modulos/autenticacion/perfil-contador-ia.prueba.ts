@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
+import { VERSION_TERMINOS_VIGENTE } from '../../compartido/contrato';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   crearConsultaEstiloDePrueba,
@@ -94,6 +95,8 @@ describe('IA-07, D-35: GET /api/v1/usuarios/yo con el contador del asesor', () =
         correo: 'cliente@barberly.test',
         telefono: '0991234567',
         perfilCompleto: true,
+        terminosVigentes: true,
+        versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
         consentimientoIaEn: null,
         membresias: [],
         consultasIaRestantes: 5,

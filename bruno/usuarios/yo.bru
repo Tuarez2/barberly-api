@@ -18,6 +18,8 @@ assert {
   res.status: eq 200
   res.body.datos.membresias: isArray
   res.body.datos.perfilCompleto: isBoolean
+  res.body.datos.terminosVigentes: isBoolean
+  res.body.datos.versionTerminosVigente: isString
   res.body.datos.consultasIaRestantes: isNumber
   res.body.datos.renuevaEn: isString
 }

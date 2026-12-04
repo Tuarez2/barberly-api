@@ -1,0 +1,32 @@
+meta {
+  name: Aceptar términos vigentes
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{urlBase}}/usuarios/yo/aceptar-terminos
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "version": "2026-12"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.versionTerminos: eq 2026-12
+  res.body.datos.terminosVigentes: eq true
+  res.body.datos.terminosAceptadosEn: isString
+}
+
+docs {
+  D-53, RN-CTA-A. Registra la aceptación de la versión vigente de Términos de uso y Política de privacidad LOPDP y desbloquea las rutas protegidas por TERMINOS_PENDIENTES.
+}

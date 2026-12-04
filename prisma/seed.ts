@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 import { baseDatos } from '../src/compartido/base-datos';
 import { configuracion } from '../src/compartido/configuracion';
+import { VERSION_TERMINOS_VIGENTE } from '../src/compartido/contrato';
 import { registro } from '../src/compartido/registro';
 import {
   crearBarberiaDePrueba,
@@ -61,10 +62,18 @@ function leerCorreoSemilla(variable: string): string | undefined {
 }
 
 async function sembrarPropietarioFirebase(correo: string): Promise<void> {
+  const momento = new Date();
   const usuario = await baseDatos.usuario.upsert({
     where: { correo },
     update: { activo: true },
-    create: { id: idPrueba(110), nombre: 'Propietario Firebase', correo, telefono: '0991234500' },
+    create: {
+      id: idPrueba(110),
+      nombre: 'Propietario Firebase',
+      correo,
+      telefono: '0991234500',
+      terminosAceptadosEn: momento,
+      versionTerminos: VERSION_TERMINOS_VIGENTE,
+    },
   });
   await baseDatos.membresia.upsert({
     where: {
@@ -82,10 +91,18 @@ async function sembrarPropietarioFirebase(correo: string): Promise<void> {
 }
 
 async function sembrarBarberoFirebase(correo: string): Promise<void> {
+  const momento = new Date();
   const usuario = await baseDatos.usuario.upsert({
     where: { correo },
     update: { activo: true },
-    create: { id: idPrueba(112), nombre: 'Barbero Firebase', correo, telefono: '0991234501' },
+    create: {
+      id: idPrueba(112),
+      nombre: 'Barbero Firebase',
+      correo,
+      telefono: '0991234501',
+      terminosAceptadosEn: momento,
+      versionTerminos: VERSION_TERMINOS_VIGENTE,
+    },
   });
   const membresia = await baseDatos.membresia.upsert({
     where: {

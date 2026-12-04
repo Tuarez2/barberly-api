@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
+import { VERSION_TERMINOS_VIGENTE } from '../../compartido/contrato';
 import { reiniciarLimites } from '../../compartido/limites';
 import { registro } from '../../compartido/registro';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
@@ -146,6 +147,8 @@ describe('AUT-01, D-40: POST /api/v1/autenticacion/firebase con un correo nuevo'
           correo: CORREO_ANA,
           telefono: null,
           perfilCompleto: false,
+          terminosVigentes: false,
+          versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
         },
       },
     });
@@ -274,6 +277,8 @@ describe('AUT-02, D-40: vinculacion por correo con un usuario existente', () => 
       correo: CORREO_CLIENTE,
       telefono: '0991234567',
       perfilCompleto: true,
+      terminosVigentes: true,
+      versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
     });
     const cliente = await baseDatos.usuario.findUniqueOrThrow({
       where: { id: IDS_PRUEBA.cliente },
@@ -649,8 +654,8 @@ describe('D-40: perfilCompleto en GET /api/v1/usuarios/yo', () => {
     expect(yo.body.datos).toMatchObject({ telefono: null, perfilCompleto: false });
   });
 
-  it('AUT-05: al completar el telefono con PATCH /usuarios/yo pasa a perfilCompleto verdadero', async () => {
-    const datos = await canjearBien({ idToken: tokenDe() });
+  it('AUT-05: al completar el telefono con PATCH /usuarios/yo (con terminos vigentes) pasa a perfilCompleto verdadero', async () => {
+    const datos = await canjearBien({ idToken: tokenDe(), aceptarTerminos: true });
 
     const edicion = await request(app)
       .patch(RUTA_YO)
@@ -659,7 +664,11 @@ describe('D-40: perfilCompleto en GET /api/v1/usuarios/yo', () => {
     const yo = await consultarYo(datos.tokenAcceso);
 
     expect(edicion.status).toBe(200);
-    expect(yo.body.datos).toMatchObject({ telefono: '+593991234567', perfilCompleto: true });
+    expect(yo.body.datos).toMatchObject({
+      telefono: '+593991234567',
+      perfilCompleto: true,
+      terminosVigentes: true,
+    });
   });
 
   it('un usuario con telefono tiene perfilCompleto verdadero', async () => {

@@ -123,7 +123,10 @@ export interface UsuarioSesion {
   telefono: string | null;
 }
 
-// D-40: canje del ID token de Firebase por la sesion de la API. El idToken es un JWT; 4096 de sobra.
+// D-53, RN-CTA-A: version vigente de Terminos y Politica de privacidad (LOPDP).
+export const VERSION_TERMINOS_VIGENTE = '2026-12';
+
+// D-40, D-53: canje del ID token de Firebase por la sesion de la API. El idToken es un JWT; 4096 de sobra.
 export const esquemaCanjeFirebase = z.strictObject(
   {
     idToken: z
@@ -131,6 +134,7 @@ export const esquemaCanjeFirebase = z.strictObject(
       .min(1, 'El ID token es obligatorio')
       .max(4096, 'El ID token no es válido'),
     dispositivo: esquemaDispositivo.optional(),
+    aceptarTerminos: z.boolean({ error: 'aceptarTerminos debe ser verdadero o falso' }).optional(),
   },
   {
     error: (problema) =>
@@ -142,10 +146,35 @@ export const esquemaCanjeFirebase = z.strictObject(
 
 export type EntradaCanjeFirebase = z.infer<typeof esquemaCanjeFirebase>;
 
-// D-40: perfilCompleto es verdadero cuando el telefono no es nulo; si no, la app muestra
-// "Completa tu perfil".
+// D-53, RN-CTA-A: POST /usuarios/yo/aceptar-terminos.
+export const esquemaAceptarTerminos = z.strictObject(
+  {
+    version: z
+      .string({ error: 'La versión de términos es obligatoria' })
+      .refine((v) => v === VERSION_TERMINOS_VIGENTE, 'La versión de términos no es la vigente'),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía la versión vigente de los términos',
+  },
+);
+
+export type EntradaAceptarTerminos = z.infer<typeof esquemaAceptarTerminos>;
+
+export interface DatosTerminosAceptados {
+  terminosAceptadosEn: string;
+  versionTerminos: string;
+  terminosVigentes: boolean;
+}
+
+// D-40, D-53: perfilCompleto es verdadero cuando el telefono no es nulo; terminosVigentes cuando
+// acepto VERSION_TERMINOS_VIGENTE.
 export interface UsuarioFirebase extends UsuarioSesion {
   perfilCompleto: boolean;
+  terminosVigentes: boolean;
+  versionTerminosVigente: string;
 }
 
 // D-40: lo devuelve POST /autenticacion/firebase; los mismos tokens de DatosSesion.

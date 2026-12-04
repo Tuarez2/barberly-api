@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 import {
+  esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaParametroInvitacion,
@@ -13,6 +14,7 @@ import {
 } from '../../compartido/contrato';
 
 export {
+  esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaParametroInvitacion,
@@ -22,6 +24,8 @@ export {
 export type {
   DatosRenovacion,
   DatosSesionFirebase,
+  DatosTerminosAceptados,
+  EntradaAceptarTerminos,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
   EntradaRespuestaInvitacion,
@@ -48,10 +52,23 @@ const esquemaPerfilCompleto = z
   .boolean()
   .meta({ description: 'Verdadero si el teléfono no es nulo; si no, "Completa tu perfil" (D-40)' });
 
+const esquemaTerminosVigentes = z.boolean().meta({
+  description: 'Verdadero si el usuario aceptó la versión vigente de Términos y privacidad (D-53)',
+});
+
+const esquemaVersionTerminosVigente = z.string().meta({
+  example: '2026-12',
+  description: 'Versión vigente de Términos y Política de privacidad (D-53)',
+});
+
 export const esquemaRespuestaSesionFirebase = z
   .object({
     datos: z.object({
-      usuario: esquemaUsuarioSesion.extend({ perfilCompleto: esquemaPerfilCompleto }),
+      usuario: esquemaUsuarioSesion.extend({
+        perfilCompleto: esquemaPerfilCompleto,
+        terminosVigentes: esquemaTerminosVigentes,
+        versionTerminosVigente: esquemaVersionTerminosVigente,
+      }),
       tokenAcceso: z
         .string()
         .meta({ description: 'JWT; dura TOKEN_ACCESO_MINUTOS, 15 por defecto (D-03)' }),
@@ -61,6 +78,16 @@ export const esquemaRespuestaSesionFirebase = z
     }),
   })
   .meta({ id: 'RespuestaSesionFirebase' });
+
+export const esquemaRespuestaAceptarTerminos = z
+  .object({
+    datos: z.object({
+      terminosAceptadosEn: z.iso.datetime(),
+      versionTerminos: z.string().meta({ example: '2026-12' }),
+      terminosVigentes: z.literal(true),
+    }),
+  })
+  .meta({ id: 'RespuestaAceptarTerminos' });
 
 export const esquemaRespuestaRenovacion = z
   .object({
@@ -81,6 +108,8 @@ export const esquemaRespuestaPerfil = z
       correo: z.email(),
       telefono: z.string().nullable(),
       perfilCompleto: esquemaPerfilCompleto,
+      terminosVigentes: esquemaTerminosVigentes,
+      versionTerminosVigente: esquemaVersionTerminosVigente,
       consentimientoIaEn: z.iso
         .datetime()
         .nullable()
