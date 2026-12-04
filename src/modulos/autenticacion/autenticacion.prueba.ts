@@ -389,6 +389,7 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
         consentimientoIaEn: null,
         consultasIaRestantes: configuracion.IA_LIMITE_DIARIO,
         renuevaEn: '2026-11-22T05:00:00.000Z',
+        notificacionesNoLeidas: 0,
         membresias: [],
       },
     });

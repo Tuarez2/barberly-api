@@ -2,7 +2,11 @@ import type { Request, Response } from 'express';
 
 import type { EntradaCrearListaEspera } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
-import type { EntradaBorrarTokenPush, EntradaRegistroTokenPush } from './esquemas';
+import type {
+  EntradaBorrarTokenPush,
+  EntradaConsultaNotificaciones,
+  EntradaRegistroTokenPush,
+} from './esquemas';
 import * as servicio from './servicio';
 
 export async function registrarTokenPush(req: Request, res: Response): Promise<void> {
@@ -37,5 +41,26 @@ export async function misListasEspera(req: Request, res: Response): Promise<void
 export async function eliminarListaEspera(req: Request, res: Response): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   await servicio.eliminarListaEspera(req.usuario.id, String(req.params.id ?? ''));
+  res.status(204).end();
+}
+
+export async function listarNotificaciones(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const respuesta = await servicio.listarNotificaciones(
+    req.usuario.id,
+    req.validado as EntradaConsultaNotificaciones,
+  );
+  res.status(200).json(respuesta);
+}
+
+export async function marcarNotificacionLeida(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.marcarNotificacionLeida(req.usuario.id, String(req.params.id ?? ''));
+  res.status(200).json({ datos });
+}
+
+export async function marcarTodasNotificacionesLeidas(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.marcarTodasNotificacionesLeidas(req.usuario.id);
   res.status(204).end();
 }

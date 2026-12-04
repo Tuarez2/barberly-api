@@ -5,6 +5,7 @@ import { PgBoss } from 'pg-boss';
 
 import { configuracion } from '../compartido/configuracion';
 import { registro } from '../compartido/registro';
+import { limpiarNotificaciones } from './limpiar-notificaciones';
 import { ofrecerHorariosLiberados } from './ofrecer-horarios-liberados';
 import { recordarCitas } from './recordar-citas';
 import { vencerAnticipos } from './vencer-anticipos';
@@ -12,7 +13,10 @@ import { vencerAnticipos } from './vencer-anticipos';
 export const COLA_RECORDAR_CITAS = 'recordar-citas';
 export const COLA_VENCER_ANTICIPOS = 'vencer-anticipos';
 export const COLA_OFRECER_HORARIOS_LIBERADOS = 'ofrecer-horarios-liberados';
+export const COLA_LIMPIAR_NOTIFICACIONES = 'limpiar-notificaciones';
 const CRON_CADA_MINUTO = '* * * * *';
+// 08:00 UTC = 03:00 America/Guayaquil (D-54).
+const CRON_LIMPIAR_NOTIFICACIONES = '0 8 * * *';
 const SONDEO_COLA_SEGUNDOS = 30;
 const ESPERA_CIERRE_MS = 10_000;
 
@@ -46,6 +50,7 @@ export async function iniciarTareas(): Promise<void> {
     await boss.createQueue(COLA_VENCER_ANTICIPOS);
     await boss.createQueue(COLA_RECORDAR_CITAS);
     await boss.createQueue(COLA_OFRECER_HORARIOS_LIBERADOS);
+    await boss.createQueue(COLA_LIMPIAR_NOTIFICACIONES);
     await boss.work(COLA_VENCER_ANTICIPOS, { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS }, () =>
       ejecutarTrabajo(COLA_VENCER_ANTICIPOS, vencerAnticipos),
     );
@@ -57,9 +62,20 @@ export async function iniciarTareas(): Promise<void> {
       { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS },
       () => ejecutarTrabajo(COLA_OFRECER_HORARIOS_LIBERADOS, ofrecerHorariosLiberados),
     );
+    await boss.work(
+      COLA_LIMPIAR_NOTIFICACIONES,
+      { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS },
+      () => ejecutarTrabajo(COLA_LIMPIAR_NOTIFICACIONES, limpiarNotificaciones),
+    );
     await boss.schedule(COLA_VENCER_ANTICIPOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     await boss.schedule(COLA_RECORDAR_CITAS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     await boss.schedule(COLA_OFRECER_HORARIOS_LIBERADOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
+    await boss.schedule(
+      COLA_LIMPIAR_NOTIFICACIONES,
+      CRON_LIMPIAR_NOTIFICACIONES,
+      {},
+      { tz: 'UTC' },
+    );
     cola = boss;
     registro.info('Cola de tareas pg-boss iniciada');
   } catch (error) {
@@ -81,4 +97,4 @@ export async function detenerTareas(): Promise<void> {
   registro.info('Cola de tareas pg-boss detenida');
 }
 
-export { ofrecerHorariosLiberados, recordarCitas, vencerAnticipos };
+export { limpiarNotificaciones, ofrecerHorariosLiberados, recordarCitas, vencerAnticipos };

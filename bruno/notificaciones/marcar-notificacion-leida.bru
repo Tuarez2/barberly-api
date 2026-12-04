@@ -1,0 +1,15 @@
+meta {
+  name: Marcar notificacion como leida
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{urlBase}}/notificaciones/{{notificacionId}}/leida
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

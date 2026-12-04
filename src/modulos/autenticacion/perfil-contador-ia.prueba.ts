@@ -101,6 +101,7 @@ describe('IA-07, D-35: GET /api/v1/usuarios/yo con el contador del asesor', () =
         membresias: [],
         consultasIaRestantes: 5,
         renuevaEn: '2026-12-01T05:00:00.000Z',
+        notificacionesNoLeidas: 0,
       },
     });
   });

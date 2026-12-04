@@ -12,6 +12,8 @@ import {
   esquemaUuid,
   type InscripcionEspera,
   MAXIMO_LISTA_ESPERA,
+  type NotificacionUsuario,
+  type RespuestaNotificaciones,
 } from '../../compartido/contrato';
 import {
   type AvisoPush,
@@ -24,7 +26,11 @@ import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
 import { disponibilidad, prepararReserva } from '../reservas/servicio';
-import type { EntradaBorrarTokenPush, EntradaRegistroTokenPush } from './esquemas';
+import type {
+  EntradaBorrarTokenPush,
+  EntradaConsultaNotificaciones,
+  EntradaRegistroTokenPush,
+} from './esquemas';
 
 // ---------------------------------------------------------------------------------------------
 // Token push (NOT-03)
@@ -110,7 +116,46 @@ export function diaLocalTexto(fecha: string, zonaHoraria: string): string {
   return `${DIAS[local.weekday - 1]} ${local.day} ${MESES[local.month - 1]}`;
 }
 
+// Preparado para E4B.E (NOT-07, D-55, RN-NOT-D): CITA_CREADA y CITA_CANCELADA siempre estan activas;
+// las categorias opcionales consultaran PreferenciaNotificacion en E4B.E.
+async function categoriaNotificacionActiva(
+  _usuarioId: string,
+  _tipo: TipoAvisoPush,
+): Promise<boolean> {
+  return true;
+}
+
+// Punto unico de emision de avisos (NOT-01 a NOT-04, E4B.D, RN-NOT-A, RN-NOT-C, D-54):
+// 1. Verifica si la categoria esta activa para el usuario (preparado para NOT-07).
+// 2. Guarda siempre la fila en Notificacion ANTES del return temprano sin dispositivos; si falla el
+//    guardado solo va al log y nunca frena el push ni revierte la cita.
+// 3. Si hay DispositivoPush activos, envia via EnvioNotificaciones y desactiva los invalidos.
 export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): Promise<void> {
+  const activa = await categoriaNotificacionActiva(usuarioId, aviso.datos.tipo);
+  if (!activa) return;
+
+  try {
+    await baseDatos.notificacion.create({
+      data: {
+        usuarioId,
+        tipo: aviso.datos.tipo,
+        titulo: aviso.titulo.slice(0, 120),
+        cuerpo: aviso.cuerpo.slice(0, 300),
+        datos: aviso.datos as unknown as Prisma.InputJsonValue,
+        creadoEn: ahora(),
+      },
+    });
+  } catch (error) {
+    registro.error(
+      {
+        modulo: 'notificaciones',
+        tipo: aviso.datos.tipo,
+        error: error instanceof Error ? error.message : 'desconocido',
+      },
+      'No se pudo guardar la notificacion en la bandeja',
+    );
+  }
+
   const dispositivos = await baseDatos.dispositivoPush.findMany({
     where: { usuarioId, activo: true },
     select: { token: true },
@@ -416,4 +461,143 @@ export async function eliminarListaEspera(clienteId: string, id: string): Promis
   if (count === 0) {
     throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa inscripción');
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bandeja de notificaciones (T8.9, E4B.D, D-54, RN-NOT-C)
+
+const SELECCION_NOTIFICACION = {
+  id: true,
+  tipo: true,
+  titulo: true,
+  cuerpo: true,
+  datos: true,
+  leidaEn: true,
+  creadoEn: true,
+} satisfies Prisma.NotificacionSelect;
+
+type FilaNotificacion = Prisma.NotificacionGetPayload<{ select: typeof SELECCION_NOTIFICACION }>;
+
+function aNotificacionUsuario(fila: FilaNotificacion): NotificacionUsuario {
+  const datos =
+    typeof fila.datos === 'object' && fila.datos !== null && !Array.isArray(fila.datos)
+      ? (fila.datos as Record<string, unknown>)
+      : {};
+  return {
+    id: fila.id,
+    tipo: fila.tipo,
+    titulo: fila.titulo,
+    cuerpo: fila.cuerpo,
+    datos,
+    leidaEn: fila.leidaEn?.toISOString() ?? null,
+    creadoEn: fila.creadoEn.toISOString(),
+  };
+}
+
+export function codificarCursorNotificacion(creadoEn: Date, id: string): string {
+  return `${creadoEn.toISOString()}|${id}`;
+}
+
+function decodificarCursorNotificacion(cursor: string): { creadoEn: Date; id: string } {
+  const partes = cursor.split('|');
+  if (partes.length !== 2 || !partes[0] || !partes[1]) {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+      { campo: 'antesDe', mensaje: 'El cursor de paginación no es válido' },
+    ]);
+  }
+  const [fechaTexto, idTexto] = partes;
+  const fecha = DateTime.fromISO(fechaTexto, { setZone: true });
+  const idValido = esquemaUuid.safeParse(idTexto);
+  if (!fecha.isValid || !idValido.success) {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+      { campo: 'antesDe', mensaje: 'El cursor de paginación no es válido' },
+    ]);
+  }
+  return { creadoEn: fecha.toJSDate(), id: idValido.data.toLowerCase() };
+}
+
+// Consulta barata respaldada por el indice parcial idx_notificaciones_usuario_no_leidas.
+export function contarNotificacionesNoLeidas(usuarioId: string): Promise<number> {
+  return baseDatos.notificacion.count({
+    where: { usuarioId, leidaEn: null },
+  });
+}
+
+// GET /notificaciones?limite=&antesDe= (E4B.D, D-54): paginacion por cursor (creadoEn DESC, id DESC)
+// para evitar duplicados si llegan avisos durante el scroll. `noLeidas` solo en la primera pagina.
+export async function listarNotificaciones(
+  usuarioId: string,
+  entrada: EntradaConsultaNotificaciones,
+): Promise<RespuestaNotificaciones> {
+  const cursor = entrada.antesDe ? decodificarCursorNotificacion(entrada.antesDe) : null;
+  const where: Prisma.NotificacionWhereInput = cursor
+    ? {
+        usuarioId,
+        OR: [
+          { creadoEn: { lt: cursor.creadoEn } },
+          { creadoEn: cursor.creadoEn, id: { lt: cursor.id } },
+        ],
+      }
+    : { usuarioId };
+
+  const consultaFilas = baseDatos.notificacion.findMany({
+    where,
+    orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
+    take: entrada.limite + 1,
+    select: SELECCION_NOTIFICACION,
+  });
+
+  const [filas, noLeidas] = cursor
+    ? [await consultaFilas, undefined]
+    : await Promise.all([consultaFilas, contarNotificacionesNoLeidas(usuarioId)]);
+
+  const hayMas = filas.length > entrada.limite;
+  const pagina = hayMas ? filas.slice(0, entrada.limite) : filas;
+  const ultima = pagina.at(-1);
+  const siguienteCursor =
+    hayMas && ultima ? codificarCursorNotificacion(ultima.creadoEn, ultima.id) : null;
+
+  return {
+    datos: pagina.map(aNotificacionUsuario),
+    meta: {
+      limite: entrada.limite,
+      siguienteCursor,
+      ...(noLeidas !== undefined ? { noLeidas } : {}),
+    },
+  };
+}
+
+// PATCH /notificaciones/:id/leida (E4B.D, D-54): idempotente (si ya estaba leida conserva leidaEn);
+// no UUID → DATOS_INVALIDOS 422; inexistente o ajena → NO_ENCONTRADO 404.
+export async function marcarNotificacionLeida(
+  usuarioId: string,
+  id: string,
+): Promise<NotificacionUsuario> {
+  const valido = esquemaUuid.safeParse(id);
+  if (!valido.success) {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+      { campo: 'id', mensaje: 'El identificador de notificación no es válido' },
+    ]);
+  }
+  const idNormalizado = valido.data.toLowerCase();
+  await baseDatos.notificacion.updateMany({
+    where: { id: idNormalizado, usuarioId, leidaEn: null },
+    data: { leidaEn: ahora() },
+  });
+  const fila = await baseDatos.notificacion.findFirst({
+    where: { id: idNormalizado, usuarioId },
+    select: SELECCION_NOTIFICACION,
+  });
+  if (!fila) {
+    throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa notificación');
+  }
+  return aNotificacionUsuario(fila);
+}
+
+// PATCH /notificaciones/leidas (E4B.D, D-54): marca todas las no leidas del usuario autenticado.
+export async function marcarTodasNotificacionesLeidas(usuarioId: string): Promise<void> {
+  await baseDatos.notificacion.updateMany({
+    where: { usuarioId, leidaEn: null },
+    data: { leidaEn: ahora() },
+  });
 }

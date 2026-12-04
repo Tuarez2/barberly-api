@@ -138,6 +138,9 @@ export const esquemaRespuestaPerfil = z
       renuevaEn: z.iso.datetime().meta({
         description: 'Próxima medianoche de America/Guayaquil en UTC (D-34)',
       }),
+      notificacionesNoLeidas: z.number().int().min(0).meta({
+        description: 'Cantidad de notificaciones sin leer en la bandeja del usuario (D-54)',
+      }),
     }),
   })
   .meta({ id: 'RespuestaPerfil' });
