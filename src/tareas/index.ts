@@ -11,6 +11,7 @@ import { vencerAnticipos } from './vencer-anticipos';
 export const COLA_RECORDAR_CITAS = 'recordar-citas';
 export const COLA_VENCER_ANTICIPOS = 'vencer-anticipos';
 const CRON_CADA_MINUTO = '* * * * *';
+const SONDEO_COLA_SEGUNDOS = 30;
 const ESPERA_CIERRE_MS = 10_000;
 
 let cola: PgBoss | null = null;
@@ -42,10 +43,12 @@ export async function iniciarTareas(): Promise<void> {
     await boss.start();
     await boss.createQueue(COLA_VENCER_ANTICIPOS);
     await boss.createQueue(COLA_RECORDAR_CITAS);
-    await boss.work(COLA_VENCER_ANTICIPOS, () =>
+    await boss.work(COLA_VENCER_ANTICIPOS, { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS }, () =>
       ejecutarTrabajo(COLA_VENCER_ANTICIPOS, vencerAnticipos),
     );
-    await boss.work(COLA_RECORDAR_CITAS, () => ejecutarTrabajo(COLA_RECORDAR_CITAS, recordarCitas));
+    await boss.work(COLA_RECORDAR_CITAS, { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS }, () =>
+      ejecutarTrabajo(COLA_RECORDAR_CITAS, recordarCitas),
+    );
     await boss.schedule(COLA_VENCER_ANTICIPOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     await boss.schedule(COLA_RECORDAR_CITAS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     cola = boss;
