@@ -319,11 +319,32 @@ export interface BarberiaRegistrada {
 
 // Editar la barberia, PATCH /barberias/:id (ADM-01): los campos de POST /barberias, todos opcionales
 // pero al menos uno, con las mismas reglas. Estricto: un campo extra es DATOS_INVALIDOS.
+// D-58: latitud y longitud (pin del mapa) viajan juntas: ambas numeros en rango o ambas null (quita el pin).
 export const esquemaEdicionBarberia = esquemaRegistroBarberia
   .partial()
+  .extend({
+    latitud: z
+      .number({ error: 'La latitud debe ser un número' })
+      .min(-90, 'La latitud debe estar entre -90 y 90')
+      .max(90, 'La latitud debe estar entre -90 y 90')
+      .nullable()
+      .optional(),
+    longitud: z
+      .number({ error: 'La longitud debe ser un número' })
+      .min(-180, 'La longitud debe estar entre -180 y 180')
+      .max(180, 'La longitud debe estar entre -180 y 180')
+      .nullable()
+      .optional(),
+  })
   .refine(
     (barberia) => Object.values(barberia).some((valor) => valor !== undefined),
     'Envía al menos un dato de la barbería',
+  )
+  .refine(
+    (barberia) =>
+      (barberia.latitud === undefined) === (barberia.longitud === undefined) &&
+      (barberia.latitud === null) === (barberia.longitud === null),
+    { message: 'Envía latitud y longitud juntas (o ambas null)', path: ['latitud'] },
   );
 
 export type EntradaEdicionBarberia = z.infer<typeof esquemaEdicionBarberia>;
@@ -331,6 +352,9 @@ export type EntradaEdicionBarberia = z.infer<typeof esquemaEdicionBarberia>;
 // Lo devuelve PATCH /barberias/:id: la forma de POST /barberias mas la URL publica de la portada.
 export interface BarberiaEditada extends BarberiaRegistrada {
   urlPortada: string | null;
+  // D-58: pin del mapa; null sin coordenadas.
+  latitud: number | null;
+  longitud: number | null;
 }
 
 // PUT /barberias/:id/portada y PUT /barberias/:id/barberos/:barberoId/foto (ADM-01): URL publica.
@@ -371,28 +395,69 @@ const esquemaTextoBusqueda = (campo: string) =>
     .max(80, `${campo} debe tener como máximo 80 caracteres`)
     .regex(SIN_CONTROL, `${campo} no puede tener caracteres de control`);
 
-export const esquemaConsultaBarberias = z.strictObject(
-  {
-    q: esquemaTextoBusqueda('La búsqueda').optional(),
-    servicio: esquemaTextoBusqueda('El servicio').optional(),
-    // true: solo las abiertas ahora; false o ausente: todas.
-    abierta: z
-      .enum(['true', 'false'], { error: 'abierta debe ser true o false' })
-      .transform((valor) => valor === 'true')
-      .optional(),
-    orden: z.enum(['nombre'], { error: 'Solo se puede ordenar por nombre' }).default('nombre'),
-    ...esquemaPaginacion.shape,
-  },
-  {
-    error: (problema) =>
-      problema.code === 'unrecognized_keys'
-        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
-        : 'Revisa los filtros de la búsqueda',
-  },
-);
+// Boolean de query ("true" | "false"), como abierta.
+const esquemaBanderaConsulta = (campo: string) =>
+  z
+    .enum(['true', 'false'], { error: `${campo} debe ser true o false` })
+    .transform((valor) => valor === 'true')
+    .optional();
+
+// lat y lng (D-58, RN-BUS-A): numeros finitos en rango. Los mensajes nunca repiten el valor recibido.
+const esquemaCoordenadaConsulta = (campo: string, maximo: number) =>
+  z
+    .string({ error: `${campo} debe ser un número` })
+    .regex(/^-?\d{1,3}(\.\d{1,12})?$/, `${campo} debe ser un número`)
+    .transform(Number)
+    .refine((valor) => Math.abs(valor) <= maximo, `${campo} está fuera de rango`)
+    .optional();
+
+export const esquemaConsultaBarberias = z
+  .strictObject(
+    {
+      q: esquemaTextoBusqueda('La búsqueda').optional(),
+      servicio: esquemaTextoBusqueda('El servicio').optional(),
+      // true: solo las abiertas ahora; false o ausente: todas.
+      abierta: esquemaBanderaConsulta('abierta'),
+      // true: solo con un horario libre hoy (T8.18, tope de 100 candidatas, ver busqueda.md).
+      libreHoy: esquemaBanderaConsulta('libreHoy'),
+      // true: solo las favoritas del usuario (publicadas y activas).
+      favoritas: esquemaBanderaConsulta('favoritas'),
+      orden: z
+        .enum(['nombre', 'cercania', 'valoracion'], {
+          error: 'El orden debe ser nombre, cercania o valoracion',
+        })
+        .default('nombre'),
+      lat: esquemaCoordenadaConsulta('lat', 90),
+      lng: esquemaCoordenadaConsulta('lng', 180),
+      ...esquemaPaginacion.shape,
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los filtros de la búsqueda',
+    },
+  )
+  .superRefine((consulta, contexto) => {
+    // lat y lng siempre juntos; cercania exige ambos (D-58). Sin repetir los valores recibidos.
+    if ((consulta.lat === undefined) !== (consulta.lng === undefined)) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [consulta.lat === undefined ? 'lat' : 'lng'],
+        message: 'lat y lng deben enviarse juntos',
+      });
+    } else if (consulta.orden === 'cercania' && consulta.lat === undefined) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['lat'],
+        message: 'El orden por cercanía requiere lat y lng',
+      });
+    }
+  });
 
 export type ConsultaBarberias = z.infer<typeof esquemaConsultaBarberias>;
 
+// Fila del listado (BUS-01, BUS-09, D-58): tambien la usa GET /asesor-estilo/barberias.
 export const esquemaBarberiaListada = z.object({
   id: z.uuid(),
   nombre: z.string(),
@@ -402,6 +467,13 @@ export const esquemaBarberiaListada = z.object({
   // Adelanto de T8.18 (D-57, T8.15): decimal con 2 decimales ("0.00".."5.00") y conteo visible.
   calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
   totalResenas: z.number().int().min(0),
+  esFavorita: z.boolean(),
+  // Km con 1 decimal; null sin lat/lng o sin coordenadas de la barberia.
+  distanciaKm: z.number().nullable(),
+  // Primer hueco libre de hoy (hora local de la barberia) en ISO UTC; null si no hay.
+  proximoHorarioHoy: z.iso.datetime().nullable(),
+  // Servicio activo mas economico, texto con 2 decimales.
+  precioDesde: z.string().regex(/^\d+\.\d{2}$/),
 });
 
 export type BarberiaListada = z.infer<typeof esquemaBarberiaListada>;
@@ -447,8 +519,15 @@ export const esquemaDetalleBarberia = z.object({
   telefono: z.string(),
   urlPortada: z.string().nullable(),
   abierta: z.boolean(),
+  // "HH:mm" local en que termina el tramo actual (inicio de la pausa o cierre); null si esta cerrada.
+  cierraA: esquemaHoraLocal.nullable(),
   calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
   totalResenas: z.number().int().min(0),
+  esFavorita: z.boolean(),
+  precioDesde: z.string().regex(/^\d+\.\d{2}$/),
+  // Pin del mapa (D-58): null sin coordenadas.
+  latitud: z.number().min(-90).max(90).nullable(),
+  longitud: z.number().min(-180).max(180).nullable(),
   horarios: z.array(esquemaHorarioBarberia),
   cierres: z.array(esquemaCierreBarberia),
   // Zona IANA de la barberia (T3.2): la app muestra en ella las horas de la disponibilidad.

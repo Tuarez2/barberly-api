@@ -64,6 +64,14 @@ export const esquemaEdicionBarberiaDoc = z
       .string()
       .optional()
       .meta({ description: '7 a 15 dígitos; 09XXXXXXXX se guarda como +5939XXXXXXXX (D-14)' }),
+    latitud: z
+      .number()
+      .min(-90)
+      .max(90)
+      .nullable()
+      .optional()
+      .meta({ description: 'Pin del mapa (D-58): junto con longitud; ambas null quitan el pin' }),
+    longitud: z.number().min(-180).max(180).nullable().optional(),
   })
   .meta({ id: 'EntradaEdicionBarberia', description: 'Al menos un campo' });
 
@@ -83,6 +91,8 @@ export const esquemaRespuestaBarberiaEditadaDoc = z
         estado: z.enum(ESTADOS_MEMBRESIA),
       }),
       urlPortada: z.string().nullable().meta({ description: 'URL pública; null sin portada' }),
+      latitud: z.number().nullable(),
+      longitud: z.number().nullable(),
     }),
   })
   .meta({ id: 'RespuestaBarberiaEditada' });

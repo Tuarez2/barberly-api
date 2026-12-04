@@ -171,7 +171,7 @@ Reglas añadidas al especificar Explorar 2.0 (`docs/especificaciones/busqueda.md
 
 | Código | Regla | Error |
 | --- | --- | --- |
-| RN-BUS-A | Las coordenadas del cliente (`lat`, `lng`) se usan solo en memoria para ordenar y calcular distancia en la consulta; nunca se almacenan en base de datos, caché ni logs (LOPDP, D-58). | DATOS_INVALIDOS |
+| RN-BUS-A | Las coordenadas del cliente (`lat`, `lng`) se usan solo durante la consulta (parámetros de SQL) para ordenar y calcular distancia; nunca se almacenan en base de datos, caché, registro ni auditoría (LOPDP, D-58). Van siempre juntas y en rango. | DATOS_INVALIDOS |
 | RN-BUS-B | El orden "Mejor valoradas" solo incluye barberías con al menos 3 reseñas visibles; el orden por cercanía coloca al final las barberías sin coordenadas (D-58). | — |
 
 ## Dudas

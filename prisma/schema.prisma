@@ -90,6 +90,7 @@ model Usuario {
   preferenciaNotificacion PreferenciaNotificacion?
   resenas                 Resena[]
   reportesResena          ReporteResena[]
+  favoritos               Favorito[]
 
   @@map("usuarios")
 }
@@ -101,6 +102,8 @@ model Barberia {
   direccion              String   @db.VarChar(200)
   telefono               String   @db.VarChar(20)
   archivoPortada         String?  @db.VarChar(255)
+  latitud                Decimal? @db.Decimal(9, 6)
+  longitud               Decimal? @db.Decimal(9, 6)
   zonaHoraria            String   @default("America/Guayaquil") @db.VarChar(60)
   minutosMinCancelacion  Int      @default(120)
   minutosMinAnticipacion Int      @default(30)
@@ -129,6 +132,7 @@ model Barberia {
   listasEspera       ListaEspera[]
   resenas            Resena[]
   reportesResena     ReporteResena[]
+  favoritos          Favorito[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -529,4 +533,17 @@ model ReporteResena {
   @@unique([resenaId, reportadoPorId])
   @@index([barberiaId, estado, creadoEn(sort: Desc)])
   @@map("reportes_resena")
+}
+
+model Favorito {
+  usuarioId  String   @db.Uuid
+  barberiaId String   @db.Uuid
+  creadoEn   DateTime @default(now()) @db.Timestamptz(3)
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, barberiaId])
+  @@index([usuarioId, creadoEn(sort: Desc)])
+  @@map("favoritos")
 }

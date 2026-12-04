@@ -52,6 +52,7 @@ export function hashClavePrueba(): Promise<string> {
 export async function limpiarBase(): Promise<void> {
   contador = 10_000;
   await baseDatos.registroAuditoria.deleteMany();
+  await baseDatos.favorito.deleteMany(); // T8.18 (D-58)
   await baseDatos.reporteResena.deleteMany(); // T8.15 (D-57)
   await baseDatos.resena.deleteMany(); // T8.15 (D-57)
   await baseDatos.pago.deleteMany();
@@ -177,6 +178,8 @@ interface DatosBarberia {
   id?: string;
   propietarioId: string;
   nombre?: string;
+  latitud?: string | null;
+  longitud?: string | null;
   servicios?: DatosServicio[];
   conHorario?: boolean;
 }
@@ -189,6 +192,8 @@ export async function crearBarberiaDePrueba(datos: DatosBarberia) {
       nombre: datos.nombre ?? 'Barberia de prueba',
       direccion: 'Av. 9 de Octubre 100, Guayaquil',
       telefono: '042345678',
+      latitud: datos.latitud ?? null,
+      longitud: datos.longitud ?? null,
     },
   });
   await baseDatos.membresia.create({
@@ -448,4 +453,13 @@ export async function escenarioBase() {
 
   // Ambas cumplen la regla de publicacion (D-07).
   await baseDatos.barberia.updateMany({ data: { publicada: true } });
+}
+
+// T8.18 (D-58): marca una barberia como favorita de un usuario.
+export async function crearFavoritoDePrueba(datos: {
+  usuarioId: string;
+  barberiaId: string;
+  creadoEn?: Date;
+}) {
+  return baseDatos.favorito.create({ data: datos });
 }

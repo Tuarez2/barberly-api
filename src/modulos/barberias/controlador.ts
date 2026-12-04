@@ -19,7 +19,7 @@ export async function listar(
 ): Promise<void> {
   // autenticar va antes en la ruta; esto solo protege si alguien la quita.
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
-  const { datos, meta } = await servicio.listar(req.validado as ConsultaBarberias);
+  const { datos, meta } = await servicio.listar(req.validado as ConsultaBarberias, req.usuario.id);
   res.status(200).json({ datos, meta });
 }
 
@@ -63,4 +63,17 @@ export async function listarBarberos(
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const { datos, meta } = await servicio.listarBarberos(idRuta(req), req.usuario.id);
   res.status(200).json({ datos, meta });
+}
+
+// BUS-09, D-58: 204 sin cuerpo; el id ya llega validado como UUID (DATOS_INVALIDOS si no).
+export async function marcarFavorita(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.marcarFavorita(idRuta(req), req.usuario.id);
+  res.status(204).end();
+}
+
+export async function quitarFavorita(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.quitarFavorita(idRuta(req), req.usuario.id);
+  res.status(204).end();
 }
