@@ -85,7 +85,11 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Bloquear horario | 78:1200 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Bloquear horario con conflicto | 78:1277 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Mi disponibilidad | 79:1206 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios?barberoId=` (D-44) |
-| Perfil | 79:1454 | `(barbero)/agenda/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
+| Perfil | 79:1454 | `(barbero)/agenda/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion`, `PUT` y `DELETE /usuarios/yo/foto` (D-55, D-56) |
+| Cambiar contraseña (barbero, solo proveedor correo) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/cambiar-clave` | Firebase `reauthenticateWithCredential` + `updatePassword` / `sendPasswordResetEmail` (D-56) |
+| Preferencias de notificaciones (barbero, NOT-07) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/notificaciones` | `GET` y `PATCH /usuarios/yo/preferencias-notificaciones` (D-55) |
+| Ayuda (barbero) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/ayuda` | — (preguntas frecuentes y enlaces de soporte opcionales, D-56) |
+| Eliminar mi cuenta (barbero) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/eliminar-cuenta` | Reautenticación Firebase y `DELETE /usuarios/yo` (D-56) |
 | Citas sin cerrar | 79:1421 | `(barbero)/agenda/citas-sin-cerrar` | `GET /barberias/:id/agenda`, `PATCH /citas/:id/estado` |
 | Cancelar citas en conflicto (hoja) | 78:1316 | `(barbero)/agenda/bloquear` | `PATCH /citas/:id/cancelar` |
 | Bloquear día completo | 78:1246 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
