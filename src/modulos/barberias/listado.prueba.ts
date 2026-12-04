@@ -135,6 +135,8 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           direccion: DIRECCION,
           urlPortada: null,
           abierta: true,
+          calificacionPromedio: '0.00',
+          totalResenas: 0,
         },
         {
           id: IDS_PRUEBA.otraBarberia,
@@ -142,6 +144,8 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           direccion: DIRECCION,
           urlPortada: null,
           abierta: true,
+          calificacionPromedio: '0.00',
+          totalResenas: 0,
         },
       ],
       meta: { pagina: 1, limite: 10, total: 2 },
@@ -264,9 +268,11 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
     for (const barberia of respuesta.body.datos) {
       expect(Object.keys(barberia).sort()).toEqual([
         'abierta',
+        'calificacionPromedio',
         'direccion',
         'id',
         'nombre',
+        'totalResenas',
         'urlPortada',
       ]);
     }
@@ -419,6 +425,8 @@ describe('BUS-03: abierta ahora (zona America/Guayaquil, horario general)', () =
       direccion: DIRECCION,
       urlPortada: null,
       abierta: true,
+      calificacionPromedio: '0.00',
+      totalResenas: 0,
     });
   });
 

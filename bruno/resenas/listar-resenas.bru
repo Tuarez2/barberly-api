@@ -1,0 +1,15 @@
+meta {
+  name: Listar resenas de barberia
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/resenas?pagina=1&limite=10
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

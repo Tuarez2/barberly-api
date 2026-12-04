@@ -10,6 +10,7 @@ import { registrarAsesor } from '../modulos/asesor/documentacion';
 import { registrarAutenticacion } from '../modulos/autenticacion/documentacion';
 import { registrarBarberias } from '../modulos/barberias/documentacion';
 import { registrarNotificaciones } from '../modulos/notificaciones/documentacion';
+import { registrarResenas } from '../modulos/resenas/documentacion';
 import { registrarReservas } from '../modulos/reservas/documentacion';
 
 export type RegistrarDocumentacion = (registro: OpenAPIRegistry) => void;
@@ -79,6 +80,7 @@ const MODULOS: RegistrarDocumentacion[] = [
   registrarBarberias,
   registrarReservas,
   registrarNotificaciones,
+  registrarResenas,
   registrarAsesor,
   registrarAgenda,
   registrarAdministracion,

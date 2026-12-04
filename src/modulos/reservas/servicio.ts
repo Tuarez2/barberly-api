@@ -24,6 +24,7 @@ import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import { avisarCita } from '../notificaciones/servicio';
+import { aResena, puedeResenarCita, SELECCION_RESENA } from '../resenas/servicio';
 import type {
   Cita,
   CitaConFoto,
@@ -581,6 +582,8 @@ const SELECCION_CITA = {
   anticipoVenceEn: true,
   canceladaEn: true,
   motivoCancelacion: true,
+  completadaEn: true,
+  resena: { select: { id: true } },
   barberia: {
     select: {
       id: true,
@@ -1076,9 +1079,11 @@ export async function crearCita(clienteId: string, entrada: EntradaCrearCita): P
 
 const ESTADOS_ACTIVOS: readonly string[] = ['PENDIENTE', 'CONFIRMADA'];
 
-// <cita resumida>: <cita> sin notas, direccion ni datos de cancelacion.
+// <cita resumida>: <cita> sin notas, direccion ni datos de cancelacion, con tieneResena y
+// puedeResenar calculados en el servidor (adelanto D-59 en T8.15).
 function aCitaResumida(fila: FilaCita, instante: Date): CitaResumida {
   const cita = aCita(fila, instante);
+  const tieneResena = fila.resena !== null;
   return {
     id: cita.id,
     estado: cita.estado,
@@ -1095,6 +1100,8 @@ function aCitaResumida(fila: FilaCita, instante: Date): CitaResumida {
     servicio: cita.servicio,
     barbero: cita.barbero,
     puedeCancelar: cita.puedeCancelar,
+    tieneResena,
+    puedeResenar: puedeResenarCita(fila.estado, fila.completadaEn, tieneResena, instante),
   };
 }
 
@@ -1188,6 +1195,9 @@ export const SELECCION_DETALLE = {
     where: { estado: 'APROBADO' },
     select: { id: true, tipo: true, metodo: true, monto: true, motivoAjuste: true, creadoEn: true },
   },
+  resena: {
+    select: { ...SELECCION_RESENA, oculta: true },
+  },
 } satisfies Prisma.CitaSelect;
 
 export type FilaDetalle = Prisma.CitaGetPayload<{ select: typeof SELECCION_DETALLE }>;
@@ -1238,9 +1248,13 @@ export function aCitaPersonal(
   urlFoto: string | null,
 ): CitaPersonal {
   const final = fila.pagos.find((pago) => pago.tipo === 'FINAL');
+  const tieneResena = fila.resena !== null;
   return {
     ...aCita(fila, instante),
     urlFotoReferencia: urlFoto,
+    tieneResena,
+    puedeResenar: false,
+    resena: null,
     puedeCancelar:
       ESTADOS_ACTIVOS.includes(fila.estado) && fila.iniciaEn.getTime() > instante.getTime(),
     cliente: clienteDeCita(fila),
@@ -1287,8 +1301,15 @@ export async function detalleCita(usuarioId: string, id: string): Promise<Detall
   // La URL se pide solo despues de comprobar el acceso (D-38, RN-27).
   const urlFoto = await urlFotoReferencia(fila.estado, fila.archivoFotoReferencia);
   if (acceso === 'PERSONAL') return aCitaPersonal(fila, instante, urlFoto);
-  // El cliente no recibe montoSugerido ni pago (D-46).
-  return { ...aCita(fila, instante), urlFotoReferencia: urlFoto };
+  // El cliente no recibe montoSugerido ni pago (D-46); recibe estado y resumen de su resena (D-59).
+  const tieneResena = fila.resena !== null;
+  return {
+    ...aCita(fila, instante),
+    urlFotoReferencia: urlFoto,
+    tieneResena,
+    puedeResenar: puedeResenarCita(fila.estado, fila.completadaEn, tieneResena, instante),
+    resena: fila.resena && !fila.resena.oculta ? aResena(fila.resena, usuarioId) : null,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1619,6 +1640,9 @@ export async function ponerFotoReferencia(
   return {
     ...aCita(resultado.fila, resultado.instante),
     urlFotoReferencia: await almacenArchivos().urlTemporal(clave, SEGUNDOS_URL_FOTO),
+    tieneResena: false,
+    puedeResenar: false,
+    resena: null,
   };
 }
 

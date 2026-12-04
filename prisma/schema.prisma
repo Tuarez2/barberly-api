@@ -56,6 +56,12 @@ enum EstadoPago {
   FALLIDO
 }
 
+enum EstadoReporteResena {
+  PENDIENTE
+  REVISADO
+  DESCARTADO
+}
+
 model Usuario {
   id                 String    @id @default(uuid()) @db.Uuid
   nombre             String    @db.VarChar(80)
@@ -82,6 +88,8 @@ model Usuario {
   listasEspera            ListaEspera[]
   notificaciones          Notificacion[]
   preferenciaNotificacion PreferenciaNotificacion?
+  resenas                 Resena[]
+  reportesResena          ReporteResena[]
 
   @@map("usuarios")
 }
@@ -102,6 +110,8 @@ model Barberia {
   activo                 Boolean  @default(true)
   anticipoActivo         Boolean  @default(false)
   montoAnticipo          Decimal? @db.Decimal(10, 2)
+  calificacionPromedio   Decimal  @default(0) @db.Decimal(3, 2)
+  totalResenas           Int      @default(0)
   creadoEn               DateTime @default(now()) @db.Timestamptz(3)
   actualizadoEn          DateTime @updatedAt @db.Timestamptz(3)
 
@@ -117,6 +127,8 @@ model Barberia {
   pagos              Pago[]
   registrosAuditoria RegistroAuditoria[]
   listasEspera       ListaEspera[]
+  resenas            Resena[]
+  reportesResena     ReporteResena[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -158,6 +170,7 @@ model PerfilBarbero {
   bloqueos         Bloqueo[]
   citas            Cita[]
   listasEspera     ListaEspera[]
+  resenas          Resena[]
 
   @@unique([membresiaId, barberiaId])
   @@unique([id, barberiaId])
@@ -268,6 +281,8 @@ model Cita {
   anticipoVenceEn          DateTime?  @db.Timestamptz(3)
   recordatorio24hEnviadoEn DateTime?  @db.Timestamptz(3)
   recordatorio1hEnviadoEn  DateTime?  @db.Timestamptz(3)
+  completadaEn             DateTime?  @db.Timestamptz(3)
+  resenaSolicitadaEn       DateTime?  @db.Timestamptz(3)
   creadoEn                 DateTime   @default(now()) @db.Timestamptz(3)
   actualizadoEn            DateTime   @updatedAt @db.Timestamptz(3)
 
@@ -278,6 +293,7 @@ model Cita {
   canceladaPor    Usuario?         @relation("CitaCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   pagos           Pago[]
   consultasEstilo ConsultaEstilo[]
+  resena          Resena?
 
   @@unique([clienteId, claveIdempotencia])
   @@unique([id, barberiaId])
@@ -288,6 +304,7 @@ model Cita {
   @@index([canceladaPorId])
   @@index([estado, iniciaEn])
   @@index([estado, anticipoVenceEn])
+  @@index([estado, completadaEn])
   @@map("citas")
 }
 
@@ -465,4 +482,51 @@ model PreferenciaNotificacion {
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("preferencias_notificacion")
+}
+
+// Reseñas de citas completadas (E4B.F, D-57, RN-RES-A a RN-RES-C).
+// calificacion entre 1 y 5 (CHECK en SQL de la migracion).
+model Resena {
+  id              String   @id @default(uuid()) @db.Uuid
+  citaId          String   @unique @db.Uuid
+  barberiaId      String   @db.Uuid
+  clienteId       String   @db.Uuid
+  perfilBarberoId String   @db.Uuid
+  calificacion    Int      @db.SmallInt
+  comentario      String?  @db.VarChar(500)
+  oculta          Boolean  @default(false)
+  creadoEn        DateTime @default(now()) @db.Timestamptz(3)
+  actualizadoEn   DateTime @updatedAt @db.Timestamptz(3)
+
+  cita          Cita            @relation(fields: [citaId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
+  barberia      Barberia        @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cliente       Usuario         @relation(fields: [clienteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  perfilBarbero PerfilBarbero   @relation(fields: [perfilBarberoId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
+  reportes      ReporteResena[]
+
+  @@unique([citaId, barberiaId])
+  @@index([barberiaId, oculta, creadoEn(sort: Desc)])
+  @@index([perfilBarberoId])
+  @@index([clienteId])
+  @@map("resenas")
+}
+
+// Reportes de reseñas por propietarios para revision manual (E4B.F, D-57, RN-RES-C).
+model ReporteResena {
+  id             String              @id @default(uuid()) @db.Uuid
+  resenaId       String              @db.Uuid
+  barberiaId     String              @db.Uuid
+  reportadoPorId String              @db.Uuid
+  motivo         String              @db.VarChar(300)
+  estado         EstadoReporteResena @default(PENDIENTE)
+  creadoEn       DateTime            @default(now()) @db.Timestamptz(3)
+  actualizadoEn  DateTime            @updatedAt @db.Timestamptz(3)
+
+  resena       Resena   @relation(fields: [resenaId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  barberia     Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reportadoPor Usuario  @relation(fields: [reportadoPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([resenaId, reportadoPorId])
+  @@index([barberiaId, estado, creadoEn(sort: Desc)])
+  @@map("reportes_resena")
 }

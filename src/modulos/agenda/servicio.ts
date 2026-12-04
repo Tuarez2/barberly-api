@@ -554,10 +554,15 @@ async function cerrarEnTransaccion(
   const datosPago = pagoFinal(entrada, montoSugerido(fila.precioReserva, fila.pagos));
 
   // Una sola actualizacion condicionada a CONFIRMADA (respaldo del bloqueo); estado final: la foto
-  // de referencia se suelta aqui y se borra tras el commit (RN-31, RN-AGE-A).
+  // de referencia se suelta aqui y se borra tras el commit (RN-31, RN-AGE-A). D-57: completadaEn
+  // se fija en el mismo update al pasar a COMPLETADA.
   const { count } = await tx.cita.updateMany({
     where: { id, estado: 'CONFIRMADA', iniciaEn: { lte: instante } },
-    data: { estado: entrada.estado, archivoFotoReferencia: null },
+    data: {
+      estado: entrada.estado,
+      archivoFotoReferencia: null,
+      ...(entrada.estado === 'COMPLETADA' ? { completadaEn: instante } : {}),
+    },
   });
   if (count === 0) throw transicionInvalida();
 

@@ -399,6 +399,9 @@ export const esquemaBarberiaListada = z.object({
   direccion: z.string(),
   urlPortada: z.string().nullable(),
   abierta: z.boolean(),
+  // Adelanto de T8.18 (D-57, T8.15): decimal con 2 decimales ("0.00".."5.00") y conteo visible.
+  calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
+  totalResenas: z.number().int().min(0),
 });
 
 export type BarberiaListada = z.infer<typeof esquemaBarberiaListada>;
@@ -444,6 +447,8 @@ export const esquemaDetalleBarberia = z.object({
   telefono: z.string(),
   urlPortada: z.string().nullable(),
   abierta: z.boolean(),
+  calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
+  totalResenas: z.number().int().min(0),
   horarios: z.array(esquemaHorarioBarberia),
   cierres: z.array(esquemaCierreBarberia),
   // Zona IANA de la barberia (T3.2): la app muestra en ella las horas de la disponibilidad.
@@ -1152,11 +1157,157 @@ export const esquemaCita = z.object({
 
 export type Cita = z.infer<typeof esquemaCita>;
 
-// <cita> con la foto de referencia (T4.11, RES-14, RN-31, D-38): GET /citas/:id (cliente duenio y
-// personal) y PUT /citas/:id/foto-referencia. urlFotoReferencia: URL temporal de 10 minutos; nula
-// sin foto o en estado final. La clave del almacen nunca se expone.
+// Reseñas de citas completadas (E4B.F, D-57, RN-RES-A a RN-RES-C).
+export const MAXIMO_COMENTARIO_RESENA = 500;
+export const MINIMO_MOTIVO_REPORTE_RESENA = 5;
+export const MAXIMO_MOTIVO_REPORTE_RESENA = 300;
+export const LIMITE_RESENAS_DEFECTO = 10;
+export const LIMITE_RESENAS_MAXIMO = 50;
+export const ESTADOS_REPORTE_RESENA = ['PENDIENTE', 'REVISADO', 'DESCARTADO'] as const;
+export type EstadoReporteResena = (typeof ESTADOS_REPORTE_RESENA)[number];
+
+// Rechaza http://, https://, www. y patrones <texto>.<tld> de resenas.md (.com, .ec, .net, .org,
+// .io, .me, .ly, .gl). No rechaza "Me cobraron 5.50", "Sr. Vera" ni "Excelente corte. Me gustó".
+// Nota: "bien.me gustó" si se rechaza porque "bien.me" coincide con <etiqueta>.me.
+const PATRON_ENLACE_RESENA =
+  /(?:https?:\/\/|www\.|(?:^|[\s([{"'¡¿,;:])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|ec|net|org|io|me|ly|gl)(?=$|[\s)\]}"'.,;:!?/#]))/i;
+
+export function contieneEnlaceResena(texto: string): boolean {
+  return PATRON_ENLACE_RESENA.test(texto);
+}
+
+const esquemaCalificacionResena = z
+  .number({ error: 'La calificación debe ser un número entero entre 1 y 5' })
+  .int('La calificación debe ser un número entero entre 1 y 5')
+  .min(1, 'La calificación debe estar entre 1 y 5')
+  .max(5, 'La calificación debe estar entre 1 y 5');
+
+const esquemaComentarioResena = z
+  .string({ error: 'El comentario debe ser texto' })
+  .trim()
+  .max(
+    MAXIMO_COMENTARIO_RESENA,
+    `El comentario debe tener como máximo ${MAXIMO_COMENTARIO_RESENA} caracteres`,
+  )
+  .regex(SIN_CONTROL, 'El comentario no puede tener caracteres de control')
+  .refine((valor) => !contieneEnlaceResena(valor), 'No se permiten enlaces en el comentario');
+
+export const esquemaCrearResena = z.strictObject(
+  {
+    calificacion: esquemaCalificacionResena,
+    comentario: esquemaComentarioResena.nullable().optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos de la reseña',
+  },
+);
+
+export type EntradaCrearResena = z.infer<typeof esquemaCrearResena>;
+
+export const esquemaEditarResena = z
+  .strictObject(
+    {
+      calificacion: esquemaCalificacionResena.optional(),
+      comentario: esquemaComentarioResena.nullable().optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los datos de la reseña',
+    },
+  )
+  .refine((datos) => datos.calificacion !== undefined || datos.comentario !== undefined, {
+    message: 'Envía al menos la calificación o el comentario para actualizar',
+  });
+
+export type EntradaEditarResena = z.infer<typeof esquemaEditarResena>;
+
+export const esquemaResena = z.object({
+  id: z.uuid(),
+  citaId: z.uuid(),
+  calificacion: z.number().int().min(1).max(5),
+  comentario: z.string().nullable(),
+  autor: z.string(),
+  barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+  servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+  esPropia: z.boolean(),
+  editableHastaEn: z.iso.datetime().nullable(),
+  creadoEn: z.iso.datetime(),
+  actualizadoEn: z.iso.datetime(),
+});
+
+export type Resena = z.infer<typeof esquemaResena>;
+
+export const esquemaRespuestaResena = z.object({ datos: esquemaResena });
+export type RespuestaResena = z.infer<typeof esquemaRespuestaResena>;
+
+export const esquemaMetaResenas = z.object({
+  pagina: z.number().int(),
+  limite: z.number().int(),
+  total: z.number().int(),
+  promedio: z.string().regex(/^\d+\.\d{2}$/),
+  totalResenas: z.number().int().min(0),
+});
+
+export type MetaResenas = z.infer<typeof esquemaMetaResenas>;
+
+export const esquemaRespuestaResenas = z.object({
+  datos: z.array(esquemaResena),
+  meta: esquemaMetaResenas,
+});
+
+export type RespuestaResenas = z.infer<typeof esquemaRespuestaResenas>;
+
+export const esquemaReportarResena = z.strictObject(
+  {
+    motivo: z
+      .string({ error: 'Escribe el motivo del reporte' })
+      .trim()
+      .min(
+        MINIMO_MOTIVO_REPORTE_RESENA,
+        `El motivo debe tener al menos ${MINIMO_MOTIVO_REPORTE_RESENA} caracteres`,
+      )
+      .max(
+        MAXIMO_MOTIVO_REPORTE_RESENA,
+        `El motivo debe tener como máximo ${MAXIMO_MOTIVO_REPORTE_RESENA} caracteres`,
+      )
+      .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control'),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa el motivo del reporte',
+  },
+);
+
+export type EntradaReportarResena = z.infer<typeof esquemaReportarResena>;
+
+export const esquemaReporteResena = z.object({
+  id: z.uuid(),
+  resenaId: z.uuid(),
+  motivo: z.string(),
+  estado: z.enum(ESTADOS_REPORTE_RESENA),
+  creadoEn: z.iso.datetime(),
+});
+
+export type ReporteResena = z.infer<typeof esquemaReporteResena>;
+
+export const esquemaRespuestaReporteResena = z.object({ datos: esquemaReporteResena });
+export type RespuestaReporteResena = z.infer<typeof esquemaRespuestaReporteResena>;
+
+// <cita> con la foto de referencia (T4.11, RES-14, RN-31, D-38) y estado de reseña (adelanto de
+// D-59 en T8.15): GET /citas/:id y PUT /citas/:id/foto-referencia. urlFotoReferencia: URL temporal
+// de 10 minutos; nula sin foto o en estado final. La clave del almacen nunca se expone.
 export const esquemaCitaConFoto = esquemaCita.extend({
   urlFotoReferencia: z.string().nullable(),
+  tieneResena: z.boolean(),
+  puedeResenar: z.boolean(),
+  resena: esquemaResena.nullable(),
 });
 
 export type CitaConFoto = z.infer<typeof esquemaCitaConFoto>;
@@ -1331,6 +1482,9 @@ export const esquemaCitaResumida = esquemaCita
   .omit({ notas: true, canceladaEn: true, motivoCancelacion: true })
   .extend({
     barberia: z.object({ id: z.uuid(), nombre: z.string(), telefono: z.string() }),
+    // Adelanto de D-59 en T8.15: calculados en el servidor con el reloj de la API.
+    tieneResena: z.boolean(),
+    puedeResenar: z.boolean(),
   });
 
 export type CitaResumida = z.infer<typeof esquemaCitaResumida>;
@@ -1811,6 +1965,14 @@ export type RespuestaListaEspera = z.infer<typeof esquemaRespuestaListaEspera>;
 // - PATCH /notificaciones/leidas → 204.
 export const LIMITE_NOTIFICACIONES_DEFECTO = 20;
 export const LIMITE_NOTIFICACIONES_MAXIMO = 50;
+export const TIPOS_NOTIFICACION = [
+  'CITA_CREADA',
+  'CITA_CANCELADA',
+  'RECORDATORIO_CITA',
+  'HORARIO_LIBERADO',
+  'RESENA_SOLICITADA',
+] as const;
+export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 
 export const esquemaNotificacion = z.object({
   id: z.uuid(),

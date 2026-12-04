@@ -444,6 +444,8 @@ interface FilaBarberiaPorEstilo {
   barberiaDireccion: string;
   barberiaArchivoPortada: string | null;
   barberiaAbierta: boolean;
+  barberiaCalificacionPromedio: string | number;
+  barberiaTotalResenas: number;
   servicioId: string;
   servicioNombre: string;
   servicioDescripcion: string | null;
@@ -467,6 +469,8 @@ export async function listarBarberiasPorEstilo(
       b."direccion" AS "barberiaDireccion",
       b."archivoPortada" AS "barberiaArchivoPortada",
       ${sqlAbierta(instanteIso)} AS "barberiaAbierta",
+      b."calificacionPromedio" AS "barberiaCalificacionPromedio",
+      b."totalResenas" AS "barberiaTotalResenas",
       s."id" AS "servicioId",
       s."nombre" AS "servicioNombre",
       s."descripcion" AS "servicioDescripcion",
@@ -515,6 +519,8 @@ export async function listarBarberiasPorEstilo(
         direccion: fila.barberiaDireccion,
         urlPortada: urlPublicaArchivo(fila.barberiaArchivoPortada),
         abierta: fila.barberiaAbierta,
+        calificacionPromedio: Number(fila.barberiaCalificacionPromedio).toFixed(2),
+        totalResenas: fila.barberiaTotalResenas,
       },
       servicio: {
         id: fila.servicioId,

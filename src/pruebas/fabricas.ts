@@ -52,6 +52,8 @@ export function hashClavePrueba(): Promise<string> {
 export async function limpiarBase(): Promise<void> {
   contador = 10_000;
   await baseDatos.registroAuditoria.deleteMany();
+  await baseDatos.reporteResena.deleteMany(); // T8.15 (D-57)
+  await baseDatos.resena.deleteMany(); // T8.15 (D-57)
   await baseDatos.pago.deleteMany();
   await baseDatos.consultaEstilo.deleteMany();
   await baseDatos.usoPruebatelo.deleteMany(); // T5.7 (D-36)
@@ -280,6 +282,8 @@ interface DatosCita {
   archivoFotoReferencia?: string | null;
   recordatorio24hEnviadoEn?: Date | null;
   recordatorio1hEnviadoEn?: Date | null;
+  completadaEn?: Date | null;
+  resenaSolicitadaEn?: Date | null;
   creadoEn?: Date;
 }
 
@@ -304,6 +308,8 @@ export async function crearCitaDePrueba(datos: DatosCita) {
       archivoFotoReferencia: datos.archivoFotoReferencia ?? null,
       recordatorio24hEnviadoEn: datos.recordatorio24hEnviadoEn ?? null,
       recordatorio1hEnviadoEn: datos.recordatorio1hEnviadoEn ?? null,
+      completadaEn: datos.completadaEn ?? null,
+      resenaSolicitadaEn: datos.resenaSolicitadaEn ?? null,
       ...(datos.creadoEn ? { creadoEn: datos.creadoEn } : {}),
     },
   });

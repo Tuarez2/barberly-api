@@ -8,12 +8,14 @@ import { registro } from '../compartido/registro';
 import { limpiarNotificaciones } from './limpiar-notificaciones';
 import { ofrecerHorariosLiberados } from './ofrecer-horarios-liberados';
 import { recordarCitas } from './recordar-citas';
+import { solicitarResenas } from './solicitar-resenas';
 import { vencerAnticipos } from './vencer-anticipos';
 
 export const COLA_RECORDAR_CITAS = 'recordar-citas';
 export const COLA_VENCER_ANTICIPOS = 'vencer-anticipos';
 export const COLA_OFRECER_HORARIOS_LIBERADOS = 'ofrecer-horarios-liberados';
 export const COLA_LIMPIAR_NOTIFICACIONES = 'limpiar-notificaciones';
+export const COLA_SOLICITAR_RESENAS = 'solicitar-resenas';
 const CRON_CADA_MINUTO = '* * * * *';
 // 08:00 UTC = 03:00 America/Guayaquil (D-54).
 const CRON_LIMPIAR_NOTIFICACIONES = '0 8 * * *';
@@ -51,6 +53,7 @@ export async function iniciarTareas(): Promise<void> {
     await boss.createQueue(COLA_RECORDAR_CITAS);
     await boss.createQueue(COLA_OFRECER_HORARIOS_LIBERADOS);
     await boss.createQueue(COLA_LIMPIAR_NOTIFICACIONES);
+    await boss.createQueue(COLA_SOLICITAR_RESENAS);
     await boss.work(COLA_VENCER_ANTICIPOS, { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS }, () =>
       ejecutarTrabajo(COLA_VENCER_ANTICIPOS, vencerAnticipos),
     );
@@ -67,6 +70,9 @@ export async function iniciarTareas(): Promise<void> {
       { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS },
       () => ejecutarTrabajo(COLA_LIMPIAR_NOTIFICACIONES, limpiarNotificaciones),
     );
+    await boss.work(COLA_SOLICITAR_RESENAS, { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS }, () =>
+      ejecutarTrabajo(COLA_SOLICITAR_RESENAS, solicitarResenas),
+    );
     await boss.schedule(COLA_VENCER_ANTICIPOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     await boss.schedule(COLA_RECORDAR_CITAS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     await boss.schedule(COLA_OFRECER_HORARIOS_LIBERADOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
@@ -76,6 +82,7 @@ export async function iniciarTareas(): Promise<void> {
       {},
       { tz: 'UTC' },
     );
+    await boss.schedule(COLA_SOLICITAR_RESENAS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     cola = boss;
     registro.info('Cola de tareas pg-boss iniciada');
   } catch (error) {
@@ -97,4 +104,10 @@ export async function detenerTareas(): Promise<void> {
   registro.info('Cola de tareas pg-boss detenida');
 }
 
-export { limpiarNotificaciones, ofrecerHorariosLiberados, recordarCitas, vencerAnticipos };
+export {
+  limpiarNotificaciones,
+  ofrecerHorariosLiberados,
+  recordarCitas,
+  solicitarResenas,
+  vencerAnticipos,
+};
