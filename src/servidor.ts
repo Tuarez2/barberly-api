@@ -19,10 +19,11 @@ servidor.keepAliveTimeout = 65_000;
 servidor.headersTimeout = 66_000;
 
 // Registra rechazos de Node antes de Express (sin cabeceras ni cuerpo, RN-27).
+// Se usa `errorRed` (no `codigo`) porque el registro redacta la clave `codigo`.
 servidor.on('clientError', (error: NodeJS.ErrnoException, socket) => {
-  const codigo = error.code ?? error.name ?? 'DESCONOCIDO';
-  registro.warn({ modulo: 'servidor', codigo }, 'Error de cliente HTTP antes de Express');
-  if (codigo === 'ECONNRESET' || !socket.writable) {
+  const errorRed = error.code ?? error.name ?? 'DESCONOCIDO';
+  registro.warn({ modulo: 'servidor', errorRed }, 'Error de cliente HTTP antes de Express');
+  if (errorRed === 'ECONNRESET' || !socket.writable) {
     socket.destroy();
     return;
   }

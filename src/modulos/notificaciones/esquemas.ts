@@ -2,6 +2,11 @@
 // la app use los mismos (el especialista de la API no puede cambiar el contrato).
 import { z } from 'zod';
 
+import {
+  LIMITE_NOTIFICACIONES_DEFECTO,
+  LIMITE_NOTIFICACIONES_MAXIMO,
+} from '../../compartido/contrato';
+
 export const PLATAFORMAS_PUSH = ['ANDROID', 'IOS'] as const;
 export type PlataformaPush = (typeof PLATAFORMAS_PUSH)[number];
 
@@ -41,3 +46,29 @@ export const esquemaBorrarTokenPush = z.strictObject(
 );
 
 export type EntradaBorrarTokenPush = z.infer<typeof esquemaBorrarTokenPush>;
+
+// Bandeja de notificaciones (E4B.D, D-54): paginacion por cursor (`antesDe` = `<creadoEn ISO>|<id UUID>`).
+export const esquemaConsultaNotificaciones = z.strictObject(
+  {
+    limite: z.coerce
+      .number({ error: 'El límite debe ser un entero entre 1 y 50' })
+      .int('El límite debe ser un entero entre 1 y 50')
+      .min(1, 'El límite debe ser al menos 1')
+      .max(LIMITE_NOTIFICACIONES_MAXIMO, 'El límite máximo es 50')
+      .default(LIMITE_NOTIFICACIONES_DEFECTO),
+    antesDe: z
+      .string({ error: 'El cursor no es válido' })
+      .trim()
+      .min(1, 'El cursor no es válido')
+      .max(120, 'El cursor no es válido')
+      .optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de consulta',
+  },
+);
+
+export type EntradaConsultaNotificaciones = z.infer<typeof esquemaConsultaNotificaciones>;

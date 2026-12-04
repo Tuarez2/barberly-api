@@ -20,6 +20,7 @@ import {
 } from '../../compartido/verificador-firebase';
 import { Prisma } from '../../generado/prisma/client';
 import { contarConsultasDelDia, diaLimite } from '../asesor/servicio';
+import { contarNotificacionesNoLeidas } from '../notificaciones/servicio';
 import type {
   DatosRenovacion,
   DatosSesionFirebase,
@@ -329,9 +330,10 @@ export async function cerrarSesion(usuarioId: string, entrada: EntradaTokenSesio
 // lee en cada consulta, RN-29).
 export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario> {
   const { inicio, renuevaEn } = diaLimite(ahora());
-  const [usuario, usadasHoy] = await Promise.all([
+  const [usuario, usadasHoy, notificacionesNoLeidas] = await Promise.all([
     consultarUsuarioPerfil(usuarioId),
     contarConsultasDelDia(usuarioId, inicio, renuevaEn),
+    contarNotificacionesNoLeidas(usuarioId),
   ]);
   if (!usuario) throw sesionInvalida();
 
@@ -354,6 +356,7 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
     })),
     consultasIaRestantes: Math.max(0, configuracion.IA_LIMITE_DIARIO - usadasHoy),
     renuevaEn: renuevaEn.toISOString(),
+    notificacionesNoLeidas,
   };
 }
 
