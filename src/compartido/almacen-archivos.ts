@@ -24,7 +24,8 @@ export interface AlmacenArchivos {
 export const RUTA_ALMACEN = '/api/v1/almacen';
 
 // Prefijos privados: solo se sirven con urlTemporal (firma y vencimiento vigentes).
-const PREFIJOS_PRIVADOS = ['citas/'];
+// citas/: fotos de referencia (RN-31). usuarios/: fotos de perfil (dato personal, D-56).
+const PREFIJOS_PRIVADOS = ['citas/', 'usuarios/'];
 
 export function esClavePrivada(clave: string): boolean {
   return PREFIJOS_PRIVADOS.some((prefijo) => clave.startsWith(prefijo));

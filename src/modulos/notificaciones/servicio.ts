@@ -8,11 +8,13 @@ import { DateTime } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
 import {
+  type EntradaActualizarPreferenciasNotificaciones,
   type EntradaCrearListaEspera,
   esquemaUuid,
   type InscripcionEspera,
   MAXIMO_LISTA_ESPERA,
   type NotificacionUsuario,
+  type PreferenciasNotificaciones,
   type RespuestaNotificaciones,
 } from '../../compartido/contrato';
 import {
@@ -116,13 +118,61 @@ export function diaLocalTexto(fecha: string, zonaHoraria: string): string {
   return `${DIAS[local.weekday - 1]} ${local.day} ${MESES[local.month - 1]}`;
 }
 
-// Preparado para E4B.E (NOT-07, D-55, RN-NOT-D): CITA_CREADA y CITA_CANCELADA siempre estan activas;
-// las categorias opcionales consultaran PreferenciaNotificacion en E4B.E.
+// NOT-07, E4B.E, D-55, RN-NOT-D: CITA_CREADA y CITA_CANCELADA siempre estan activas; las categorias
+// opcionales consultan PreferenciaNotificacion (creacion perezosa: sin fila, todas en true).
+const PREFERENCIAS_POR_DEFECTO: PreferenciasNotificaciones = {
+  recordatorios: true,
+  listaEspera: true,
+  resenas: true,
+};
+
+type CampoPreferenciaOpcional = keyof PreferenciasNotificaciones;
+
+const CAMPO_POR_TIPO_AVISO: Partial<Record<string, CampoPreferenciaOpcional>> = {
+  RECORDATORIO_CITA: 'recordatorios',
+  HORARIO_LIBERADO: 'listaEspera',
+  RESENA_SOLICITADA: 'resenas',
+};
+
+export async function consultarPreferenciasNotificaciones(
+  usuarioId: string,
+): Promise<PreferenciasNotificaciones> {
+  const fila = await baseDatos.preferenciaNotificacion.findUnique({
+    where: { usuarioId },
+    select: { recordatorios: true, listaEspera: true, resenas: true },
+  });
+  return fila ?? { ...PREFERENCIAS_POR_DEFECTO };
+}
+
+export async function actualizarPreferenciasNotificaciones(
+  usuarioId: string,
+  entrada: EntradaActualizarPreferenciasNotificaciones,
+): Promise<PreferenciasNotificaciones> {
+  return baseDatos.preferenciaNotificacion.upsert({
+    where: { usuarioId },
+    create: {
+      usuarioId,
+      recordatorios: entrada.recordatorios ?? PREFERENCIAS_POR_DEFECTO.recordatorios,
+      listaEspera: entrada.listaEspera ?? PREFERENCIAS_POR_DEFECTO.listaEspera,
+      resenas: entrada.resenas ?? PREFERENCIAS_POR_DEFECTO.resenas,
+    },
+    update: {
+      ...(entrada.recordatorios !== undefined ? { recordatorios: entrada.recordatorios } : {}),
+      ...(entrada.listaEspera !== undefined ? { listaEspera: entrada.listaEspera } : {}),
+      ...(entrada.resenas !== undefined ? { resenas: entrada.resenas } : {}),
+    },
+    select: { recordatorios: true, listaEspera: true, resenas: true },
+  });
+}
+
 async function categoriaNotificacionActiva(
-  _usuarioId: string,
-  _tipo: TipoAvisoPush,
+  usuarioId: string,
+  tipo: TipoAvisoPush,
 ): Promise<boolean> {
-  return true;
+  const campo = CAMPO_POR_TIPO_AVISO[tipo];
+  if (!campo) return true;
+  const preferencias = await consultarPreferenciasNotificaciones(usuarioId);
+  return preferencias[campo];
 }
 
 // Punto unico de emision de avisos (NOT-01 a NOT-04, E4B.D, RN-NOT-A, RN-NOT-C, D-54):

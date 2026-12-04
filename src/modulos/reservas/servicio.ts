@@ -1432,6 +1432,74 @@ export async function cancelarCita(
   return aCita(cancelada.fila, cancelada.instante);
 }
 
+export interface CitasClienteCanceladas {
+  citaIds: string[];
+  fotosReferencia: string[];
+}
+
+// E4B.E (D-56, RN-CTA-C): cancela todas las citas futuras activas del cliente dentro de la
+// transaccion de eliminacion de cuenta, con auditoria y liberando horarios y fotos de referencia.
+export async function cancelarCitasFuturasDeClienteEnTx(
+  tx: Prisma.TransactionClient,
+  clienteId: string,
+  instante: Date,
+  motivo: string,
+): Promise<CitasClienteCanceladas> {
+  const bloqueadas = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM citas
+    WHERE "clienteId" = ${clienteId}::uuid
+      AND estado IN ('PENDIENTE', 'CONFIRMADA')
+      AND "iniciaEn" > ${instante}
+    ORDER BY id ASC
+    FOR UPDATE
+  `;
+  if (bloqueadas.length === 0) return { citaIds: [], fotosReferencia: [] };
+
+  const ids = bloqueadas.map((fila) => fila.id);
+  const citas = await tx.cita.findMany({
+    where: { id: { in: ids }, estado: { in: ['PENDIENTE', 'CONFIRMADA'] } },
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      barberiaId: true,
+      estado: true,
+      iniciaEn: true,
+      archivoFotoReferencia: true,
+    },
+  });
+  if (citas.length === 0) return { citaIds: [], fotosReferencia: [] };
+
+  const citaIds = citas.map((cita) => cita.id);
+  await tx.cita.updateMany({
+    where: { id: { in: citaIds } },
+    data: {
+      estado: 'CANCELADA',
+      canceladaPorId: clienteId,
+      canceladaEn: instante,
+      motivoCancelacion: motivo,
+      archivoFotoReferencia: null,
+    },
+  });
+
+  await tx.registroAuditoria.createMany({
+    data: citas.map((cita) => ({
+      barberiaId: cita.barberiaId,
+      actorId: clienteId,
+      accion: 'CITA_CANCELADA',
+      tipoEntidad: 'Cita',
+      entidadId: cita.id,
+      antes: { estado: cita.estado },
+      despues: { estado: 'CANCELADA', iniciaEn: cita.iniciaEn.toISOString() },
+    })),
+  });
+
+  const fotosReferencia = citas
+    .map((cita) => cita.archivoFotoReferencia)
+    .filter((clave): clave is string => clave !== null);
+
+  return { citaIds, fotosReferencia };
+}
+
 // ---------------------------------------------------------------------------------------------
 // PUT y DELETE /citas/:id/foto-referencia (T4.11, RES-14, RN-27, RN-31, SEG-14, CU-07 A6). Solo el
 // cliente duenio; el personal de la cita (barbero asignado o propietario): ACCESO_DENEGADO; ajena,

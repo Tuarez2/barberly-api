@@ -1,0 +1,15 @@
+meta {
+  name: Ver preferencias de notificaciones
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{urlBase}}/usuarios/yo/preferencias-notificaciones
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

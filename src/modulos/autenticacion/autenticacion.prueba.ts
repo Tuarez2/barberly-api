@@ -382,6 +382,7 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
         nombre: 'Cliente',
         correo: 'cliente@barberly.test',
         telefono: '0991234567',
+        urlFoto: null,
         // D-40: el telefono no es nulo.
         perfilCompleto: true,
         terminosVigentes: true,

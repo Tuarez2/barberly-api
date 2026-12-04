@@ -8,8 +8,10 @@ import {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
+  esquemaEliminarCuenta,
   esquemaRespuestaAceptarTerminos,
   esquemaRespuestaEdicionPerfil,
+  esquemaRespuestaFotoPerfilDoc,
   esquemaRespuestaInvitacion,
   esquemaRespuestaInvitacionesDoc,
   esquemaRespuestaInvitacionRespondidaDoc,
@@ -181,6 +183,79 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
       ),
       422: respuestaError('DATOS_INVALIDOS: los detalles dicen qué campo falla'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'put',
+    path: '/usuarios/yo/foto',
+    tags: ['autenticacion'],
+    summary: 'Subir o reemplazar mi foto de perfil (E4B.E, D-56)',
+    description:
+      'Multipart con un único campo `imagen` (JPEG o PNG por contenido, máx. 5 MB). Se recomprime a JPEG calidad 80 máx. 1024 px sin metadatos y se guarda como archivo privado bajo `usuarios/<usuarioId>/`. Devuelve una URL temporal firmada (10 min).',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'multipart/form-data': {
+            schema: z.object({ imagen: z.string().meta({ format: 'binary' }) }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Foto guardada',
+        content: { 'application/json': { schema: esquemaRespuestaFotoPerfilDoc } },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+      ),
+      422: respuestaError('DATOS_INVALIDOS: formato distinto de JPEG/PNG, archivo vacío o > 5 MB'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/usuarios/yo/foto',
+    tags: ['autenticacion'],
+    summary: 'Eliminar mi foto de perfil (E4B.E, D-56)',
+    description: 'Quita la foto de perfil del usuario autenticado (204 también si no tenía foto).',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      204: { description: 'Foto eliminada' },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/usuarios/yo',
+    tags: ['autenticacion'],
+    summary: 'Eliminar y anonimizar mi cuenta (E4B.E, D-56, RNF-22)',
+    description:
+      'Lista blanca de TERMINOS_PENDIENTES (D-53). Exige `confirmacion: "ELIMINAR"` y un `idToken` de Firebase recién emitido (`auth_time` <= 5 min) de la misma cuenta; bloquea si es propietario activo de barbería activa o barbero con citas futuras asignadas (RN-CTA-B). En una transacción cancela citas futuras como cliente, borra lista de espera/dispositivos/notificaciones/preferencias/tokens, desactiva membresías, anonimiza `Usuario` y audita `ELIMINAR_CUENTA`; tras el commit avisa a barberos y borra archivos (RN-CTA-C).',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaEliminarCuenta.meta({ id: 'EntradaEliminarCuenta' }),
+          },
+        },
+      },
+    },
+    responses: {
+      204: { description: 'Cuenta eliminada y anonimizada' },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA, TOKEN_VENCIDO o REAUTENTICACION_REQUERIDA (idToken inválido, ajeno o > 5 min)',
+      ),
+      409: respuestaError('PROPIETARIO_CON_BARBERIA_ACTIVA o CUENTA_BARBERO_CON_CITAS (RN-CTA-B)'),
+      422: respuestaError('DATOS_INVALIDOS: confirmacion distinta de ELIMINAR o campo extra'),
     },
   });
 

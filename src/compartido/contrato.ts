@@ -169,9 +169,10 @@ export interface DatosTerminosAceptados {
   terminosVigentes: boolean;
 }
 
-// D-40, D-53: perfilCompleto es verdadero cuando el telefono no es nulo; terminosVigentes cuando
-// acepto VERSION_TERMINOS_VIGENTE.
+// D-40, D-53, D-56: perfilCompleto es verdadero cuando el telefono no es nulo; terminosVigentes
+// cuando acepto VERSION_TERMINOS_VIGENTE; urlFoto es una URL temporal privada (o null).
 export interface UsuarioFirebase extends UsuarioSesion {
+  urlFoto: string | null;
   perfilCompleto: boolean;
   terminosVigentes: boolean;
   versionTerminosVigente: string;
@@ -1843,3 +1844,88 @@ export const esquemaRespuestaNotificacion = z.object({
 });
 
 export type RespuestaNotificacion = z.infer<typeof esquemaRespuestaNotificacion>;
+
+// Foto de perfil del usuario (E4B.E, D-56): privada con URL temporal firmada.
+// - PUT /usuarios/yo/foto → 200 `{ datos: { urlFoto } }`
+// - DELETE /usuarios/yo/foto → 204
+export const esquemaFotoPerfil = z.object({
+  urlFoto: z.string().min(1),
+});
+
+export type FotoPerfil = z.infer<typeof esquemaFotoPerfil>;
+
+export const esquemaRespuestaFotoPerfil = z.object({
+  datos: esquemaFotoPerfil,
+});
+
+export type RespuestaFotoPerfil = z.infer<typeof esquemaRespuestaFotoPerfil>;
+
+// Preferencias de notificaciones opcionales (NOT-07, E4B.E, D-55, RN-NOT-D):
+// - GET /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas } }`
+// - PATCH /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas } }`
+export const esquemaPreferenciasNotificaciones = z.object({
+  recordatorios: z.boolean(),
+  listaEspera: z.boolean(),
+  resenas: z.boolean(),
+});
+
+export type PreferenciasNotificaciones = z.infer<typeof esquemaPreferenciasNotificaciones>;
+
+export const esquemaRespuestaPreferenciasNotificaciones = z.object({
+  datos: esquemaPreferenciasNotificaciones,
+});
+
+export type RespuestaPreferenciasNotificaciones = z.infer<
+  typeof esquemaRespuestaPreferenciasNotificaciones
+>;
+
+export const esquemaActualizarPreferenciasNotificaciones = z
+  .strictObject(
+    {
+      recordatorios: z.boolean({ error: 'recordatorios debe ser verdadero o falso' }).optional(),
+      listaEspera: z.boolean({ error: 'listaEspera debe ser verdadero o falso' }).optional(),
+      resenas: z.boolean({ error: 'resenas debe ser verdadero o falso' }).optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa las preferencias enviadas',
+    },
+  )
+  .refine(
+    (datos) =>
+      datos.recordatorios !== undefined ||
+      datos.listaEspera !== undefined ||
+      datos.resenas !== undefined,
+    { message: 'Envía al menos una preferencia para actualizar' },
+  );
+
+export type EntradaActualizarPreferenciasNotificaciones = z.infer<
+  typeof esquemaActualizarPreferenciasNotificaciones
+>;
+
+// Eliminar cuenta (E4B.E, D-56, RNF-22, RN-CTA-B, RN-CTA-C):
+// - DELETE /usuarios/yo → 204; exige confirmacion literal "ELIMINAR" e idToken reciente de Firebase.
+export const CONFIRMACION_ELIMINAR_CUENTA = 'ELIMINAR' as const;
+
+export const esquemaEliminarCuenta = z.strictObject(
+  {
+    idToken: z
+      .string({ error: 'Debes confirmar tu identidad para eliminar tu cuenta' })
+      .trim()
+      .min(1, 'Debes confirmar tu identidad para eliminar tu cuenta')
+      .max(4096, 'El token de confirmación no es válido'),
+    confirmacion: z.literal(CONFIRMACION_ELIMINAR_CUENTA, {
+      error: 'Escribe ELIMINAR para confirmar',
+    }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos para eliminar tu cuenta',
+  },
+);
+
+export type EntradaEliminarCuenta = z.infer<typeof esquemaEliminarCuenta>;

@@ -5,7 +5,9 @@ import {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
+  esquemaEliminarCuenta,
   esquemaParametroInvitacion,
+  esquemaRespuestaFotoPerfil,
   esquemaRespuestaInvitacion,
   esquemaRespuestaInvitacionRespondida,
   esquemaRespuestaInvitaciones,
@@ -17,7 +19,9 @@ export {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
+  esquemaEliminarCuenta,
   esquemaParametroInvitacion,
+  esquemaRespuestaFotoPerfil,
   esquemaRespuestaInvitacion,
   esquemaTokenSesion,
 };
@@ -28,8 +32,10 @@ export type {
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
+  EntradaEliminarCuenta,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
+  FotoPerfil,
   Invitacion,
   InvitacionRespondida,
   PerfilUsuario,
@@ -61,10 +67,16 @@ const esquemaVersionTerminosVigente = z.string().meta({
   description: 'Versión vigente de Términos y Política de privacidad (D-53)',
 });
 
+const esquemaUrlFoto = z.string().nullable().meta({
+  description:
+    'URL temporal firmada de la foto de perfil del usuario (dato personal, D-56), o null',
+});
+
 export const esquemaRespuestaSesionFirebase = z
   .object({
     datos: z.object({
       usuario: esquemaUsuarioSesion.extend({
+        urlFoto: esquemaUrlFoto,
         perfilCompleto: esquemaPerfilCompleto,
         terminosVigentes: esquemaTerminosVigentes,
         versionTerminosVigente: esquemaVersionTerminosVigente,
@@ -107,6 +119,7 @@ export const esquemaRespuestaPerfil = z
       nombre: z.string(),
       correo: z.email(),
       telefono: z.string().nullable(),
+      urlFoto: esquemaUrlFoto,
       perfilCompleto: esquemaPerfilCompleto,
       terminosVigentes: esquemaTerminosVigentes,
       versionTerminosVigente: esquemaVersionTerminosVigente,
@@ -156,4 +169,8 @@ export const esquemaRespuestaInvitacionesDoc = esquemaRespuestaInvitaciones.meta
 
 export const esquemaRespuestaInvitacionRespondidaDoc = esquemaRespuestaInvitacionRespondida.meta({
   id: 'RespuestaInvitacionRespondida',
+});
+
+export const esquemaRespuestaFotoPerfilDoc = esquemaRespuestaFotoPerfil.meta({
+  id: 'RespuestaFotoPerfil',
 });

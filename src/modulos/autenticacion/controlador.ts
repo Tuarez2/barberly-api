@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 
 import type { RespuestaExito } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { leerImagenCompleta, limpiarImagenEnMemoria } from '../../compartido/imagen-subida';
 import type {
   DatosRenovacion,
   DatosSesionFirebase,
@@ -9,8 +10,10 @@ import type {
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
+  EntradaEliminarCuenta,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
+  FotoPerfil,
   Invitacion,
   InvitacionRespondida,
   PerfilUsuario,
@@ -96,4 +99,35 @@ export async function responderInvitacion(
     req.validado as EntradaRespuestaInvitacion,
   );
   res.status(200).json({ datos });
+}
+
+// E4B.E (D-56): multipart campo `imagen` (hasta 5 MB, JPEG o PNG por contenido); devuelve urlFoto temporal.
+export async function actualizarFotoPerfil(
+  req: Request,
+  res: Response<RespuestaExito<FotoPerfil>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  try {
+    const lectura = await leerImagenCompleta(req, res);
+    if (lectura.conexionCortada) return;
+    const { imagen } = lectura.imagen();
+    const datos = await servicio.actualizarFotoPerfil(req.usuario.id, imagen);
+    res.status(200).json({ datos });
+  } finally {
+    limpiarImagenEnMemoria(req);
+  }
+}
+
+// E4B.E (D-56): 204 idempotente tambien si el usuario no tenia foto.
+export async function eliminarFotoPerfil(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.eliminarFotoPerfil(req.usuario.id);
+  res.status(204).end();
+}
+
+// E4B.E (D-56, RNF-22, RN-CTA-B, RN-CTA-C): elimina y anonimiza la cuenta tras reautenticacion reciente.
+export async function eliminarCuenta(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.eliminarCuenta(req.usuario.id, req.validado as EntradaEliminarCuenta);
+  res.status(204).end();
 }
