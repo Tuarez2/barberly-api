@@ -1,11 +1,11 @@
 meta {
-  name: Pruebatelo sin servicio
+  name: Pruebatelo estilo invalido
   type: http
   seq: 6
 }
 
 post {
-  url: {{urlBase}}/barberias/{{barberiaId}}/asesor-estilo/pruebatelo
+  url: {{urlBase}}/asesor-estilo/pruebatelo
   body: multipartForm
   auth: bearer
 }
@@ -15,6 +15,7 @@ auth:bearer {
 }
 
 body:multipart-form {
+  estilo: no-existe
   imagen: @file(rostro.jpg)
 }
 
@@ -24,5 +25,5 @@ assert {
 }
 
 docs {
-  IA-10, SEG-14. Sin servicioId (o con uno que no es UUID) responde 422 DATOS_INVALIDOS. Necesita la bandera pruebatelo encendida: apagada responde antes 404 NO_ENCONTRADO.
+  IA-10, D-49, D-50. Sin estilo o con un código fuera de ESTILOS_CORTE responde 422 DATOS_INVALIDOS. Necesita la bandera pruebatelo encendida: apagada responde antes 404 NO_ENCONTRADO.
 }

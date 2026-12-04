@@ -1,0 +1,27 @@
+meta {
+  name: Recomendar estilos (app)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{urlBase}}/asesor-estilo
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(rostro.jpg)
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  IA-03, IA-04, D-48, D-49, RN-27. Asesor de la app sin barbería: recomienda hasta 3 estilos de ESTILOS_CORTE con nombre, descripción y motivo personalizado.
+}

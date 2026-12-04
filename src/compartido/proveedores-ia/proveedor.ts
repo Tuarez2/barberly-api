@@ -4,6 +4,7 @@
 // Implementaciones: ProveedorGemini (IA_PROVEEDOR=gemini, D-39) y ProveedorSimulado (pruebas y
 // desarrollo). Las pruebas fijan un doble con fijarProveedorAsesorEstilo().
 import { configuracion } from '../configuracion';
+import type { EstiloCorte } from '../contrato';
 import { ProveedorGemini } from './proveedor-gemini';
 import { ProveedorSimulado } from './proveedor-simulado';
 
@@ -22,6 +23,12 @@ export interface EntradaAsesorEstilo {
   catalogo: ServicioCatalogoAsesor[];
 }
 
+export interface EntradaAsesorEstilos {
+  imagen: Buffer;
+  tipoMime: TipoImagenAsesor;
+  estilos: readonly EstiloCorte[];
+}
+
 export interface RasgosAsesorEstilo {
   formaRostro: string;
   tipoCabello: string;
@@ -35,11 +42,17 @@ export interface SalidaAsesorEstilo {
   recomendaciones: { servicioId: string; motivo: string }[];
 }
 
-// IA-10 (D-36): la foto y el servicio elegido de esa barberia.
+export interface SalidaAsesorEstilos {
+  imagenUtil: boolean;
+  rasgos: RasgosAsesorEstilo;
+  recomendaciones: { codigoEstilo: string; motivo: string }[];
+}
+
+// IA-10 (D-36, D-50): la foto y el estilo elegido de ESTILOS_CORTE (D-49).
 export interface EntradaPruebatelo {
   imagen: Buffer;
   tipoMime: TipoImagenAsesor;
-  servicio: ServicioCatalogoAsesor;
+  estilo: EstiloCorte;
 }
 
 // tipoMime en texto: la salida no es de fiar y se valida con esquemaSalidaPruebatelo (salida.ts).
@@ -51,6 +64,7 @@ export interface SalidaPruebatelo {
 // La salida no es de fiar: quien llama la valida con los esquemas de salida.ts.
 export interface ProveedorAsesorEstilo {
   analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo>;
+  analizarEstilos(entrada: EntradaAsesorEstilos): Promise<SalidaAsesorEstilos>;
   generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo>;
 }
 

@@ -288,19 +288,20 @@ model Cita {
 }
 
 // La foto del rostro nunca llega aqui (RN-27): solo el resultado.
+// barberiaId es nulo cuando la consulta viene del asesor de la app (D-48).
 model ConsultaEstilo {
   id              String   @id @default(uuid()) @db.Uuid
   usuarioId       String   @db.Uuid
-  barberiaId      String   @db.Uuid
+  barberiaId      String?  @db.Uuid
   rasgos          Json
   recomendaciones Json
   citaId          String?  @db.Uuid
   creadoEn        DateTime @default(now()) @db.Timestamptz(3)
   actualizadoEn   DateTime @updatedAt @db.Timestamptz(3)
 
-  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  cita     Cita?    @relation(fields: [citaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario  Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  barberia Barberia? @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cita     Cita?     @relation(fields: [citaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId, creadoEn])
   @@index([barberiaId])
@@ -308,18 +309,20 @@ model ConsultaEstilo {
   @@map("consultas_estilo")
 }
 
-// Solo cuenta generaciones terminadas (IA-10, D-36); nunca guarda la imagen (RN-27).
+// Solo cuenta generaciones terminadas (IA-10, D-36, D-50); nunca guarda la imagen (RN-27).
+// estilo guarda el codigo de ESTILOS_CORTE (D-49); barberiaId y servicioId quedan opcionales por compatibilidad.
 model UsoPruebatelo {
   id            String   @id @default(uuid()) @db.Uuid
   usuarioId     String   @db.Uuid
-  barberiaId    String   @db.Uuid
-  servicioId    String   @db.Uuid
+  barberiaId    String?  @db.Uuid
+  servicioId    String?  @db.Uuid
+  estilo        String?  @db.VarChar(40)
   creadoEn      DateTime @default(now()) @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @db.Timestamptz(3)
 
-  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  servicio Servicio @relation(fields: [servicioId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
+  usuario  Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  barberia Barberia? @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  servicio Servicio? @relation(fields: [servicioId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId, creadoEn])
   @@index([barberiaId])

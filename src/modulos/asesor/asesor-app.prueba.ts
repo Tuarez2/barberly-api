@@ -1,0 +1,661 @@
+// Asesor de la app sin barberia (POST /api/v1/asesor-estilo), "Donde hacertelo"
+// (GET /api/v1/asesor-estilo/barberias), lectura completa del multipart + tope de drenaje (10 MB),
+// privacidad RN-27 / PO-14 y etiquetasEstilo en POST /barberias/:id/asesor-estilo (T5.11, D-48,
+// D-49, D-50). Solo con ProveedorSimulado y el doble de src/pruebas/asesor-estilo.ts.
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import request from 'supertest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { app } from '../../app';
+import { baseDatos } from '../../compartido/base-datos';
+import { configuracion } from '../../compartido/configuracion';
+import { ESTILOS_CORTE } from '../../compartido/contrato';
+import { LIMITE_DRENAJE_MULTIPART } from '../../compartido/imagen-subida';
+import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
+import {
+  desinstalarAlmacenDePrueba,
+  instalarAlmacenDePrueba,
+} from '../../pruebas/almacen-archivos';
+import {
+  CINCO_MB,
+  crearConsultasEstiloDePrueba,
+  desinstalarProveedorAsesorDePrueba,
+  gifDePrueba,
+  instalarProveedorAsesorDePrueba,
+  instalarProveedorSimulado,
+  jpegDePrueba,
+  MARCA_ROSTRO,
+  pngDePrueba,
+  proveedorAsesorDePrueba as proveedor,
+  salidaEstilosDePrueba,
+  UN_MB,
+} from '../../pruebas/asesor-estilo';
+import {
+  banderasDePrueba as banderas,
+  desinstalarBanderasDePrueba,
+  instalarBanderasDePrueba,
+} from '../../pruebas/banderas';
+import {
+  crearBarberiaDePrueba,
+  crearBarberoDePrueba,
+  crearUsuarioDePrueba,
+  escenarioBase,
+  IDS_PRUEBA,
+  idPrueba,
+  limpiarBase,
+} from '../../pruebas/fabricas';
+import {
+  archivosConMarcas,
+  capturarRegistro,
+  esperarSinHuellas,
+  fotografiarDisco,
+} from '../../pruebas/rastros';
+import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
+
+const RUTA_ASESOR = '/api/v1/asesor-estilo';
+const RUTA_BARBERIAS = '/api/v1/asesor-estilo/barberias';
+const CENTRO = IDS_PRUEBA.barberia;
+const NORTE = IDS_PRUEBA.otraBarberia;
+const CLIENTE = IDS_PRUEBA.cliente;
+
+const local = (fecha: string, hora: string) => new Date(`${fecha}T${hora}-05:00`);
+const MARTES = '2026-12-01';
+const AHORA = local(MARTES, '10:00:00');
+const MEDIANOCHE_MIERCOLES = '2026-12-02T05:00:00.000Z';
+const OPCIONES_LENTAS = 30_000;
+
+const proxiesOriginales = configuracion.PROXIES_CONFIABLES;
+let limiteOriginal: number;
+let tiempoOriginal: number;
+let numeroPrueba = 0;
+let ip = '10.12.0.1';
+
+function consultarApp(usuarioId: string | null = CLIENTE, imagen: Buffer = jpegDePrueba()) {
+  let req = request(app).post(RUTA_ASESOR).set('X-Forwarded-For', ip);
+  if (usuarioId) req = req.set(cabeceraDePrueba(tokenDePrueba(usuarioId)));
+  return req.attach('imagen', imagen, { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+}
+
+function consultarBarberias(
+  query: Record<string, string | number>,
+  usuarioId: string | null = CLIENTE,
+) {
+  let req = request(app).get(RUTA_BARBERIAS).set('X-Forwarded-For', ip).query(query);
+  if (usuarioId) req = req.set(cabeceraDePrueba(tokenDePrueba(usuarioId)));
+  return req;
+}
+
+// Envia una carga multipart cruda por HTTP real para verificar drenaje completo y corte a > 10 MB.
+async function subirCrudo(opciones: {
+  puerto: number;
+  ruta: string;
+  token: string;
+  tamanoArchivo: number;
+  chunked?: boolean;
+}): Promise<{ estado?: number; cuerpo?: string; errorRed?: string; bytesEnviados: number }> {
+  const frontera = '----BarberlyTestBoundary';
+  const cabecera = Buffer.from(
+    `--${frontera}\r\nContent-Disposition: form-data; name="imagen"; filename="rostro.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+    'utf8',
+  );
+  const pie = Buffer.from(`\r\n--${frontera}--\r\n`, 'utf8');
+  const firmaJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  const largoTotal = cabecera.length + opciones.tamanoArchivo + pie.length;
+
+  return new Promise((resolver) => {
+    let bytesEnviados = 0;
+    let finalizado = false;
+    const terminar = (resultado: {
+      estado?: number;
+      cuerpo?: string;
+      errorRed?: string;
+      bytesEnviados: number;
+    }) => {
+      if (finalizado) return;
+      finalizado = true;
+      resolver(resultado);
+    };
+
+    const headers: http.OutgoingHttpHeaders = {
+      'Content-Type': `multipart/form-data; boundary=${frontera}`,
+      Authorization: `Bearer ${opciones.token}`,
+      'X-Forwarded-For': ip,
+      ...(opciones.chunked
+        ? { 'Transfer-Encoding': 'chunked' }
+        : { 'Content-Length': String(largoTotal) }),
+    };
+
+    const peticion = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: opciones.puerto,
+        path: opciones.ruta,
+        method: 'POST',
+        headers,
+      },
+      (respuesta) => {
+        const trozos: Buffer[] = [];
+        respuesta.on('data', (trozo: Buffer) => trozos.push(trozo));
+        respuesta.on('end', () => {
+          terminar({
+            estado: respuesta.statusCode,
+            cuerpo: Buffer.concat(trozos).toString('utf8'),
+            bytesEnviados,
+          });
+        });
+        respuesta.on('error', (err) => {
+          terminar({ errorRed: (err as NodeJS.ErrnoException).code ?? err.message, bytesEnviados });
+        });
+      },
+    );
+
+    peticion.on('error', (err) => {
+      terminar({ errorRed: (err as NodeJS.ErrnoException).code ?? err.message, bytesEnviados });
+    });
+
+    const bloque = Buffer.alloc(64 * 1024, 0x41);
+    let pendientes = opciones.tamanoArchivo;
+
+    const escribir = () => {
+      if (finalizado || peticion.destroyed) return;
+      if (bytesEnviados === 0) {
+        peticion.write(cabecera);
+        bytesEnviados += cabecera.length;
+        peticion.write(firmaJpeg);
+        bytesEnviados += firmaJpeg.length;
+        pendientes -= firmaJpeg.length;
+      }
+      while (pendientes > 0 && !finalizado && !peticion.destroyed) {
+        const tamano = Math.min(pendientes, bloque.length);
+        const trozo = tamano === bloque.length ? bloque : bloque.subarray(0, tamano);
+        const sigue = peticion.write(trozo);
+        bytesEnviados += tamano;
+        pendientes -= tamano;
+        if (!sigue) {
+          peticion.once('drain', escribir);
+          return;
+        }
+      }
+      if (pendientes === 0 && !finalizado && !peticion.destroyed) {
+        peticion.end(pie);
+        bytesEnviados += pie.length;
+      }
+    };
+
+    escribir();
+  });
+}
+
+beforeAll(() => {
+  configuracion.PROXIES_CONFIABLES = 1;
+  limiteOriginal = configuracion.IA_LIMITE_DIARIO;
+  tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
+});
+
+beforeEach(async () => {
+  numeroPrueba += 1;
+  ip = `10.12.${Math.floor(numeroPrueba / 250)}.${(numeroPrueba % 250) + 1}`;
+  await limpiarBase();
+  await escenarioBase();
+  await baseDatos.usuario.update({
+    where: { id: CLIENTE },
+    data: { consentimientoIaEn: new Date('2026-11-01T15:00:00.000Z') },
+  });
+  instalarProveedorAsesorDePrueba();
+  instalarBanderasDePrueba();
+  banderas.encender('pruebatelo');
+  fijarAhora(AHORA);
+});
+
+afterEach(() => {
+  restaurarAhora();
+  desinstalarProveedorAsesorDePrueba();
+  desinstalarBanderasDePrueba();
+  desinstalarAlmacenDePrueba();
+  configuracion.IA_LIMITE_DIARIO = limiteOriginal;
+  configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
+});
+
+afterAll(async () => {
+  configuracion.PROXIES_CONFIABLES = proxiesOriginales;
+  await limpiarBase();
+  await baseDatos.$disconnect();
+});
+
+describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
+  it('PO-11: recomienda hasta 3 estilos oficiales de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo', async () => {
+    instalarProveedorSimulado();
+
+    const respuesta = await consultarApp(CLIENTE, jpegDePrueba(UN_MB));
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    const { datos } = respuesta.body;
+    expect(datos.sinCoincidencias).toBe(false);
+    expect(datos.consultasRestantes).toBe(4);
+    expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(datos.pruebateloDisponible).toBe(true);
+    expect(datos.recomendaciones).toHaveLength(3);
+    expect(datos.recomendaciones[0]).toEqual({
+      estilo: ESTILOS_CORTE[0],
+      motivo: expect.any(String),
+    });
+
+    const consulta = await baseDatos.consultaEstilo.findUniqueOrThrow({
+      where: { id: datos.consultaId },
+    });
+    expect(consulta.barberiaId).toBeNull();
+    expect(consulta.usuarioId).toBe(CLIENTE);
+  });
+
+  it('RN-30, D-49: descarta codigos inventados y repetidos, recorta motivo a 200 y usa nombre/descripcion oficiales', async () => {
+    const motivoLargo = 'M'.repeat(250);
+    proveedor.responder({
+      imagenUtil: true,
+      rasgos: { formaRostro: 'cuadrado', tipoCabello: 'ondulado', largoCabello: 'medio' },
+      recomendaciones: [
+        { codigoEstilo: 'inventado', motivo: 'No existe' },
+        { codigoEstilo: 'fade-bajo', motivo: motivoLargo },
+        { codigoEstilo: 'fade-bajo', motivo: 'Repetido' },
+        { codigoEstilo: 'pompadour', motivo: 'Aporta altura' },
+      ],
+    });
+
+    const respuesta = await consultarApp();
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos.recomendaciones).toEqual([
+      {
+        estilo: ESTILOS_CORTE.find((e) => e.codigo === 'fade-bajo'),
+        motivo: 'M'.repeat(200),
+      },
+      {
+        estilo: ESTILOS_CORTE.find((e) => e.codigo === 'pompadour'),
+        motivo: 'Aporta altura',
+      },
+    ]);
+  });
+
+  it('RN-30: si ningun codigo es valido responde sinCoincidencias true y descuenta', async () => {
+    proveedor.responder(salidaEstilosDePrueba(['no-existe']));
+
+    const respuesta = await consultarApp();
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos.sinCoincidencias).toBe(true);
+    expect(respuesta.body.datos.recomendaciones).toEqual([]);
+    expect(respuesta.body.datos.consultasRestantes).toBe(4);
+    expect(await baseDatos.consultaEstilo.count()).toBe(1);
+  });
+
+  it('RN-29: comparte el limite diario de 5 consultas entre POST /asesor-estilo y POST /barberias/:id/asesor-estilo', async () => {
+    await crearConsultasEstiloDePrueba(3, {
+      usuarioId: CLIENTE,
+      barberiaId: null,
+      creadoEn: local(MARTES, '08:00:00'),
+    });
+    await crearConsultasEstiloDePrueba(2, {
+      usuarioId: CLIENTE,
+      barberiaId: CENTRO,
+      creadoEn: local(MARTES, '09:00:00'),
+    });
+
+    const sinBarberia = await consultarApp();
+    expect(sinBarberia.status).toBe(429);
+    expect(sinBarberia.body.error.codigo).toBe('LIMITE_IA_ALCANZADO');
+    expect(sinBarberia.body.error.detalles).toMatchObject({ renuevaEn: MEDIANOCHE_MIERCOLES });
+
+    const conBarberia = await request(app)
+      .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
+      .set('X-Forwarded-For', ip)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
+      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+    expect(conBarberia.status).toBe(429);
+    expect(conBarberia.body.error.codigo).toBe('LIMITE_IA_ALCANZADO');
+
+    const perfil = await request(app)
+      .get('/api/v1/usuarios/yo')
+      .set('X-Forwarded-For', ip)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+    expect(perfil.body.datos.consultasIaRestantes).toBe(0);
+  });
+
+  it('RN-IA-A: IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no guardan ni descuentan', async () => {
+    proveedor.responder(salidaEstilosDePrueba([], { imagenUtil: false }));
+    const invalida = await consultarApp();
+    expect(invalida.status).toBe(422);
+    expect(invalida.body.error.codigo).toBe('IMAGEN_NO_VALIDA');
+    expect(await baseDatos.consultaEstilo.count()).toBe(0);
+
+    proveedor.fallar('rechazo');
+    const caida = await consultarApp();
+    expect(caida.status).toBe(503);
+    expect(caida.body.error.codigo).toBe('IA_NO_DISPONIBLE');
+    expect(await baseDatos.consultaEstilo.count()).toBe(0);
+  });
+
+  it('RN-IA-C: una consulta en curso en POST /asesor-estilo bloquea otra simultanea en POST /barberias/:id/asesor-estilo', async () => {
+    proveedor.pausar();
+    const primera = consultarApp().then((r) => r);
+    await proveedor.esperarLlamadasEstilos(1);
+
+    const segunda = await request(app)
+      .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
+      .set('X-Forwarded-For', ip)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
+      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+    expect(segunda.status).toBe(429);
+    expect(segunda.body.error.codigo).toBe('DEMASIADAS_SOLICITUDES');
+
+    proveedor.liberar();
+    expect((await primera).status).toBe(200);
+    expect(await baseDatos.consultaEstilo.count()).toBe(1);
+  });
+
+  it('D-50: POST /barberias/:id/asesor-estilo incluye etiquetasEstilo en cada servicio recomendado', async () => {
+    const respuesta = await request(app)
+      .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
+      .set('X-Forwarded-For', ip)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
+      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos.recomendaciones[0].servicio.etiquetasEstilo).toEqual(
+      expect.arrayContaining(['fade']),
+    );
+  });
+});
+
+describe('RN-27, PO-14 y drenaje multipart (5 MB a 10 MB vs > 10 MB)', () => {
+  it('PO-14, RN-27: la foto no queda en AlmacenMemoria, disco, BD ni logs (exito y error)', async () => {
+    const almacen = instalarAlmacenDePrueba();
+    const discoAntes = fotografiarDisco();
+    const captura = capturarRegistro();
+    const foto = jpegDePrueba(64 * 1024);
+
+    try {
+      const ok = await consultarApp(CLIENTE, foto);
+      expect(ok.status).toBe(200);
+
+      proveedor.fallar('rechazo', `Error con foto: ${foto.toString('base64')}`);
+      const fallo = await consultarApp(CLIENTE, foto);
+      expect(fallo.status).toBe(503);
+
+      expect(almacen.guardados).toEqual([]);
+      expect(await almacen.listar('')).toEqual([]);
+      expect(archivosConMarcas(discoAntes, [MARCA_ROSTRO])).toEqual([]);
+      esperarSinHuellas(captura.lineas.join('\n'), 'Los logs', foto, MARCA_ROSTRO);
+      const bd = JSON.stringify([
+        await baseDatos.consultaEstilo.findMany(),
+        await baseDatos.registroAuditoria.findMany(),
+      ]);
+      esperarSinHuellas(bd, 'La base', foto, MARCA_ROSTRO);
+    } finally {
+      captura.restaurar();
+    }
+  });
+
+  it(
+    'Android: lee el cuerpo multipart completo (1 MB) antes de responder 403 sin consentimiento o 429 sin cupo',
+    async () => {
+      const servidor = http.createServer(app);
+      await new Promise<void>((resolver) => servidor.listen(0, '127.0.0.1', resolver));
+      const { port } = servidor.address() as AddressInfo;
+
+      try {
+        await baseDatos.usuario.update({
+          where: { id: CLIENTE },
+          data: { consentimientoIaEn: null },
+        });
+        const sinConsentimiento = await subirCrudo({
+          puerto: port,
+          ruta: RUTA_ASESOR,
+          token: tokenDePrueba(CLIENTE),
+          tamanoArchivo: UN_MB,
+        });
+        expect(sinConsentimiento.errorRed).toBeUndefined();
+        expect(sinConsentimiento.estado).toBe(403);
+        expect(JSON.parse(sinConsentimiento.cuerpo ?? '{}').error.codigo).toBe(
+          'CONSENTIMIENTO_IA_REQUERIDO',
+        );
+        expect(sinConsentimiento.bytesEnviados).toBeGreaterThan(UN_MB);
+        expect(proveedor.llamadasEstilos).toHaveLength(0);
+      } finally {
+        await new Promise<void>((resolver) => servidor.close(() => resolver()));
+      }
+    },
+    OPCIONES_LENTAS,
+  );
+
+  it(
+    'Drenaje 5 MB..10 MB vs corte > 10 MB: 6 MB drena y responde 422; > 10 MB (Content-Length y chunked) corta la conexion',
+    async () => {
+      const servidor = http.createServer(app);
+      await new Promise<void>((resolver) => servidor.listen(0, '127.0.0.1', resolver));
+      const { port } = servidor.address() as AddressInfo;
+
+      try {
+        // 6 MB (entre 5 MB y 10 MB): drena completo y responde 422 DATOS_INVALIDOS sin error de red.
+        const seisMb = await subirCrudo({
+          puerto: port,
+          ruta: RUTA_ASESOR,
+          token: tokenDePrueba(CLIENTE),
+          tamanoArchivo: 6 * UN_MB,
+          chunked: true,
+        });
+        expect(seisMb.errorRed).toBeUndefined();
+        expect(seisMb.estado).toBe(422);
+        expect(JSON.parse(seisMb.cuerpo ?? '{}').error.codigo).toBe('DATOS_INVALIDOS');
+
+        // > 10 MB con Content-Length: corta la conexion sin responder 422.
+        const onceMbConLargo = await subirCrudo({
+          puerto: port,
+          ruta: RUTA_ASESOR,
+          token: tokenDePrueba(CLIENTE),
+          tamanoArchivo: LIMITE_DRENAJE_MULTIPART + UN_MB,
+          chunked: false,
+        });
+        expect(onceMbConLargo.estado).toBeUndefined();
+        expect(onceMbConLargo.errorRed).toBeDefined();
+
+        // > 10 MB en chunked (sin Content-Length): drena hasta 10 MB y corta la conexion.
+        const doceMbChunked = await subirCrudo({
+          puerto: port,
+          ruta: RUTA_ASESOR,
+          token: tokenDePrueba(CLIENTE),
+          tamanoArchivo: LIMITE_DRENAJE_MULTIPART + 2 * UN_MB,
+          chunked: true,
+        });
+        expect(doceMbChunked.estado).toBeUndefined();
+        expect(doceMbChunked.errorRed).toBeDefined();
+        expect(proveedor.llamadasEstilos).toHaveLength(0);
+      } finally {
+        await new Promise<void>((resolver) => servidor.close(() => resolver()));
+      }
+    },
+    OPCIONES_LENTAS,
+  );
+
+  it('SEG-14: con un GIF en POST /asesor-estilo responde 422 DATOS_INVALIDOS', async () => {
+    const respuesta = await consultarApp(CLIENTE, gifDePrueba());
+    expect(respuesta.status).toBe(422);
+    expect(respuesta.body.error.codigo).toBe('DATOS_INVALIDOS');
+  });
+
+  it(
+    'SEG-14: un PNG de 5 MB exactos pasa en POST /asesor-estilo',
+    async () => {
+      const exacta = pngDePrueba(CINCO_MB);
+      const respuesta = await request(app)
+        .post(RUTA_ASESOR)
+        .set('X-Forwarded-For', ip)
+        .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
+        .attach('imagen', exacta, { filename: 'rostro.png', contentType: 'image/png' });
+
+      expect(respuesta.status).toBe(200);
+    },
+    OPCIONES_LENTAS,
+  );
+});
+
+describe('D-48, D-49: GET /api/v1/asesor-estilo/barberias ("Donde hacertelo")', () => {
+  it('filtra barberias publicadas/activas con servicio activo del estilo ofrecido por barbero activo, elige el mas economico y ordena por precioDesde y nombre', async () => {
+    // Centro (ya tiene Barba $5.00 con 'fade'). Agregamos un segundo servicio fade mas caro ($12.00)
+    // y verificamos que elija el de $5.00.
+    const fadeCaro = await baseDatos.servicio.create({
+      data: {
+        id: idPrueba(450),
+        barberiaId: CENTRO,
+        nombre: 'Fade VIP',
+        precio: '12.00',
+        duracionMinutos: 45,
+        etiquetasEstilo: ['fade'],
+      },
+    });
+    await baseDatos.servicioBarbero.create({
+      data: {
+        barberiaId: CENTRO,
+        perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+        servicioId: fadeCaro.id,
+      },
+    });
+
+    // Norte: le agregamos un servicio fade a $10.00 ofrecido por su barbero activo.
+    const fadeNorte = await baseDatos.servicio.create({
+      data: {
+        id: idPrueba(451),
+        barberiaId: NORTE,
+        nombre: 'Fade norte',
+        precio: '10.00',
+        duracionMinutos: 30,
+        etiquetasEstilo: ['fade'],
+      },
+    });
+    await baseDatos.servicioBarbero.create({
+      data: {
+        barberiaId: NORTE,
+        perfilBarberoId: IDS_PRUEBA.perfilBarberoOtra,
+        servicioId: fadeNorte.id,
+      },
+    });
+
+    // Barberia B (publicada, fade a $6.00 pero SOLO ofrecido por un barbero cuyo Usuario esta inactivo, D-33): excluida.
+    const propB = await crearUsuarioDePrueba({ id: idPrueba(160), correo: 'propb@barberly.test' });
+    const barbInactivo = await crearUsuarioDePrueba({
+      id: idPrueba(161),
+      correo: 'inactivo@barberly.test',
+      activo: false,
+    });
+    const { barberia: bInactivo, servicios: servB } = await crearBarberiaDePrueba({
+      id: idPrueba(260),
+      propietarioId: propB.id,
+      nombre: 'Barberia Barbero Inactivo',
+      servicios: [
+        { nombre: 'Fade barato', precio: '6.00', duracionMinutos: 30, etiquetasEstilo: ['fade'] },
+      ],
+    });
+    await baseDatos.barberia.update({ where: { id: bInactivo.id }, data: { publicada: true } });
+    await crearBarberoDePrueba({
+      usuarioId: barbInactivo.id,
+      barberiaId: bInactivo.id,
+      servicioIds: [servB[0]!.id],
+    });
+
+    // Barberia C (no publicada con fade a $4.00): excluida.
+    const propC = await crearUsuarioDePrueba({ id: idPrueba(162), correo: 'propc@barberly.test' });
+    const barbC = await crearUsuarioDePrueba({ id: idPrueba(163), correo: 'barbc@barberly.test' });
+    const { barberia: bBorrador, servicios: servC } = await crearBarberiaDePrueba({
+      id: idPrueba(261),
+      propietarioId: propC.id,
+      nombre: 'Barberia Borrador Fade',
+      servicios: [
+        { nombre: 'Fade borrador', precio: '4.00', duracionMinutos: 30, etiquetasEstilo: ['fade'] },
+      ],
+    });
+    await crearBarberoDePrueba({
+      usuarioId: barbC.id,
+      barberiaId: bBorrador.id,
+      servicioIds: [servC[0]!.id],
+    });
+
+    const respuesta = await consultarBarberias({ estilo: 'fade' });
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    expect(respuesta.body.meta).toEqual({ pagina: 1, limite: 10, total: 2 });
+    expect(respuesta.body.datos).toHaveLength(2);
+    expect(respuesta.body.datos[0]).toMatchObject({
+      barberia: { id: CENTRO, nombre: 'Barberia Centro', abierta: true },
+      servicio: {
+        id: IDS_PRUEBA.servicioBarba,
+        nombre: 'Barba',
+        precio: '5.00',
+        duracionMinutos: 30,
+      },
+      precioDesde: '5.00',
+      duracionMinutos: 30,
+    });
+    expect(respuesta.body.datos[1]).toMatchObject({
+      barberia: { id: NORTE, nombre: 'Barberia Norte', abierta: true },
+      servicio: { id: fadeNorte.id, nombre: 'Fade norte', precio: '10.00', duracionMinutos: 30 },
+      precioDesde: '10.00',
+      duracionMinutos: 30,
+    });
+  });
+
+  it('desempata por barberia.nombre ascendente y pagina correctamente', async () => {
+    // Centro y Norte ya tienen Corte clasico ($8.00) con 'taper'. Agregamos 'Barberia Alfa' a $8.00 con 'taper'.
+    const prop = await crearUsuarioDePrueba({ id: idPrueba(170), correo: 'alfa@barberly.test' });
+    const barb = await crearUsuarioDePrueba({
+      id: idPrueba(171),
+      correo: 'barbalfa@barberly.test',
+    });
+    const { barberia: alfa, servicios } = await crearBarberiaDePrueba({
+      id: idPrueba(270),
+      propietarioId: prop.id,
+      nombre: 'Barberia Alfa',
+      servicios: [
+        {
+          nombre: 'Taper clasico',
+          precio: '8.00',
+          duracionMinutos: 30,
+          etiquetasEstilo: ['taper'],
+        },
+      ],
+    });
+    await baseDatos.barberia.update({ where: { id: alfa.id }, data: { publicada: true } });
+    await crearBarberoDePrueba({
+      usuarioId: barb.id,
+      barberiaId: alfa.id,
+      servicioIds: [servicios[0]!.id],
+    });
+
+    const pagina1 = await consultarBarberias({ estilo: 'taper', pagina: 1, limite: 2 });
+    expect(pagina1.status).toBe(200);
+    expect(pagina1.body.meta).toEqual({ pagina: 1, limite: 2, total: 3 });
+    expect(
+      pagina1.body.datos.map((d: { barberia: { nombre: string } }) => d.barberia.nombre),
+    ).toEqual(['Barberia Alfa', 'Barberia Centro']);
+
+    const pagina2 = await consultarBarberias({ estilo: 'taper', pagina: 2, limite: 2 });
+    expect(pagina2.status).toBe(200);
+    expect(
+      pagina2.body.datos.map((d: { barberia: { nombre: string } }) => d.barberia.nombre),
+    ).toEqual(['Barberia Norte']);
+  });
+
+  it('devuelve lista vacia cuando ninguna barberia ofrece ese estilo', async () => {
+    const respuesta = await consultarBarberias({ estilo: 'mullet' });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body).toEqual({ datos: [], meta: { pagina: 1, limite: 10, total: 0 } });
+  });
+
+  it('valida parametros (422) y exige autenticacion (401)', async () => {
+    expect((await consultarBarberias({}, CLIENTE)).status).toBe(422);
+    expect((await consultarBarberias({ estilo: 'invalido' }, CLIENTE)).status).toBe(422);
+    expect((await consultarBarberias({ estilo: 'fade', limite: 51 }, CLIENTE)).status).toBe(422);
+    expect((await consultarBarberias({ estilo: 'fade', extra: '1' }, CLIENTE)).status).toBe(422);
+    expect((await consultarBarberias({ estilo: 'fade' }, null)).status).toBe(401);
+  });
+});

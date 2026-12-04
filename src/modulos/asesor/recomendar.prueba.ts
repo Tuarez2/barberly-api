@@ -238,6 +238,7 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
               descripcion: null,
               precio: '8.00',
               duracionMinutos: 30,
+              etiquetasEstilo: ['side-part', 'crew-cut', 'taper'],
             },
             motivo: motivoDePrueba(0),
             barberos: [{ id: CARLOS, nombreVisible: 'Carlos', urlFoto: null }],
@@ -503,13 +504,21 @@ describe('IA-04, D-33: barberos que ofrecen el servicio recomendado', () => {
     const datos = await consultarConExito();
 
     expect(datos.recomendaciones.map((r: { servicio: unknown }) => r.servicio)).toEqual([
-      { id: AFEITADO, nombre: 'Afeitado', descripcion: null, precio: '6.50', duracionMinutos: 30 },
+      {
+        id: AFEITADO,
+        nombre: 'Afeitado',
+        descripcion: null,
+        precio: '6.50',
+        duracionMinutos: 30,
+        etiquetasEstilo: [],
+      },
       {
         id: DEGRADADO,
         nombre: 'Degradado',
         descripcion: null,
         precio: '10.00',
         duracionMinutos: 45,
+        etiquetasEstilo: [],
       },
     ]);
     // Nadie ofrece Afeitado ni Degradado.
