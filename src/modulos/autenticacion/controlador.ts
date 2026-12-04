@@ -5,6 +5,8 @@ import { ErrorNegocio } from '../../compartido/errores';
 import type {
   DatosRenovacion,
   DatosSesionFirebase,
+  DatosTerminosAceptados,
+  EntradaAceptarTerminos,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
   EntradaRespuestaInvitacion,
@@ -55,6 +57,19 @@ export async function editarPerfil(
 ): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const datos = await servicio.editarPerfil(req.usuario.id, req.validado as EntradaEdicionPerfil);
+  res.status(200).json({ datos });
+}
+
+// D-53, RN-CTA-A: 200 tras registrar la aceptacion de terminos vigentes.
+export async function aceptarTerminos(
+  req: Request,
+  res: Response<RespuestaExito<DatosTerminosAceptados>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.aceptarTerminos(
+    req.usuario.id,
+    req.validado as EntradaAceptarTerminos,
+  );
   res.status(200).json({ datos });
 }
 

@@ -1,4 +1,4 @@
-export { autenticar } from './autenticar';
+export { autenticar, autenticarSinExigirTerminos } from './autenticar';
 export { contextoBarberia } from './contexto-barberia';
 export { exigirRol } from './exigir-rol';
 export { manejarErrores } from './manejar-errores';

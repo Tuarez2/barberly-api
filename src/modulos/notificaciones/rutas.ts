@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { esquemaCrearListaEspera } from '../../compartido/contrato';
-import { autenticar, validar } from '../../compartido/middleware';
+import { autenticar, autenticarSinExigirTerminos, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import { esquemaBorrarTokenPush, esquemaRegistroTokenPush } from './esquemas';
 
@@ -16,9 +16,10 @@ rutasTokenPush.put(
   controlador.registrarTokenPush,
 );
 
+// D-53, RN-CTA-A: lista blanca de TERMINOS_PENDIENTES para permitir limpiar el dispositivo al cerrar sesion.
 rutasTokenPush.delete(
   '/yo/token-push',
-  autenticar,
+  autenticarSinExigirTerminos,
   validar(esquemaBorrarTokenPush),
   controlador.borrarTokenPush,
 );

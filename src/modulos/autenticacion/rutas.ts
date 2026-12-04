@@ -1,9 +1,10 @@
 import { Router } from 'express';
 
 import { limitarCanjeFirebasePorIp } from '../../compartido/limites';
-import { autenticar, validar } from '../../compartido/middleware';
+import { autenticar, autenticarSinExigirTerminos, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
+  esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
   esquemaParametroInvitacion,
@@ -25,10 +26,10 @@ rutasAutenticacion.post(
 // D-17: el token de renovacion tiene 256 bits; basta el limite general de app.ts.
 rutasAutenticacion.post('/renovar', validar(esquemaTokenSesion), controlador.renovar);
 
-// AUT-03: autenticar (401) → validar (422) → servicio.
+// AUT-03, D-53: lista blanca de TERMINOS_PENDIENTES; autenticar (401) → validar (422) → servicio.
 rutasAutenticacion.post(
   '/cerrar-sesion',
-  autenticar,
+  autenticarSinExigirTerminos,
   validar(esquemaTokenSesion),
   controlador.cerrarSesion,
 );
@@ -36,9 +37,17 @@ rutasAutenticacion.post(
 // Montado en /usuarios (D-18).
 export const rutasUsuarios = Router();
 
-rutasUsuarios.get('/yo', autenticar, controlador.consultarPerfil);
+// D-53, RN-CTA-A: lista blanca de TERMINOS_PENDIENTES para consultar estado y aceptar terminos.
+rutasUsuarios.get('/yo', autenticarSinExigirTerminos, controlador.consultarPerfil);
 
-// AUT-05: autenticar (401) → validar (422) → servicio. Cambiar la clave (AUT-06) se retiro (D-40).
+rutasUsuarios.post(
+  '/yo/aceptar-terminos',
+  autenticarSinExigirTerminos,
+  validar(esquemaAceptarTerminos),
+  controlador.aceptarTerminos,
+);
+
+// AUT-05: autenticar (401/403 TERMINOS_PENDIENTES) → validar (422) → servicio.
 rutasUsuarios.patch('/yo', autenticar, validar(esquemaEdicionPerfil), controlador.editarPerfil);
 
 // Montado en /invitaciones (ADM-04, CU-20, D-06): cualquier usuario autenticado, solo las suyas.
