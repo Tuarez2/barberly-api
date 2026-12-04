@@ -55,7 +55,7 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 | RN-27 | La foto del rostro se procesa en memoria y se descarta; solo se guarda la recomendación. | — |
 | RN-28 | Antes de la primera consulta hay consentimiento explícito; se guarda su fecha (`consentimientoIaEn`) y puede retirarse. | CONSENTIMIENTO_IA_REQUERIDO |
 | RN-29 | Cada cliente tiene un límite de consultas diarias (propuesta: 5), configurable en el servidor. El día es el día calendario de America/Guayaquil y suma todas las barberías (D-34); "Pruébatelo" tiene su propio límite de 2 (D-36). | LIMITE_IA_ALCANZADO |
-| RN-30 | Solo recomienda servicios activos de la barbería elegida (máximo 3); si ninguno encaja, lo indica y sugiere consultar al barbero. | — |
+| RN-30 | Sin barbería recomienda hasta 3 estilos de la lista fija `ESTILOS_CORTE` (D-48, D-49); desde una barbería, solo servicios activos de esa barbería (máximo 3). Si ninguno encaja, lo indica y sugiere consultar al barbero. | — |
 | RN-31 | Una cita admite como máximo una foto de referencia; una segunda reemplaza a la anterior, que se elimina, y la foto se elimina al llegar a un estado final. | — |
 
 ## Pagos y estadísticas (§4.6)
