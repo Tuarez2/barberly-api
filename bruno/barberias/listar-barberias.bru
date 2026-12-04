@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{urlBase}}/barberias?q=centro&abierta=true&pagina=1&limite=10
+  url: {{urlBase}}/barberias?q=centro&abierta=true&orden=cercania&lat=-2.17&lng=-79.92&pagina=1&limite=10
   body: none
   auth: bearer
 }
@@ -13,6 +13,9 @@ get {
 params:query {
   q: centro
   abierta: true
+  orden: cercania
+  lat: -2.17
+  lng: -79.92
   pagina: 1
   limite: 10
 }
@@ -29,5 +32,5 @@ assert {
 }
 
 docs {
-  BUS-01 a BUS-04, HU-BUS-01, HU-BUS-03, D-07, D-31. Ejecuta antes autenticacion/Canjear ID token de Firebase. Solo barberías activas y publicadas; `q` y `servicio` sin tildes ni mayúsculas; `abierta=true` según el horario general y los bloqueos en la zona de la barbería. Sin coincidencias: `datos` vacío y `total` 0.
+  BUS-01 a BUS-04, HU-BUS-01, HU-BUS-03, D-07, D-31. Ejecuta antes autenticacion/Canjear ID token de Firebase. Solo barberías activas y publicadas; `q` y `servicio` sin tildes ni mayúsculas; `abierta=true` según el horario general y los bloqueos en la zona de la barbería. `q` busca también en la dirección. Filtros T8.18 (D-58): `favoritas`, `libreHoy` (tope de 100 candidatas) y `orden` = `nombre` | `cercania` (exige `lat` y `lng`) | `valoracion`. `lat` y `lng` solo se usan durante la consulta (RN-BUS-A). Cada fila trae `esFavorita`, `distanciaKm`, `proximoHorarioHoy` y `precioDesde`. Sin coincidencias: `datos` vacío y `total` 0.
 }

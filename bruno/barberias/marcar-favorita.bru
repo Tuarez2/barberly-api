@@ -1,0 +1,23 @@
+meta {
+  name: Marcar favorita
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/favorito
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  BUS-09, D-58. Ejecuta antes autenticacion/Canjear ID token de Firebase. Idempotente: repetirlo sigue dando 204. Solo barberías activas y publicadas; una no visible da NO_ENCONTRADO 404. Comprueba el resultado con GET /barberias?favoritas=true.
+}

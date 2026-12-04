@@ -134,6 +134,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
   }
   ```
 - Si ninguna barbería publicada ofrece ese estilo: `200 { datos: [], meta: { pagina, limite, total: 0 } }`.
+- E4B.G (D-58): `datos[].barberia` comparte `esquemaBarberiaListada` con `GET /barberias` (busqueda.md): además de `id`, `nombre`, `direccion`, `urlPortada` y `abierta`, trae `calificacionPromedio`, `totalResenas`, `esFavorita`, `distanciaKm` (siempre `null`: este endpoint no recibe `lat`/`lng`), `proximoHorarioHoy` (ISO UTC o `null`, solo para la página devuelta) y `precioDesde`. Se llenan reutilizando el mismo constructor de filas del listado; aquí `precioDesde` de la fila de nivel superior sigue siendo el del servicio elegido para el estilo. Criterio: dado `estilo=fade` con una barbería favorita con hueco hoy 15:30 local, la fila trae `esFavorita: true` y `proximoHorarioHoy` en ISO UTC.
 
 ### 4. Asesor desde una barbería: `POST /barberias/:id/asesor-estilo` (se conserva, D-48)
 - Mismo flujo actual para quien abre el asesor desde el detalle de una barbería (IA-05, RES-13), incorporando la **lectura completa del multipart en memoria antes de rechazar**.

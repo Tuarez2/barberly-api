@@ -50,6 +50,7 @@ import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
+import { listadasPorIds } from '../barberias/servicio';
 import {
   type DatosConsentimientoIa,
   type EntradaConsentimientoIa,
@@ -410,42 +411,9 @@ export async function recomendarEstiloApp(
 // ---------------------------------------------------------------------------------------------
 // "Donde hacertelo": GET /asesor-estilo/barberias (D-48, D-49)
 
-function sqlMomentoLocal(instanteIso: string): Prisma.Sql {
-  return Prisma.sql`CROSS JOIN LATERAL (
-      SELECT (${instanteIso}::timestamptz AT TIME ZONE b."zonaHoraria") AS "momento"
-    ) l`;
-}
-
-function sqlAbierta(instanteIso: string): Prisma.Sql {
-  return Prisma.sql`(
-        EXISTS (
-          SELECT 1 FROM "horarios_atencion" h
-          WHERE h."barberiaId" = b."id" AND h."perfilBarberoId" IS NULL
-            AND h."diaSemana" = EXTRACT(DOW FROM l."momento")::int
-            AND h."horaApertura"::time <= l."momento"::time
-            AND l."momento"::time < h."horaCierre"::time
-            AND NOT (
-              h."inicioPausa" IS NOT NULL AND h."finPausa" IS NOT NULL
-              AND h."inicioPausa"::time <= l."momento"::time
-              AND l."momento"::time < h."finPausa"::time
-            )
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM "bloqueos" k
-          WHERE k."barberiaId" = b."id" AND k."perfilBarberoId" IS NULL
-            AND k."iniciaEn" <= ${instanteIso}::timestamptz AND ${instanteIso}::timestamptz < k."terminaEn"
-        )
-      )`;
-}
-
 interface FilaBarberiaPorEstilo {
   barberiaId: string;
   barberiaNombre: string;
-  barberiaDireccion: string;
-  barberiaArchivoPortada: string | null;
-  barberiaAbierta: boolean;
-  barberiaCalificacionPromedio: string | number;
-  barberiaTotalResenas: number;
   servicioId: string;
   servicioNombre: string;
   servicioDescripcion: string | null;
@@ -458,26 +426,20 @@ interface FilaBarberiaPorEstilo {
 // economico y ordena por precioDesde ASC, barberia.nombre ASC, barberia.id ASC.
 export async function listarBarberiasPorEstilo(
   consulta: ConsultaBarberiasPorEstilo,
+  usuarioId: string,
 ): Promise<RespuestaBarberiasPorEstilo> {
-  const instanteIso = ahora().toISOString();
   const desplazamiento = (consulta.pagina - 1) * consulta.limite;
 
   const candidatas = Prisma.sql`
     SELECT
       b."id" AS "barberiaId",
       b."nombre" AS "barberiaNombre",
-      b."direccion" AS "barberiaDireccion",
-      b."archivoPortada" AS "barberiaArchivoPortada",
-      ${sqlAbierta(instanteIso)} AS "barberiaAbierta",
-      b."calificacionPromedio" AS "barberiaCalificacionPromedio",
-      b."totalResenas" AS "barberiaTotalResenas",
       s."id" AS "servicioId",
       s."nombre" AS "servicioNombre",
       s."descripcion" AS "servicioDescripcion",
       s."precio" AS "servicioPrecio",
       s."duracionMinutos" AS "servicioDuracionMinutos"
     FROM "barberias" b
-    ${sqlMomentoLocal(instanteIso)}
     CROSS JOIN LATERAL (
       SELECT s."id", s."nombre", s."descripcion", s."precio", s."duracionMinutos"
       FROM "servicios" s
@@ -510,18 +472,17 @@ export async function listarBarberiasPorEstilo(
       SELECT count(*)::int AS "total" FROM (${candidatas}) c`,
   ]);
 
-  const datos: BarberiaPorEstilo[] = filas.map((fila) => {
+  // E4B.G, D-58: la barberia sale del mismo constructor de filas que GET /barberias.
+  const listadas = await listadasPorIds(
+    filas.map((fila) => fila.barberiaId),
+    usuarioId,
+  );
+  const datos: BarberiaPorEstilo[] = filas.flatMap((fila) => {
+    const barberia = listadas.get(fila.barberiaId);
+    if (!barberia) return []; // dejo de ser visible entre las dos consultas
     const precio = Number(fila.servicioPrecio).toFixed(2);
     return {
-      barberia: {
-        id: fila.barberiaId,
-        nombre: fila.barberiaNombre,
-        direccion: fila.barberiaDireccion,
-        urlPortada: urlPublicaArchivo(fila.barberiaArchivoPortada),
-        abierta: fila.barberiaAbierta,
-        calificacionPromedio: Number(fila.barberiaCalificacionPromedio).toFixed(2),
-        totalResenas: fila.barberiaTotalResenas,
-      },
+      barberia,
       servicio: {
         id: fila.servicioId,
         nombre: fila.servicioNombre,

@@ -1,0 +1,23 @@
+meta {
+  name: Quitar favorita
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{urlBase}}/barberias/{{barberiaId}}/favorito
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  BUS-09, D-58. Ejecuta antes autenticacion/Canjear ID token de Firebase. Idempotente: repetirlo sigue dando 204. Borra solo la fila del usuario autenticado. Comprueba el resultado con GET /barberias?favoritas=true.
+}

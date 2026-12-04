@@ -25,6 +25,7 @@ import {
 import {
   crearCitaDePrueba,
   crearDispositivoPushDePrueba,
+  crearFavoritoDePrueba,
   crearHorarioDePrueba,
   crearSesionDePrueba,
   crearUsuarioDePrueba,
@@ -457,6 +458,25 @@ describe('T8.12 (RN-CTA-C): eliminacion completa, atomicidad y aislamiento', () 
     expect(
       await baseDatos.dispositivoPush.count({ where: { usuarioId: IDS_PRUEBA.barbero } }),
     ).toBe(1);
+  });
+
+  it('RN-CTA-C, D-58: borra las filas Favorito del usuario y no toca las de otro usuario', async () => {
+    fijarFirebase('uid-cliente');
+    await crearFavoritoDePrueba({ usuarioId: IDS_PRUEBA.cliente, barberiaId: IDS_PRUEBA.barberia });
+    await crearFavoritoDePrueba({
+      usuarioId: IDS_PRUEBA.cliente,
+      barberiaId: IDS_PRUEBA.otraBarberia,
+    });
+    await crearFavoritoDePrueba({ usuarioId: IDS_PRUEBA.barbero, barberiaId: IDS_PRUEBA.barberia });
+
+    const respuesta = await request(app)
+      .delete('/api/v1/usuarios/yo')
+      .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.cliente)}`)
+      .send({ idToken: 'tok', confirmacion: 'ELIMINAR' });
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(204);
+    expect(await baseDatos.favorito.count({ where: { usuarioId: IDS_PRUEBA.cliente } })).toBe(0);
+    expect(await baseDatos.favorito.count({ where: { usuarioId: IDS_PRUEBA.barbero } })).toBe(1);
   });
 
   it('si algo falla dentro de la transaccion, hace rollback completo sin dejar nada a medias', async () => {

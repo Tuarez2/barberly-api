@@ -40,6 +40,8 @@ import {
 import {
   crearBarberiaDePrueba,
   crearBarberoDePrueba,
+  crearFavoritoDePrueba,
+  crearHorarioDePrueba,
   crearUsuarioDePrueba,
   escenarioBase,
   IDS_PRUEBA,
@@ -722,6 +724,60 @@ describe('D-48, D-49: GET /api/v1/asesor-estilo/barberias ("Donde hacertelo")', 
     expect(
       pagina2.body.datos.map((d: { barberia: { nombre: string } }) => d.barberia.nombre),
     ).toEqual(['Barberia Norte']);
+  });
+
+  it('E4B.G, D-58: cada fila comparte esquemaBarberiaListada: esFavorita, distanciaKm null, proximoHorarioHoy y precioDesde de la barberia', async () => {
+    // Carlos solo trabaja hoy desde las 15:30 local: primer hueco 20:30Z.
+    await crearHorarioDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      dias: [2],
+      horaApertura: '15:30',
+      horaCierre: '19:00',
+    });
+    await crearFavoritoDePrueba({ usuarioId: CLIENTE, barberiaId: CENTRO });
+
+    const respuesta = await consultarBarberias({ estilo: 'fade' });
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    expect(respuesta.body.datos).toHaveLength(1);
+    const fila = respuesta.body.datos[0];
+    expect(fila.barberia).toEqual({
+      id: CENTRO,
+      nombre: 'Barberia Centro',
+      direccion: 'Av. 9 de Octubre 100, Guayaquil',
+      urlPortada: null,
+      abierta: true,
+      calificacionPromedio: '0.00',
+      totalResenas: 0,
+      esFavorita: true,
+      distanciaKm: null,
+      proximoHorarioHoy: '2026-12-01T20:30:00.000Z',
+      precioDesde: '5.00',
+    });
+    // El precioDesde de nivel superior sigue siendo el del servicio elegido para el estilo.
+    expect(fila.precioDesde).toBe('5.00');
+  });
+
+  it('E4B.G, D-58: otra barberia sin favorita ni hueco hoy trae esFavorita false y proximoHorarioHoy null', async () => {
+    await baseDatos.servicio.update({
+      where: { id: IDS_PRUEBA.servicioOtra },
+      data: { etiquetasEstilo: ['fade'] },
+    });
+    await crearFavoritoDePrueba({ usuarioId: CLIENTE, barberiaId: CENTRO });
+
+    const respuesta = await consultarBarberias({ estilo: 'fade' });
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    const norte = respuesta.body.datos.find(
+      (d: { barberia: { id: string } }) => d.barberia.id === NORTE,
+    );
+    expect(norte.barberia).toMatchObject({
+      esFavorita: false,
+      distanciaKm: null,
+      proximoHorarioHoy: null,
+      precioDesde: '8.00',
+    });
   });
 
   it('devuelve lista vacia cuando ninguna barberia ofrece ese estilo', async () => {

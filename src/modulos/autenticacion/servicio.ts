@@ -736,6 +736,7 @@ async function eliminarCuentaEnTx(
   await tx.dispositivoPush.deleteMany({ where: { usuarioId } });
   await tx.notificacion.deleteMany({ where: { usuarioId } });
   await tx.preferenciaNotificacion.deleteMany({ where: { usuarioId } });
+  await tx.favorito.deleteMany({ where: { usuarioId } }); // RN-CTA-C, D-58
   await tx.tokenRenovacion.deleteMany({ where: { usuarioId } });
 
   // 7. Desactivar membresias, anonimizar cada PerfilBarbero (conservando el registro para citas y

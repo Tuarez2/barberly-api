@@ -1,9 +1,11 @@
 import { type NextFunction, type Request, Router } from 'express';
 
+import { limitarLibreHoyPorUsuario } from '../../compartido/limites';
 import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaConsultaBarberias,
+  esquemaParametroBarberia,
   esquemaConsultaSinParametros,
   esquemaRegistroBarberia,
 } from './esquemas';
@@ -12,7 +14,13 @@ export const rutasBarberias = Router();
 
 // BUS-01 a BUS-04: listado publico para cualquier usuario autenticado (Pub).
 // autenticar (401) → validar la consulta (422) → servicio. Sin contextoBarberia: no lee datos internos.
-rutasBarberias.get('/', autenticar, validar(esquemaConsultaBarberias, 'query'), controlador.listar);
+rutasBarberias.get(
+  '/',
+  autenticar,
+  limitarLibreHoyPorUsuario,
+  validar(esquemaConsultaBarberias, 'query'),
+  controlador.listar,
+);
 
 // AUT-10: cualquier usuario autenticado. autenticar (401) → validar (422) → servicio.
 // Sin contextoBarberia: la barberia todavia no existe.
@@ -37,3 +45,15 @@ rutasBarberias.get(
   controlador.listarServicios,
 );
 rutasBarberias.get('/:id/barberos', autenticar, sinParametros, controlador.listarBarberos);
+
+// BUS-09, D-58: favoritas del usuario autenticado. autenticar (401) → :id UUID (422) y sin consulta →
+// visibilidad en el servicio (404). Sin contextoBarberia: es un dato del usuario, no de la barberia.
+const idUuid = validar(esquemaParametroBarberia, 'params');
+rutasBarberias.put('/:id/favorito', autenticar, idUuid, sinParametros, controlador.marcarFavorita);
+rutasBarberias.delete(
+  '/:id/favorito',
+  autenticar,
+  idUuid,
+  sinParametros,
+  controlador.quitarFavorita,
+);

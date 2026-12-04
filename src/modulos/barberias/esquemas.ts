@@ -42,6 +42,11 @@ export const esquemaConsultaSinParametros = z.strictObject(
   },
 );
 
+// :id de PUT y DELETE /barberias/:id/favorito (D-58): un id que no es UUID es DATOS_INVALIDOS.
+export const esquemaParametroBarberia = z.strictObject({
+  id: z.uuid({ error: 'El id de la barbería no es válido' }),
+});
+
 // Solo para la documentacion OpenAPI (BUS-01).
 export const esquemaRespuestaListadoBarberiasDoc = esquemaRespuestaListadoBarberias.meta({
   id: 'RespuestaListadoBarberias',
