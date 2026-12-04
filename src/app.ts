@@ -42,6 +42,15 @@ app.use((req, res, next) => {
       duracionMs: Math.round(performance.now() - inicio),
     });
   });
+  res.on('close', () => {
+    if (res.writableEnded) return;
+    registro.warn({
+      metodo: req.method,
+      ruta: req.path,
+      cerradaSinRespuesta: true,
+      duracionMs: Math.round(performance.now() - inicio),
+    });
+  });
   next();
 });
 app.use(express.json());

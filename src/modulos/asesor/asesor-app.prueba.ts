@@ -94,6 +94,7 @@ async function subirCrudo(opciones: {
   token: string;
   tamanoArchivo: number;
   chunked?: boolean;
+  agente?: http.Agent;
 }): Promise<{ estado?: number; cuerpo?: string; errorRed?: string; bytesEnviados: number }> {
   const frontera = '----BarberlyTestBoundary';
   const cabecera = Buffer.from(
@@ -133,6 +134,7 @@ async function subirCrudo(opciones: {
         port: opciones.puerto,
         path: opciones.ruta,
         method: 'POST',
+        agent: opciones.agente,
         headers,
       },
       (respuesta) => {
@@ -459,18 +461,88 @@ describe('RN-27, PO-14 y drenaje multipart (5 MB a 10 MB vs > 10 MB)', () => {
         expect(onceMbConLargo.estado).toBeUndefined();
         expect(onceMbConLargo.errorRed).toBeDefined();
 
-        // > 10 MB en chunked (sin Content-Length): drena hasta 10 MB y corta la conexion.
-        const doceMbChunked = await subirCrudo({
-          puerto: port,
-          ruta: RUTA_ASESOR,
-          token: tokenDePrueba(CLIENTE),
-          tamanoArchivo: LIMITE_DRENAJE_MULTIPART + 2 * UN_MB,
-          chunked: true,
-        });
-        expect(doceMbChunked.estado).toBeUndefined();
-        expect(doceMbChunked.errorRed).toBeDefined();
-        expect(proveedor.llamadasEstilos).toHaveLength(0);
+        // > 10 MB en chunked (sin Content-Length): drena hasta 10 MB, corta y registra motivo (RN-27).
+        const captura = capturarRegistro();
+        try {
+          const doceMbChunked = await subirCrudo({
+            puerto: port,
+            ruta: RUTA_ASESOR,
+            token: tokenDePrueba(CLIENTE),
+            tamanoArchivo: LIMITE_DRENAJE_MULTIPART + 2 * UN_MB,
+            chunked: true,
+          });
+          expect(doceMbChunked.estado).toBeUndefined();
+          expect(doceMbChunked.errorRed).toBeDefined();
+          expect(proveedor.llamadasEstilos).toHaveLength(0);
+          const logs = captura.lineas.join('\n');
+          expect(logs).toContain('Conexion multipart cortada');
+          expect(logs).toContain('cuerpo_excede_limite_drenaje');
+          expect(logs).not.toContain('AAAA'.repeat(16));
+        } finally {
+          captura.restaurar();
+        }
       } finally {
+        await new Promise<void>((resolver) => servidor.close(() => resolver()));
+      }
+    },
+    OPCIONES_LENTAS,
+  );
+
+  it(
+    'Puerto real + transferencia chunked y keep-alive (como Android): subidas validas < 5 MB nunca cortan aunque superen 10 MB acumulados en el socket',
+    async () => {
+      instalarProveedorSimulado();
+      const servidor = http.createServer(app);
+      await new Promise<void>((resolver) => servidor.listen(0, '127.0.0.1', resolver));
+      const { port } = servidor.address() as AddressInfo;
+      const agente = new http.Agent({ keepAlive: true, maxSockets: 1 });
+
+      try {
+        // Primero una consulta GET en el mismo socket keep-alive (como Explorar antes del Asesor).
+        const estadoGet = await new Promise<number>((resolver, rechazar) => {
+          const reqGet = http.request(
+            {
+              hostname: '127.0.0.1',
+              port,
+              path: '/api/v1/barberias',
+              method: 'GET',
+              agent: agente,
+              headers: {
+                Authorization: `Bearer ${tokenDePrueba(CLIENTE)}`,
+                'X-Forwarded-For': ip,
+              },
+            },
+            (resGet) => {
+              resGet.resume();
+              resGet.on('end', () => resolver(resGet.statusCode ?? 0));
+            },
+          );
+          reqGet.on('error', rechazar);
+          reqGet.end();
+        });
+        expect(estadoGet).toBe(200);
+
+        // Tres subidas validas de 4 MB con Transfer-Encoding: chunked en la misma conexion
+        // keep-alive (> 12 MB acumulados en socket.bytesRead): todas responden 200 sin corte.
+        for (let intento = 1; intento <= 3; intento += 1) {
+          const respuesta = await subirCrudo({
+            puerto: port,
+            ruta: RUTA_ASESOR,
+            token: tokenDePrueba(CLIENTE),
+            tamanoArchivo: 4 * UN_MB,
+            chunked: true,
+            agente,
+          });
+          expect(respuesta.errorRed).toBeUndefined();
+          expect(respuesta.estado, respuesta.cuerpo).toBe(200);
+          const cuerpo = JSON.parse(respuesta.cuerpo ?? '{}') as {
+            datos?: { recomendaciones?: unknown[]; consultasRestantes?: number };
+          };
+          expect(cuerpo.datos?.recomendaciones?.length).toBeGreaterThan(0);
+          expect(cuerpo.datos?.consultasRestantes).toBe(5 - intento);
+        }
+      } finally {
+        agente.destroy();
         await new Promise<void>((resolver) => servidor.close(() => resolver()));
       }
     },

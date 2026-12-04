@@ -376,6 +376,16 @@ export async function recomendarEstiloApp(
     ];
   });
 
+  registro.info(
+    {
+      modulo: 'asesor',
+      operacion: 'analizarEstilos',
+      totalRecomendaciones: recomendaciones.length,
+      sinCoincidencias: recomendaciones.length === 0,
+    },
+    'Consulta de estilo completada',
+  );
+
   return {
     consultaId: consulta.id,
     rasgos,
@@ -648,6 +658,17 @@ export async function recomendarEstilo(
       },
     ];
   });
+
+  registro.info(
+    {
+      modulo: 'asesor',
+      operacion: 'analizar',
+      totalRecomendaciones: recomendaciones.length,
+      sinCoincidencias: recomendaciones.length === 0,
+    },
+    'Consulta de estilo completada',
+  );
+
   return {
     consultaId: consulta.id,
     rasgos,
