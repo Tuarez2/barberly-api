@@ -94,6 +94,7 @@ describe('IA-07, D-35: GET /api/v1/usuarios/yo con el contador del asesor', () =
         nombre: 'Cliente',
         correo: 'cliente@barberly.test',
         telefono: '0991234567',
+        urlFoto: null,
         perfilCompleto: true,
         terminosVigentes: true,
         versionTerminosVigente: VERSION_TERMINOS_VIGENTE,

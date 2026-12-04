@@ -2,11 +2,13 @@
 import { z } from 'zod';
 
 import {
+  esquemaActualizarPreferenciasNotificaciones,
   esquemaCrearListaEspera,
   esquemaRespuestaInscripcionEspera,
   esquemaRespuestaListaEspera,
   esquemaRespuestaNotificacion,
   esquemaRespuestaNotificaciones,
+  esquemaRespuestaPreferenciasNotificaciones,
 } from '../../compartido/contrato';
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
@@ -215,6 +217,63 @@ export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
       401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
       404: respuestaError('NO_ENCONTRADO: notificación inexistente o ajena'),
       422: respuestaError('DATOS_INVALIDOS: id no es UUID'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/usuarios/yo/preferencias-notificaciones',
+    tags: ['notificaciones'],
+    summary: 'Consultar mis preferencias de notificaciones (NOT-07, D-55)',
+    description:
+      'Devuelve las categorías opcionales del usuario autenticado (`recordatorios`, `listaEspera`, `resenas`); por defecto todas en `true`. `CITA_CREADA` y `CITA_CANCELADA` siempre llegan (RN-NOT-D).',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      200: {
+        description: 'Preferencias vigentes del usuario',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaPreferenciasNotificaciones.meta({
+              id: 'RespuestaPreferenciasNotificaciones',
+            }),
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/usuarios/yo/preferencias-notificaciones',
+    tags: ['notificaciones'],
+    summary: 'Actualizar mis preferencias de notificaciones (NOT-07, D-55)',
+    description:
+      'Actualiza al menos una categoría opcional (`recordatorios`, `listaEspera`, `resenas`). Si una categoría está en `false`, no se envía push ni se guarda en la bandeja `Notificacion` (RN-NOT-D).',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaActualizarPreferenciasNotificaciones.meta({
+              id: 'EntradaActualizarPreferenciasNotificaciones',
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Preferencias actualizadas',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaPreferenciasNotificaciones,
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      422: respuestaError('DATOS_INVALIDOS: cuerpo vacío, tipo no booleano o campo extra'),
     },
   });
 };

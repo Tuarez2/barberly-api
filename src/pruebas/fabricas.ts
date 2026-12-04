@@ -66,6 +66,7 @@ export async function limpiarBase(): Promise<void> {
   await baseDatos.tokenRenovacion.deleteMany();
   await baseDatos.dispositivoPush.deleteMany();
   await baseDatos.notificacion.deleteMany(); // T8.9 (D-54)
+  await baseDatos.preferenciaNotificacion.deleteMany(); // T8.11 (D-55)
   await baseDatos.barberia.deleteMany();
   await baseDatos.usuario.deleteMany();
 }

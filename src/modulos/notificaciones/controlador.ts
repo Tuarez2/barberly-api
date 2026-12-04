@@ -1,6 +1,9 @@
 import type { Request, Response } from 'express';
 
-import type { EntradaCrearListaEspera } from '../../compartido/contrato';
+import type {
+  EntradaActualizarPreferenciasNotificaciones,
+  EntradaCrearListaEspera,
+} from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import type {
   EntradaBorrarTokenPush,
@@ -63,4 +66,25 @@ export async function marcarTodasNotificacionesLeidas(req: Request, res: Respons
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   await servicio.marcarTodasNotificacionesLeidas(req.usuario.id);
   res.status(204).end();
+}
+
+export async function consultarPreferenciasNotificaciones(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.consultarPreferenciasNotificaciones(req.usuario.id);
+  res.status(200).json({ datos });
+}
+
+export async function actualizarPreferenciasNotificaciones(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.actualizarPreferenciasNotificaciones(
+    req.usuario.id,
+    req.validado as EntradaActualizarPreferenciasNotificaciones,
+  );
+  res.status(200).json({ datos });
 }

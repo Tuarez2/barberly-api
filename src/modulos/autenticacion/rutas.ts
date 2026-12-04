@@ -50,6 +50,10 @@ rutasUsuarios.post(
 // AUT-05: autenticar (401/403 TERMINOS_PENDIENTES) → validar (422) → servicio.
 rutasUsuarios.patch('/yo', autenticar, validar(esquemaEdicionPerfil), controlador.editarPerfil);
 
+// E4B.E (D-56): foto de perfil privada del usuario autenticado (URL temporal firmada).
+rutasUsuarios.put('/yo/foto', autenticar, controlador.actualizarFotoPerfil);
+rutasUsuarios.delete('/yo/foto', autenticar, controlador.eliminarFotoPerfil);
+
 // Montado en /invitaciones (ADM-04, CU-20, D-06): cualquier usuario autenticado, solo las suyas.
 export const rutasInvitaciones = Router();
 

@@ -1,6 +1,9 @@
 import { Router } from 'express';
 
-import { esquemaCrearListaEspera } from '../../compartido/contrato';
+import {
+  esquemaActualizarPreferenciasNotificaciones,
+  esquemaCrearListaEspera,
+} from '../../compartido/contrato';
 import { autenticar, autenticarSinExigirTerminos, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
@@ -26,6 +29,20 @@ rutasTokenPush.delete(
   autenticarSinExigirTerminos,
   validar(esquemaBorrarTokenPush),
   controlador.borrarTokenPush,
+);
+
+// NOT-07, E4B.E (D-55, RN-NOT-D): preferencias de notificaciones opcionales del usuario autenticado.
+rutasTokenPush.get(
+  '/yo/preferencias-notificaciones',
+  autenticar,
+  controlador.consultarPreferenciasNotificaciones,
+);
+
+rutasTokenPush.patch(
+  '/yo/preferencias-notificaciones',
+  autenticar,
+  validar(esquemaActualizarPreferenciasNotificaciones),
+  controlador.actualizarPreferenciasNotificaciones,
 );
 
 // Montado en /barberias. NOT-04 (Pub): cualquier usuario autenticado.

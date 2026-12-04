@@ -1,0 +1,19 @@
+meta {
+  name: Poner foto de perfil
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{urlBase}}/usuarios/yo/foto
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(foto.jpg)
+}
