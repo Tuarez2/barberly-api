@@ -5,11 +5,13 @@ import { PgBoss } from 'pg-boss';
 
 import { configuracion } from '../compartido/configuracion';
 import { registro } from '../compartido/registro';
+import { ofrecerHorariosLiberados } from './ofrecer-horarios-liberados';
 import { recordarCitas } from './recordar-citas';
 import { vencerAnticipos } from './vencer-anticipos';
 
 export const COLA_RECORDAR_CITAS = 'recordar-citas';
 export const COLA_VENCER_ANTICIPOS = 'vencer-anticipos';
+export const COLA_OFRECER_HORARIOS_LIBERADOS = 'ofrecer-horarios-liberados';
 const CRON_CADA_MINUTO = '* * * * *';
 const SONDEO_COLA_SEGUNDOS = 30;
 const ESPERA_CIERRE_MS = 10_000;
@@ -43,14 +45,21 @@ export async function iniciarTareas(): Promise<void> {
     await boss.start();
     await boss.createQueue(COLA_VENCER_ANTICIPOS);
     await boss.createQueue(COLA_RECORDAR_CITAS);
+    await boss.createQueue(COLA_OFRECER_HORARIOS_LIBERADOS);
     await boss.work(COLA_VENCER_ANTICIPOS, { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS }, () =>
       ejecutarTrabajo(COLA_VENCER_ANTICIPOS, vencerAnticipos),
     );
     await boss.work(COLA_RECORDAR_CITAS, { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS }, () =>
       ejecutarTrabajo(COLA_RECORDAR_CITAS, recordarCitas),
     );
+    await boss.work(
+      COLA_OFRECER_HORARIOS_LIBERADOS,
+      { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS },
+      () => ejecutarTrabajo(COLA_OFRECER_HORARIOS_LIBERADOS, ofrecerHorariosLiberados),
+    );
     await boss.schedule(COLA_VENCER_ANTICIPOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     await boss.schedule(COLA_RECORDAR_CITAS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
+    await boss.schedule(COLA_OFRECER_HORARIOS_LIBERADOS, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     cola = boss;
     registro.info('Cola de tareas pg-boss iniciada');
   } catch (error) {
@@ -72,4 +81,4 @@ export async function detenerTareas(): Promise<void> {
   registro.info('Cola de tareas pg-boss detenida');
 }
 
-export { recordarCitas, vencerAnticipos };
+export { ofrecerHorariosLiberados, recordarCitas, vencerAnticipos };

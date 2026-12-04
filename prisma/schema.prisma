@@ -75,6 +75,7 @@ model Usuario {
   tokensRenovacion   TokenRenovacion[]
   registrosAuditoria RegistroAuditoria[]
   dispositivosPush   DispositivoPush[]
+  listasEspera       ListaEspera[]
 
   @@map("usuarios")
 }
@@ -109,6 +110,7 @@ model Barberia {
   usosPruebatelo     UsoPruebatelo[]
   pagos              Pago[]
   registrosAuditoria RegistroAuditoria[]
+  listasEspera       ListaEspera[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -149,6 +151,7 @@ model PerfilBarbero {
   horariosAtencion HorarioAtencion[]
   bloqueos         Bloqueo[]
   citas            Cita[]
+  listasEspera     ListaEspera[]
 
   @@unique([membresiaId, barberiaId])
   @@unique([id, barberiaId])
@@ -172,6 +175,7 @@ model Servicio {
   serviciosBarbero ServicioBarbero[]
   citas            Cita[]
   usosPruebatelo   UsoPruebatelo[]
+  listasEspera     ListaEspera[]
 
   @@unique([barberiaId, nombre])
   @@unique([id, barberiaId])
@@ -394,4 +398,29 @@ model DispositivoPush {
 
   @@index([usuarioId])
   @@map("dispositivos_push")
+}
+
+// Lista de espera por dia y barbero (o cualquiera) (NOT-04, D-52).
+// Su indice unico usa NULLS NOT DISTINCT en SQL (migracion) para evitar duplicados con perfilBarberoId nulo.
+model ListaEspera {
+  id              String   @id @default(uuid()) @db.Uuid
+  barberiaId      String   @db.Uuid
+  clienteId       String   @db.Uuid
+  servicioId      String   @db.Uuid
+  perfilBarberoId String?  @db.Uuid
+  fecha           String   @db.VarChar(10)
+  creadoEn        DateTime @default(now()) @db.Timestamptz(3)
+  actualizadoEn   DateTime @updatedAt @db.Timestamptz(3)
+
+  barberia      Barberia       @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cliente       Usuario        @relation(fields: [clienteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  servicio      Servicio       @relation(fields: [servicioId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
+  perfilBarbero PerfilBarbero? @relation(fields: [perfilBarberoId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([clienteId, barberiaId, servicioId, perfilBarberoId, fecha], map: "uq_lista_espera_inscripcion")
+  @@index([barberiaId, fecha])
+  @@index([clienteId, fecha])
+  @@index([servicioId, barberiaId])
+  @@index([perfilBarberoId, barberiaId])
+  @@map("lista_espera")
 }

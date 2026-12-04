@@ -230,12 +230,16 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     // Faltan 24 h exactas: sale el de 24 h para la de 24 h exactas.
     fijarAhora(new Date(INICIO_CITA.getTime() - 24 * HORA));
     expect(await recordarCitas()).toEqual({ enviados24h: 1, enviados1h: 0 });
-    expect(avisosA(T_CLIENTE_1).map((a) => a.datos.citaId)).toEqual([cita24hExacta.id]);
+    expect(avisosA(T_CLIENTE_1).map((a) => ('citaId' in a.datos ? a.datos.citaId : null))).toEqual([
+      cita24hExacta.id,
+    ]);
 
     // Falta 1 h exacta: sale el de 1 h para ambas.
     fijarAhora(new Date(INICIO_CITA.getTime() - HORA));
     expect(await recordarCitas()).toEqual({ enviados24h: 0, enviados1h: 2 });
-    expect(avisosA(T_ANA).map((a) => a.datos.citaId)).toEqual([cita61min.id]);
+    expect(avisosA(T_ANA).map((a) => ('citaId' in a.datos ? a.datos.citaId : null))).toEqual([
+      cita61min.id,
+    ]);
   });
 
   it('NOT-01 (estados y sin cuenta): ignora PENDIENTE, CANCELADA, COMPLETADA, AUSENTE, ya iniciadas y manuales', async () => {
@@ -326,7 +330,7 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     const exitosos: AvisoPush[] = [];
     fijarEnvioNotificaciones({
       async enviar(_tokens, aviso) {
-        if (aviso.datos.citaId === citaFalla.id) {
+        if ('citaId' in aviso.datos && aviso.datos.citaId === citaFalla.id) {
           throw new Error('Expo caido para esta cita');
         }
         exitosos.push(aviso);

@@ -1650,3 +1650,45 @@ export type FichaEstilo = z.infer<typeof esquemaFichaEstilo>;
 export const esquemaRespuestaFichaEstilo = z.object({ datos: esquemaFichaEstilo });
 
 export type RespuestaFichaEstilo = z.infer<typeof esquemaRespuestaFichaEstilo>;
+
+// Lista de espera (NOT-04, D-52):
+// - POST /barberias/:id/lista-espera `{ servicioId, barberoId?, fecha }` → 201 (o 200 idempotente).
+//   barberoId es el PerfilBarbero (omitido = Cualquiera disponible); fecha AAAA-MM-DD local.
+// - GET /lista-espera/mias → 200 `{ datos: [<inscripcion>] }` (solo vigentes: fecha >= hoy local).
+// - DELETE /lista-espera/:id → 204.
+export const MAXIMO_LISTA_ESPERA = 5;
+
+export const esquemaCrearListaEspera = z.strictObject(
+  {
+    servicioId: z.uuid({ error: 'servicioId debe ser un identificador válido' }),
+    barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+    fecha: esquemaFechaLocal('La fecha'),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos de la lista de espera',
+  },
+);
+
+export type EntradaCrearListaEspera = z.infer<typeof esquemaCrearListaEspera>;
+
+export const esquemaInscripcionEspera = z.object({
+  id: z.uuid(),
+  fecha: z.string().regex(FORMATO_FECHA_LOCAL),
+  barberia: z.object({ id: z.uuid(), nombre: z.string() }),
+  servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+  barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }).nullable(),
+  creadoEn: z.iso.datetime(),
+});
+
+export type InscripcionEspera = z.infer<typeof esquemaInscripcionEspera>;
+
+export const esquemaRespuestaInscripcionEspera = z.object({ datos: esquemaInscripcionEspera });
+
+export type RespuestaInscripcionEspera = z.infer<typeof esquemaRespuestaInscripcionEspera>;
+
+export const esquemaRespuestaListaEspera = z.object({ datos: z.array(esquemaInscripcionEspera) });
+
+export type RespuestaListaEspera = z.infer<typeof esquemaRespuestaListaEspera>;

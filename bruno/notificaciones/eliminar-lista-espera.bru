@@ -1,0 +1,23 @@
+meta {
+  name: Salir de lista de espera
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{urlBase}}/lista-espera/{{listaEsperaId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  NOT-04, D-52. Elimina una inscripcion propia; una ajena o inexistente responde 404 NO_ENCONTRADO.
+}

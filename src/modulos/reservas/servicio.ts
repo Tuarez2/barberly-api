@@ -488,6 +488,13 @@ async function calcular(
   });
 }
 
+export async function prepararReserva(
+  id: string,
+  consulta: { servicioId: string; barberoId?: string | undefined },
+): Promise<Preparacion> {
+  return preparar(baseDatos, id, consulta);
+}
+
 // RES-04: inicios libres de una fecha local, ascendentes en ISO UTC, sin barbero asignado (D1).
 export async function disponibilidad(
   id: string,
