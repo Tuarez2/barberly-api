@@ -251,8 +251,10 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     expect(consulta.usuarioId).toBe(CLIENTE);
   });
 
-  it('RN-30, D-49: descarta codigos inventados y repetidos, recorta motivo a 200 y usa nombre/descripcion oficiales', async () => {
-    const motivoLargo = 'M'.repeat(250);
+  it('RN-30, D-49, T5.13: descarta codigos inventados y repetidos, recorta motivo de 200 caracteres en el ultimo espacio con "…" y usa nombre/descripcion oficiales', async () => {
+    const motivoLargo =
+      'Este corte degradado bajo suaviza las lineas laterales de tu rostro cuadrado y aporta volumen equilibrado arriba para un acabado moderno, limpio y muy facil de peinar cada mañana sin mucho esfuerzo.';
+    expect(motivoLargo.length).toBeGreaterThanOrEqual(195);
     proveedor.responder({
       imagenUtil: true,
       rasgos: { formaRostro: 'cuadrado', tipoCabello: 'ondulado', largoCabello: 'medio' },
@@ -267,10 +269,16 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     const respuesta = await consultarApp();
 
     expect(respuesta.status).toBe(200);
+    const motivoRecortado = respuesta.body.datos.recomendaciones[0].motivo as string;
+    expect(motivoRecortado.length).toBeLessThanOrEqual(120);
+    expect(motivoRecortado.endsWith('…')).toBe(true);
+    expect(motivoRecortado).toBe(
+      'Este corte degradado bajo suaviza las lineas laterales de tu rostro cuadrado y aporta volumen equilibrado arriba para…',
+    );
     expect(respuesta.body.datos.recomendaciones).toEqual([
       {
         estilo: ESTILOS_CORTE.find((e) => e.codigo === 'fade-bajo'),
-        motivo: 'M'.repeat(200),
+        motivo: motivoRecortado,
       },
       {
         estilo: ESTILOS_CORTE.find((e) => e.codigo === 'pompadour'),

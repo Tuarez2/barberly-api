@@ -106,9 +106,19 @@ export async function cambiarConsentimientoIa(
 
 // D-34: el dia de la regla es el dia calendario de America/Guayaquil, sin importar la barberia.
 const ZONA_LIMITE = 'America/Guayaquil';
-// RN-30
+// RN-30, T5.13
 const MAXIMO_RECOMENDACIONES = 3;
-const MAXIMO_MOTIVO = 200;
+const MAXIMO_MOTIVO = 120;
+
+// Recorta a 120 caracteres en el ultimo espacio y agrega "…" sin cortar palabras a la mitad.
+function recortarMotivo(motivo: string): string {
+  const limpio = motivo.trim();
+  if (limpio.length <= MAXIMO_MOTIVO) return limpio;
+  const base = limpio.slice(0, MAXIMO_MOTIVO - 1);
+  const ultimoEspacio = limpio[MAXIMO_MOTIVO - 1] === ' ' ? base.length : base.lastIndexOf(' ');
+  const corte = ultimoEspacio > 0 ? base.slice(0, ultimoEspacio) : base;
+  return `${corte.trimEnd()}…`;
+}
 
 const noEncontrada = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
 
@@ -309,8 +319,8 @@ function pruebateloActivo(usuarioId: string): Promise<boolean> {
     );
 }
 
-// RN-30, D-49: solo codigos de ESTILOS_CORTE, sin repetidos, en el orden del proveedor, hasta 3 y
-// con el motivo recortado a 200 caracteres.
+// RN-30, D-49, T5.13: solo codigos de ESTILOS_CORTE, sin repetidos, en el orden del proveedor,
+// hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio.
 function filtrarEstilosRecomendados(
   recomendaciones: SalidaValidadaAsesorEstilos['recomendaciones'],
 ): { codigoEstilo: CodigoEstiloCorte; motivo: string }[] {
@@ -320,7 +330,7 @@ function filtrarEstilosRecomendados(
     const codigo = recomendacion.codigoEstilo.trim().toLowerCase();
     if (!esCodigoEstiloCorte(codigo)) continue;
     if (elegidas.some((elegida) => elegida.codigoEstilo === codigo)) continue;
-    elegidas.push({ codigoEstilo: codigo, motivo: recomendacion.motivo.slice(0, MAXIMO_MOTIVO) });
+    elegidas.push({ codigoEstilo: codigo, motivo: recortarMotivo(recomendacion.motivo) });
   }
   return elegidas;
 }
@@ -524,8 +534,8 @@ export async function listarBarberiasPorEstilo(
   };
 }
 
-// RN-30: solo servicios activos de la barberia (el catalogo enviado), sin repetidos, en el orden del
-// proveedor, hasta 3 y con el motivo recortado a 200 caracteres.
+// RN-30, T5.13: solo servicios activos de la barberia (el catalogo enviado), sin repetidos, en el
+// orden del proveedor, hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio.
 function filtrarRecomendaciones(
   recomendaciones: SalidaValidadaAsesorEstilo['recomendaciones'],
   catalogo: Map<string, unknown>,
@@ -536,7 +546,7 @@ function filtrarRecomendaciones(
     const servicioId = recomendacion.servicioId.trim().toLowerCase();
     if (!catalogo.has(servicioId)) continue;
     if (elegidas.some((elegida) => elegida.servicioId === servicioId)) continue;
-    elegidas.push({ servicioId, motivo: recomendacion.motivo.slice(0, MAXIMO_MOTIVO) });
+    elegidas.push({ servicioId, motivo: recortarMotivo(recomendacion.motivo) });
   }
   return elegidas;
 }
