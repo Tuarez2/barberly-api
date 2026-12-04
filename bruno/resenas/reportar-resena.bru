@@ -1,0 +1,21 @@
+meta {
+  name: Reportar resena
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/resenas/{{resenaId}}/reportar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "motivo": "Comentario ofensivo que no corresponde a la visita."
+  }
+}

@@ -22,6 +22,7 @@ import {
   rutasNotificaciones,
   rutasTokenPush,
 } from './modulos/notificaciones/rutas';
+import { rutasResenas, rutasResenasBarberia, rutasResenasCita } from './modulos/resenas/rutas';
 import { rutasCitas, rutasDisponibilidad } from './modulos/reservas/rutas';
 
 export const rutas = Router();
@@ -54,8 +55,11 @@ rutas.use('/asesor-estilo', rutasAsesorEstiloApp);
 rutas.use('/barberias', rutasAgenda);
 rutas.use('/barberias', rutasAdministracion);
 rutas.use('/barberias', rutasListaEsperaBarberia);
+rutas.use('/barberias', rutasResenasBarberia);
 rutas.use('/lista-espera', rutasListaEspera);
 rutas.use('/notificaciones', rutasNotificaciones);
 rutas.use('/citas', rutasCitas);
+rutas.use('/citas', rutasResenasCita);
+rutas.use('/resenas', rutasResenas);
 // §8.7: archivos del AlmacenLocal, solo con ALMACEN_TIPO=local (si no, 404).
 rutas.use('/almacen', rutasAlmacen);

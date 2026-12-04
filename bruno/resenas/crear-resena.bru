@@ -1,0 +1,22 @@
+meta {
+  name: Crear resena
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{urlBase}}/citas/{{citaId}}/resena
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "calificacion": 5,
+    "comentario": "Excelente degradado y atención puntual."
+  }
+}
