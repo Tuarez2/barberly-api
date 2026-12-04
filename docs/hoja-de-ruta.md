@@ -148,6 +148,21 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | T4.10 | API: lista de espera (endpoints, ofrecerHorariosLiberados en pg-boss y contrato) | NOT-04, D-21, D-22, D-52 | `feat/lista-espera` | T4.9 | hecha |
 | T4.13 | App: lista de espera (botón en fecha sin horarios, Mi lista de espera en Perfil y push HORARIO_LIBERADO) | NOT-04, D-52 | `feat/movil-lista-espera` | T4.10, T4.12 | hecha |
 
+## Etapa 4B. Experiencia del cliente
+
+Mejoras de navegación, rutas únicas y experiencia de uso en la app móvil antes de la Etapa 5.
+
+| Func. | Rama del PR | Tareas | Entrega |
+| --- | --- | --- | --- |
+| E4B.A | `funcionalidad/navegacion-cliente` | T8.1, T8.2, T8.3, T8.4 | Rutas únicas, pestañas reales y Explorar vacío |
+
+| ID | Tarea | Códigos | Rama | Depende | Estado |
+| --- | --- | --- | --- | --- | --- |
+| T8.1 | App: mover todas las rutas del barbero bajo `/agenda/` para eliminar choques de URL, actualizar `push.ts`, enlaces, `pantallas.md` y prueba de unicidad | §10.5, NOT-01, NOT-02, NOT-04 | `fix/rutas-unicas` | Etapa 4 | hecha |
+| T8.2 | App: convertir navegación de cliente (`NavFlotante`) y barbero (`NavBarbero`) a `<Tabs>` reales con fundido corto, `backBehavior="initialRoute"` y `useScrollToTop` | D-26, §10.5 | `feat/pestanas-reales` | T8.1 | pendiente |
+| T8.3 | App: estado vacío de Explorar fuera del carrusel horizontal, a ancho completo y con icono pequeño (nodo `76:949`) | BUS-01, BUS-02 | `fix/explorar-vacio` | T8.2 | pendiente |
+| T8.4 | App: pruebas de integración con `renderRouter` de `expo-router/testing-library` (detalle de cita, los 4 push, barra en Perfil, conservación de estado y botón atrás) | §10.5, NOT-01, NOT-04 | `test/rutas-reales` | T8.3 | pendiente |
+
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
 Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen semanal por IA en el panel. **En esta etapa arranca la prueba cerrada de Google Play (12 testers, 14 días).**
