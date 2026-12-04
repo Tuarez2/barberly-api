@@ -198,7 +198,7 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 | E5.B | `funcionalidad/anticipo` | T4.5, T6.5 | PAG-02, PAG-04 a PAG-07, D-24 |
 | E5.C | `funcionalidad/panel-estadisticas` | T6.2, T6.3, T6.4, T6.6, T6.7 | HU-ADM-04, HU-EST-01, HU-EST-02, IA-11, IA-12 |
 | E5.D | `chore/prueba-cerrada` | T6.8 | Prueba cerrada de Google Play |
-| E5.E | `funcionalidad/asesor-de-la-app` | T5.10, T5.11, T5.12 | Asesor mixto sin elegir barbería (D-48 a D-50) |
+| E5.E | `funcionalidad/asesor-de-la-app` | T5.10, T5.11, T5.12, T5.13 | Asesor mixto sin elegir barbería (D-48 a D-50) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -214,6 +214,7 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 | T5.10 | Especificación del asesor mixto, lista fija de estilos y Pruébatelo por estilo | IA-03, IA-04, IA-10, D-48, D-49, D-50 | `docs/asesor-de-la-app` | T5.7 | hecha |
 | T5.11 | API: POST /asesor-estilo sin barbería, "Dónde hacértelo", Pruébatelo por estilo y lectura completa del multipart antes de rechazar (Android muestra "sin conexión" si se corta la subida) | IA-03, IA-04, IA-05, IA-10, RN-27, D-48 a D-50 | `feat/asesor-de-la-app` | T5.10, T2.3 | hecha |
 | T5.12 | App: asesor desde la pestaña sin elegir barbería, "Dónde hacértelo" y renovar el token antes de subir la foto | IA-02, IA-04, IA-05, IA-10, D-48, D-50 | `feat/movil-asesor-de-la-app` | T5.11 | hecha |
+| T5.13 | App y API: simplificar "Tu corte ideal" (chips de rasgos, carrusel horizontal 1 por página, un solo Pruébatelo y motivo en una frase de hasta 120 caracteres) | IA-03, IA-04, IA-10, RN-30, D-48 a D-50 | `feat/asesor-resultados-simple` | T5.12 | hecha |
 
 ## Etapa 6 (semanas 11 y 12). Piloto y publicación
 

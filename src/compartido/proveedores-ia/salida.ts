@@ -17,7 +17,7 @@ export const esquemaSalidaAsesorEstilo = z.strictObject({
     .array(
       z.strictObject({
         servicioId: z.string().max(100),
-        // RN-30: la API lo recorta a 200; aqui solo se descarta lo desmedido.
+        // RN-30, T5.13: servicio.ts lo recorta a 120 sin fallar la consulta; aqui solo se descarta lo desmedido.
         motivo: z.string().trim().max(2000),
       }),
     )
@@ -39,7 +39,7 @@ export const esquemaSalidaAsesorEstilos = z.strictObject({
     .array(
       z.strictObject({
         codigoEstilo: z.string().max(100),
-        // RN-30: la API lo recorta a 200; aqui solo se descarta lo desmedido.
+        // RN-30, T5.13: servicio.ts lo recorta a 120 sin fallar la consulta; aqui solo se descarta lo desmedido.
         motivo: z.string().trim().max(2000),
       }),
     )

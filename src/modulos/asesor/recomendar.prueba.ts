@@ -380,17 +380,22 @@ describe('RN-30: solo servicios activos de la barberia elegida, maximo 3', () =>
     ]);
   });
 
-  it('RN-30: recorta el motivo a 200 caracteres en la respuesta y en la base', async () => {
-    const largo = 'a'.repeat(150) + 'b'.repeat(100);
+  it('RN-30, T5.13: recorta un motivo de 200 caracteres a 120 en el ultimo espacio con "…" en la respuesta y en la base', async () => {
+    const largo =
+      'Este corte clasico estiliza tus facciones ovaladas y controla el volumen lateral de tu cabello ondulado para que sea muy comodo de peinar todos los dias con un acabado prolijo, natural y duradero hoy.';
+    expect(largo).toHaveLength(200);
+    const esperado =
+      'Este corte clasico estiliza tus facciones ovaladas y controla el volumen lateral de tu cabello ondulado para que sea…';
     proveedor.responder(
       salidaDePrueba([], { recomendaciones: [{ servicioId: CORTE, motivo: largo }] }),
     );
 
     const datos = await consultarConExito();
 
-    expect(datos.recomendaciones[0].motivo).toBe(largo.slice(0, 200));
+    expect(datos.recomendaciones[0].motivo.length).toBeLessThanOrEqual(120);
+    expect(datos.recomendaciones[0].motivo).toBe(esperado);
     const [fila] = await consultasDe();
-    expect(fila?.recomendaciones).toEqual([{ servicioId: CORTE, motivo: largo.slice(0, 200) }]);
+    expect(fila?.recomendaciones).toEqual([{ servicioId: CORTE, motivo: esperado }]);
   });
 
   it('RN-30, SEG-02: en Norte, un servicio de Centro no se recomienda y el catalogo enviado es solo el de Norte', async () => {
