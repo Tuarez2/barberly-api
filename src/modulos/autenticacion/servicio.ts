@@ -660,8 +660,9 @@ async function eliminarCuentaEnTx(
 ): Promise<ResultadoEliminacionTx> {
   // 1. Bloquear todos los PerfilBarbero del usuario en orden id ASC (mismo orden que POST /citas)
   //    ANTES de bloquear Usuario, evitando interbloqueos y carreras con reservas simultaneas.
-  const perfilesBloqueados = await tx.$queryRaw<{ id: string }[]>`
-    SELECT pb.id
+  //    Incluye perfiles de membresias activas o pasadas para anonimizarlos y borrar sus fotos.
+  const perfilesBloqueados = await tx.$queryRaw<{ id: string; archivoFoto: string | null }[]>`
+    SELECT pb.id, pb."archivoFoto"
     FROM perfiles_barbero pb
     INNER JOIN membresias m ON m.id = pb."membresiaId"
     WHERE m."usuarioId" = ${usuarioId}::uuid
@@ -669,6 +670,9 @@ async function eliminarCuentaEnTx(
     FOR UPDATE OF pb
   `;
   const perfilBarberoIds = perfilesBloqueados.map((fila) => fila.id);
+  const fotosPerfilBarbero = perfilesBloqueados
+    .map((fila) => fila.archivoFoto)
+    .filter((clave): clave is string => clave !== null);
 
   // 2. Bloquear Usuario despues de los PerfilBarbero.
   await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${usuarioId}::uuid FOR UPDATE`;
@@ -734,7 +738,8 @@ async function eliminarCuentaEnTx(
   await tx.preferenciaNotificacion.deleteMany({ where: { usuarioId } });
   await tx.tokenRenovacion.deleteMany({ where: { usuarioId } });
 
-  // 7. Desactivar membresias y recalcular publicacion (D-07) donde era barbero activo.
+  // 7. Desactivar membresias, anonimizar cada PerfilBarbero (conservando el registro para citas y
+  //    pagos pasados) y recalcular publicacion (D-07) donde era barbero activo.
   const membresiasBarberoActivas = await tx.membresia.findMany({
     where: { usuarioId, rol: 'BARBERO', estado: 'ACTIVO', barberia: { activo: true } },
     select: { barberiaId: true },
@@ -744,6 +749,16 @@ async function eliminarCuentaEnTx(
     where: { usuarioId, estado: { not: 'INACTIVO' } },
     data: { estado: 'INACTIVO' },
   });
+  if (perfilBarberoIds.length > 0) {
+    await tx.perfilBarbero.updateMany({
+      where: { id: { in: perfilBarberoIds } },
+      data: {
+        nombreVisible: 'Barbero eliminado',
+        archivoFoto: null,
+        puedeEditarHorario: false,
+      },
+    });
+  }
   for (const barberiaId of new Set(membresiasBarberoActivas.map((m) => m.barberiaId))) {
     await recalcularPublicada(tx, barberiaId);
   }
@@ -782,6 +797,7 @@ async function eliminarCuentaEnTx(
 
   const archivosAEliminar = [
     ...(usuario.archivoFoto ? [usuario.archivoFoto] : []),
+    ...fotosPerfilBarbero,
     ...citasCanceladas.fotosReferencia,
   ];
   return { citaIdsCanceladas: citasCanceladas.citaIds, archivosAEliminar };

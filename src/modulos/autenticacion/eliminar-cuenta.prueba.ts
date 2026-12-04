@@ -522,6 +522,109 @@ describe('T8.12 (RN-CTA-C): eliminacion completa, atomicidad y aislamiento', () 
     expect(almacen.eliminados).toEqual([]);
     expect(envioNotificacionesDePrueba.enviados).toHaveLength(0);
   });
+
+  it('un barbero sin citas futuras anonimiza cada PerfilBarbero (activo o pasado), borra su foto del almacen y conserva las citas pasadas con "Barbero eliminado"', async () => {
+    const claveFotoBarberoActivo = `barberias/${IDS_PRUEBA.barberia}/barberos/${IDS_PRUEBA.perfilBarbero}.jpg`;
+    await almacen.sembrar(claveFotoBarberoActivo);
+    await baseDatos.perfilBarbero.update({
+      where: { id: IDS_PRUEBA.perfilBarbero },
+      data: {
+        nombreVisible: 'Carlos El Barbero',
+        archivoFoto: claveFotoBarberoActivo,
+        puedeEditarHorario: true,
+      },
+    });
+
+    // Segunda membresia pasada (INACTIVO) donde fue barbero en otra barberia: tambien debe anonimizarse.
+    const claveFotoBarberoPasado = `barberias/${IDS_PRUEBA.otraBarberia}/barberos/pasado.jpg`;
+    await almacen.sembrar(claveFotoBarberoPasado);
+    const membresiaPasada = await baseDatos.membresia.create({
+      data: {
+        usuarioId: IDS_PRUEBA.barbero,
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        rol: 'BARBERO',
+        estado: 'INACTIVO',
+      },
+    });
+    const perfilBarberoPasado = await baseDatos.perfilBarbero.create({
+      data: {
+        membresiaId: membresiaPasada.id,
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        nombreVisible: 'Carlos Anterior',
+        archivoFoto: claveFotoBarberoPasado,
+        puedeEditarHorario: true,
+      },
+    });
+
+    // Cita pasada completada con pago asociado.
+    const citaPasada = await crearCitaDePrueba({
+      barberiaId: IDS_PRUEBA.barberia,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: CITA_PASADA,
+      estado: 'COMPLETADA',
+    });
+    await baseDatos.pago.create({
+      data: {
+        barberiaId: IDS_PRUEBA.barberia,
+        citaId: citaPasada.id,
+        monto: '10.00',
+        tipo: 'FINAL',
+        metodo: 'EFECTIVO',
+        estado: 'APROBADO',
+      },
+    });
+
+    fijarFirebase('uid-barbero');
+    const res = await request(app)
+      .delete('/api/v1/usuarios/yo')
+      .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.barbero)}`)
+      .send({ idToken: 'tok-barbero', confirmacion: 'ELIMINAR' });
+
+    expect(res.status).toBe(204);
+
+    // Ambos registros PerfilBarbero se conservan anonimizados (sin nombre personal ni foto).
+    const perfilActivoDespues = await baseDatos.perfilBarbero.findUniqueOrThrow({
+      where: { id: IDS_PRUEBA.perfilBarbero },
+    });
+    expect(perfilActivoDespues.nombreVisible).toBe('Barbero eliminado');
+    expect(perfilActivoDespues.archivoFoto).toBeNull();
+    expect(perfilActivoDespues.puedeEditarHorario).toBe(false);
+
+    const perfilPasadoDespues = await baseDatos.perfilBarbero.findUniqueOrThrow({
+      where: { id: perfilBarberoPasado.id },
+    });
+    expect(perfilPasadoDespues.nombreVisible).toBe('Barbero eliminado');
+    expect(perfilPasadoDespues.archivoFoto).toBeNull();
+    expect(perfilPasadoDespues.puedeEditarHorario).toBe(false);
+
+    // Sus fotos se borraron del almacen tras el commit.
+    expect(almacen.eliminados).toEqual(
+      expect.arrayContaining([claveFotoBarberoActivo, claveFotoBarberoPasado]),
+    );
+    expect(await almacen.listar('barberias/')).toEqual([]);
+
+    // Las citas pasadas (y pagos) siguen existiendo y muestran "Barbero eliminado".
+    const tokenCliente = tokenDePrueba(IDS_PRUEBA.cliente);
+    const misCitas = await request(app)
+      .get('/api/v1/citas/mias?estado=COMPLETADA')
+      .set('Authorization', `Bearer ${tokenCliente}`);
+    expect(misCitas.status).toBe(200);
+    expect(misCitas.body.datos).toHaveLength(1);
+    expect(misCitas.body.datos[0].id).toBe(citaPasada.id);
+    expect(misCitas.body.datos[0].barbero.nombreVisible).toBe('Barbero eliminado');
+
+    const detalle = await request(app)
+      .get(`/api/v1/citas/${citaPasada.id}`)
+      .set('Authorization', `Bearer ${tokenCliente}`);
+    expect(detalle.status).toBe(200);
+    expect(detalle.body.datos.barbero.nombreVisible).toBe('Barbero eliminado');
+    expect(detalle.body.datos.barbero.urlFoto).toBeNull();
+
+    const pagoConservado = await baseDatos.pago.findFirst({ where: { citaId: citaPasada.id } });
+    expect(pagoConservado).not.toBeNull();
+  });
 });
 
 describe('T8.12 (concurrencia): POST /citas y DELETE /usuarios/yo simultaneos sobre el mismo barbero', () => {
