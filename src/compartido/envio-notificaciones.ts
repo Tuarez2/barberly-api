@@ -9,9 +9,9 @@ import { configuracion } from './configuracion';
 import { registro } from './registro';
 
 export type TipoAvisoPush =
-  'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA' | 'HORARIO_LIBERADO';
+  'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA' | 'HORARIO_LIBERADO' | 'RESENA_SOLICITADA';
 
-// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52).
+// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57).
 export type DatosAvisoPush =
   | {
       tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA';
@@ -23,6 +23,11 @@ export type DatosAvisoPush =
       servicioId: string;
       fecha: string;
       barberoId?: string;
+    }
+  | {
+      tipo: 'RESENA_SOLICITADA';
+      citaId: string;
+      barberiaId: string;
     };
 
 export interface AvisoPush {

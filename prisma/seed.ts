@@ -406,11 +406,12 @@ export async function sembrarDatos(): Promise<void> {
     iniciaEn: horaLocal(1, 15),
   });
 
-  // Historial: completada con su pago, cancelada y ausente.
+  // Historial: completada con su pago (sin resena, lista para "Califica tu visita"), cancelada y ausente.
   const completada = await crearCitaDePrueba({
     ...centro,
     perfilBarberoId: IDS_PRUEBA.perfilBarbero,
     iniciaEn: horaLocal(-1, 10),
+    completadaEn: horaLocal(-1, 11),
     estado: 'COMPLETADA',
   });
   await baseDatos.pago.create({
@@ -423,6 +424,75 @@ export async function sembrarDatos(): Promise<void> {
       monto: completada.precioReserva,
       estado: 'APROBADO',
     },
+  });
+
+  // Citas completadas con resenas de ejemplo para mostrar estrellas en la demostracion (T8.15).
+  const completadaResena1 = await crearCitaDePrueba({
+    ...centro,
+    perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+    clienteId: IDS.clienteDos,
+    iniciaEn: horaLocal(-3, 10),
+    completadaEn: horaLocal(-3, 11),
+    estado: 'COMPLETADA',
+  });
+  const completadaResena2 = await crearCitaDePrueba({
+    ...centro,
+    perfilBarberoId: IDS.perfilBarberoDos,
+    clienteId: IDS.clienteTres,
+    iniciaEn: horaLocal(-5, 14),
+    completadaEn: horaLocal(-5, 15),
+    estado: 'COMPLETADA',
+  });
+  const completadaResenaOtra = await crearCitaDePrueba({
+    barberiaId: IDS_PRUEBA.otraBarberia,
+    servicioId: IDS_PRUEBA.servicioOtra,
+    perfilBarberoId: IDS_PRUEBA.perfilBarberoOtra,
+    clienteId: IDS.clienteDos,
+    iniciaEn: horaLocal(-4, 16),
+    completadaEn: horaLocal(-4, 17),
+    estado: 'COMPLETADA',
+  });
+  await baseDatos.resena.createMany({
+    data: [
+      {
+        id: idPrueba(951),
+        citaId: completadaResena1.id,
+        barberiaId: IDS_PRUEBA.barberia,
+        clienteId: IDS.clienteDos,
+        perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+        calificacion: 5,
+        comentario: 'Excelente degradado y atención puntual.',
+        creadoEn: horaLocal(-3, 13),
+      },
+      {
+        id: idPrueba(952),
+        citaId: completadaResena2.id,
+        barberiaId: IDS_PRUEBA.barberia,
+        clienteId: IDS.clienteTres,
+        perfilBarberoId: IDS.perfilBarberoDos,
+        calificacion: 4,
+        comentario: 'Muy buen corte, ambiente cómodo y limpio.',
+        creadoEn: horaLocal(-5, 18),
+      },
+      {
+        id: idPrueba(953),
+        citaId: completadaResenaOtra.id,
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        clienteId: IDS.clienteDos,
+        perfilBarberoId: IDS_PRUEBA.perfilBarberoOtra,
+        calificacion: 5,
+        comentario: 'Recomendada, superaron lo que pedí.',
+        creadoEn: horaLocal(-4, 19),
+      },
+    ],
+  });
+  await baseDatos.barberia.update({
+    where: { id: IDS_PRUEBA.barberia },
+    data: { calificacionPromedio: '4.50', totalResenas: 2 },
+  });
+  await baseDatos.barberia.update({
+    where: { id: IDS_PRUEBA.otraBarberia },
+    data: { calificacionPromedio: '5.00', totalResenas: 1 },
   });
   const cancelada = await crearCitaDePrueba({
     ...centro,

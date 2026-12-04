@@ -62,6 +62,8 @@ interface FilaListado {
   direccion: string;
   archivoPortada: string | null;
   abierta: boolean;
+  calificacionPromedio: string | number;
+  totalResenas: number;
 }
 
 // BUS-01 a BUS-04, D-07, D-31. Consultas etiquetadas (Prisma.sql, sin concatenar texto):
@@ -85,7 +87,8 @@ export async function listar(consulta: ConsultaBarberias): Promise<RespuestaList
   }
 
   const candidatas = Prisma.sql`
-    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", ${sqlAbierta(instanteIso)} AS "abierta"
+    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", ${sqlAbierta(instanteIso)} AS "abierta",
+      b."calificacionPromedio", b."totalResenas"
     FROM "barberias" b ${sqlMomentoLocal(instanteIso)}
     WHERE ${Prisma.join(filtros, ' AND ')}`;
   const soloAbiertas = consulta.abierta === true ? Prisma.sql`WHERE c."abierta"` : Prisma.empty;
@@ -107,6 +110,8 @@ export async function listar(consulta: ConsultaBarberias): Promise<RespuestaList
     direccion: fila.direccion,
     urlPortada: urlPublicaArchivo(fila.archivoPortada),
     abierta: fila.abierta,
+    calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
+    totalResenas: fila.totalResenas,
   }));
   return {
     datos,
@@ -151,6 +156,8 @@ interface FilaDetalle {
   publicada: boolean;
   activo: boolean;
   abierta: boolean;
+  calificacionPromedio: string | number;
+  totalResenas: number;
   miembro: boolean;
   limiteCierres: Date | string;
 }
@@ -165,6 +172,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
   const [fila] = await baseDatos.$queryRaw<FilaDetalle[]>`
     SELECT b."id", b."nombre", b."descripcion", b."direccion", b."telefono", b."archivoPortada",
       b."zonaHoraria", b."publicada", b."activo", ${sqlAbierta(instanteIso)} AS "abierta",
+      b."calificacionPromedio", b."totalResenas",
       EXISTS (
         SELECT 1 FROM "membresias" m
         WHERE m."barberiaId" = b."id" AND m."usuarioId" = ${usuarioId}::uuid AND m."estado" = 'ACTIVO'
@@ -211,6 +219,8 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     telefono: fila.telefono,
     urlPortada: urlPublicaArchivo(fila.archivoPortada),
     abierta: fila.abierta,
+    calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
+    totalResenas: fila.totalResenas,
     horarios,
     cierres: bloqueos.map((bloqueo) => ({
       iniciaEn: bloqueo.iniciaEn.toISOString(),

@@ -72,6 +72,8 @@ const CENTRO_PUBLICA = {
   telefono: TELEFONO_BARBERIA,
   urlPortada: null,
   abierta: true,
+  calificacionPromedio: '0.00',
+  totalResenas: 0,
   horarios: HORARIOS_BASE,
   cierres: [],
   // T3.2: la app muestra las horas de la disponibilidad en la zona de la barberia.
@@ -80,6 +82,7 @@ const CENTRO_PUBLICA = {
 
 const CLAVES_DETALLE = [
   'abierta',
+  'calificacionPromedio',
   'cierres',
   'descripcion',
   'direccion',
@@ -87,6 +90,7 @@ const CLAVES_DETALLE = [
   'id',
   'nombre',
   'telefono',
+  'totalResenas',
   'urlPortada',
   'zonaHoraria',
 ];
