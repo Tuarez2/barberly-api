@@ -18,6 +18,17 @@ const servidor = app.listen(configuracion.PUERTO, () => {
 servidor.keepAliveTimeout = 65_000;
 servidor.headersTimeout = 66_000;
 
+// Registra rechazos de Node antes de Express (sin cabeceras ni cuerpo, RN-27).
+servidor.on('clientError', (error: NodeJS.ErrnoException, socket) => {
+  const codigo = error.code ?? error.name ?? 'DESCONOCIDO';
+  registro.warn({ modulo: 'servidor', codigo }, 'Error de cliente HTTP antes de Express');
+  if (codigo === 'ECONNRESET' || !socket.writable) {
+    socket.destroy();
+    return;
+  }
+  socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+});
+
 let cerrando = false;
 
 async function cerrarOrdenadamente(senal: NodeJS.Signals): Promise<void> {
