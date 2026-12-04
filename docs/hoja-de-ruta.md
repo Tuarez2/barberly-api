@@ -212,7 +212,7 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 | T6.7 | API y app: riesgo de ausencia (reglas) y anticipo solo cuando hay riesgo | IA-11, D-23 | `feat/riesgo-ausencia` | T6.5 | pendiente |
 | T6.8 | EAS Build de producción, ficha interna e inicio de la prueba cerrada | §13.2, D-25 | `chore/prueba-cerrada` | Etapa 4 | pendiente |
 | T5.10 | Especificación del asesor mixto, lista fija de estilos y Pruébatelo por estilo | IA-03, IA-04, IA-10, D-48, D-49, D-50 | `docs/asesor-de-la-app` | T5.7 | hecha |
-| T5.11 | API: POST /asesor-estilo sin barbería, "Dónde hacértelo", Pruébatelo por estilo y lectura completa del multipart antes de rechazar (Android muestra "sin conexión" si se corta la subida) | IA-03, IA-04, IA-05, IA-10, RN-27, D-48 a D-50 | `feat/asesor-de-la-app` | T5.10, T2.3 | pendiente |
+| T5.11 | API: POST /asesor-estilo sin barbería, "Dónde hacértelo", Pruébatelo por estilo y lectura completa del multipart antes de rechazar (Android muestra "sin conexión" si se corta la subida) | IA-03, IA-04, IA-05, IA-10, RN-27, D-48 a D-50 | `feat/asesor-de-la-app` | T5.10, T2.3 | hecha |
 | T5.12 | App: asesor desde la pestaña sin elegir barbería, "Dónde hacértelo" y renovar el token antes de subir la foto | IA-02, IA-04, IA-05, IA-10, D-48, D-50 | `feat/movil-asesor-de-la-app` | T5.11 | pendiente |
 
 ## Etapa 6 (semanas 11 y 12). Piloto y publicación

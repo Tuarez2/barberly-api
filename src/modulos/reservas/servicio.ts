@@ -923,13 +923,14 @@ async function reservarEnTransaccion(
     select: SELECCION_CITA,
   });
 
-  // D-37: la consulta queda vinculada a su primera cita; si ya tenia una, no cambia.
+  // D-37, D-48: la consulta queda vinculada a su primera cita; si ya tenia una, no cambia.
+  // Una consulta sin barberia (barberiaId = null) aplica a cualquier barberia.
   if (solicitud.consultaEstiloId) {
     await tx.consultaEstilo.updateMany({
       where: {
         id: solicitud.consultaEstiloId,
         usuarioId: clienteId,
-        barberiaId: barberia.id,
+        OR: [{ barberiaId: null }, { barberiaId: barberia.id }],
         citaId: null,
       },
       data: { citaId: fila.id },
@@ -997,9 +998,9 @@ export interface CitaCreada {
 
 // RES-06. Idempotencia (D2): primero se busca por (clienteId, claveIdempotencia) y, si existe, se
 // devuelve sin revalidar (aunque la barberia ya no este publicada o el cuerpo difiera).
-// IA-05, RES-13, D-37: la consulta del asesor debe ser del mismo usuario y de la misma barberia;
-// ajena, de otra barberia o inexistente: NO_ENCONTRADO sin revelar cual. Una consulta no cambia de
-// usuario ni de barberia, asi que basta comprobarla antes de la transaccion.
+// IA-05, RES-13, D-37, D-48: la consulta del asesor debe ser del mismo usuario y de la misma
+// barberia, o sin barberia (barberiaId = null, valida en cualquier barberia); ajena, de otra
+// barberia o inexistente: NO_ENCONTRADO sin revelar cual.
 async function validarConsultaEstilo(
   clienteId: string,
   entrada: EntradaCrearCita,
@@ -1007,7 +1008,11 @@ async function validarConsultaEstilo(
   if (entrada.consultaEstiloId === undefined) return null;
   const id = entrada.consultaEstiloId.toLowerCase();
   const consulta = await baseDatos.consultaEstilo.findFirst({
-    where: { id, usuarioId: clienteId, barberiaId: entrada.barberiaId.toLowerCase() },
+    where: {
+      id,
+      usuarioId: clienteId,
+      OR: [{ barberiaId: null }, { barberiaId: entrada.barberiaId.toLowerCase() }],
+    },
     select: { id: true },
   });
   if (!consulta) throw noEncontrado('No encontramos esa consulta de estilo');

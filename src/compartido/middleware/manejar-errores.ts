@@ -19,6 +19,7 @@ export function manejarErrores(
   res: Response<RespuestaError>,
   _next: NextFunction,
 ): void {
+  if (res.headersSent || res.writableEnded || res.destroyed) return;
   if (error instanceof ErrorNegocio) {
     res.status(error.http).json({
       error: { codigo: error.codigo, mensaje: error.message, detalles: error.detalles },

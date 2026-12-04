@@ -26,6 +26,28 @@ export const esquemaSalidaAsesorEstilo = z.strictObject({
 
 export type SalidaValidadaAsesorEstilo = z.infer<typeof esquemaSalidaAsesorEstilo>;
 
+// Asesor sin barberia (D-48, D-49): recomienda codigos de ESTILOS_CORTE.
+export const esquemaSalidaAsesorEstilos = z.strictObject({
+  imagenUtil: z.boolean(),
+  rasgos: z.strictObject({
+    formaRostro: rasgo,
+    tipoCabello: rasgo,
+    largoCabello: rasgo,
+    notas: z.string().trim().max(300).nullish(),
+  }),
+  recomendaciones: z
+    .array(
+      z.strictObject({
+        codigoEstilo: z.string().max(100),
+        // RN-30: la API lo recorta a 200; aqui solo se descarta lo desmedido.
+        motivo: z.string().trim().max(2000),
+      }),
+    )
+    .max(50),
+});
+
+export type SalidaValidadaAsesorEstilos = z.infer<typeof esquemaSalidaAsesorEstilos>;
+
 // IA-10 (D-36): salida de generarPruebatelo. Solo un Buffer no vacio, de hasta 10 MB, y JPEG o
 // PNG; claves extra o cualquier otra cosa terminan en IA_NO_DISPONIBLE. Quien llama comprueba
 // ademas que los bytes coincidan con tipoMime. La imagen nunca se registra (RN-IA-B).

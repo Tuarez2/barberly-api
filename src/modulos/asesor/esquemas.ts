@@ -1,7 +1,14 @@
-// Esquemas del asesor de estilo (T5.2, T5.3, T5.7). Las respuestas de la consulta y de
-// "Pruebatelo" viven en src/compartido/contrato.ts. Pendiente: mover la entrada del consentimiento
-// y DatosConsentimientoIa al contrato para que la app use los mismos.
+// Esquemas del asesor de estilo (T5.2, T5.3, T5.7, T5.11). Las respuestas de la consulta,
+// "Donde hacertelo" y "Pruebatelo" viven en src/compartido/contrato.ts.
 import { z } from 'zod';
+
+import {
+  type ConsultaBarberiasPorEstilo,
+  esquemaCodigoEstiloCorte,
+  esquemaConsultaBarberiasPorEstilo,
+} from '../../compartido/contrato';
+
+export { type ConsultaBarberiasPorEstilo, esquemaConsultaBarberiasPorEstilo };
 
 export const esquemaConsentimientoIa = z.strictObject(
   {
@@ -44,24 +51,26 @@ export const esquemaEntradaConsultaEstilo = z
   })
   .meta({ id: 'EntradaConsultaEstilo' });
 
-// IA-10 (D-36): campos de texto del multipart de POST /barberias/:id/asesor-estilo/pruebatelo. El
+// IA-10 (D-36, D-50): campos de texto del multipart de POST /asesor-estilo/pruebatelo. El
 // archivo `imagen` lo revisa leerFormularioPruebatelo (imagen.ts).
 export const esquemaCamposPruebatelo = z.strictObject(
   {
-    servicioId: z.uuid({ error: 'Elige un servicio válido' }),
+    estilo: esquemaCodigoEstiloCorte,
   },
   {
     error: (problema) =>
       problema.code === 'unrecognized_keys'
         ? `Campos no permitidos: ${problema.keys.join(', ')}`
-        : 'Elige un servicio',
+        : 'Elige un estilo',
   },
 );
 
 // Solo para la documentacion OpenAPI.
 export const esquemaEntradaPruebatelo = z
   .strictObject({
-    servicioId: z.uuid().meta({ description: 'Servicio activo de esa barbería' }),
+    estilo: esquemaCodigoEstiloCorte.meta({
+      description: 'Código de estilo de corte de la lista fija ESTILOS_CORTE (D-49)',
+    }),
     imagen: z.string().meta({
       format: 'binary',
       description:

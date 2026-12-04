@@ -566,6 +566,10 @@ export function esCodigoEstiloCorte(codigo: string): codigo is CodigoEstiloCorte
   return (CODIGOS_ESTILOS_CORTE as readonly string[]).includes(codigo);
 }
 
+export const esquemaCodigoEstiloCorte = z.enum(CODIGOS_ESTILOS_CORTE, {
+  error: 'Usa un código de la lista de estilos',
+});
+
 // Servicios de la barberia en Gestion (ADM-02, ADM-14, RN-21, RN-22, D-49): rol P.
 // - POST /barberias/:id/servicios: nombre 1 a 80 (unico en la barberia; lo revisa la API),
 //   descripcion hasta 300 (vacia: null), etiquetasEstilo codigos de ESTILOS_CORTE sin repetir
@@ -573,7 +577,7 @@ export function esCodigoEstiloCorte(codigo: string): codigo is CodigoEstiloCorte
 // - PATCH /barberias/:id/servicios/:servicioId: los mismos y `activo`, al menos uno; etiquetasEstilo
 //   reemplaza el conjunto. Nunca se elimina (RN-21).
 const esquemaEtiquetasEstilo = z
-  .array(z.enum(CODIGOS_ESTILOS_CORTE, { error: 'Usa un código de la lista de estilos' }), {
+  .array(esquemaCodigoEstiloCorte, {
     error: 'Las etiquetas deben ser una lista de códigos de estilo',
   })
   .refine(
@@ -1398,6 +1402,7 @@ export const esquemaRecomendacionEstilo = z.object({
     descripcion: z.string().nullable(),
     precio: z.string().regex(/^\d+\.\d{2}$/),
     duracionMinutos: z.number().int(),
+    etiquetasEstilo: z.array(esquemaCodigoEstiloCorte),
   }),
   motivo: z.string().max(200),
   barberos: z.array(
@@ -1423,8 +1428,81 @@ export const esquemaRespuestaConsultaEstilo = z.object({ datos: esquemaDatosCons
 
 export type RespuestaConsultaEstilo = z.infer<typeof esquemaRespuestaConsultaEstilo>;
 
-// Pruebatelo, POST /barberias/:id/asesor-estilo/pruebatelo (IA-10, D-36): imagen simulada en
-// base64, solo en memoria (RN-27); la app muestra el aviso "simulación". Limite propio de 2 al dia.
+// Asesor de la app sin barberia, POST /asesor-estilo (D-48, D-49): hasta 3 estilos de ESTILOS_CORTE.
+export const esquemaEstiloRecomendado = z.object({
+  codigo: esquemaCodigoEstiloCorte,
+  nombre: z.string(),
+  descripcion: z.string(),
+});
+
+export type EstiloRecomendado = z.infer<typeof esquemaEstiloRecomendado>;
+
+export const esquemaRecomendacionEstiloApp = z.object({
+  estilo: esquemaEstiloRecomendado,
+  motivo: z.string().max(200),
+});
+
+export type RecomendacionEstiloApp = z.infer<typeof esquemaRecomendacionEstiloApp>;
+
+export const esquemaDatosConsultaEstiloApp = z.object({
+  consultaId: z.uuid(),
+  rasgos: esquemaRasgosConsultaEstilo,
+  sinCoincidencias: z.boolean(),
+  recomendaciones: z.array(esquemaRecomendacionEstiloApp).max(3),
+  consultasRestantes: z.number().int().min(0),
+  renuevaEn: z.iso.datetime(),
+  pruebateloDisponible: z.boolean(),
+});
+
+export type DatosConsultaEstiloApp = z.infer<typeof esquemaDatosConsultaEstiloApp>;
+
+export const esquemaRespuestaConsultaEstiloApp = z.object({
+  datos: esquemaDatosConsultaEstiloApp,
+});
+
+export type RespuestaConsultaEstiloApp = z.infer<typeof esquemaRespuestaConsultaEstiloApp>;
+
+// Donde hacertelo, GET /asesor-estilo/barberias?estilo=&pagina=&limite= (D-48, D-49): barberias
+// publicadas y activas con al menos un servicio activo de ese estilo ofrecido por barbero activo.
+// Ordenadas por precioDesde ascendente y luego nombre de la barberia ascendente.
+export const esquemaConsultaBarberiasPorEstilo = z.strictObject(
+  {
+    estilo: esquemaCodigoEstiloCorte,
+    ...esquemaPaginacion.shape,
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de búsqueda',
+  },
+);
+
+export type ConsultaBarberiasPorEstilo = z.infer<typeof esquemaConsultaBarberiasPorEstilo>;
+
+export const esquemaBarberiaPorEstilo = z.object({
+  barberia: esquemaBarberiaListada,
+  servicio: esquemaServicioBarberia,
+  precioDesde: z.string().regex(/^\d+\.\d{2}$/),
+  duracionMinutos: z.number().int(),
+});
+
+export type BarberiaPorEstilo = z.infer<typeof esquemaBarberiaPorEstilo>;
+
+export const esquemaRespuestaBarberiasPorEstilo = z.object({
+  datos: z.array(esquemaBarberiaPorEstilo),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaBarberiasPorEstilo = z.infer<typeof esquemaRespuestaBarberiasPorEstilo>;
+
+// Pruebatelo, POST /asesor-estilo/pruebatelo (IA-10, D-36, D-50): imagen simulada en base64 a
+// partir de un estilo de ESTILOS_CORTE, solo en memoria (RN-27); la app muestra el aviso
+// "simulación". Limite propio de 2 al dia.
 export const esquemaDatosPruebatelo = z.object({
   imagen: z.base64(),
   tipoMime: z.enum(TIPOS_MIME_IMAGEN_ASESOR),
