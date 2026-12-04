@@ -17,7 +17,7 @@ El asesor es **mixto** (D-48):
 | IA-05, RES-13 (D-37, D-48) | Reservar una recomendación: desde una barbería o desde «Dónde hacértelo», la app abre la reserva con barbería y servicio elegidos y `POST /citas` acepta `consultaEstiloId` opcional (en cualquier barbería si la consulta fue sin barbería) | Debe |
 | IA-06, AGE-12 | Foto de referencia y ficha para el barbero: especificado con RES-14 (D-38, D-43) en `agenda.md` | Debe |
 | IA-07 | Contador de consultas restantes del día, también en `GET /usuarios/yo` (D-35) | Debe |
-| IA-10 (D-36, D-50) | «Pruébatelo»: imagen simulada en memoria, aviso «simulación», límite propio de 2 al día y detrás de bandera `pruebatelo`. Acepta un estilo de la lista fija en `POST /asesor-estilo/pruebatelo` (y conserva la ruta por servicio mientras el flujo desde barbería la necesite) | Debería |
+| IA-10 (D-36, D-50) | «Pruébatelo»: imagen simulada en memoria, aviso «simulación», límite propio de 2 al día y detrás de bandera `pruebatelo`. Único endpoint `POST /asesor-estilo/pruebatelo` que acepta un estilo de la lista fija (en el flujo desde barbería, la app envía la primera etiqueta de `etiquetasEstilo` del servicio y oculta el botón si el servicio no tiene etiquetas) | Debería |
 
 ## Reglas aplicables
 RN-27, RN-28, RN-29, RN-30 y RN-IA-A a RN-IA-C. Ver `docs/reglas.md`. SEG-13 (foto sin logs ni almacén) y SEG-14 (límite 5 MB, JPEG o PNG verificado por contenido). Cualquier usuario autenticado actúa como cliente (D-10, D-31). Privacidad del proveedor: D-39.
@@ -27,7 +27,7 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
 
 - **Lista fija de estilos (`ESTILOS_CORTE`, D-49):** vive en `src/compartido/contrato.ts` (copiada a app y panel). Son 18 estilos con `{ codigo, nombre, descripcion }` en español (`fade`, `fade-bajo`, `fade-alto`, `taper`, `undercut`, `buzz-cut`, `pompadour`, `quiff`, `crew-cut`, `french-crop`, `side-part`, `slick-back`, `mohicano`, `cesar`, `flat-top`, `mullet`, `texturizado`, `afro-natural`). `Servicio.etiquetasEstilo` solo admite códigos de esa lista (T2.3, T2.10), y la IA sin barbería solo puede recomendar códigos de esa lista.
 - **`ConsultaEstilo` (D-48):** `id`, `usuarioId`, `barberiaId` (**opcional / nullable** desde T5.11: nulo cuando la consulta viene de `POST /asesor-estilo`; con UUID cuando viene de `POST /barberias/:id/asesor-estilo`), `rasgos` (jsonb), `recomendaciones` (jsonb: `[{ codigoEstilo, motivo }]` sin barbería o `[{ servicioId, motivo }]` con barbería), `citaId` (nulo), `creadoEn`, `actualizadoEn`. Nunca guarda la foto ni la imagen de «Pruébatelo».
-- **`UsoPruebatelo` (D-36, D-50):** `id`, `usuarioId`, `barberiaId` (opcional / nullable desde T5.11), `servicioId` (opcional / nullable desde T5.11), `estilo` (`varchar(40)` opcional / nullable desde T5.11: código de `ESTILOS_CORTE` cuando viene de `POST /asesor-estilo/pruebatelo`), `creadoEn`, `actualizadoEn`. Sin imagen ni rasgos. Una fila por generación terminada; cuenta el límite único de 2 al día por usuario (compartido entre ambos endpoints de Pruébatelo).
+- **`UsoPruebatelo` (D-36, D-50):** `id`, `usuarioId`, `barberiaId` (opcional / nullable desde T5.11, por compatibilidad con filas previas), `servicioId` (opcional / nullable desde T5.11), `estilo` (`varchar(40)` opcional / nullable desde T5.11: código de `ESTILOS_CORTE` guardado por `POST /asesor-estilo/pruebatelo`), `creadoEn`, `actualizadoEn`. Sin imagen ni rasgos. Una fila por generación terminada; cuenta el límite único de 2 al día por usuario.
 - **Interfaz `ProveedorAsesorEstilo` (§8.7, `src/compartido/proveedores-ia/`):**
   - `analizar({ imagen: Buffer, tipoMime, catalogo })`: flujo desde barbería (servicios activos de la barbería).
   - `analizarEstilos({ imagen: Buffer, tipoMime, estilos })`: flujo sin barbería (recibe los 18 estilos de `ESTILOS_CORTE` y devuelve `{ imagenUtil, rasgos, recomendaciones: [{ codigoEstilo, motivo }] }`).
@@ -44,10 +44,10 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
 ## Lectura completa del multipart y descarte en memoria (Android + RN-27)
 En Android (`OkHttp` / `fetch` de React Native), si el servidor responde un error (`403`, `404`, `422`, `429`) antes de leer el cuerpo `multipart/form-data` y corta la conexión mientras el teléfono sigue subiendo la foto, el cliente recibe un fallo de socket y muestra «Sin conexión» en vez del error real.
 
-Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`, `POST /barberias/:id/asesor-estilo`, `POST /asesor-estilo/pruebatelo` y `POST /barberias/:id/asesor-estilo/pruebatelo`):
+Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`, `POST /barberias/:id/asesor-estilo` y `POST /asesor-estilo/pruebatelo`):
 1. **Renovación previa en la app (T5.12):** antes de construir y subir el `FormData`, la app verifica el vencimiento (`exp`) del `tokenAcceso` en memoria; si falta o vence en menos de 60 segundos, llama primero a `renovarSesion()` (una sola renovación a la vez, D-17). Así evita `401 TOKEN_VENCIDO` a mitad de subida.
 2. **Lectura completa en memoria antes de rechazar en la API (T5.11):** tras `autenticar`, el controlador lee el cuerpo multipart completo con `multer.memoryStorage()` (respetando SEG-14: máx. 5 MB, 1 archivo, sin escribir nada a disco ni a `AlmacenArchivos`) **antes** de evaluar las reglas de negocio (bandera, barbería, consentimiento, límite diario, consulta en curso o validez del archivo).
-   - Si `multer` corta por tamaño mayor a 5 MB o por partes/campos de más, el servidor drena el resto del stream entrante sin acumular bytes en RAM antes de responder `422 DATOS_INVALIDOS`.
+   - Si el cuerpo pasa de 5 MB (o trae campos/archivos de más), el servidor drena el resto del stream entrante sin acumular bytes en RAM **hasta un tope de 10 MB totales** antes de responder `422 DATOS_INVALIDOS`; si el cuerpo sigue más allá de 10 MB, corta la conexión para evitar abuso de ancho de banda.
    - Luego se aplican las comprobaciones en el orden exacto de cada endpoint, devolviendo el código de negocio correcto con el socket intacto.
 3. **Descarte garantizado sin almacenamiento (RN-27, RN-IA-B):**
    - La foto nunca toca disco, `AlmacenArchivos`, base de datos, auditoría ni logs (tampoco en errores).
@@ -106,7 +106,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
   - `pagina` (opcional, defecto `1`, entero ≥ 1) y `limite` (opcional, defecto `10`, entero 1 a 50; §10.1).
 - Inclusión: solo barberías con `activo = true` y `publicada = true` que tengan **al menos un servicio** con `activo = true`, cuyo `etiquetasEstilo` contenga `estilo` y que esté asignado (`ServicioBarbero`) a **al menos un barbero** con `Membresia.estado = 'ACTIVO'` y `Usuario.activo = true` (D-33).
 - Servicio mostrado por barbería: si una barbería tiene varios servicios elegibles para ese estilo, selecciona el de **menor precio** (desempate: menor `duracionMinutos`, luego `nombre` ascendente, luego `id` ascendente). `precioDesde` coincide con el precio de ese servicio (texto decimal con 2 decimales, RN-PAG-A) y `duracionMinutos` es su duración entera.
-- Orden de la lista: `precioDesde` ascendente, desempate por `barberia.nombre` ascendente y `barberia.id` ascendente (ver Duda 1).
+- Orden de la lista: `precioDesde` ascendente, desempate por `barberia.nombre` ascendente y `barberia.id` ascendente.
 - Respuesta `200`:
   ```json
   {
@@ -138,9 +138,10 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 ### 4. Asesor desde una barbería: `POST /barberias/:id/asesor-estilo` (se conserva, D-48)
 - Mismo flujo actual para quien abre el asesor desde el detalle de una barbería (IA-05, RES-13), incorporando la **lectura completa del multipart en memoria antes de rechazar**.
 - Orden tras `autenticar` y lectura completa del multipart: barbería publicada y activa (`NO_ENCONTRADO` 404) → consentimiento (`403`) → límite diario (`429`) → consulta en curso (`429`) → reconfirmación de límite → validación del archivo (`422`) → proveedor (`422`, `503`).
-- Responde `200 { datos: { consultaId, rasgos, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], consultasRestantes, renuevaEn, pruebateloDisponible } }`.
+- Responde `200 { datos: { consultaId, rasgos, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos, etiquetasEstilo }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], consultasRestantes, renuevaEn, pruebateloDisponible } }`.
 
 ### 5. «Pruébatelo» por estilo: `POST /asesor-estilo/pruebatelo` (D-50)
+- Único endpoint de «Pruébatelo» (se retira `POST /barberias/:id/asesor-estilo/pruebatelo`).
 - Entrada: `multipart/form-data` en memoria con `imagen` (mismas reglas de SEG-14) y `estilo` (código válido de `ESTILOS_CORTE`, D-49). Sin otros campos ni archivos.
 - Orden tras `autenticar` y lectura completa del multipart en memoria:
   1. Bandera `pruebatelo` apagada para el usuario → `NO_ENCONTRADO` 404 (como si la ruta no existiera).
@@ -150,7 +151,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
   5. Validación del archivo (`DATOS_INVALIDOS` 422).
   6. Proveedor (`IA_NO_DISPONIBLE` 503).
 - Responde `200 { datos: { imagen: "<base64>", tipoMime, pruebasRestantes, renuevaEn } }`. Solo inserta `UsoPruebatelo` (`estilo`, con `barberiaId = null` y `servicioId = null`) y descuenta si la generación termina.
-- **Ruta anterior `POST /barberias/:id/asesor-estilo/pruebatelo`:** se mantiene temporalmente (también leyendo el multipart completo antes de rechazar y compartiendo el mismo límite diario de 2 en `UsoPruebatelo`) porque la pantalla actual `(cliente)/barberias/[id]/asesor/recomendaciones` la usa para servicios de una barbería, los cuales pueden tener 0 o varias etiquetas de estilo (ver Duda 2).
+- **En el flujo desde una barbería (app):** cada servicio recomendado incluye `etiquetasEstilo`; la app envía el primer código de `etiquetasEstilo` a `POST /asesor-estilo/pruebatelo`, y si el servicio no tiene etiquetas de estilo, oculta el botón «Pruébatelo».
 
 ### 6. Contador en perfil y vínculo con citas
 - `GET /usuarios/yo` mantiene `consultasIaRestantes` y `renuevaEn` (D-35), contando todas las `ConsultaEstilo` del día del usuario (con y sin barbería).
@@ -168,7 +169,6 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 | GET | `/asesor-estilo/barberias?estilo=&pagina=&limite=` (D-48, D-49) | C (Pub, D-31) | 200 |
 | POST | `/asesor-estilo/pruebatelo` (D-50) | C (Pub, D-31) | 200 |
 | POST | `/barberias/:id/asesor-estilo` (flujo desde barbería) | C (Pub, D-31) | 200 |
-| POST | `/barberias/:id/asesor-estilo/pruebatelo` (conservada para flujo desde barbería; ver Duda 2) | C (Pub, D-31) | 200 |
 
 ## Errores
 `DATOS_INVALIDOS`, `AUTENTICACION_REQUERIDA`, `TERMINOS_PENDIENTES`, `NO_ENCONTRADO`, `CONSENTIMIENTO_IA_REQUERIDO`, `LIMITE_IA_ALCANZADO`, `IMAGEN_NO_VALIDA`, `IA_NO_DISPONIBLE`, `DEMASIADAS_SOLICITUDES`. Ver `docs/errores.md`. Sin errores nuevos.
@@ -204,7 +204,7 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 
 ### Lectura completa del multipart y privacidad (`RN-27`, `SEG-13`, `SEG-14`, `PO-14`)
 - **Multipart completo antes de rechazar:** Dado un usuario sin consentimiento o con el límite diario agotado que envía un multipart con un JPEG de 1 MB a `POST /asesor-estilo`, `POST /barberias/:id/asesor-estilo` o `POST /asesor-estilo/pruebatelo`, cuando la API procesa la solicitud, entonces **lee el cuerpo multipart completo** antes de responder `403 CONSENTIMIENTO_IA_REQUERIDO` o `429 LIMITE_IA_ALCANZADO`, no llama al proveedor, no escribe en disco ni en `AlmacenArchivos`, y limpia el `Buffer` en memoria.
-- **SEG-14:** Dado un archivo de 5 MB + 1 byte, un GIF, un PDF con extensión `.jpg`, un campo extra o dos archivos en `POST /asesor-estilo`, entonces responde `422 DATOS_INVALIDOS` sin llamar al proveedor; un PNG de 5 MB exactos pasa.
+- **SEG-14 y tope de drenaje (10 MB):** Dado un archivo de 5 MB + 1 byte (y hasta 10 MB totales), un GIF, un PDF con extensión `.jpg`, un campo extra o dos archivos en `POST /asesor-estilo`, entonces drena el cuerpo sin acumular RAM y responde `422 DATOS_INVALIDOS` sin llamar al proveedor; un PNG de 5 MB exactos pasa; si un cuerpo supera 10 MB totales, el servidor corta la conexión sin seguir drenando.
 - **PO-14, RN-27, RN-IA-B:** Dada cualquier llamada terminada a `POST /asesor-estilo` o `POST /asesor-estilo/pruebatelo` (con éxito o con error), cuando se inspecciona el sistema, entonces `AlmacenMemoria` está vacío, no hay archivos nuevos en disco, `ConsultaEstilo` y `UsoPruebatelo` no contienen la imagen y los logs capturados no contienen ni sus bytes ni su base64.
 
 ### «Dónde hacértelo» (`GET /asesor-estilo/barberias`, D-48, D-49)
@@ -218,7 +218,7 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - **Consulta con barbería sigue restringida:** Dada una `ConsultaEstilo` del cliente creada en la barbería A, cuando intenta reservar en la barbería B con ese `consultaEstiloId`, entonces responde `404 NO_ENCONTRADO` y no crea la cita.
 
 ### «Pruébatelo» por estilo (`POST /asesor-estilo/pruebatelo`, D-50)
-- **Bandera y límite:** Dada la bandera `pruebatelo` apagada, cuando hace `POST /asesor-estilo/pruebatelo`, entonces responde `404 NO_ENCONTRADO` y `pruebateloDisponible` es `false` en `POST /asesor-estilo`. Con la bandera encendida y `estilo=fade`, responde `200` con `{ imagen, tipoMime, pruebasRestantes: 1, renuevaEn }`, guarda `UsoPruebatelo` con `estilo = 'fade'` (`barberiaId = null`, `servicioId = null`) sin imagen, y la tercera prueba del día (sumando `POST /asesor-estilo/pruebatelo` y `POST /barberias/:id/asesor-estilo/pruebatelo`) responde `429 LIMITE_IA_ALCANZADO` sin descontar del límite de 5 consultas.
+- **Bandera y límite:** Dada la bandera `pruebatelo` apagada, cuando hace `POST /asesor-estilo/pruebatelo`, entonces responde `404 NO_ENCONTRADO` y `pruebateloDisponible` es `false` en `POST /asesor-estilo`. Con la bandera encendida y `estilo=fade`, responde `200` con `{ imagen, tipoMime, pruebasRestantes: 1, renuevaEn }`, guarda `UsoPruebatelo` con `estilo = 'fade'` (`barberiaId = null`, `servicioId = null`) sin imagen, y la tercera prueba del día responde `429 LIMITE_IA_ALCANZADO` sin descontar del límite de 5 consultas. La ruta anterior `POST /barberias/:id/asesor-estilo/pruebatelo` ya no existe (`404`).
 - **Validación y fallos:** Dado `estilo` inválido o ausente, responde `422 DATOS_INVALIDOS`; sin consentimiento, `403 CONSENTIMIENTO_IA_REQUERIDO`; si el proveedor falla, `503 IA_NO_DISPONIBLE` sin insertar `UsoPruebatelo` ni descontar.
 
 ### App móvil (T5.12)
@@ -233,9 +233,10 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - IA-08 y IA-09 (historial `GET /consultas-estilo/mias`, borrar historial), IA-11 e IA-12 (E5.C), orden por cercanía/valoración en «Dónde hacértelo» (se puede añadir después de E4B.G) y cobro de anticipo.
 
 ## Dudas
-1. **Orden y servicios en «Dónde hacértelo» (`GET /asesor-estilo/barberias`):** proponemos devolver una fila por barbería con su servicio más económico de ese estilo (`precioDesde` + `duracionMinutos`), ordenado por `precioDesde` ascendente y luego `barberia.nombre` ascendente. ¿Te sirve así o prefieres otro orden (por ejemplo, abiertas primero) o listar todos los servicios de esa barbería que coincidan con el estilo?
-2. **Ruta anterior `POST /barberias/:id/asesor-estilo/pruebatelo`:** la app actual todavía la usa cuando el cliente abre el asesor desde el detalle de una barbería (donde un servicio puede no tener `etiquetasEstilo` asignadas). Proponemos mantenerla (compartiendo límite, bandera y lectura completa del multipart) junto a `POST /asesor-estilo/pruebatelo`. ¿La mantenemos así o prefieres retirarla y habilitar «Pruébatelo» en el flujo desde barbería solo si el servicio tiene al menos una etiqueta de `ESTILOS_CORTE`?
-3. **Autenticación en `GET /asesor-estilo/barberias`:** la especificamos con `autenticar` (igual que el resto del módulo asesor y consistente con `TERMINOS_PENDIENTES` de D-53). ¿Confirmas que va autenticada (`Pub`) o la prefieres pública como `GET /barberias`?
+Sin dudas abiertas. Decisiones cerradas en T5.10:
+- `GET /asesor-estilo/barberias`: requiere `autenticar` (`Pub`), devuelve 1 fila por barbería con su servicio elegible más económico (`precioDesde` + `duracionMinutos`), ordenado por `precioDesde` ascendente y luego `barberia.nombre` ascendente.
+- `POST /barberias/:id/asesor-estilo/pruebatelo` se retira (D-50): queda únicamente `POST /asesor-estilo/pruebatelo`; en el flujo desde una barbería, `recomendaciones[].servicio` incluye `etiquetasEstilo`, la app envía el primer código y oculta «Pruébatelo» si el servicio no tiene etiquetas.
+- Al exceder 5 MB en los endpoints multipart del asesor, se drena como máximo hasta 10 MB totales antes de responder `422 DATOS_INVALIDOS`; si el cuerpo sigue pasando de 10 MB, se corta la conexión.
 
 Decididas anteriormente: D-34 a D-39, D-48 a D-50.
 
