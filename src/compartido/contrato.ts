@@ -1904,3 +1904,28 @@ export const esquemaActualizarPreferenciasNotificaciones = z
 export type EntradaActualizarPreferenciasNotificaciones = z.infer<
   typeof esquemaActualizarPreferenciasNotificaciones
 >;
+
+// Eliminar cuenta (E4B.E, D-56, RNF-22, RN-CTA-B, RN-CTA-C):
+// - DELETE /usuarios/yo → 204; exige confirmacion literal "ELIMINAR" e idToken reciente de Firebase.
+export const CONFIRMACION_ELIMINAR_CUENTA = 'ELIMINAR' as const;
+
+export const esquemaEliminarCuenta = z.strictObject(
+  {
+    idToken: z
+      .string({ error: 'Debes confirmar tu identidad para eliminar tu cuenta' })
+      .trim()
+      .min(1, 'Debes confirmar tu identidad para eliminar tu cuenta')
+      .max(4096, 'El token de confirmación no es válido'),
+    confirmacion: z.literal(CONFIRMACION_ELIMINAR_CUENTA, {
+      error: 'Escribe ELIMINAR para confirmar',
+    }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos para eliminar tu cuenta',
+  },
+);
+
+export type EntradaEliminarCuenta = z.infer<typeof esquemaEliminarCuenta>;

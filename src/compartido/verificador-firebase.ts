@@ -7,12 +7,14 @@ import { getAuth } from 'firebase-admin/auth';
 
 import { configuracion } from './configuracion';
 
-// Lo unico que la API toma del token. Nunca se registra (RNF-17, D-40).
+// Lo unico que la API toma del token. Nunca se registra (RNF-17, D-40, D-56).
 export interface IdentidadFirebase {
   uid: string;
   correo?: string;
   correoVerificado: boolean;
   nombre?: string;
+  // Segundos Unix en los que el usuario se autentico en Firebase (auth_time); exigido por DELETE /usuarios/yo.
+  authTime?: number;
 }
 
 export interface VerificadorFirebase {
@@ -75,11 +77,13 @@ const verificadorReal: VerificadorFirebase = {
         throw clasificarFallo(error);
       });
     const nombre: unknown = decodificado.name;
+    const authTime: unknown = decodificado.auth_time;
     return {
       uid: decodificado.uid,
       correo: decodificado.email,
       correoVerificado: decodificado.email_verified === true,
       nombre: typeof nombre === 'string' ? nombre : undefined,
+      authTime: typeof authTime === 'number' ? authTime : undefined,
     };
   },
 };
