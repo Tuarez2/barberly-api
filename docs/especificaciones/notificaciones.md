@@ -10,15 +10,19 @@ Registrar el token push del dispositivo, avisar por push al cliente y al barbero
 | NOT-02 | Avisar por push al cliente y al barbero cuando una cita se crea o se cancela (esta etapa; otros cambios de estado, después) | Debe |
 | NOT-03 | Registrar y renovar el token de notificaciones del dispositivo al iniciar sesión, y borrarlo al cerrarla | Debe |
 | NOT-04 | Permitir unirse a una lista de espera de un barbero (o cualquiera) y día lleno; al liberarse un horario, avisar por push para que reserve el primero que llegue (D-21, D-22, D-52) | Debería |
+| E4B.D-01 | Guardar todo aviso generado en la bandeja `Notificacion` (aunque no haya dispositivos), listarlo, marcarlo leído, contar no leídas en `/usuarios/yo` y purgarlo a los 60 días (D-54) | Debe |
+| NOT-07 | Permitir al usuario configurar qué categorías opcionales de notificaciones recibe (`recordatorios`, `listaEspera`, `resenas`, `novedades`); los avisos de cita creada o cancelada siempre llegan (D-55) | Debería |
 
 ## Reglas aplicables
-RN-NOT-A y RN-NOT-B (D-30), RN-11, RN-34 y RN-AGE-A, D-22, D-51 y D-52. Ver docs/reglas.md.
+RN-NOT-A, RN-NOT-B (D-30), RN-NOT-C (D-54), RN-NOT-D (D-55), RN-11, RN-34 y RN-AGE-A, D-22, D-51, D-52, D-54 y D-55. Ver docs/reglas.md.
 
 ## Modelo
-Referencia: DERCAS §9.2 (no tiene DispositivoPush ni ListaEspera: se agregan por D-30 y D-52). Todas las tablas incluyen `creadoEn` y `actualizadoEn` (§9.1).
+Referencia: DERCAS §9.2 (no tiene DispositivoPush, ListaEspera, Notificacion ni PreferenciaNotificacion: se agregan por D-30, D-52, D-54 y D-55). Todas las tablas incluyen `creadoEn` y `actualizadoEn` (§9.1).
 - DispositivoPush (D-30): id, usuarioId, token (único, hasta 200), plataforma (ANDROID, IOS), activo, ultimoUsoEn. Un token pertenece a un solo usuario: si otro usuario lo registra en el mismo teléfono, la fila pasa a él.
 - Cita (ampliación D-51): agrega `recordatorio24hEnviadoEn` y `recordatorio1hEnviadoEn` (`timestamptz(3)` nulas), más índices `(estado, iniciaEn)` y `(estado, anticipoVenceEn)` para los trabajos periódicos.
 - ListaEspera (D-52): id, barberiaId, clienteId, servicioId (FK compuesta con barberiaId), perfilBarberoId (opcional; nulo = "Cualquiera disponible", FK compuesta con barberiaId), fecha (`AAAA-MM-DD` local de la barbería). Unicidad `(clienteId, barberiaId, servicioId, perfilBarberoId, fecha)` con `UNIQUE NULLS NOT DISTINCT` en PostgreSQL; índices `(barberiaId, fecha)` y `(clienteId, fecha)`. Sin `ultimoAvisoEn` ni purga física por ahora.
+- Notificacion (D-54): id (UUID), usuarioId (UUID, FK a `Usuario`), tipo (`VarChar(40)`: `"CITA_CREADA"`, `"CITA_CANCELADA"`, `"RECORDATORIO_CITA"`, `"HORARIO_LIBERADO"`, `"RESENA_SOLICITADA"` y futuros), titulo (`VarChar(120)`), cuerpo (`VarChar(300)`), datos (`jsonb`, mismo payload que el push), leidaEn (`Timestamptz(3)` nula), creadoEn (`Timestamptz(3)`). Índices `(usuarioId, creadoEn DESC)` y `(usuarioId, leidaEn)`.
+- PreferenciaNotificacion (D-55): usuarioId (UUID, PK y FK a `Usuario`), recordatorios (`Boolean`, default `true`), listaEspera (`Boolean`, default `true`), resenas (`Boolean`, default `true`), novedades (`Boolean`, default `true`). Creación perezosa al editar; si no existe fila para el usuario, todas valen `true`.
 
 Registro (NOT-03):
 - PUT /usuarios/yo/token-push, cuerpo `{ token, plataforma }`; campo extra → DATOS_INVALIDOS. `token` con formato `ExponentPushToken[...]` o `ExpoPushToken[...]`, 1 a 200 caracteres; `plataforma` ANDROID o IOS. Responde 204. Es un upsert por `token`: lo crea o lo reasigna al usuario, con `activo` verdadero y `ultimoUsoEn` ahora. La app lo llama tras iniciar sesión o registrarse y en cada apertura con sesión vigente (el token puede cambiar).
@@ -81,6 +85,22 @@ Lista de espera (NOT-04, D-21, D-22, D-52):
     - Si hay al menos un horario libre, avisa a **todos** los inscritos elegibles del grupo: antes de enviar cada aviso, borra la inscripción de forma atómica (`deleteMany({ where: { id } })`) y envía solo si `count === 1` (el aviso no reserva: el primero que reserva con `POST /citas` se lo queda, RN-11). Un fallo de Expo solo se registra en el log sin reintentar (RN-NOT-A).
   - Push `HORARIO_LIBERADO`: `titulo` = `"Se liberó un horario"`, `cuerpo` = `"Hay espacio para <servicio> en <barberia>, <diaLocal>"` (ej. `"Hay espacio para Corte clásico en Barbería Centro, jue 4 dic"`), `datos` = `{ tipo: "HORARIO_LIBERADO", barberiaId, servicioId, fecha, barberoId? }` (sin teléfono, correo ni notas).
 
+Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C):
+- Punto único de envío: toda emisión de aviso (`avisarCita`, `recordarCitas`, `ofrecerHorariosLiberados`, `solicitarResenas` y futuros) inserta su fila en `Notificacion` para cada usuario destinatario **antes** de enviar por `EnvioNotificaciones`, incluso si el usuario no tiene ningún `DispositivoPush` activo o si Expo falla (RN-NOT-A). Un fallo al guardar la notificación se registra en el log sin revertir la operación principal de la cita.
+- `GET /notificaciones` (`?pagina&limite`, Pub): `limite` por defecto 20, máximo 50 (`> 50` o parámetro desconocido → `DATOS_INVALIDOS`). Ordenadas por `creadoEn` descendente. Responde `200 { datos: [{ id, tipo, titulo, cuerpo, datos, leidaEn, creadoEn }], meta: { pagina, limite, total, noLeidas } }`.
+- `PATCH /notificaciones/:id/leida` (Pub): `:id` UUID (`DATOS_INVALIDOS`); inexistente o de otro usuario → `NO_ENCONTRADO` 404. Si `leidaEn` es nulo, lo fija en `ahora`; si ya estaba leída, conserva `leidaEn` (idempotente). Responde `200 { datos: <notificacion> }`.
+- `PATCH /notificaciones/leidas` (Pub): marca `leidaEn = ahora` en todas las notificaciones del usuario autenticado donde `leidaEn` es nulo. Responde `204`.
+- `GET /usuarios/yo` agrega `notificacionesNoLeidas` (entero `>= 0` con el conteo de filas propias con `leidaEn` nulo).
+- Trabajo periódico `limpiarNotificaciones` (`cola: limpiar-notificaciones` en `pg-boss`, cron diario `0 8 * * *` UTC — 03:00 `America/Guayaquil`, función pura `limpiarNotificaciones()` probada sin cola): borra físicamente las filas de `Notificacion` con `creadoEn < ahora - 60 días`.
+- En la app: la campana en Explorar (`56:20`) muestra el punto rojo cuando `notificacionesNoLeidas > 0` y abre `(cliente)/notificaciones`. La bandeja agrupa por **Hoy**, **Esta semana** y **Anteriores** (en hora local del dispositivo), incluye acción `"Marcar todas como leídas"`, y al tocar una notificación la marca leída y navega usando `destinoDeAviso(notificacion.datos, esBarbero)` (el mismo destino que su push).
+
+Preferencias de notificaciones (NOT-07, E4B.E, D-55, RN-NOT-D):
+- `GET /usuarios/yo/preferencias-notificaciones` (Pub): `200 { datos: { recordatorios, listaEspera, resenas, novedades } }` (si no tiene fila, devuelve los 4 en `true`).
+- `PATCH /usuarios/yo/preferencias-notificaciones` (Pub): cuerpo estricto `{ recordatorios?, listaEspera?, resenas?, novedades? }` (al menos un campo booleano; vacío o campo extra → `DATOS_INVALIDOS`). Upsert de `PreferenciaNotificacion`; responde `200 { datos: { recordatorios, listaEspera, resenas, novedades } }`.
+- Aplicación al enviar:
+  - `CITA_CREADA` y `CITA_CANCELADA`: **siempre** se guardan y se envían (no dependen de preferencias).
+  - `RECORDATORIO_CITA` consulta `recordatorios`; `HORARIO_LIBERADO` consulta `listaEspera`; `RESENA_SOLICITADA` consulta `resenas`; avisos de novedades futuros consultan `novedades`. Si la preferencia es `false`, se omite el envío para ese usuario (en `recordarCitas` y `solicitarResenas` se marca igualmente la columna de control para no reevaluar la cita cada minuto; ver Duda 1).
+
 ## API
 Prefijo /api/v1. Pub = cualquier usuario autenticado.
 | Método | Ruta | Rol | Éxito |
@@ -90,20 +110,27 @@ Prefijo /api/v1. Pub = cualquier usuario autenticado.
 | POST | /barberias/:id/lista-espera (NOT-04, D-52) | Pub | 201 / 200 |
 | GET | /lista-espera/mias (NOT-04, D-52) | Pub | 200 |
 | DELETE | /lista-espera/:id (NOT-04, D-52) | Pub | 204 |
+| GET | /notificaciones (E4B.D, D-54) | Pub | 200 |
+| PATCH | /notificaciones/:id/leida (E4B.D, D-54) | Pub | 200 |
+| PATCH | /notificaciones/leidas (E4B.D, D-54) | Pub | 204 |
+| GET, PATCH | /usuarios/yo/preferencias-notificaciones (NOT-07, D-55) | Pub | 200 |
 
 ## Errores
 DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, NO_ENCONTRADO, RECURSO_INACTIVO, SERVICIO_NO_OFRECIDO, HORARIO_PASADO, FECHA_DEMASIADO_LEJANA, FUERA_DE_HORARIO, HAY_HORARIOS_DISPONIBLES (409, D-52), LIMITE_LISTA_ESPERA (409, D-52). Los avisos no devuelven error al cliente. Ver docs/errores.md.
 
 ## Pantallas
-Tomadas de docs/pantallas.md. Sin nodos Figma para NOT-04 (componentes App 2.0, T4.13).
+Tomadas de docs/pantallas.md. Sin nodos Figma para NOT-04, Bandeja ni Preferencias (componentes App 2.0 y estados globales `80:1309`, `80:1331`, `80:1344`).
 
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
-| Detalle de cita (cliente) | 11:387 | (cliente)/citas/[id] |
-| Detalle de cita iniciada o futura (barbero) | 15:903, 15:948 | (barbero)/citas/[id] |
+| Explorar (campana con punto rojo si hay no leídas) | 56:20 | (cliente)/(pestanas)/explorar |
+| Bandeja de notificaciones (Hoy, Esta semana, Anteriores) | sin nodo (App 2.0) | (cliente)/notificaciones |
+| Preferencias de notificaciones (NOT-07) | sin nodo (App 2.0) | (cliente)/perfil/notificaciones |
+| Detalle de cita (cliente) | 72:590 | (cliente)/citas/[id] |
+| Detalle de cita iniciada o futura (barbero) | 77:1228, 77:1283 | (barbero)/agenda/citas/[id] |
 | Reserva 3 Fecha y hora (botón "Avísame si se libera un horario" cuando el día elegido no tiene horarios; destino de `HORARIO_LIBERADO`) | 57:109 | (cliente)/barberias/[id]/reserva/fecha-hora |
-| Mi lista de espera (T4.13, accesible desde Perfil) | — | (cliente)/perfil/lista-espera |
-| Perfil (cierra sesión, borra el token y enlaza a Mi lista de espera) | 11:579, 16:1052 | (cliente)/perfil, (barbero)/perfil |
+| Mi lista de espera (T4.13, accesible desde Perfil) | sin nodo (App 2.0) | (cliente)/perfil/lista-espera |
+| Perfil (cierra sesión, borra el token y enlaza a Notificaciones y Mi lista de espera) | 75:745, 79:1454 | (cliente)/(pestanas)/perfil, (barbero)/agenda/(pestanas)/perfil |
 
 El permiso de notificaciones no tiene diseño: se usa el diálogo del sistema (Huecos de docs/pantallas.md). El propietario recibe avisos solo si tiene un dispositivo en la app; el panel web no recibe push.
 
@@ -133,23 +160,32 @@ El permiso de notificaciones no tiene diseño: se usa el diálogo del sistema (H
 - NOT-04 (validaciones y aislamiento): Barbería inactiva/no publicada o `servicioId`/`barberoId` ajeno (o barbero inactivo en usuario o `INVITADO`) → `NO_ENCONTRADO` 404; servicio o barbero inactivo → `RECURSO_INACTIVO` 409; barbero sin ese servicio → `SERVICIO_NO_OFRECIDO` 422; fecha pasada → `HORARIO_PASADO` 422; fecha > `diasMaxAnticipacion` → `FECHA_DEMASIADO_LEJANA` 422; día sin horario de atención → `FUERA_DE_HORARIO` 422; `DELETE /lista-espera/:id` ajeno o inexistente → `NO_ENCONTRADO` 404; propio → `204`.
 - NOT-04 (`ofrecerHorariosLiberados`): Dados dos clientes inscritos en el mismo `(barberiaId, servicioId, barberoId, fecha)` (o cualquiera), cuando sigue lleno no envía nada; cuando se libera un hueco real donde cabe el servicio, ambos reciben `HORARIO_LIBERADO` (`titulo: "Se liberó un horario"`, `cuerpo: "Hay espacio para <servicio> en <barberia>, <diaLocal>"`, `datos` con `tipo`, `barberiaId`, `servicioId`, `fecha` y `barberoId` solo si aplica) y sus inscripciones se borran atómicamente antes de enviar (en paralelo solo se avisa una vez). Un cliente con cita activa ese día en esa barbería es ignorado.
 - NOT-04 (recurso no vigente y fallos): Si al calcular disponibilidad de un grupo salta `NO_ENCONTRADO`, `RECURSO_INACTIVO` o `SERVICIO_NO_OFRECIDO`, `ofrecerHorariosLiberados()` borra las inscripciones del grupo sin avisar ni registrar error; ante un error inesperado o fallo de Expo en un cliente/grupo, registra el error y sigue con los demás.
+- E4B.D (RN-NOT-C, bandeja): Dado un usuario sin `DispositivoPush`, cuando se crea una cita para él, entonces se guarda una fila en `Notificacion` con `leidaEn: null`, `GET /usuarios/yo` devuelve `notificacionesNoLeidas: 1` y `GET /notificaciones` la lista primera; si tiene dispositivo, además recibe el push.
+- E4B.D (lectura y aislamiento): Dadas 3 notificaciones no leídas del usuario A y 1 del usuario B, cuando A hace `PATCH /notificaciones/:id/leida` en una suya, entonces `200` con `leidaEn` no nulo y `notificacionesNoLeidas` baja a 2; repetirlo conserva la misma fecha; intentarlo con la de B da `NO_ENCONTRADO` 404; `PATCH /notificaciones/leidas` deja las restantes de A leídas (`204`) sin tocar la de B.
+- E4B.D (purga 60 días): Dadas una notificación de hace 61 días y otra de hace 59 días, cuando corre `limpiarNotificaciones()`, entonces se borra solo la de 61 días y la de 59 permanece.
+- NOT-07 (RN-NOT-D, preferencias): Dado un usuario nuevo, `GET /usuarios/yo/preferencias-notificaciones` devuelve los 4 campos en `true`; tras `PATCH` `{ recordatorios: false }`, `recordarCitas()` no le envía recordatorio pero `CITA_CREADA` y `CITA_CANCELADA` le siguen llegando siempre; enviar `{}` o un campo extra responde `DATOS_INVALIDOS` 422.
 
 ## Pruebas
 - Casos PO: §15.1 no asigna ninguno; se verifica con los criterios de aceptación.
-- Por regla: aislamiento (un usuario no borra ni lee tokens ni inscripciones ajenas); avisos con la implementación en memoria; envío posterior al commit; funciones puras `recordarCitas`, `vencerAnticipos` y `ofrecerHorariosLiberados` sin arrancar `pg-boss` (D-22), con `creadoEn` explícito, `fijarAhora` y prueba directa de `P2002` con `perfilBarberoId` nulo.
+- Por regla: aislamiento (un usuario no borra ni lee tokens, inscripciones ni notificaciones ajenas); avisos con la implementación en memoria; envío posterior al commit; funciones puras `recordarCitas`, `vencerAnticipos`, `ofrecerHorariosLiberados` y `limpiarNotificaciones` sin arrancar `pg-boss` (D-22), con `creadoEn` explícito, `fijarAhora` y prueba directa de `P2002` con `perfilBarberoId` nulo.
 
 ## Fuera de alcance
-- "Ya toca tu corte" (NOT-05), WhatsApp (NOT-06) y preferencias (NOT-07). Avisos de otros cambios de estado (confirmada, completada, ausente) y push al panel web.
+- "Ya toca tu corte" (NOT-05) y WhatsApp (NOT-06). Avisos de otros cambios de estado (confirmada, completada, ausente) y push al panel web.
 
 ## Dudas
-Ninguna abierta. Decidido (D-30, D-51 y D-52):
+Abiertas (E4B.D y E4B.E):
+1. **Preferencia apagada vs bandeja `Notificacion`:** si el cliente desactiva una categoría opcional (p. ej. `recordatorios` o `resenas`), confirmar si tampoco se guarda en la bandeja `Notificacion` (asumido aquí) o si se guarda silenciosamente sin push.
+2. **Categoría `novedades`:** hoy no hay productor de avisos de novedades; confirmar si se conserva el interruptor guardado en BD y visible en Perfil desde E4B.E.
+
+Decididas (D-30, D-51, D-52, D-54 y D-55):
 1. Entidad DispositivoPush y endpoints PUT y DELETE /usuarios/yo/token-push: D-30.
-2. RN-NOT-A y RN-NOT-B quedan en docs/reglas.md (D-30).
+2. RN-NOT-A y RN-NOT-B quedan en docs/reglas.md (D-30); RN-NOT-C y RN-NOT-D por D-54 y D-55.
 3. Máximo 10 dispositivos por usuario (D-30); formato de fecha "mar 3 dic": decidido, lo más simple.
 4. Cancelación por el propietario: se avisa al cliente y al barbero asignado (D-30).
 5. Cita PENDIENTE por anticipo: avisa al crearse como las demás; se revisa en la etapa 5 (D-30).
 6. Recordatorios periódicos (`recordar-citas`), solo al cliente en CONFIRMADA, columnas de envío y textos neutros: D-51.
 7. Lista de espera (`ListaEspera`, `ofrecerHorariosLiberados`, `HAY_HORARIOS_DISPONIBLES`, `LIMITE_LISTA_ESPERA`): D-52.
+8. Bandeja `Notificacion`, contador en `/usuarios/yo` y purga a 60 días: D-54. Preferencias `NOT-07`: D-55.
 
 ## Referencias
-DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-21, D-22, D-29, D-30, D-51, D-52. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.
+DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-21, D-22, D-29, D-30, D-51, D-52, D-54, D-55. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.

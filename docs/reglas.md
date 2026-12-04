@@ -94,14 +94,16 @@ Estados: PENDIENTE, CONFIRMADA, COMPLETADA, CANCELADA, AUSENTE. Los tres último
 | CONFIRMADA | AUSENTE | Barbero asignado o propietario | Desde la hora de inicio | RN-18, RN-19 |
 | COMPLETADA, CANCELADA o AUSENTE | cualquiera | Nadie | Estado final: TRANSICION_INVALIDA | RN-16 |
 
-## Notificaciones (D-21, D-30)
+## Notificaciones (D-21, D-30, D-54, D-55)
 
-Sin RN en el DERCAS (§15.1); reglas añadidas por D-30.
+Sin RN en el DERCAS (§15.1); reglas añadidas por D-30, D-54 y D-55.
 
 | Código | Regla | Error |
 | --- | --- | --- |
 | RN-NOT-A | Los avisos de cita se envían tras confirmar la transacción y su fallo no afecta la cita. | — |
 | RN-NOT-B | Quien cancela una cita no recibe su propio aviso. | — |
+| RN-NOT-C | Todo aviso generado para un usuario se guarda en `Notificacion` aunque no tenga dispositivos push activos, y se purga automáticamente pasados 60 días (D-54). | — |
+| RN-NOT-D | Los avisos `CITA_CREADA` y `CITA_CANCELADA` siempre llegan y no pueden desactivarse; `recordatorios`, `listaEspera`, `resenas` y `novedades` respetan las preferencias del usuario (NOT-07, D-55). | — |
 
 ## Asesor de estilo (D-23, T5.1)
 
@@ -142,6 +144,35 @@ Reglas añadidas al especificar los pagos (docs/especificaciones/pagos.md).
 | RN-PAG-A | El dinero es `Decimal` en la base y texto decimal con dos decimales en JSON, mayor que 0; nunca `float` ni `Number`. | DATOS_INVALIDOS |
 | RN-PAG-B | Completar una cita crea su Pago FINAL en la misma transacción; si algo falla, la cita sigue CONFIRMADA. | TRANSICION_INVALIDA, PAGO_YA_REGISTRADO |
 | RN-PAG-C | Corregir un pago exige motivo, solo lo hace el propietario y siempre se audita con antes y después (PAG-03). | DATOS_INVALIDOS |
+
+## Cuenta y privacidad (E4B.C, E4B.E; D-53, D-56)
+
+Reglas añadidas al especificar términos LOPDP y eliminación de cuenta (`docs/especificaciones/autenticacion.md`, `docs/especificaciones/legal-lopdp.md`).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-CTA-A | Todo usuario debe aceptar la versión vigente de Términos y Política de privacidad (`terminosAceptadosEn`, `versionTerminos`) en el registro, en Completa tu perfil y cuando la versión cambie (D-53). | DATOS_INVALIDOS, TERMINOS_PENDIENTES |
+| RN-CTA-B | No se puede eliminar una cuenta si es propietario activo de una barbería activa o barbero con citas futuras asignadas (D-56). | PROPIETARIO_CON_BARBERIA_ACTIVA, CUENTA_BARBERO_CON_CITAS |
+| RN-CTA-C | Eliminar una cuenta exige reautenticación reciente con Firebase, cancela sus citas futuras como cliente (avisando al barbero), borra datos auxiliares (lista de espera, dispositivos, notificaciones, favoritas, preferencias y foto), desactiva membresías, anonimiza `Usuario` y conserva citas, pagos, reseñas y auditoría (D-56). | REAUTENTICACION_REQUERIDA |
+
+## Reseñas (E4B.F; D-57)
+
+Reglas añadidas al especificar reseñas (`docs/especificaciones/resenas.md`).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-RES-A | Solo el cliente dueño de una cita `COMPLETADA` puede crear una única reseña (1 a 5 estrellas, comentario opcional de hasta 500 caracteres sin enlaces) dentro de los 30 días siguientes (D-57). | ACCESO_DENEGADO, TRANSICION_INVALIDA, RESENA_YA_EXISTE, PLAZO_RESENA_VENCIDO, DATOS_INVALIDOS |
+| RN-RES-B | El autor puede editar su reseña durante 7 días desde su creación y borrarla en cualquier momento; crear, editar o borrar recalcula promedio y conteo en `Barberia` dentro de la misma transacción (D-57). | PLAZO_EDICION_RESENA_VENCIDO |
+| RN-RES-C | La reseña pública solo muestra el nombre de pila y la inicial del apellido del autor; reportar una reseña guarda el reporte sin ocultarla automáticamente hasta revisión manual (D-57). | RESENA_YA_REPORTADA |
+
+## Búsqueda y ubicación (E4B.G; D-58)
+
+Reglas añadidas al especificar Explorar 2.0 (`docs/especificaciones/busqueda.md`).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-BUS-A | Las coordenadas del cliente (`lat`, `lng`) se usan solo en memoria para ordenar y calcular distancia en la consulta; nunca se almacenan en base de datos, caché ni logs (LOPDP, D-58). | DATOS_INVALIDOS |
+| RN-BUS-B | El orden "Mejor valoradas" solo incluye barberías con al menos 3 reseñas visibles; el orden por cercanía coloca al final las barberías sin coordenadas (D-58). | — |
 
 ## Dudas
 

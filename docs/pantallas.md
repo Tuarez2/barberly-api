@@ -14,36 +14,46 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Inicio de sesión | 67:172 | `(autenticacion)/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
 | Inicio de sesión credenciales inválidas | 67:201 | `(autenticacion)/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
 | Inicio de sesión demasiados intentos (`auth/too-many-requests` de Firebase o DEMASIADAS_SOLICITUDES del canje) | 67:251 | `(autenticacion)/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
-| Registro | 67:286 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` (D-40) |
-| Registro con errores | 67:324 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Registro | 67:286 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` con `aceptarTerminos` (D-40, D-53) |
+| Registro con errores | 67:324 | `(autenticacion)/registro` | Firebase y `POST /autenticacion/firebase` (D-40, D-53) |
 | Bienvenida (con "Continuar con Google") | 54:18 | `(autenticacion)/bienvenida` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Completa tu perfil | Sin nodo (base 67:286) | `(autenticacion)/completar-perfil` | `PATCH /usuarios/yo` con `aceptarTerminos` (D-40, D-53) |
+| Aceptar términos vigentes (cuando cambia la versión) | Sin nodo (componentes App 2.0) | `(autenticacion)/aceptar-terminos` | `POST /usuarios/yo/aceptar-terminos` (D-53) |
+| ¿Cómo usarás Barberly? (primera vez tras registrarse) | Sin nodo (componentes App 2.0) | `(autenticacion)/como-usaras` | `GET /invitaciones/mias` (si elige "Soy barbero", D-53) |
 
 ## Cliente
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |
 | --- | --- | --- | --- |
-| Explorar | 56:20 | `(cliente)/explorar` | `GET /barberias` |
+| Explorar (2.0: campana, ticket próxima cita, accesos rápidos, hoja de filtros, tarjeta asesor, carrusel) | 56:20 | `(cliente)/(pestanas)/explorar` | `GET /barberias`, `GET /citas/mias`, `GET /usuarios/yo`, `PUT`/`DELETE /barberias/:id/favorito` (D-54, D-58) |
+| Bandeja de notificaciones | Sin nodo (componentes App 2.0) | `(cliente)/notificaciones` | `GET /notificaciones`, `PATCH /notificaciones/:id/leida`, `PATCH /notificaciones/leidas` (D-54) |
 | Reserva 1 Servicio | 69:261 | `(cliente)/barberias/[id]/reserva/servicio` | `GET /barberias/:id/servicios` |
 | Reserva 2 Barbero | 69:341 | `(cliente)/barberias/[id]/reserva/barbero` | `GET /barberias/:id/barberos` |
-| Reserva 3 Fecha y hora | 57:109 | `(cliente)/barberias/[id]/reserva/fecha-hora` | `GET /barberias/:id/disponibilidad/dias`, `GET /barberias/:id/disponibilidad` |
+| Reserva 3 Fecha y hora | 57:109 | `(cliente)/barberias/[id]/reserva/fecha-hora` | `GET /barberias/:id/disponibilidad/dias`, `GET /barberias/:id/disponibilidad`, `POST /barberias/:id/lista-espera` |
 | Reserva 4 Resumen | 70:410 | `(cliente)/barberias/[id]/reserva/resumen` | `POST /citas`, `PUT /citas/:id/foto-referencia` |
 | Reserva exitosa | 70:556 | `(cliente)/barberias/[id]/reserva/exito` | `PUT /citas/:id/foto-referencia` (Reintentar) |
-| Detalle de barbería | 56:132 | `(cliente)/barberias/[id]` | `GET /barberias/:id`, `GET /barberias/:id/servicios`, `GET /barberias/:id/barberos` |
-| Mis citas Próximas | 71:509 | `(cliente)/citas` | `GET /citas/mias` |
-| Mis citas Historial | 71:567 | `(cliente)/citas` | `GET /citas/mias` |
-| Asesor: Elige la barbería (pestaña Asesor de NavFlotante) | Sin nodo: la lista de Explorar (56:20) | `(cliente)/asesor` | `GET /barberias`; al elegir una lleva a `(cliente)/barberias/[id]/asesor`. El detalle de barbería tiene su acceso propio a esa ruta |
+| Detalle de barbería (2.0: corazón favorita, estrellas, pestaña Reseñas, "Cómo llegar", barra "Desde $X") | 56:132 | `(cliente)/barberias/[id]` | `GET /barberias/:id`, `/servicios`, `/barberos`, `/resenas`, `PUT`/`DELETE /barberias/:id/favorito` (D-57, D-58) |
+| Mis citas Próximas | 71:509 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-59) |
+| Mis citas Historial (con "Reservar otra vez" y "Califica tu visita") | 71:567 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-57, D-59) |
+| Asesor: Elige la barbería (pestaña Asesor de NavFlotante) | Sin nodo: la lista de Explorar (56:20) | `(cliente)/(pestanas)/asesor` | `GET /barberias`; al elegir una lleva a `(cliente)/barberias/[id]/asesor`. El detalle de barbería tiene su acceso propio a esa ruta |
 | Descubre tu estilo | 73:665 | `(cliente)/barberias/[id]/asesor` | `PUT /usuarios/yo/consentimiento-ia`, `POST /barberias/:id/asesor-estilo` |
 | Recomendaciones | 59:139 | `(cliente)/barberias/[id]/asesor/recomendaciones` | Resultado de `POST /barberias/:id/asesor-estilo` |
-| Detalle de cita | 72:590 | `(cliente)/citas/[id]` | `GET /citas/:id`, `PUT` y `DELETE /citas/:id/foto-referencia` |
+| Detalle de cita (2.0: Cómo llegar, Agregar al calendario, Reservar de nuevo, Califica tu visita) | 72:590 | `(cliente)/citas/[id]` | `GET /citas/:id`, `PUT` y `DELETE /citas/:id/foto-referencia` (D-59) |
+| Calificar / editar reseña de visita | Sin nodo (componentes App 2.0) | `(cliente)/citas/[id]/resenar` | `POST /citas/:id/resena`, `PATCH` y `DELETE /resenas/:id` (D-57) |
 | Cancelar cita (hoja) | 72:641 | `(cliente)/citas/[id]` | `PATCH /citas/:id/cancelar` |
 | Detalle de cita fuera de plazo | 72:696 | `(cliente)/citas/[id]` | `GET /citas/:id` |
 | Detalle de cita cancelada | 72:751 | `(cliente)/citas/[id]` | `GET /citas/:id` |
-| Perfil | 75:745 | `(cliente)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` |
-| Editar perfil | 75:831 | `(cliente)/perfil/editar` | `PATCH /usuarios/yo` |
+| Perfil (2.0: foto de perfil, Notificaciones, Mi lista de espera, Favoritas, Ayuda, Legal, Eliminar cuenta) | 75:745 | `(cliente)/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` (D-55, D-56) |
+| Editar perfil (con foto de perfil) | 75:831 | `(cliente)/perfil/editar` | `PATCH /usuarios/yo`, `PUT` y `DELETE /usuarios/yo/foto` (D-56) |
+| Preferencias de notificaciones (NOT-07) | Sin nodo (componentes App 2.0) | `(cliente)/perfil/notificaciones` | `GET` y `PATCH /usuarios/yo/preferencias-notificaciones` (D-55) |
+| Mi lista de espera (NOT-04) | Sin nodo (componentes App 2.0) | `(cliente)/perfil/lista-espera` | `GET /lista-espera/mias`, `DELETE /lista-espera/:id` (D-52) |
+| Barberías favoritas (BUS-09) | Sin nodo (componentes App 2.0) | `(cliente)/perfil/favoritas` | `GET /barberias?favoritas=true`, `DELETE /barberias/:id/favorito` (D-58) |
+| Ayuda (preguntas frecuentes y contacto) | Sin nodo (componentes App 2.0) | `(cliente)/perfil/ayuda` | — (enlaces a correo/WhatsApp, D-56) |
+| Eliminar mi cuenta | Sin nodo (componentes App 2.0) | `(cliente)/perfil/eliminar-cuenta` | Reautenticación Firebase y `DELETE /usuarios/yo` (D-56) |
 | Pago del anticipo | 70:488 | `(cliente)/citas/[id]/anticipo` | `POST /citas/:id/anticipo` |
 | Anticipo vencido | 72:804 | `(cliente)/citas/[id]/anticipo` | `GET /citas/:id` |
-| Explorar sin resultados | 76:949 | `(cliente)/explorar` | `GET /barberias` |
-| Mis citas vacío | 71:657 | `(cliente)/citas` | `GET /citas/mias` |
+| Explorar sin resultados | 76:949 | `(cliente)/(pestanas)/explorar` | `GET /barberias` |
+| Mis citas vacío | 71:657 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` |
 | Reserva 3 horario ocupado | 69:432 | `(cliente)/barberias/[id]/reserva/fecha-hora` | `GET /barberias/:id/disponibilidad/dias`, `GET /barberias/:id/disponibilidad` |
 | Asesor cámara | 58:135 | `(cliente)/barberias/[id]/asesor` | — (captura en memoria, RN-27) |
 | Asesor analizando | 73:791 | `(cliente)/barberias/[id]/asesor` | `POST /barberias/:id/asesor-estilo` |
@@ -52,7 +62,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Asesor sin coincidencias | 74:705 | `(cliente)/barberias/[id]/asesor` | `POST /barberias/:id/asesor-estilo` |
 | Asesor no disponible | 74:753 | `(cliente)/barberias/[id]/asesor` | `POST /barberias/:id/asesor-estilo` |
 | Historial de recomendaciones | 74:774 | `(cliente)/perfil/recomendaciones` | `GET /consultas-estilo/mias` |
-| Retirar consentimiento (hoja) | 75:894 | `(cliente)/perfil` | `PUT /usuarios/yo/consentimiento-ia` |
+| Retirar consentimiento (hoja) | 75:894 | `(cliente)/(pestanas)/perfil` | `PUT /usuarios/yo/consentimiento-ia` |
 | Invitaciones | 76:879 | `(cliente)/perfil/invitaciones` | `GET /invitaciones/mias`, `PATCH /invitaciones/:id` |
 | Cambiar de barbería o rol | 76:905 | `(cliente)/perfil/cambiar-rol` | `GET /usuarios/yo` |
 
@@ -85,7 +95,10 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Pantalla | Nodo | Ruta del panel | Endpoints |
 | --- | --- | --- | --- |
 | Inicio de sesión | 67:172 | `/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
-| Registro | 67:286 | `/registro` | Firebase y `POST /autenticacion/firebase` (D-40) |
+| Registro | 67:286 | `/registro` | Firebase y `POST /autenticacion/firebase` con `aceptarTerminos` (D-40, D-53) |
+| Términos de uso (pública) | — | `/terminos` | — (texto legal LOPDP, D-53) |
+| Política de privacidad (pública) | — | `/privacidad` | — (texto legal LOPDP, D-53) |
+| Eliminar cuenta (pública, Google Play) | — | `/eliminar-cuenta` | — (instrucciones de eliminación, D-56) |
 | Sin acceso (usuario sin membresía de propietario) | — | `/sin-acceso` | `GET /usuarios/yo` |
 | Registrar barbería | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
@@ -94,7 +107,8 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Agenda | 17:1068 | `/agenda` | `GET /barberias/:id/agenda` |
 | Detalle de cita | 17:1190 | `/citas/:id` | `GET /citas/:id`, `GET /citas/:id/ficha-estilo`, `PATCH /citas/:id/estado` |
 | Gestión | 17:1233 | `/gestion` | `GET /barberias/:id` |
-| Datos de la barbería | 17:1333 | `/gestion/datos` | `PATCH /barberias/:id`, `PUT` y `DELETE /barberias/:id/portada` |
+| Datos de la barbería (con pin de ubicación OSM/Leaflet) | 17:1333 | `/gestion/datos` | `PATCH /barberias/:id`, `PUT` y `DELETE /barberias/:id/portada` (D-58) |
+| Reseñas de la barbería (solo lectura y reportar) | — | `/gestion/resenas` | `GET /barberias/:id/resenas`, `POST /barberias/:id/resenas/:resenaId/reportar` (D-57) |
 | Servicios | 17:1367 | `/gestion/servicios` | `GET /barberias/:id/servicios?incluirInactivos=true` |
 | Editar servicio | 18:1233 | `/gestion/servicios/:servicioId` | `PATCH /barberias/:id/servicios/:servicioId` |
 | Personal | 18:1273 | `/gestion/personal` | `GET /barberias/:id/personal` |
@@ -140,6 +154,24 @@ Pantallas con diseño que §10.2 todavía no cubre. No se inventan rutas: se dec
 7. Panel: no hay diseño para bloquear el horario o un día de un barbero, ni para Citas sin cerrar; se arman con los componentes de Feriados y cierres y de Agenda (docs/especificaciones/agenda.md).
 8. Panel: no hay Registrar pago; el propietario completa desde Detalle de cita (17:1190) reutilizando el diseño móvil 78:1113 (docs/especificaciones/pagos.md).
 9. Panel: no hay diseño en Figma para editar el horario propio de un barbero (D-31: un barbero sin horario propio no trabaja, y un barbero recién aceptado nace sin horario). Se resuelve en `/gestion/personal/:membresiaId` y `/gestion/personal/:membresiaId/horarios/:dia` reutilizando el formulario de Editar día (23:2025) con `PUT /barberias/:id/horarios` y `barberoId` (D-44).
+10. Pantallas nuevas de E4B.C a E4B.H sin nodo propio en Figma (¿Cómo usarás Barberly?, Aceptar términos, Bandeja de notificaciones, Preferencias NOT-07, Favoritas, Ayuda, Eliminar mi cuenta, Calificar visita, hoja de filtros de Explorar y páginas públicas `/terminos`, `/privacidad`, `/eliminar-cuenta` y `/gestion/resenas` del panel): se construyen con los tokens de `docs/identidad-visual.md`, los componentes App 2.0 / shadcn existentes y los tres estados globales (`80:1309`, `80:1331`, `80:1344`).
+
+## Referencias visuales verificadas (App 2.0)
+
+Notas tomadas directamente de los nodos de Figma consultados en E4B.B (lienzo `360×800`) junto con las mejoras acordadas en D-53 a D-59, para evitar nuevas consultas a Figma:
+
+- **Explorar (`56:20`):** arriba saludo `"Buenas tardes, <nombre>"` y título `tituloPantalla` `"¿Qué corte te haces hoy?"` con `"haces"` en cursiva roja; a la derecha botón circular con campana y punto rojo si hay no leídas. Buscador redondeado (`"Barbería, barrio o servicio"`) con lupa a la izquierda y botón circular oscuro de filtros dentro a la derecha. Debajo, ticket oscuro `"PRÓXIMA CITA"` (etiqueta latón, fecha/hora grande `"Mañana, 10:30"`, servicio + barbero + barbería) con separador vertical punteado y cuenta regresiva roja grande (`"18"` + `"horas"`) a la derecha. Fila horizontal de chips (`"Cerca de ti"`, `"Libre hoy"`, `"Mejor valoradas"`, y agregamos `"Abierta ahora"` y `"Favoritas"`). Tarjeta beige del asesor con icono cuadrado latón de destello, `"¿No sabes qué pedirte? El asesor IA te recomienda un corte"` y flecha `>`. Sección `"Cerca de ti"` con enlace rojo a la derecha (`"Ver mapa"` en Figma → `"Ver todas"` en Barberly) y carrusel de tarjetas con foto en corte diagonal y píldora oscura superior `"• Libre hoy 15:30"` con punto verde; debajo, `NavFlotante` fija.
+- **Explorar sin resultados (`76:949`):** mantiene saludo, campana, buscador activo con borde tinta y fila de chips; debajo del buscador (fuera del carrusel, ancho completo), círculo claro con lupa, título `"No encontramos esa barbería"`, subtítulo `"Revisa el nombre o quita un filtro."` y enlace rojo `"Quitar filtros"`. En Barberly (T8.3) el círculo se mantiene compacto (`56×56`, icono `24 px`).
+- **Detalle de barbería (`56:132`):** portada fotográfica grande con corte diagonal de 9° y filo rojo izquierdo, botón circular atrás arriba a la izquierda y corazón de favorita arriba a la derecha. Debajo, punto verde + `"Abierto · cierra 20:00"`, nombre en `tituloDetalle`, línea `"★ 4,8 (312) · Urdesa, 1,2 km"` con estrella latón. Selector tipo píldora con tres pestañas (`Servicios`, `Barberos`, `Reseñas`; la activa en tinta). Lista de servicios separada por líneas sutiles: nombre en negrita, descripción gris, `"$8,00 · 30 min"` y acción `"Reservar"` en rojo a la derecha. Barra fija inferior con `"Desde"` + precio Fraunces grande a la izquierda y botón primario rojo `"Reservar"` a la derecha.
+- **Registro (`67:286`) y Registro con errores (`67:324`):** botón circular atrás arriba a la izquierda, título `"Crea tu cuenta."` (`"cuenta."` en cursiva roja) y subtítulo `"Un minuto y ya puedes reservar."`. Campos redondeados `Nombre`, `Correo`, `Teléfono` y `Contraseña` (ayuda `"Mínimo 8 caracteres, con una letra y un número."`). En error (`67:324`), borde rojo del campo y línea inferior con triángulo rojo y texto específico (ej. `"Ya existe una cuenta con ese correo."`, `"Te falta: mínimo 8 caracteres y un número."`). Abajo botón rojo `"Crear cuenta"` y enlace `"¿Ya tienes cuenta? Inicia sesión"`. **Mejoras E4B.C:** iconos dentro de los campos, botón ojo en contraseña, prefijo fijo `+593` con 9 dígitos que quita el `0` inicial, teclado/filtro/límite por campo y casilla obligatoria de Términos y privacidad.
+- **Inicio de sesión (`67:172`):** portada fotográfica superior con marca `"Barberly"` en blanco arriba a la izquierda y corte diagonal con filo rojo; título `"Hola de nuevo."` (`"nuevo."` en cursiva roja) y subtítulo `"Reserva tu corte en minutos."`; campos `Correo` y `Contraseña`, botón rojo `"Iniciar sesión"` y pie `"¿No tienes cuenta? Regístrate"`.
+- **Mis citas Próximas (`71:509`), Historial (`71:567`) y Vacío (`71:657`):** título `"Mis citas."` (`"citas."` en cursiva roja) y selector píldora `Próximas / Historial`. En Próximas (`71:509`): tarjeta oscura destacada con portada de la barbería en corte diagonal, insignia roja `"En 2 días"` arriba a la derecha, insignia verde con borde `"CONFIRMADA"`, fecha/hora grande `"Mar 1 dic · 10:30"`, barbería + servicio + barbero y botón secundario con borde `"Ver cita"`; debajo sección `"Más adelante"` con tarjetas claras compactas (bloque de fecha a la izquierda `SÁB / 12 / DIC`, barbería, servicio + barbero + hora, estado). En Historial (`71:567`): chips de filtro (`Todas`, `Completadas`, `Canceladas`, `Ausencias`), agrupado por mes en mayúsculas con línea divisoria y tarjetas compactas con `"Reservar otra vez"` en rojo (en E4B.H se suma `"Califica tu visita"` en completadas sin reseña). En Vacío (`71:657`): círculo claro con poste de barbero, `"Aún no tienes citas."`, subtítulo y botón rojo `"Explorar barberías"`.
+- **Detalle de cita (`72:590`):** portada de la barbería con corte diagonal y botón circular atrás arriba a la izquierda; etiqueta `"CONFIRMADA"` y fecha/hora grande `"Mar 1 dic · 10:30"`. Tarjeta clara superior con avatar circular del barbero, servicio en negrita, `"con Andrés · 45 min"`, divisor y filas `"Precio"` y `"Anticipo pagado"`. Tarjeta clara de barbería con nombre, dirección y dos botones circulares a la derecha: ubicación (`"Cómo llegar"`, abre Google Maps) y teléfono (llamar). Bloque `"NOTAS PARA TU BARBERO"`, recuadro de borde punteado `"Agrega una foto de referencia"`, pie con icono reloj `"Puedes cancelar hasta el mar 1 dic a las 08:30."` y botón ancho con borde rojo `"Cancelar cita"`. **Mejoras E4B.H:** `"Agregar al calendario"` (en activas), `"Reservar de nuevo"` y `"Califica tu visita"` (en completadas/historial).
+- **Perfil (`75:745`) y Editar perfil (`75:831`):** tarjeta oscura superior con detalle de filo rojo en la esquina superior derecha, círculo rojo con iniciales (o foto de perfil cuando exista, E4B.E), nombre Fraunces blanco, correo y teléfono. Grupos con encabezado en mayúsculas pequeñas (`CUENTA`, `ASESOR DE ESTILO`, `BARBERÍAS`; E4B.E agrega `NOTIFICACIONES`, `MI LISTA DE ESPERA` / `FAVORITAS`, `AYUDA`, `LEGAL`) en tarjetas claras con filas y chevron `>` (Invitaciones lleva contador rojo circular). Tarjeta beige `"¿Tienes una barbería? Adminístrala desde el panel web."`, `"Cerrar sesión"` en rojo, versión de la app y `"Eliminar mi cuenta"` separado al final en rojo. En Editar perfil (`75:831`): botón circular atrás, título `"Edita tu perfil."`, campos `Nombre`, `Teléfono` (borde tinta al enfocar) y `Correo` bloqueado con borde punteado e icono escudo (`"El correo no se puede cambiar."`), más foto editable en E4B.E y botón rojo `"Guardar cambios"`.
+- **Estados globales (`80:1309`, `80:1331`, `80:1344`):**
+  - **Carga (`80:1309`):** bloques esqueleto con brillo suave que replican la estructura de la pantalla y píldora oscura flotante abajo `"Un momento..."` con el poste de barbero.
+  - **Error de red (`80:1331`):** círculo rosado suave centrado con icono de alerta en rojo y línea diagonal roja debajo, título `"Sin respuesta."` (`"respuesta."` en cursiva), subtítulo `"No pudimos conectar. Revisa tu internet e intenta de nuevo."` y botón rojo ancho `"Reintentar"` abajo.
+  - **Sin conexión (`80:1344`):** la pantalla sigue mostrando los datos en caché con acciones deshabilitadas y un banner oscuro redondeado sobre la barra inferior con punto latón y texto `"Sin conexión. Ves tus datos guardados; no puedes reservar ni cancelar."`.
 
 ## Componentes (marco "Componentes 2.0", nodo 53:4)
 

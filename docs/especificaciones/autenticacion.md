@@ -15,13 +15,16 @@ Identificar a los usuarios con Firebase Authentication y canjear su ID token por
 | AUT-08 | Consultar las membresías tras iniciar sesión y mostrar la interfaz del rol | Debe |
 | AUT-09 | Elegir la barbería activa si el usuario pertenece a varias | Debería |
 | AUT-10 | Registrar una barbería nueva y quedar como su propietario | Debe |
+| E4B.C-01 | Términos y Política de privacidad LOPDP obligatorios con versionado (`terminosAceptadosEn`, `versionTerminos`), mejoras de Registro / Completa tu perfil y pantalla inicial "¿Cómo usarás Barberly?" (D-53) | Debe |
+| E4B.E-01 | Foto de perfil del cliente (`Usuario.archivoFoto`), Perfil 2.0 ampliado y accesibilidad transversal (D-56) | Debe |
+| E4B.E-02 | Eliminación de cuenta exigida por Google Play con confirmación, reautenticación Firebase, bloqueos y anonimización (D-56) | Debe |
 
 ## Reglas aplicables
-Ninguna RN: §15.1 traza este módulo a las validaciones de §11.4 (ver Modelo). Ver docs/reglas.md.
+Validaciones de §11.4 (ver Modelo), más RN-CTA-A, RN-CTA-B y RN-CTA-C (D-53, D-56). Ver docs/reglas.md.
 
 ## Modelo
 Referencia: DERCAS §9.2. Todas las tablas incluyen `creadoEn` y `actualizadoEn` (§9.1).
-- Usuario: id, nombre, correo, telefono (opcional, D-40), firebaseUid (único y opcional, D-40), claveHash (opcional y sin uso desde D-40; nunca se expone), activo, consentimientoIaEn.
+- Usuario: id, nombre, correo, telefono (opcional, D-40), firebaseUid (único y opcional, D-40), claveHash (opcional y sin uso desde D-40; nunca se expone), archivoFoto (varchar(255) nula, D-56), terminosAceptadosEn (`timestamptz(3)` nula, D-53), versionTerminos (`varchar(20)` nula, D-53), activo, consentimientoIaEn.
 - TokenRenovacion: id, usuarioId, tokenHash, expiraEn, revocadoEn, dispositivo. Cada fila es una sesión: cada inicio o registro crea una, y cerrar sesión recibe el token de renovación y revoca solo esa fila. `dispositivo` es texto opcional (máximo 100) que envía la app, solo informativo (D-04).
 - CodigoRecuperacion (D-01): se retira con D-40 (T1.30).
 - Membresia: usuarioId y barberiaId (par único), rol (PROPIETARIO, BARBERO), estado (INVITADO, ACTIVO, INACTIVO). El cliente no necesita membresía (§2.3). Al aceptar la invitación se crea PerfilBarbero (CU-20). Al rechazarla pasa a INACTIVO; solo se responde una membresía en INVITADO, y reinvitar devuelve esa misma fila a INVITADO (D-06).
@@ -91,38 +94,76 @@ Cambiar contraseña (AUT-06) y recuperar contraseña con código (AUT-07, D-01):
 
 Barbería activa (AUT-09): no hay endpoint nuevo ni estado en la API. GET /usuarios/yo ya entrega las membresías ACTIVO (D-18) y `contextoBarberia` verifica la barbería por el `:id` de cada ruta, por lo que la API no guarda "barbería activa". La app (solo cliente y barbero) y el panel eligen y recuerdan localmente la membresía activa (id de membresía, en expo-secure-store; en el panel, localStorage): con una sola se selecciona sola; con varias se ofrece Cambiar de barbería o rol; si la guardada ya no aparece tras volver a pedir /usuarios/yo, se usa la primera por nombre o el rol cliente. Las rutas con `:id` usan el `barberiaId` de la elegida.
 
+Términos, registro mejorado y pantalla inicial de uso (E4B.C, D-53):
+- Constante `VERSION_TERMINOS_VIGENTE` (inicial `"2026-12"`) en `src/compartido/contrato.ts` y en la API. Borrador legal LOPDP en `docs/especificaciones/legal-lopdp.md`, publicado por el panel web en `/terminos` y `/privacidad` (rutas públicas sin sesión).
+- `POST /autenticacion/firebase` acepta `aceptarTerminos?: boolean` opcional (si `true`, guarda `terminosAceptadosEn = ahora` y `versionTerminos = VERSION_TERMINOS_VIGENTE`). `PATCH /usuarios/yo` acepta `aceptarTerminos?: true` (para Completa tu perfil tras acceso con Google).
+- `POST /usuarios/yo/aceptar-terminos` (Pub): cuerpo `{ version }` (obligatorio, debe coincidir con `VERSION_TERMINOS_VIGENTE`; si no o hay campo extra → `DATOS_INVALIDOS`). Guarda `terminosAceptadosEn = ahora`, `versionTerminos = version`, audita `ACEPTAR_TERMINOS` y responde `200 { datos: { terminosAceptadosEn, versionTerminos, terminosVigentes: true } }`.
+- `GET /usuarios/yo` y `POST /autenticacion/firebase` incluyen `urlFoto` (`string | null`), `terminosVigentes` (`boolean`, `versionTerminos === VERSION_TERMINOS_VIGENTE`), `versionTerminosVigente` (`string`) y `notificacionesNoLeidas` (`number`, D-54). Si `terminosVigentes` es falso, la app y el panel muestran la pantalla de aceptación antes de dejar continuar (RN-CTA-A).
+- Mejoras en app (Registro `67:286`, Registro con errores `67:324` y Completa tu perfil): flecha atrás redonda arriba a la izquierda (nunca texto "Volver" centrado), iconos dentro de los campos, botón ojo en contraseña, teléfono con prefijo fijo `"+593"` + 9 dígitos que empiezan por `9` (si se escribe un `0` inicial, se quita automáticamente; la API mantiene la normalización de D-14), teclado adecuado, límite de caracteres y filtro por campo (nombre: solo letras, espacios, tildes y `ñ`), y casilla obligatoria de Términos y privacidad (también en el registro del panel).
+- Pantalla `"¿Cómo usarás Barberly?"` (`(autenticacion)/como-usaras`): se muestra una sola vez en la app tras el primer registro (bandera local por `usuarioId`, **no** guarda ningún rol en el servidor):
+  - `"Quiero reservar"` → Explorar.
+  - `"Soy barbero"` → pantalla Invitaciones (`GET /invitaciones/mias`); si no tiene ninguna, muestra `"Pide a tu barbería que te invite con este correo"` y su correo con botón para copiar.
+  - `"Tengo una barbería"` → explica que la administración es en el panel web con su enlace y permite también reservar como cliente.
+  - El ingreso de barberos con código queda fuera.
+
+Foto de perfil del cliente y Perfil 2.0 (E4B.E, D-56):
+- `Usuario.archivoFoto`: clave `usuarios/<usuarioId>/foto-<uuid>.jpg` en `AlmacenArchivos` (mismas reglas que portada/foto de barbero: multipart campo `imagen`, multer en memoria, máximo 5 MB, JPEG/PNG/WebP verificado por contenido, recomprimida con `sharp` a JPEG 80 máx. 1024 px sin metadatos; la app comprime antes de subir).
+- `PUT /usuarios/yo/foto` (Pub) → `200 { datos: { urlFoto } }`; reemplaza la anterior eliminando la clave vieja tras el commit. `DELETE /usuarios/yo/foto` (Pub) → `204` (idempotente también sin foto; borra la clave tras el commit).
+- Perfil 2.0 (Figma `75:745`): tarjeta oscura arriba con foto del cliente cuando exista (si no, círculo rojo con iniciales), nombre, correo y teléfono; secciones: **Cuenta** (Edita tu perfil + foto, cambiar correo o contraseña según el proveedor — ver Duda 2), **Notificaciones** (preferencias NOT-07), **Asesor de estilo** (historial y retirar consentimiento), **Barberías** (invitaciones con contador rojo, cambiar de barbería o rol), **Mi lista de espera**, **Favoritas**, **Ayuda** (preguntas frecuentes y contacto por correo o WhatsApp), **Legal** (enlaces a `/terminos` y `/privacidad`), versión de la app, **Cerrar sesión** en rojo y **Eliminar mi cuenta** separado al final en rojo.
+- Accesibilidad transversal (E4B.E): toda la app respeta el tamaño de letra del sistema (sin recortar textos ni botones), reducir movimiento (`useReducedMotion`), lector de pantalla (`accessibilityRole`, `accessibilityLabel`, `accessibilityHint`, `accessibilityState`), áreas táctiles mínimas de `48 dp` y contraste WCAG AA.
+
+Eliminar mi cuenta (E4B.E, D-56, RNF-22):
+- `DELETE /usuarios/yo` (Pub): cuerpo estricto `{ idToken, confirmacion }` con `confirmacion === "ELIMINAR"` e `idToken` de Firebase recién emitido (`auth_time` dentro de los últimos 5 minutos y `sub === usuario.firebaseUid`; si el token es inválido, antiguo o no coincide → `REAUTENTICACION_REQUERIDA` 401).
+- Bloqueos previos (RN-CTA-B):
+  1. Si el usuario tiene al menos una `Membresia` con `rol = "PROPIETARIO"` y `estado = "ACTIVO"` en una `Barberia` con `activo = true` → `PROPIETARIO_CON_BARBERIA_ACTIVA` 409 (con `detalles.barberias = [{ id, nombre }]`).
+  2. Si el usuario tiene un `PerfilBarbero` con citas futuras activas (`PENDIENTE` o `CONFIRMADA` con `iniciaEn > ahora`) asignadas → `CUENTA_BARBERO_CON_CITAS` 409 (con `detalles.totalCitas`).
+- Si supera ambos bloqueos (RN-CTA-C), en una transacción:
+  1. Cancela todas sus citas futuras activas como cliente (`estado = "CANCELADA"`, `canceladaPorId = usuario.id`, `canceladaEn = ahora`, `motivoCancelacion = "Cuenta eliminada"`, `archivoFotoReferencia = null`).
+  2. Revoca todos sus `TokenRenovacion` (`revocadoEn = ahora`).
+  3. Elimina sus filas de `ListaEspera`, `DispositivoPush`, `Notificacion`, `Favorito` y `PreferenciaNotificacion`.
+  4. Pasa a `INACTIVO` todas sus `Membresia`.
+  5. Anonimiza `Usuario`: `nombre = "Usuario eliminado"`, `correo = "eliminado-<usuarioId>@barberly.invalid"`, `telefono = null`, `firebaseUid = null`, `claveHash = null`, `archivoFoto = null`, `consentimientoIaEn = null`, `activo = false`.
+  6. Conserva `Cita`, `Pago`, `Resena` (autor mostrado como `"Usuario eliminado"`) y `RegistroAuditoria` por integridad referencial, y registra auditoría `ELIMINAR_CUENTA`.
+- Tras el commit: elimina del almacén la foto de perfil y las fotos de referencia liberadas (RN-AGE-A), envía aviso `CITA_CANCELADA` a cada barbero afectado por las citas canceladas (RN-NOT-A, RN-NOT-B) y elimina la cuenta de Firebase Authentication (`deleteUser(firebaseUid)`, ver Duda 1). Responde `204`.
+- El panel web publica `/eliminar-cuenta` (sin sesión) con el contenido de `docs/especificaciones/legal-lopdp.md` §3 para Google Play.
+
 ## API
 Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 | Método | Ruta | Rol | Éxito |
 | --- | --- | --- | --- |
-| POST | /autenticacion/firebase (D-40) | Pública | 200 |
+| POST | /autenticacion/firebase (D-40, D-53) | Pública | 200 |
 | POST | /autenticacion/renovar | Pública | 200 |
 | POST | /autenticacion/cerrar-sesion | Pub | 204 |
-| GET | /usuarios/yo | Pub | 200 |
-| PATCH | /usuarios/yo | Pub | 200 |
+| GET | /usuarios/yo (D-18, D-35, D-53, D-54, D-56) | Pub | 200 |
+| PATCH | /usuarios/yo (D-53) | Pub | 200 |
+| POST | /usuarios/yo/aceptar-terminos (D-53) | Pub | 200 |
+| PUT, DELETE | /usuarios/yo/foto (D-56) | Pub | 200, 204 |
+| DELETE | /usuarios/yo (D-56) | Pub | 204 |
 | GET | /invitaciones/mias | Pub | 200 |
 | PATCH | /invitaciones/:id | Pub | 200 |
 | POST | /barberias (AUT-10; §10.2 Administración) | Pub | 201 |
 
 ## Errores
-DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, TOKEN_VENCIDO, CORREO_REGISTRADO, CORREO_NO_VERIFICADO (D-40), DEMASIADAS_SOLICITUDES, NO_ENCONTRADO. CREDENCIALES_INVALIDAS y CODIGO_INVALIDO quedan sin uso (D-40). Ver docs/errores.md.
+DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, TOKEN_VENCIDO, REAUTENTICACION_REQUERIDA (D-56), TERMINOS_PENDIENTES (D-53), CORREO_REGISTRADO, CORREO_NO_VERIFICADO (D-40), PROPIETARIO_CON_BARBERIA_ACTIVA (D-56), CUENTA_BARBERO_CON_CITAS (D-56), DEMASIADAS_SOLICITUDES, NO_ENCONTRADO. CREDENCIALES_INVALIDAS y CODIGO_INVALIDO quedan sin uso (D-40). Ver docs/errores.md.
 
 ## Pantallas
-Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
+Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta. Toda pantalla nueva usa los estados globales (`80:1309`, `80:1331`, `80:1344`).
 
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
 | Bienvenida (con "Continuar con Google", D-40) | 54:18 | (autenticacion)/bienvenida |
 | Inicio de sesión (credenciales inválidas 67:201, demasiados intentos 67:251) | 67:172 | (autenticacion)/iniciar-sesion |
-| Registro (con errores 67:324) | 67:286 | (autenticacion)/registro |
-| Recuperar clave, Verifica tu correo y Completa tu perfil (D-40) | hueco, sin nodo | (autenticacion)/recuperar-clave, (autenticacion)/verificar-correo, (autenticacion)/completar-perfil |
-| Perfil del cliente | 11:579 | (cliente)/perfil |
-| Perfil del barbero | 16:1052 | (barbero)/perfil |
+| Registro (con errores 67:324; mejoras E4B.C) | 67:286 | (autenticacion)/registro |
+| Recuperar clave, Verifica tu correo, Completa tu perfil, Aceptar términos y ¿Cómo usarás Barberly? | sin nodo (base 67:286 / App 2.0) | (autenticacion)/recuperar-clave, .../verificar-correo, .../completar-perfil, .../aceptar-terminos, .../como-usaras |
+| Perfil del cliente (2.0 ampliado E4B.E) | 75:745 | (cliente)/(pestanas)/perfil |
+| Perfil del barbero | 79:1454 | (barbero)/agenda/(pestanas)/perfil |
 | Perfil del propietario (panel web, D-10) | 19:1482 | /perfil |
-| Editar perfil | 11:667 | (cliente)/perfil/editar |
-| Invitaciones | 22:1871 | (cliente)/perfil/invitaciones |
-| Cambiar de barbería o rol | 22:1886 | (cliente)/perfil/cambiar-rol |
+| Editar perfil (con foto de perfil E4B.E) | 75:831 | (cliente)/perfil/editar |
+| Invitaciones | 76:879 | (cliente)/perfil/invitaciones |
+| Cambiar de barbería o rol | 76:905 | (cliente)/perfil/cambiar-rol |
+| Ayuda y Eliminar mi cuenta | sin nodo (App 2.0) | (cliente)/perfil/ayuda, (cliente)/perfil/eliminar-cuenta |
 | Registrar barbería (panel web, D-13) | 22:1922 | /registrar-barberia |
+| Términos, Privacidad y Eliminar cuenta (panel web, públicas) | sin nodo | /terminos, /privacidad, /eliminar-cuenta |
 
 Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbero) (§10.5). El propietario entra por el panel web, que tiene su propio inicio de sesión, registro, elección de barbería y perfil (D-10, D-12, D-13; rutas en docs/pantallas.md); en la app ve un aviso para ir al panel. Recuperar la contraseña, Verifica tu correo y Completa tu perfil no tienen nodo: se arman con los componentes App 2.0 existentes (D-40).
 
@@ -149,14 +190,25 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - D-06: Dada una membresía ya ACTIVO o INACTIVO, cuando el usuario hace PATCH, o la responde un usuario distinto del invitado, o el `:id` no existe, entonces NO_ENCONTRADO 404 y nada cambia; `{ respuesta: "TAL VEZ" }` o un campo extra: DATOS_INVALIDOS; sin token, AUTENTICACION_REQUERIDA.
 - D-07: Dado un barbero que acepta en una barbería con servicios y horario pero sin barbero ACTIVO, cuando ACEPTAR, entonces `publicada` se recalcula y sigue falso (sin servicios asignados); rechazar no lo recalcula.
 - AUT-09: Dado un usuario con membresías ACTIVO en dos barberías, cuando consulta /usuarios/yo, entonces ve ambas por nombre y la app o el panel elige una; con una sola, se elige sola; ante una barbería ajena en la ruta, NO_ENCONTRADO.
+- E4B.C (RN-CTA-A, D-53): Dado un usuario nuevo que canjea Firebase con `{ idToken, aceptarTerminos: true }`, entonces `terminosAceptadosEn` y `versionTerminos` quedan en la versión vigente y `terminosVigentes` es `true`; si canjea sin aceptarlos (p. ej. primer acceso con Google), `terminosVigentes` es `false` hasta aceptar en Completa tu perfil (`PATCH /usuarios/yo`) o `POST /usuarios/yo/aceptar-terminos`.
+- E4B.C (cambio de versión): Dado un usuario con `versionTerminos` anterior a `VERSION_TERMINOS_VIGENTE`, cuando consulta `GET /usuarios/yo`, entonces recibe `terminosVigentes: false`; al enviar `POST /usuarios/yo/aceptar-terminos` con la versión vigente, recibe `200` y `terminosVigentes: true`; con una versión distinta, `DATOS_INVALIDOS` 422.
+- E4B.E (foto de perfil, D-56): Dado un usuario autenticado que sube un WebP o JPEG de 2 MB en `PUT /usuarios/yo/foto`, entonces `200` con `urlFoto` y `GET /usuarios/yo` la devuelve; subir una segunda foto elimina la clave anterior; un GIF o archivo de 5 MB + 1 byte responde `DATOS_INVALIDOS` 422; `DELETE /usuarios/yo/foto` responde `204` y `urlFoto` vuelve a `null`.
+- E4B.E (RN-CTA-B, bloqueos al eliminar): Dado un propietario ACTIVO de una barbería activa, cuando llama `DELETE /usuarios/yo` con reautenticación válida, entonces `PROPIETARIO_CON_BARBERIA_ACTIVA` 409 y no modifica nada; dado un barbero con una cita `CONFIRMADA` futura asignada, entonces `CUENTA_BARBERO_CON_CITAS` 409; con `confirmacion` distinta de `"ELIMINAR"`, `DATOS_INVALIDOS` 422; con `idToken` emitido hace más de 5 minutos, `REAUTENTICACION_REQUERIDA` 401.
+- E4B.E (RN-CTA-C, eliminación exitosa): Dado un cliente con 1 cita futura `CONFIRMADA`, 1 cita pasada `COMPLETADA` con `Pago`, 1 `ListaEspera`, 1 `Favorito`, 1 `Notificacion`, 1 `DispositivoPush` y foto de perfil, cuando hace `DELETE /usuarios/yo` con `confirmacion: "ELIMINAR"` e `idToken` reciente, entonces `204`, su cita futura pasa a `CANCELADA` avisando al barbero, se borran sus listas de espera/dispositivos/notificaciones/favoritas/preferencias/foto, sus sesiones quedan revocadas, `Usuario` queda anonimizado (`activo: false`, `firebaseUid: null`), la cita pasada y su pago se conservan y cualquier petición posterior con su token responde `AUTENTICACION_REQUERIDA` 401.
 
 ## Pruebas
 - Casos PO: §15.1 no asigna ninguno; se verifica con aceptación, RNF-04 y RNF-06.
-- Por regla: sin RN; una prueba por cada validación de §11.4, incluidos sus límites.
+- Por regla: una prueba por cada validación de §11.4, incluidos sus límites; RN-CTA-A (aceptar y cambio de versión), RN-CTA-B (bloqueos propietario y barbero), RN-CTA-C (anonimización, borrado auxiliar, aviso a barberos y preservación de citas/pagos/auditoría).
 
 ## Fuera de alcance
-- Invitar y gestionar personal (ADM-04), consentimiento del asesor (RN-28) y publicación de barberías (ADM-13). Regla de publicación, que aplica la Fase 2: barbería activa con al menos un servicio activo, un día con HorarioAtencion y un barbero ACTIVO que ofrezca un servicio activo; al registrarla nace sin publicar (D-07).
+- Invitar y gestionar personal (ADM-04), consentimiento del asesor (RN-28), publicación de barberías (ADM-13) e ingreso de barberos con código.
+
+## Dudas
+1. **Eliminación en Firebase Auth (`deleteUser`) vs D-40:** en D-40 la API verifica tokens solo con `FIREBASE_PROYECTO_ID` sin cuenta de servicio. Para que `DELETE /usuarios/yo` llame a `admin.auth().deleteUser(uid)` la API necesita credenciales de cuenta de servicio (`GOOGLE_APPLICATION_CREDENTIALS`); la alternativa es que la app ejecute `user.delete()` en Firebase tras recibir el `204` de la API (aprovechando la reautenticación recién hecha). Definir qué enfoque usar en T8.12.
+2. **Cambiar correo o contraseña desde Perfil (E4B.E):** con D-40 ambos viven en Firebase y `75:831` muestra `"El correo no se puede cambiar."`. Definir si en E4B.E: (a) "Cambiar contraseña" (solo para proveedor correo/contraseña) usa `sendPasswordResetEmail` o formulario con `reauthenticateWithCredential` + `updatePassword`, y (b) si cambiar correo sigue deshabilitado o se sincroniza con `Usuario.correo` tras verificar el correo nuevo en Firebase.
+3. **Bloqueo en backend ante versión de términos vencida (D-53):** confirmar si basta con que la app y el panel exijan aceptar al recibir `terminosVigentes: false` en `GET /usuarios/yo`, o si el middleware `autenticar` también debe rechazar las demás rutas con `TERMINOS_PENDIENTES` 403 hasta que acepte.
+4. **Datos reales del responsable LOPDP y contacto de Ayuda:** completar los campos entre `[corchetes]` en `docs/especificaciones/legal-lopdp.md` y definir el correo y número de WhatsApp de soporte para Perfil → Ayuda.
 
 ## Referencias
-D-40; DERCAS §2.3, §2.5, §3.1, §5.2, §5.3 (CU-20), §6, §9.1, §9.2, §10.1, §10.2, §11.1, §11.4, §14.2, §15.1, Anexo B.
+D-40, D-53, D-56; `docs/especificaciones/legal-lopdp.md`; DERCAS §2.3, §2.5, §3.1, §5.2, §5.3 (CU-20), §6, §9.1, §9.2, §10.1, §10.2, §11.1, §11.4, §11.6, §14.2, §15.1, Anexo B.
 

@@ -150,11 +150,18 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 
 ## Etapa 4B. Experiencia del cliente
 
-Mejoras de navegación, rutas únicas y experiencia de uso en la app móvil antes de la Etapa 5.
+Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play), bandeja de notificaciones, reseñas y experiencia 2.0 del cliente antes de la Etapa 5.
 
 | Func. | Rama del PR | Tareas | Entrega |
 | --- | --- | --- | --- |
 | E4B.A | `funcionalidad/navegacion-cliente` | T8.1, T8.2, T8.3, T8.4 | Rutas únicas, pestañas reales y Explorar vacío |
+| E4B.B | `docs/experiencia-cliente` | T8.5 | Especificaciones, decisiones (D-53 a D-59), borrador LOPDP y hoja de ruta de Etapa 4B |
+| E4B.C | `funcionalidad/registro-acceso` | T8.6, T8.7, T8.8 | Términos LOPDP, registro mejorado y pantalla "¿Cómo usarás Barberly?" |
+| E4B.D | `funcionalidad/bandeja-notificaciones` | T8.9, T8.10 | Entidad `Notificacion`, bandeja en app, contador de no leídas y purga a 60 días |
+| E4B.E | `funcionalidad/perfil-cuenta` | T8.11, T8.12, T8.13, T8.14 | Foto de perfil, preferencias `NOT-07`, accesibilidad y eliminación de cuenta |
+| E4B.F | `funcionalidad/resenas` | T8.15, T8.16, T8.17 | Reseñas de citas completadas, push post-visita y vista/reporte en panel |
+| E4B.G | `funcionalidad/explorar-2` | T8.18, T8.19, T8.20 | Explorar 2.0, favoritas, ubicación sin guardar, pin en mapa del panel y "Libre hoy" |
+| E4B.H | `funcionalidad/mis-citas-2` | T8.21, T8.22 | Mis citas 2.0, calendario nativo, "Cómo llegar", repetir reserva y calificar visita |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -162,6 +169,24 @@ Mejoras de navegación, rutas únicas y experiencia de uso en la app móvil ante
 | T8.2 | App: convertir navegación de cliente (`NavFlotante`) y barbero (`NavBarbero`) a `<Tabs>` reales con fundido corto, `backBehavior="initialRoute"` y `useScrollToTop` | D-26, §10.5 | `feat/pestanas-reales` | T8.1 | hecha |
 | T8.3 | App: estado vacío de Explorar fuera del carrusel horizontal, a ancho completo y con icono pequeño (nodo `76:949`) | BUS-01, BUS-02 | `fix/explorar-vacio` | T8.2 | hecha |
 | T8.4 | App: pruebas de integración con `renderRouter` de `expo-router/testing-library` (detalle de cita, los 4 push, barra en Perfil, conservación de estado y botón atrás) | §10.5, NOT-01, NOT-04 | `test/rutas-reales` | T8.3 | hecha |
+| T8.5 | API (`docs/`): especificaciones de experiencia del cliente (E4B.C a E4B.H), decisiones D-53 a D-59, reglas, errores, pantallas y borrador legal LOPDP | D-53 a D-59, RNF-22, §11.6 | `docs/experiencia-cliente` | T8.4 | hecha |
+| T8.6 | API: `terminosAceptadosEn` y `versionTerminos` en `Usuario`, `POST /usuarios/yo/aceptar-terminos`, ampliación de `/autenticacion/firebase` y `/usuarios/yo`, y copia del contrato | AUT-01, RN-CTA-A, D-53 | `feat/terminos-usuario` | T8.5 | pendiente |
+| T8.7 | Panel: páginas públicas `/terminos` y `/privacidad` (borrador LOPDP) y casilla obligatoria de términos en el registro del panel | AUT-01, RNF-22, D-53 | `feat/panel-terminos` | T8.6 | pendiente |
+| T8.8 | App: mejoras de Registro y Completa tu perfil (flecha atrás, iconos, ojo, prefijo `+593`, filtros, casilla y reaceptación de términos) y pantalla "¿Cómo usarás Barberly?" | AUT-01, RN-CTA-A, D-53 | `feat/movil-registro-acceso` | T8.6, T8.7 | pendiente |
+| T8.9 | API: entidad `Notificacion`, guardado en todo envío, `GET /notificaciones`, `PATCH /notificaciones/:id/leida`, `PATCH /notificaciones/leidas`, `notificacionesNoLeidas` en `/usuarios/yo` y purga diaria a 60 días (`pg-boss`) | NOT-01 a NOT-04, RN-NOT-C, D-54 | `feat/notificaciones-bandeja` | T8.5 | pendiente |
+| T8.10 | App: campana en Explorar con punto rojo y pantalla Notificaciones agrupada (Hoy, Esta semana, Anteriores) con marcado de lectura y navegación al destino | NOT-01 a NOT-04, D-54 | `feat/movil-bandeja-notificaciones` | T8.9 | pendiente |
+| T8.11 | API: foto de perfil (`Usuario.archivoFoto`, `PUT`/`DELETE /usuarios/yo/foto`), preferencias `NOT-07` (`GET`/`PATCH /usuarios/yo/preferencias-notificaciones`) y filtrado en envíos | AUT-05, NOT-07, RN-NOT-D, D-55, D-56 | `feat/perfil-foto-preferencias` | T8.9 | pendiente |
+| T8.12 | API: eliminación de cuenta (`DELETE /usuarios/yo` con reautenticación Firebase, bloqueos de propietario/barbero, cancelación de citas futuras, borrado auxiliar y anonimización) | RNF-22, RN-CTA-B, RN-CTA-C, D-56 | `feat/cuenta-eliminar` | T8.11 | pendiente |
+| T8.13 | Panel: página pública `/eliminar-cuenta` con instrucciones de eliminación de cuenta para Google Play y LOPDP | RNF-22, D-56 | `feat/panel-eliminar-cuenta` | T8.12 | pendiente |
+| T8.14 | App: Perfil 2.0 (foto de perfil, preferencias `NOT-07`, Ayuda, Legal, Eliminar mi cuenta con confirmación y reautenticación) y repaso de accesibilidad transversal (48 dp, AA, escalado, lector de pantalla) | AUT-05, NOT-07, RNF-22, D-55, D-56 | `feat/movil-perfil-cuenta` | T8.11, T8.12, T8.13 | pendiente |
+| T8.15 | API: entidades `Resena` y `ReporteResena`, promedio/conteo en `Barberia`, CRUD de reseñas, reportes del propietario y trabajo periódico `solicitar-resenas` (`RESENA_SOLICITADA` en `pg-boss`) | RN-RES-A a RN-RES-C, D-57 | `feat/resenas-api` | T8.9, T8.11 | pendiente |
+| T8.16 | App: pantalla de reseñar/editar (desde push `RESENA_SOLICITADA`, historial y detalle), pestaña Reseñas en Detalle de barbería (`56:132`) y estrellas en tarjetas | RN-RES-A a RN-RES-C, D-57 | `feat/movil-resenas` | T8.15 | pendiente |
+| T8.17 | Panel: vista de reseñas de la barbería en solo lectura (`/gestion/resenas`) y acción para reportar una reseña | RN-RES-C, D-57 | `feat/panel-resenas` | T8.15 | pendiente |
+| T8.18 | API: `Favorito` (`PUT`/`DELETE /barberias/:id/favorito`), `Barberia.latitud`/`longitud` en `PATCH /barberias/:id`, filtros y órdenes de `GET /barberias` (`cercania`, `valoracion`, `libreHoy`, `favoritas`), `proximoHorarioHoy` y detalle 2.0 (`cierraA`, `precioDesde`) | BUS-03, BUS-04, BUS-09, RN-BUS-A, RN-BUS-B, D-58 | `feat/explorar-2-api` | T8.15 | pendiente |
+| T8.19 | Panel: selector de ubicación con pin en mapa libre (Leaflet + OpenStreetMap) en Datos de la barbería (`/gestion/datos`) | ADM-01, D-58 | `feat/panel-ubicacion-mapa` | T8.18 | pendiente |
+| T8.20 | App: Explorar 2.0 (`56:20`: ticket próxima cita, accesos rápidos, hoja de filtros, tarjeta asesor, carrusel con estrellas/distancia/"Libre hoy", "Ver todas"), Favoritas en Perfil, ubicación bajo demanda, "Cómo llegar" y Detalle 2.0 (`56:132`) | BUS-03, BUS-04, BUS-09, D-58 | `feat/movil-explorar-2` | T8.10, T8.14, T8.16, T8.18 | pendiente |
+| T8.21 | API: ampliar `<cita resumida>` y `<cita>` con portada, zona horaria, coordenadas, `cancelableHastaEn`, `anticipoPagado` y estado de reseña (`tieneResena`, `puedeResenar`, `resena`) | RES-07 a RES-09, D-59 | `feat/mis-citas-2-api` | T8.15, T8.18 | pendiente |
+| T8.22 | App: Mis citas 2.0 (`71:509`, `71:567`, `72:590`: portada en destacada, "Cómo llegar", "Agregar al calendario" con `expo-calendar`, "Reservar de nuevo" y "Califica tu visita") | RES-07 a RES-10, D-59 | `feat/movil-mis-citas-2` | T8.16, T8.20, T8.21 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
