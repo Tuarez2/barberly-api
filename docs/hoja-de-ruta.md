@@ -160,7 +160,7 @@ Mejoras de navegación, rutas únicas y experiencia de uso en la app móvil ante
 | --- | --- | --- | --- | --- | --- |
 | T8.1 | App: mover todas las rutas del barbero bajo `/agenda/` para eliminar choques de URL, actualizar `push.ts`, enlaces, `pantallas.md` y prueba de unicidad | §10.5, NOT-01, NOT-02, NOT-04 | `fix/rutas-unicas` | Etapa 4 | hecha |
 | T8.2 | App: convertir navegación de cliente (`NavFlotante`) y barbero (`NavBarbero`) a `<Tabs>` reales con fundido corto, `backBehavior="initialRoute"` y `useScrollToTop` | D-26, §10.5 | `feat/pestanas-reales` | T8.1 | hecha |
-| T8.3 | App: estado vacío de Explorar fuera del carrusel horizontal, a ancho completo y con icono pequeño (nodo `76:949`) | BUS-01, BUS-02 | `fix/explorar-vacio` | T8.2 | pendiente |
+| T8.3 | App: estado vacío de Explorar fuera del carrusel horizontal, a ancho completo y con icono pequeño (nodo `76:949`) | BUS-01, BUS-02 | `fix/explorar-vacio` | T8.2 | hecha |
 | T8.4 | App: pruebas de integración con `renderRouter` de `expo-router/testing-library` (detalle de cita, los 4 push, barra en Perfil, conservación de estado y botón atrás) | §10.5, NOT-01, NOT-04 | `test/rutas-reales` | T8.3 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
