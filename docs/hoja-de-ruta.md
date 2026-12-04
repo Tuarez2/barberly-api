@@ -144,7 +144,7 @@ Demo: la agenda del barbero se actualiza sola al entrar una reserva; el propieta
 | T2.17 | App: invitaciones del barbero y permiso de horario en la sesión | ADM-04, CU-20, D-44 | `feat/movil-invitaciones` | T2.5 | hecha |
 | T2.18 | App barbero: Mi disponibilidad con horario semanal y Editar mi día | ADM-06, D-44 | `feat/movil-disponibilidad-horario` | T2.4, T2.17 | hecha |
 | T4.9 | API: cola pg-boss, recordatorios 24 h y 1 h, y vencimiento de anticipos | NOT-01, RN-34, D-22, D-51 | `feat/tareas-cola` | T2.14 | hecha |
-| T4.12 | App: abrir el detalle de la cita al tocar un recordatorio (RECORDATORIO_CITA) | NOT-01, D-51 | `feat/movil-recordatorios` | T4.9 | pendiente |
+| T4.12 | App: abrir el detalle de la cita al tocar un recordatorio (RECORDATORIO_CITA) | NOT-01, D-51 | `feat/movil-recordatorios` | T4.9 | hecha |
 | T4.10 | API y app: lista de espera inteligente | NOT-04, D-21 | `feat/lista-espera` | T4.9 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
