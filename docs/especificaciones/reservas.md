@@ -33,7 +33,11 @@ Contratos (prefijo /api/v1; usuario autenticado con cualquier rol: el cliente no
 - GET /citas/mias `?estado?&desde?&hasta?&pagina&limite`: `estado` admite varios separados por coma; `desde` y `hasta` filtran `iniciaEn` (ISO UTC); `limite` máximo 50 (mayor: DATOS_INVALIDOS). Solo citas del cliente. 200 `{ datos: [<cita resumida>], meta }`. Orden `iniciaEn` ascendente si todos los estados pedidos son PENDIENTE o CONFIRMADA; si no, descendente (D3). Próximas = `estado=PENDIENTE,CONFIRMADA&desde=<ahora>`; historial = `estado=COMPLETADA,CANCELADA,AUSENTE`.
 - GET /citas/:id → 200 `{ datos: <cita> }`; cita de otro usuario o inexistente: NO_ENCONTRADO (sin revelar que existe). En esta rebanada solo el cliente dueño; B y P llegan en la etapa 4.
 - PATCH /citas/:id/cancelar: cuerpo `{ motivo? }` (máximo 200, sin caracteres de control; vacío = null). Orden: propiedad (NO_ENCONTRADO), estado no final (TRANSICION_INVALIDA), plazo (CANCELACION_TARDIA con el teléfono de la barbería en `detalles`). Se cancela con una sola actualización condicionada (`id`, `clienteId` y estado PENDIENTE o CONFIRMADA); si no actualiza filas, se relee la cita para dar el error correcto (NO_ENCONTRADO o TRANSICION_INVALIDA). Un solo registro de auditoría y un solo aviso aunque haya solicitudes simultáneas. Guarda `canceladaPorId`, `canceladaEn`, `motivoCancelacion`; libera el horario al instante. 200 `{ datos: <cita> }`.
-- `<cita>`: `{ id, estado, iniciaEn, terminaEn, duracionReserva, precioReserva, notas, anticipoVenceEn, barberia: { id, nombre, direccion, telefono }, servicio: { id, nombre }, barbero: { id, nombreVisible, urlFoto }, canceladaEn, motivoCancelacion, puedeCancelar }` (D4). La resumida omite `notas`, `direccion` y los datos de cancelación. Dinero como texto decimal.
+- `<cita>`: `{ id, estado, iniciaEn, terminaEn, duracionReserva, precioReserva, notas, anticipoVenceEn, anticipoPagado, cancelableHastaEn, barberia: { id, nombre, direccion, telefono, urlPortada, zonaHoraria, latitud, longitud }, servicio: { id, nombre }, barbero: { id, nombreVisible, urlFoto }, canceladaEn, motivoCancelacion, puedeCancelar, tieneResena, puedeResenar, resena }` (D4, D-59). La resumida (`GET /citas/mias`) incluye `barberia: { id, nombre, telefono, urlPortada, zonaHoraria }`, `tieneResena` y `puedeResenar`, y omite `notas`, `direccion`, coordenadas, `cancelableHastaEn`, `resena` y datos de cancelación. `cancelableHastaEn` = `iniciaEn - minutosMinCancelacion` en ISO UTC; `anticipoPagado` = monto del `Pago` de tipo `ANTICIPO` en estado `APROBADO` (texto decimal o `null`); `puedeResenar` = `estado === "COMPLETADA"` && `!tieneResena` && `completadaEn !== null` && `ahora <= completadaEn + 30 días` (D-57); `resena` = `{ id, calificacion, comentario, editableHastaEn }` o `null`. Dinero como texto decimal.
+- Mis citas 2.0 en la app (E4B.H, Figma `71:509`, `71:567`, `71:657`, `72:590`, D-59):
+  - Próximas (`71:509`): tarjeta oscura destacada con la foto `barberia.urlPortada`, insignia roja `"En N días"`, estado, fecha/hora y `"Ver cita"`; debajo `"Más adelante"` con tarjetas compactas de bloque de fecha.
+  - Historial (`71:567`): tarjetas compactas con `"Reservar otra vez"` y, si `puedeResenar` es `true`, botón `"Califica tu visita"` que abre `(cliente)/citas/[id]/resenar`.
+  - Detalle de cita (`72:590`): tarjeta de la barbería con botones circulares `"Cómo llegar"` (abre Google Maps con `latitud,longitud` o `direccion`) y llamar; línea del plazo usando `cancelableHastaEn` (`"Puedes cancelar hasta el mar 1 dic a las 08:30."`); `"Agregar al calendario"` (usa `expo-calendar`, dependencia nueva justificada en E4B.H, pidiendo permiso solo al tocar el botón); `"Reservar de nuevo"` (abre `Reserva 3 Fecha y hora` con `barberiaId`, `servicioId` y `barberoId` preseleccionados, sin fecha); `"Califica tu visita"` (si `puedeResenar`) o vista/edición de la reseña propia si `resena` no es nulo.
 - Auditar creación y cancelación (CU-07, RN-17). El orden de validación de §8.5 da el código ante varios fallos.
 
 ## API
@@ -54,13 +58,13 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
 
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
-| Reserva 1 Servicio | 9:56 | (cliente)/barberias/[id]/reserva/servicio |
-| Reserva 2 Barbero | 9:108 | (cliente)/barberias/[id]/reserva/barbero |
-| Reserva 3 Fecha y hora (horario ocupado 22:1589) | 9:160 | (cliente)/barberias/[id]/reserva/fecha-hora |
-| Reserva 4 Resumen | 9:298 | (cliente)/barberias/[id]/reserva/resumen |
-| Reserva exitosa | 9:351 | (cliente)/barberias/[id]/reserva/exito |
-| Mis citas Próximas (sin citas 71:657) / Historial | 71:509 / 71:567 | (cliente)/citas |
-| Detalle de cita (hoja de cancelar 72:641, fuera de plazo 72:696, cancelada 72:751) | 72:590 | (cliente)/citas/[id] |
+| Reserva 1 Servicio | 69:261 | (cliente)/barberias/[id]/reserva/servicio |
+| Reserva 2 Barbero | 69:341 | (cliente)/barberias/[id]/reserva/barbero |
+| Reserva 3 Fecha y hora (horario ocupado 69:432) | 57:109 | (cliente)/barberias/[id]/reserva/fecha-hora |
+| Reserva 4 Resumen | 70:410 | (cliente)/barberias/[id]/reserva/resumen |
+| Reserva exitosa | 70:556 | (cliente)/barberias/[id]/reserva/exito |
+| Mis citas Próximas (sin citas 71:657) / Historial | 71:509 / 71:567 | (cliente)/(pestanas)/citas |
+| Detalle de cita (hoja de cancelar 72:641, fuera de plazo 72:696, cancelada 72:751; mejoras E4B.H) | 72:590 | (cliente)/citas/[id] |
 
 ## Criterios de aceptación
 Cada criterio debe poder escribirse como una prueba, con valores concretos.
@@ -81,6 +85,7 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - PO-09, RN-16: Dada una cita CANCELADA, cuando se cancela de nuevo, entonces TRANSICION_INVALIDA.
 - PO-06: Dada la cita de otro cliente o de otra barbería, cuando GET o PATCH cancelar, entonces NO_ENCONTRADO; sin token, AUTENTICACION_REQUERIDA.
 - RES-09: Dada una cita cancelada, cuando GET /citas/:id, entonces trae `motivoCancelacion` y `canceladaEn`.
+- E4B.H (D-59): Dada una cita `CONFIRMADA` futura en una barbería con portada, coordenadas y `minutosMinCancelacion: 120`, cuando `GET /citas/mias` y `GET /citas/:id`, entonces `urlPortada` y `zonaHoraria` vienen en ambos, y el detalle incluye `latitud`, `longitud`, `cancelableHastaEn` exactamente 2 h antes de `iniciaEn` y `anticipoPagado` (`null` sin anticipo); dada una cita `COMPLETADA` hace 3 días sin reseña, `puedeResenar` es `true` y tras crearla pasa a `false` con `tieneResena: true` y `resena` poblada en el detalle.
 
 ## Pruebas
 - Casos PO: PO-01 a PO-05, PO-06 (citas), PO-08, PO-09; más reintento con la misma clave, horario cancelado que se vuelve a tomar y PENDIENTE vencida (§12.2). RNF-01 en disponibilidad.

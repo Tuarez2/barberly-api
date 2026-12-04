@@ -7,7 +7,9 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | DATOS_INVALIDOS | 422 | Algún campo no cumple su validación |
 | AUTENTICACION_REQUERIDA | 401 | Falta el token o es inválido |
 | TOKEN_VENCIDO | 401 | El token de acceso venció |
+| REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta) sin un ID token de Firebase emitido recientemente (D-56) |
 | ACCESO_DENEGADO | 403 | El rol no permite la acción |
+| TERMINOS_PENDIENTES | 403 | El usuario no ha aceptado la versión vigente de Términos y Política de privacidad (D-53) |
 | NO_ENCONTRADO | 404 | Recurso inexistente o de otra barbería |
 | CORREO_REGISTRADO | 409 | El correo ya está vinculado con otra cuenta de Firebase (D-40) |
 | CORREO_NO_VERIFICADO | 403 | El ID token de Firebase no trae el correo verificado (D-40) |
@@ -29,6 +31,12 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | TRANSICION_INVALIDA | 409 | La cita no puede cambiar a ese estado: estado final, completar o marcar ausencia antes del inicio, o cancelar por el personal una cita ya iniciada (D-41); corregir un pago que no es FINAL APROBADO (D-47) |
 | BARBERO_CON_CITAS | 409 | El barbero tiene citas futuras sin resolver |
 | ULTIMO_PROPIETARIO | 409 | Se intenta desactivar o quitar al último propietario activo (CU-20 A3, D-08) |
+| PROPIETARIO_CON_BARBERIA_ACTIVA | 409 | No se puede eliminar la cuenta mientras sea propietario activo de una barbería activa (D-56) |
+| CUENTA_BARBERO_CON_CITAS | 409 | No se puede eliminar la cuenta mientras tenga citas futuras asignadas como barbero (D-56) |
+| RESENA_YA_EXISTE | 409 | La cita ya tiene una reseña registrada (D-57) |
+| PLAZO_RESENA_VENCIDO | 409 | Pasaron más de 30 días desde la cita completada y ya no admite reseña (D-57) |
+| PLAZO_EDICION_RESENA_VENCIDO | 409 | Pasaron más de 7 días desde la creación de la reseña y ya no se puede editar (D-57) |
+| RESENA_YA_REPORTADA | 409 | El usuario ya reportó esta reseña previamente (D-57) |
 | DEMASIADAS_SOLICITUDES | 429 | Demasiados intentos |
 | CONSENTIMIENTO_IA_REQUERIDO | 403 | Falta el consentimiento para usar el asesor |
 | LIMITE_IA_ALCANZADO | 429 | Se alcanzó el límite diario de consultas al asesor o de "Pruébatelo" (D-34, D-36); `detalles.renuevaEn` trae cuándo se renueva |
