@@ -7,6 +7,7 @@ import type { Request, Response } from 'express';
 import multer from 'multer';
 
 import { ErrorNegocio } from './errores';
+import { registro } from './registro';
 
 export const TAMANO_MAXIMO_IMAGEN = 5 * 1024 * 1024;
 // Tope maximo de bytes drenados al rechazar un multipart excedido (> 5 MB): si supera 10 MB se
@@ -66,35 +67,62 @@ export function limpiarImagenEnMemoria(req: Request): void {
   req.body = undefined;
 }
 
-function cortarConexion(req: Request, res: Response): void {
+type MotivoCorteMultipart = 'content_length_excedido' | 'cuerpo_excede_limite_drenaje';
+
+function cortarConexion(
+  req: Request,
+  res: Response,
+  motivo: MotivoCorteMultipart,
+  bytesCuerpo: number,
+): void {
+  // RN-27: registra solo metadatos de tamano y motivo, nunca la imagen ni el nombre del archivo.
+  registro.warn(
+    {
+      modulo: 'imagen-subida',
+      ruta: req.path,
+      motivo,
+      bytesCuerpo,
+      limiteDrenaje: LIMITE_DRENAJE_MULTIPART,
+    },
+    'Conexion multipart cortada',
+  );
   limpiarImagenEnMemoria(req);
   req.socket?.destroy();
   if (!res.destroyed) res.destroy();
   if (!req.destroyed) req.destroy();
 }
 
-function drenarHastaTope(req: Request, bytesIniciales: number, tope: number): Promise<boolean> {
-  if (req.readableEnded || req.complete) return Promise.resolve(bytesIniciales <= tope);
-  if (bytesIniciales > tope) return Promise.resolve(false);
+function drenarHastaTope(
+  req: Request,
+  bytesIniciales: number,
+  tope: number,
+): Promise<{ excedioTope: boolean; bytesTotales: number }> {
+  if (bytesIniciales > tope) {
+    return Promise.resolve({ excedioTope: true, bytesTotales: bytesIniciales });
+  }
+  if (req.readableEnded || req.complete || req.destroyed) {
+    return Promise.resolve({ excedioTope: false, bytesTotales: bytesIniciales });
+  }
   return new Promise((resolver) => {
     let total = bytesIniciales;
     let resuelto = false;
-    const terminar = (ok: boolean) => {
+    const terminar = (excedioTope: boolean) => {
       if (resuelto) return;
       resuelto = true;
       req.off('data', alRecibir);
       req.off('end', alTerminar);
       req.off('close', alCerrar);
       req.off('error', alError);
-      resolver(ok);
+      resolver({ excedioTope, bytesTotales: total });
     };
     const alRecibir = (trozo: Buffer | string) => {
       total += typeof trozo === 'string' ? Buffer.byteLength(trozo) : trozo.length;
-      if (total > tope) terminar(false);
+      if (total > tope) terminar(true);
     };
-    const alTerminar = () => terminar(true);
-    const alCerrar = () => terminar(req.readableEnded && total <= tope);
-    const alError = () => terminar(false);
+    const alTerminar = () => terminar(total > tope);
+    // Solo se corta si los bytes reales del cuerpo superan el tope, nunca por un 'close' normal.
+    const alCerrar = () => terminar(total > tope);
+    const alError = () => terminar(total > tope);
 
     req.on('data', alRecibir);
     req.once('end', alTerminar);
@@ -123,8 +151,9 @@ export interface ResultadoRecepcionMultipart {
 }
 
 // Lee el multipart completo en memoria antes de que el controlador evalue reglas de negocio
-// (evita que Android corte la subida y muestre "Sin conexion"). Si excede 5 MB, drena sin acumular
-// RAM hasta LIMITE_DRENAJE_MULTIPART (10 MB); si sigue pasando, corta la conexion.
+// (evita que Android corte la subida y muestre "Sin conexion"). Cuenta los bytes reales del cuerpo
+// de esta solicitud (nunca socket.bytesRead, que se comparte en keep-alive): una subida valida
+// <= 5 MB nunca corta la conexion; solo se corta si el cuerpo real supera 10 MB.
 export async function recibirImagenConDrenaje(
   subir: SubirImagen,
   req: Request,
@@ -132,39 +161,59 @@ export async function recibirImagenConDrenaje(
 ): Promise<ResultadoRecepcionMultipart> {
   const largoDeclarado = Number(req.headers['content-length']);
   if (Number.isFinite(largoDeclarado) && largoDeclarado > LIMITE_DRENAJE_MULTIPART) {
-    cortarConexion(req, res);
+    cortarConexion(req, res, 'content_length_excedido', largoDeclarado);
     return { errorFormulario: null, conexionCortada: true };
   }
 
-  const bytesSocketAntes = req.socket?.bytesRead ?? 0;
-  const bytesEnBufferAntes = req.readableLength;
-  const resultadoMulter = await new Promise<{ error: ErrorNegocio | null; excedioTamano: boolean }>(
+  let bytesCuerpo = 0;
+  let conexionCortada = false;
+  let resuelto = false;
+
+  const resultadoMulter = await new Promise<{ error: ErrorNegocio | null; cortada: boolean }>(
     (resolver) => {
-      subir(req, res, (error?: unknown) => {
-        if (!error) {
-          resolver({ error: null, excedioTamano: false });
-          return;
+      const finalizar = (resultado: { error: ErrorNegocio | null; cortada: boolean }) => {
+        if (resuelto) return;
+        resuelto = true;
+        req.off('data', contarBytes);
+        resolver(resultado);
+      };
+
+      const contarBytes = (trozo: Buffer | string) => {
+        bytesCuerpo += typeof trozo === 'string' ? Buffer.byteLength(trozo) : trozo.length;
+        if (bytesCuerpo > LIMITE_DRENAJE_MULTIPART && !conexionCortada) {
+          conexionCortada = true;
+          cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', bytesCuerpo);
+          finalizar({ error: null, cortada: true });
         }
-        const excedioTamano =
-          error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE';
-        resolver({ error: imagenInvalida(mensajeDeMulter(error)), excedioTamano });
+      };
+
+      subir(req, res, (error?: unknown) => {
+        if (conexionCortada) return;
+        finalizar({
+          error: error ? imagenInvalida(mensajeDeMulter(error)) : null,
+          cortada: false,
+        });
       });
+
+      // pipe(busboy) dentro de multer difiere la lectura a nextTick: adjuntar aqui recibe todos
+      // los trozos del cuerpo de esta solicitud sin perder los ya presentes en el buffer de req.
+      if (!resuelto) req.on('data', contarBytes);
     },
   );
+
+  if (resultadoMulter.cortada) {
+    return { errorFormulario: null, conexionCortada: true };
+  }
 
   if (resultadoMulter.error && req.file?.buffer) {
     req.file.buffer.fill(0);
     req.file = undefined;
   }
 
-  const deltaSocket = Math.max(0, (req.socket?.bytesRead ?? bytesSocketAntes) - bytesSocketAntes);
-  const bytesConsumidos = Math.max(
-    bytesEnBufferAntes + deltaSocket,
-    resultadoMulter.excedioTamano ? TAMANO_MAXIMO_IMAGEN : 0,
-  );
-  const drenado = await drenarHastaTope(req, bytesConsumidos, LIMITE_DRENAJE_MULTIPART);
-  if (!drenado) {
-    cortarConexion(req, res);
+  // Si quedo algun tramo final (p. ej. cierre chunked 0\r\n\r\n), se drena hasta el tope.
+  const drenaje = await drenarHastaTope(req, bytesCuerpo, LIMITE_DRENAJE_MULTIPART);
+  if (drenaje.excedioTope) {
+    cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', drenaje.bytesTotales);
     return { errorFormulario: null, conexionCortada: true };
   }
   return { errorFormulario: resultadoMulter.error, conexionCortada: false };

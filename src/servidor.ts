@@ -14,6 +14,9 @@ const servidor = app.listen(configuracion.PUERTO, () => {
     process.exit(1);
   });
 });
+// Evita cierres a los 5 s (default de Node) en sockets keep-alive reutilizados por OkHttp/Android.
+servidor.keepAliveTimeout = 65_000;
+servidor.headersTimeout = 66_000;
 
 let cerrando = false;
 
