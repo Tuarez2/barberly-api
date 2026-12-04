@@ -10,6 +10,7 @@ import type {
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
+  EntradaEliminarCuenta,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
   FotoPerfil,
@@ -121,5 +122,12 @@ export async function actualizarFotoPerfil(
 export async function eliminarFotoPerfil(req: Request, res: Response): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   await servicio.eliminarFotoPerfil(req.usuario.id);
+  res.status(204).end();
+}
+
+// E4B.E (D-56, RNF-22, RN-CTA-B, RN-CTA-C): elimina y anonimiza la cuenta tras reautenticacion reciente.
+export async function eliminarCuenta(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.eliminarCuenta(req.usuario.id, req.validado as EntradaEliminarCuenta);
   res.status(204).end();
 }

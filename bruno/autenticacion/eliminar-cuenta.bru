@@ -1,0 +1,22 @@
+meta {
+  name: Eliminar mi cuenta
+  type: http
+  seq: 13
+}
+
+delete {
+  url: {{urlBase}}/usuarios/yo
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebaseReciente}}",
+    "confirmacion": "ELIMINAR"
+  }
+}

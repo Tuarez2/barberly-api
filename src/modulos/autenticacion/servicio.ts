@@ -11,7 +11,7 @@ import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { VERSION_TERMINOS_VIGENTE } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
-import { esDuplicado } from '../../compartido/errores-base-datos';
+import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { recalcularPublicada } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
@@ -22,7 +22,8 @@ import {
 } from '../../compartido/verificador-firebase';
 import { Prisma } from '../../generado/prisma/client';
 import { contarConsultasDelDia, diaLimite } from '../asesor/servicio';
-import { contarNotificacionesNoLeidas } from '../notificaciones/servicio';
+import { avisarCita, contarNotificacionesNoLeidas } from '../notificaciones/servicio';
+import { cancelarCitasFuturasDeClienteEnTx } from '../reservas/servicio';
 import type {
   DatosRenovacion,
   DatosSesionFirebase,
@@ -30,6 +31,7 @@ import type {
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
   EntradaEdicionPerfil,
+  EntradaEliminarCuenta,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
   FotoPerfil,
@@ -607,5 +609,213 @@ export async function eliminarFotoPerfil(usuarioId: string): Promise<void> {
 
   if (claveAnterior) {
     await eliminarArchivosSilencioso([claveAnterior]);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Eliminar cuenta (E4B.E, T8.12, D-56, RNF-22, RN-CTA-B, RN-CTA-C).
+
+const VENTANA_REAUTENTICACION_SEGUNDOS = 5 * 60;
+const MARGEN_RELOJ_FUTURO_SEGUNDOS = 60;
+const MOTIVO_CANCELACION_ELIMINAR_CUENTA = 'Cuenta eliminada';
+const REINTENTOS_ELIMINAR_CUENTA = 2;
+
+const reautenticacionRequerida = () =>
+  new ErrorNegocio(
+    'REAUTENTICACION_REQUERIDA',
+    401,
+    'Vuelve a confirmar tu identidad para eliminar tu cuenta',
+  );
+
+async function verificarReautenticacionReciente(idToken: string): Promise<IdentidadFirebase> {
+  let identidad: IdentidadFirebase;
+  try {
+    identidad = await verificadorFirebase().verificarIdToken(idToken);
+  } catch (error) {
+    if (error instanceof FalloVerificadorFirebase) {
+      registro.error({ codigoFirebase: error.codigo }, 'No se pudo verificar el token de Firebase');
+    }
+    throw reautenticacionRequerida();
+  }
+  const ahoraSegundos = Math.floor(ahora().getTime() / 1000);
+  if (
+    identidad.authTime === undefined ||
+    ahoraSegundos - identidad.authTime > VENTANA_REAUTENTICACION_SEGUNDOS ||
+    identidad.authTime > ahoraSegundos + MARGEN_RELOJ_FUTURO_SEGUNDOS
+  ) {
+    throw reautenticacionRequerida();
+  }
+  return identidad;
+}
+
+interface ResultadoEliminacionTx {
+  citaIdsCanceladas: string[];
+  archivosAEliminar: string[];
+}
+
+async function eliminarCuentaEnTx(
+  tx: Prisma.TransactionClient,
+  usuarioId: string,
+  firebaseUidEsperado: string,
+): Promise<ResultadoEliminacionTx> {
+  // 1. Bloquear todos los PerfilBarbero del usuario en orden id ASC (mismo orden que POST /citas)
+  //    ANTES de bloquear Usuario, evitando interbloqueos y carreras con reservas simultaneas.
+  const perfilesBloqueados = await tx.$queryRaw<{ id: string }[]>`
+    SELECT pb.id
+    FROM perfiles_barbero pb
+    INNER JOIN membresias m ON m.id = pb."membresiaId"
+    WHERE m."usuarioId" = ${usuarioId}::uuid
+    ORDER BY pb.id ASC
+    FOR UPDATE OF pb
+  `;
+  const perfilBarberoIds = perfilesBloqueados.map((fila) => fila.id);
+
+  // 2. Bloquear Usuario despues de los PerfilBarbero.
+  await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${usuarioId}::uuid FOR UPDATE`;
+
+  const usuario = await tx.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { activo: true, firebaseUid: true, archivoFoto: true },
+  });
+  if (!usuario?.activo) throw sesionInvalida();
+  if (!usuario.firebaseUid || usuario.firebaseUid !== firebaseUidEsperado) {
+    throw reautenticacionRequerida();
+  }
+
+  const instante = ahora();
+
+  // 3. Bloqueo RN-CTA-B (propietario activo de una barberia activa).
+  const barberiasComoPropietario = await tx.membresia.findMany({
+    where: { usuarioId, rol: 'PROPIETARIO', estado: 'ACTIVO', barberia: { activo: true } },
+    orderBy: [{ barberia: { nombre: 'asc' } }, { id: 'asc' }],
+    select: { barberia: { select: { id: true, nombre: true } } },
+  });
+  if (barberiasComoPropietario.length > 0) {
+    throw new ErrorNegocio(
+      'PROPIETARIO_CON_BARBERIA_ACTIVA',
+      409,
+      'No puedes eliminar tu cuenta mientras seas propietario activo de una barbería activa',
+      { barberias: barberiasComoPropietario.map((m) => m.barberia) },
+    );
+  }
+
+  // 4. Bloqueo RN-CTA-B (barbero con citas futuras activas asignadas; ignora PENDIENTE vencidas).
+  if (perfilBarberoIds.length > 0) {
+    const totalCitas = await tx.cita.count({
+      where: {
+        perfilBarberoId: { in: perfilBarberoIds },
+        iniciaEn: { gt: instante },
+        estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
+        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+      },
+    });
+    if (totalCitas > 0) {
+      throw new ErrorNegocio(
+        'CUENTA_BARBERO_CON_CITAS',
+        409,
+        'No puedes eliminar tu cuenta mientras tengas citas futuras asignadas como barbero',
+        { totalCitas },
+      );
+    }
+  }
+
+  // 5. RN-CTA-C: cancelar citas futuras como cliente (auditoria, libera horario y foto de referencia).
+  const citasCanceladas = await cancelarCitasFuturasDeClienteEnTx(
+    tx,
+    usuarioId,
+    instante,
+    MOTIVO_CANCELACION_ELIMINAR_CUENTA,
+  );
+
+  // 6. Borrar datos auxiliares y cerrar todas las sesiones (tokens de renovacion).
+  await tx.listaEspera.deleteMany({ where: { clienteId: usuarioId } });
+  await tx.dispositivoPush.deleteMany({ where: { usuarioId } });
+  await tx.notificacion.deleteMany({ where: { usuarioId } });
+  await tx.preferenciaNotificacion.deleteMany({ where: { usuarioId } });
+  await tx.tokenRenovacion.deleteMany({ where: { usuarioId } });
+
+  // 7. Desactivar membresias y recalcular publicacion (D-07) donde era barbero activo.
+  const membresiasBarberoActivas = await tx.membresia.findMany({
+    where: { usuarioId, rol: 'BARBERO', estado: 'ACTIVO', barberia: { activo: true } },
+    select: { barberiaId: true },
+    orderBy: { barberiaId: 'asc' },
+  });
+  const { count: membresiasDesactivadas } = await tx.membresia.updateMany({
+    where: { usuarioId, estado: { not: 'INACTIVO' } },
+    data: { estado: 'INACTIVO' },
+  });
+  for (const barberiaId of new Set(membresiasBarberoActivas.map((m) => m.barberiaId))) {
+    await recalcularPublicada(tx, barberiaId);
+  }
+
+  // 8. Anonimizar Usuario (conservando citas pasadas, pagos, consultas de estilo y auditoria).
+  await tx.usuario.update({
+    where: { id: usuarioId },
+    data: {
+      nombre: 'Usuario eliminado',
+      correo: `eliminado-${usuarioId}@barberly.invalid`,
+      telefono: null,
+      firebaseUid: null,
+      claveHash: null,
+      archivoFoto: null,
+      consentimientoIaEn: null,
+      activo: false,
+    },
+    select: { id: true },
+  });
+
+  // 9. Auditoria sin datos personales.
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: null,
+      actorId: usuarioId,
+      accion: 'ELIMINAR_CUENTA',
+      tipoEntidad: 'Usuario',
+      entidadId: usuarioId,
+      antes: Prisma.JsonNull,
+      despues: {
+        citasClienteCanceladas: citasCanceladas.citaIds.length,
+        membresiasDesactivadas,
+      },
+    },
+  });
+
+  const archivosAEliminar = [
+    ...(usuario.archivoFoto ? [usuario.archivoFoto] : []),
+    ...citasCanceladas.fotosReferencia,
+  ];
+  return { citaIdsCanceladas: citasCanceladas.citaIds, archivosAEliminar };
+}
+
+export async function eliminarCuenta(
+  usuarioId: string,
+  entrada: EntradaEliminarCuenta,
+): Promise<void> {
+  const identidad = await verificarReautenticacionReciente(entrada.idToken);
+
+  let resultado!: ResultadoEliminacionTx;
+  for (let intento = 0; ; intento += 1) {
+    try {
+      resultado = await baseDatos.$transaction(
+        (tx) => eliminarCuentaEnTx(tx, usuarioId, identidad.uid),
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          maxWait: 10_000,
+          timeout: 10_000,
+        },
+      );
+      break;
+    } catch (error) {
+      if (intento < REINTENTOS_ELIMINAR_CUENTA && esReintentable(error)) continue;
+      throw error;
+    }
+  }
+
+  // Tras el commit: avisar CITA_CANCELADA a los barberos afectados y borrar archivos del almacen.
+  for (const citaId of resultado.citaIdsCanceladas) {
+    avisarCita('CITA_CANCELADA', citaId);
+  }
+  if (resultado.archivosAEliminar.length > 0) {
+    await eliminarArchivosSilencioso(resultado.archivosAEliminar);
   }
 }

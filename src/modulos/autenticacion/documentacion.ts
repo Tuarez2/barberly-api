@@ -8,6 +8,7 @@ import {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
   esquemaEdicionPerfil,
+  esquemaEliminarCuenta,
   esquemaRespuestaAceptarTerminos,
   esquemaRespuestaEdicionPerfil,
   esquemaRespuestaFotoPerfilDoc,
@@ -227,6 +228,34 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
       401: respuestaError(
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
       ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'delete',
+    path: '/usuarios/yo',
+    tags: ['autenticacion'],
+    summary: 'Eliminar y anonimizar mi cuenta (E4B.E, D-56, RNF-22)',
+    description:
+      'Lista blanca de TERMINOS_PENDIENTES (D-53). Exige `confirmacion: "ELIMINAR"` y un `idToken` de Firebase recién emitido (`auth_time` <= 5 min) de la misma cuenta; bloquea si es propietario activo de barbería activa o barbero con citas futuras asignadas (RN-CTA-B). En una transacción cancela citas futuras como cliente, borra lista de espera/dispositivos/notificaciones/preferencias/tokens, desactiva membresías, anonimiza `Usuario` y audita `ELIMINAR_CUENTA`; tras el commit avisa a barberos y borra archivos (RN-CTA-C).',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaEliminarCuenta.meta({ id: 'EntradaEliminarCuenta' }),
+          },
+        },
+      },
+    },
+    responses: {
+      204: { description: 'Cuenta eliminada y anonimizada' },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA, TOKEN_VENCIDO o REAUTENTICACION_REQUERIDA (idToken inválido, ajeno o > 5 min)',
+      ),
+      409: respuestaError('PROPIETARIO_CON_BARBERIA_ACTIVA o CUENTA_BARBERO_CON_CITAS (RN-CTA-B)'),
+      422: respuestaError('DATOS_INVALIDOS: confirmacion distinta de ELIMINAR o campo extra'),
     },
   });
 

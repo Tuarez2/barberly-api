@@ -47,6 +47,7 @@ Favoritas (BUS-09, D-58):
 - `PUT /barberias/:id/favorito` (Pub): barbería inexistente, inactiva o no publicada, o `:id` no UUID → `NO_ENCONTRADO` 404 (o `DATOS_INVALIDOS` si no UUID). Upsert idempotente en `Favorito`; responde `204`.
 - `DELETE /barberias/:id/favorito` (Pub): elimina `(usuarioId, barberiaId)` si existe; responde `204` siempre (idempotente).
 - El listado de favoritas usa `GET /barberias?favoritas=true`, reutilizando la misma tarjeta con estrellas, distancia y `proximoHorarioHoy`.
+- Eliminación de cuenta (D-56, RN-CTA-C): al agregar la tabla `Favorito` en E4B.G (T8.18), `DELETE /usuarios/yo` deberá eliminar las filas de `Favorito` del usuario dentro de su transacción de eliminación.
 
 Detalle, GET /barberias/:id (BUS-05, BUS-08, D-58):
 - 200 `{ datos: { id, nombre, descripcion, direccion, latitud, longitud, telefono, urlPortada, zonaHoraria, abierta, cierraA, calificacionPromedio, totalResenas, esFavorita, precioDesde, horarios: [{ diaSemana, horaApertura, horaCierre, inicioPausa, finPausa }], cierres: [{ iniciaEn, terminaEn }] } }`. Horas locales `HH:mm`; `horarios` solo del horario general, ordenado por día; los días sin fila no atienden. `cierres`: Bloqueo de toda la barbería que aún no terminó y empieza dentro de `diasMaxAnticipacion`, por `iniciaEn`; sin `motivo`.

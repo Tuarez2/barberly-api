@@ -4,17 +4,18 @@ Acceso con Firebase (D-40), sesiones, perfil e invitaciones. El registro, el ini
 
 ## Endpoints
 
-| Método | Ruta                                | Rol     | Éxito | Errores                                                                                                                       | Tarea |
-| ------ | ----------------------------------- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------------------- | ----- |
-| POST   | /api/v1/autenticacion/firebase      | Pública | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, CORREO_NO_VERIFICADO 403, CORREO_REGISTRADO 409, DEMASIADAS_SOLICITUDES 429 | T1.27 |
-| POST   | /api/v1/autenticacion/renovar       | Pública | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401                                                                              | T1.7  |
-| POST   | /api/v1/autenticacion/cerrar-sesion | Pub     | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                           | T1.7  |
-| GET    | /api/v1/usuarios/yo                 | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T1.8  |
-| PATCH  | /api/v1/usuarios/yo                 | Pub     | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                           | T1.13 |
-| PUT    | /api/v1/usuarios/yo/foto            | Pub     | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                           | T8.11 |
-| DELETE | /api/v1/usuarios/yo/foto            | Pub     | 204   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T8.11 |
-| GET    | /api/v1/invitaciones/mias           | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T2.5  |
-| PATCH  | /api/v1/invitaciones/:id            | Pub     | 200   | DATOS_INVALIDOS 422, NO_ENCONTRADO 404, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                        | T2.5  |
+| Método | Ruta                                | Rol     | Éxito | Errores                                                                                                                                            | Tarea |
+| ------ | ----------------------------------- | ------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| POST   | /api/v1/autenticacion/firebase      | Pública | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, CORREO_NO_VERIFICADO 403, CORREO_REGISTRADO 409, DEMASIADAS_SOLICITUDES 429                      | T1.27 |
+| POST   | /api/v1/autenticacion/renovar       | Pública | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401                                                                                                   | T1.7  |
+| POST   | /api/v1/autenticacion/cerrar-sesion | Pub     | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T1.7  |
+| GET    | /api/v1/usuarios/yo                 | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                     | T1.8  |
+| PATCH  | /api/v1/usuarios/yo                 | Pub     | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T1.13 |
+| PUT    | /api/v1/usuarios/yo/foto            | Pub     | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                | T8.11 |
+| DELETE | /api/v1/usuarios/yo/foto            | Pub     | 204   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                     | T8.11 |
+| DELETE | /api/v1/usuarios/yo                 | Pub     | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, REAUTENTICACION_REQUERIDA 401, PROPIETARIO_CON_BARBERIA_ACTIVA 409, CUENTA_BARBERO_CON_CITAS 409 | T8.12 |
+| GET    | /api/v1/invitaciones/mias           | Pub     | 200   | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                                                                     | T2.5  |
+| PATCH  | /api/v1/invitaciones/:id            | Pub     | 200   | DATOS_INVALIDOS 422, NO_ENCONTRADO 404, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                                                             | T2.5  |
 
 ### POST /autenticacion/firebase (AUT-01, AUT-02, D-40)
 
