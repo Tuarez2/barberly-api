@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { configuracion } from './compartido/configuracion';
 import { generarDocumentacion } from './compartido/documentacion';
 import { rutasAlmacen } from './compartido/rutas-almacen';
-import { rutasAdministracion } from './modulos/administracion/rutas';
+import { rutasAdministracion, rutasCitasAdministracion } from './modulos/administracion/rutas';
 import { rutasAgenda } from './modulos/agenda/rutas';
 import {
   rutasAsesorEstilo,
@@ -59,6 +59,7 @@ rutas.use('/barberias', rutasResenasBarberia);
 rutas.use('/lista-espera', rutasListaEspera);
 rutas.use('/notificaciones', rutasNotificaciones);
 rutas.use('/citas', rutasCitas);
+rutas.use('/citas', rutasCitasAdministracion);
 rutas.use('/citas', rutasResenasCita);
 rutas.use('/resenas', rutasResenas);
 // §8.7: archivos del AlmacenLocal, solo con ALMACEN_TIPO=local (si no, 404).

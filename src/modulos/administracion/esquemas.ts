@@ -12,13 +12,20 @@ import {
   esquemaRespuestaHorarios,
   esquemaRespuestaHorariosActualizados,
   esquemaRespuestaInvitacionEnviada,
+  esquemaRegistrarCita,
+  esquemaReasignarCita,
   esquemaRespuestaCitasBarberia,
+  esquemaRespuestaClientes,
   esquemaRespuestaPersonal,
   esquemaRespuestaServicioGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
 export {
+  esquemaConsultaClientes,
+  esquemaRegistrarCita,
+  esquemaReasignarCita,
+  esquemaRespuestaClientes,
   esquemaConsultaCitasBarberia,
   esquemaRespuestaCitasBarberia,
   esquemaConsultaHorarios,
@@ -33,6 +40,10 @@ export {
   esquemaEntradaServicio,
 } from '../../compartido/contrato';
 export type {
+  ConsultaClientes,
+  EntradaRegistrarCita,
+  EntradaReasignarCita,
+  RespuestaClientes,
   BarberiaEditada,
   ConsultaCitasBarberia,
   RespuestaCitasBarberia,
@@ -251,6 +262,12 @@ export const esquemaEdicionPersonalDoc = z
 
 export const esquemaRespuestaCitasBarberiaDoc = esquemaRespuestaCitasBarberia.meta({
   id: 'RespuestaCitasBarberia',
+});
+
+export const esquemaRegistrarCitaDoc = esquemaRegistrarCita.meta({ id: 'EntradaRegistrarCita' });
+export const esquemaReasignarCitaDoc = esquemaReasignarCita.meta({ id: 'EntradaReasignarCita' });
+export const esquemaRespuestaClientesDoc = esquemaRespuestaClientes.meta({
+  id: 'RespuestaClientes',
 });
 
 export const esquemaRespuestaPersonalDoc = esquemaRespuestaPersonal.meta({

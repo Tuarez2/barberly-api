@@ -66,7 +66,7 @@ interface Horario {
   finPausa: string | null;
 }
 
-interface Barberia {
+export interface Barberia {
   id: string;
   zonaHoraria: string;
   minutosMinAnticipacion: number;
@@ -75,7 +75,7 @@ interface Barberia {
   anticipoActivo: boolean;
 }
 
-interface Preparacion {
+export interface Preparacion {
   barberia: Barberia;
   servicioId: string;
   duracionMinutos: number;
@@ -104,16 +104,17 @@ function idBarberia(id: string): string {
 // Sin barberoId (Cualquiera disponible): membresia ACTIVO, Usuario activo y que ofrezcan el servicio.
 // POST /citas la llama dos veces: antes de la transaccion (candidatos a bloquear) y dentro, con tx,
 // tras los FOR UPDATE, para validar con lecturas actuales (skill reservas-concurrencia).
-async function preparar(
+export async function preparar(
   cliente: ClienteBaseDatos,
   id: string,
   consulta: { servicioId: string; barberoId?: string | undefined },
+  soloPublicada = true, // el personal (RES-16) registra citas aunque la barberia no este publicada
 ): Promise<Preparacion> {
   const barberiaId = idBarberia(id);
   const { servicioId, barberoId } = consulta;
   const leerBarberia = () =>
     cliente.barberia.findFirst({
-      where: { id: barberiaId, activo: true, publicada: true },
+      where: { id: barberiaId, activo: true, ...(soloPublicada ? { publicada: true } : {}) },
       select: {
         id: true,
         zonaHoraria: true,
@@ -190,7 +191,7 @@ async function preparar(
 }
 
 // Horarios, bloqueos y citas activas de los candidatos que pueden tocar [inicio, fin).
-interface DatosRango {
+export interface DatosRango {
   horarioGeneral: Map<number, Horario>;
   horarioPropio: Map<string, Map<number, Horario>>;
   bloqueosGenerales: Intervalo[];
@@ -218,7 +219,7 @@ function agregar<T>(mapa: Map<string, T[]>, clave: string, valor: T): void {
   else mapa.set(clave, [valor]);
 }
 
-async function cargarRango(
+export async function cargarRango(
   cliente: ClienteBaseDatos,
   barberiaId: string,
   candidatos: string[],
@@ -324,7 +325,7 @@ interface DiaLocal {
   bloques: number[];
 }
 
-function diaLocal(dia: DateTime): DiaLocal {
+export function diaLocal(dia: DateTime): DiaLocal {
   // Con set y no sumando minutos: en un cambio de hora los bloques siguen siendo horas de reloj.
   const bloques = new Set<number>();
   for (let k = 0; k < BLOQUES_POR_DIA; k += 1) {
@@ -590,10 +591,10 @@ export async function huecosDeBarbero(
 
 const MINUTOS_ANTICIPO = 15; // RN-34: la PENDIENTE vence a los 15 minutos de crearse
 const MOTIVO_ANTICIPO_VENCIDO = 'Anticipo vencido';
-const MAXIMO_REINTENTOS = 2; // skill reservas-concurrencia: P2028, P2034 y 40P01
+export const MAXIMO_REINTENTOS = 2; // skill reservas-concurrencia: P2028, P2034 y 40P01
 
 // Campos de <cita> (D4) con select explicito (RNF-17): nada del cliente ni datos internos.
-const SELECCION_CITA = {
+export const SELECCION_CITA = {
   id: true,
   estado: true,
   iniciaEn: true,
@@ -624,7 +625,7 @@ const SELECCION_CITA = {
 type FilaCita = Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA }>;
 
 // D4: puedeCancelar si sigue activa y faltan al menos minutosMinCancelacion (RN-13, exacto vale).
-function aCita(fila: FilaCita, instante: Date): Cita {
+export function aCita(fila: FilaCita, instante: Date): Cita {
   const activa = fila.estado === 'PENDIENTE' || fila.estado === 'CONFIRMADA';
   const { id, nombre, direccion, telefono, minutosMinCancelacion } = fila.barberia;
   return {
@@ -682,7 +683,7 @@ const ORDEN_FALLOS: readonly FalloBarbero[] = [
   'HORARIO_OCUPADO',
 ];
 
-const ERRORES_BARBERO: Record<FalloBarbero, () => ErrorNegocio> = {
+export const ERRORES_BARBERO: Record<FalloBarbero, () => ErrorNegocio> = {
   FUERA_DE_HORARIO: () =>
     new ErrorNegocio('FUERA_DE_HORARIO', 422, 'Ese horario está fuera de la atención'),
   BARBERO_NO_DISPONIBLE: () =>
@@ -810,7 +811,7 @@ export async function cancelarVencidas(
 // CONFIRMADA y PENDIENTE vigente (filtroCitaActiva); CANCELADA, COMPLETADA, AUSENTE y PENDIENTE
 // vencida no cuentan. Si nadie puede, el fallo del candidato que llego mas lejos en el orden de
 // §8.5; sin candidatos, HORARIO_OCUPADO.
-function elegirBarbero(
+export function elegirBarbero(
   candidatos: string[],
   local: DiaLocal,
   finDia: number,
@@ -838,7 +839,7 @@ function elegirBarbero(
 }
 
 // Paso 9 de §8.5 (RN-08, RN-09, D-09). Ignora las PENDIENTE vencidas del cliente con otros barberos.
-async function validarCliente(
+export async function validarCliente(
   tx: Prisma.TransactionClient,
   barberia: Barberia,
   clienteId: string,

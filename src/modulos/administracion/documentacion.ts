@@ -7,10 +7,15 @@ import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
+import { esquemaRespuestaCitaDoc } from '../reservas/esquemas';
 import {
   esquemaConsultaPersonal,
   esquemaConsultaCitasBarberia,
+  esquemaConsultaClientes,
+  esquemaRegistrarCitaDoc,
+  esquemaReasignarCitaDoc,
   esquemaRespuestaCitasBarberiaDoc,
+  esquemaRespuestaClientesDoc,
   esquemaEdicionBarberiaDoc,
   esquemaEdicionPersonalDoc,
   esquemaInvitacionPersonalDoc,
@@ -361,6 +366,96 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       401: ERROR_SESION,
       404: ERROR_NO_ENCONTRADO,
       422: respuestaError('DATOS_INVALIDOS: fechas, `estado`, `q`, paginación o parámetro extra'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/clientes',
+    tags: ['administracion'],
+    summary: 'Buscar un cliente con cuenta por teléfono (RES-16, D-66)',
+    description:
+      'Propietario o barbero. `telefono` se normaliza a +593 (09... también vale). Devuelve 0 o 1 `{ id, nombre }`: solo un usuario activo con ese teléfono y al menos una cita en esta barbería; si no, `[]`, sin revelar si el teléfono tiene cuenta (SEG-04). Límite de 30 solicitudes por minuto por usuario. El teléfono no se registra en logs.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaClientes },
+    responses: {
+      200: {
+        description: 'Cero o un cliente',
+        content: { 'application/json': { schema: esquemaRespuestaClientesDoc } },
+      },
+      401: ERROR_SESION,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: `telefono` ausente, que no es +593 o parámetro extra'),
+      429: respuestaError('DEMASIADAS_SOLICITUDES: más de 30 consultas en un minuto'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/citas/{id}/reasignar',
+    tags: ['administracion'],
+    summary: 'Reasignar una cita a otro barbero (ADM-09, RN-PNL-B, D-64)',
+    description:
+      'Solo el propietario; un barbero recibe ACCESO_DENEGADO y una cita ajena, NO_ENCONTRADO. Cita PENDIENTE o CONFIRMADA que aún no empieza. En una transacción bloquea (FOR UPDATE) a los dos barberos en orden de id y valida con el nuevo: RECURSO_INACTIVO, SERVICIO_NO_OFRECIDO, FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE y HORARIO_OCUPADO (respaldo `ex_citas_barbero_sin_cruce`). Cambia solo `perfilBarberoId`: precio, duración, notas, foto, anticipo y recordatorios enviados se conservan. Audita CITA_REASIGNADA solo con ids y motivo. Tras el commit avisa CITA_CANCELADA al barbero anterior y CITA_CREADA al nuevo y al cliente con cuenta, nunca a quien actúa ni a un cliente sin cuenta.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: z.object({ id: z.uuid().meta({ description: 'Id de la cita' }) }),
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaReasignarCitaDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La cita con el barbero nuevo',
+        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+      },
+      401: ERROR_SESION,
+      403: respuestaError('ACCESO_DENEGADO: quien llama no es propietario'),
+      404: respuestaError('NO_ENCONTRADO: cita ajena o inexistente, o barbero de otra barbería'),
+      409: respuestaError(
+        'TRANSICION_INVALIDA (no activa o ya iniciada), RECURSO_INACTIVO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS (cuerpo o mismo barbero), SERVICIO_NO_OFRECIDO, FUERA_DE_HORARIO',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/citas',
+    tags: ['administracion'],
+    summary: 'Registrar una cita desde el panel o la agenda del barbero (RES-16, D-66, D-67)',
+    description:
+      'Propietario, o barbero solo en su agenda. Va `clienteId` (de GET clientes) o `nombreCliente` más `telefonoCliente` (+593), nunca ambos. `claveIdempotencia` (UUID) es obligatoria: un reintento con la misma clave de la barbería responde 200 con la misma cita sin revalidar. La cita nace CONFIRMADA, sin anticipo y sin aplicar `minutosMinAnticipacion`, `diasMaxAnticipacion` ni `maxCitasActivas` (RN-PNL-C); con `clienteId` valida CRUCE_DEL_CLIENTE (RN-08). Mismo patrón transaccional que POST /citas (HORARIO_OCUPADO por la restricción de respaldo). Audita CITA_REGISTRADA_POR_PERSONAL solo con ids. Avisa CITA_CREADA al barbero asignado y al cliente con cuenta, nunca a quien la registra.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaRegistrarCitaDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La cita ya registrada con esa clave de idempotencia',
+        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+      },
+      201: {
+        description: 'Cita creada CONFIRMADA',
+        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además servicio o barbero de otra barbería, `barberoId` ajeno para un barbero (D-41) o `clienteId` sin cita previa aquí',
+      ),
+      409: respuestaError(
+        'HORARIO_OCUPADO, BARBERO_NO_DISPONIBLE, CRUCE_DEL_CLIENTE, RECURSO_INACTIVO',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS (cuerpo, clave que no es UUID, clienteId junto a nombre o ninguno), HORARIO_PASADO, FUERA_DE_HORARIO, SERVICIO_NO_OFRECIDO',
+      ),
     },
   });
 

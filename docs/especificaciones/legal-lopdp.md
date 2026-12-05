@@ -55,6 +55,8 @@ Esta Política explica cómo `[Nombre o razón social del titular]` trata tus da
 5. **Notificaciones push:** token del dispositivo (Expo Push Service) y plataforma (Android/iOS), más el historial de notificaciones de tu bandeja en la app.
 6. **Ubicación (opcional y bajo demanda):** solo se solicita cuando tocas **"Cerca de ti"** en Explorar. Tus coordenadas (`lat`, `lng`) se usan únicamente en memoria para ordenar las barberías por distancia y calcular los kilómetros en esa consulta; **nunca las almacenamos** en base de datos, caché ni registros técnicos.
 
+7. **Clientes sin cuenta registrados por una barbería (Pendiente de revisión legal):** la barbería puede registrar el nombre y el teléfono de una persona que no tiene cuenta en Barberly, solo para gestionar su cita (agendar, atender y contactarla por esa cita). En este caso la barbería es la responsable del tratamiento y Barberly lo trata por su cuenta, como encargado del tratamiento. Conservación: mientras la cita exista en el historial de la barbería, según los plazos de la sección 2.5; no se usan para otros fines ni se envían avisos a esa persona. Para pedir su eliminación, la persona puede escribir a la barbería o al contacto de Barberly de la sección 2.1 (`[privacidad@dominio.ec]`).
+
 ### 2.3 Finalidades y bases de legitimación (art. 7 LOPDP)
 - **Ejecución de la relación contractual:** crear tu cuenta, gestionar reservas, avisos esenciales de cita creada o cancelada, y permitir la operación de las barberías.
 - **Consentimiento explícito:** uso del Asesor de estilo con IA (consentimiento específico y revocable), recepción de notificaciones opcionales (recordatorios, lista de espera y reseñas), carga de foto de perfil o de referencia y uso puntual de ubicación.
@@ -72,6 +74,7 @@ Para prestar el servicio utilizamos proveedores tecnológicos que pueden procesa
 - **Ubicación del cliente:** 0 segundos tras responder la búsqueda (nunca guardada).
 - **Foto de referencia de cita:** eliminada automáticamente cuando la cita pasa a completada, cancelada o ausente (RN-31).
 - **Bandeja de notificaciones:** purgada automáticamente a los **60 días**.
+- **Nombre y teléfono de clientes sin cuenta (registrados por la barbería, Pendiente de revisión legal):** mientras la cita exista en el historial de la barbería; no se usan para otros fines y se borran cuando la barbería o la persona lo solicitan (ver 2.2, punto 7), conservando solo el registro anonimizado de la cita.
 - **Cuenta y datos de perfil:** mientras mantengas tu cuenta activa. Si solicitas eliminar tu cuenta, tus datos identificativos se anonimizan y tus datos auxiliares se borran de inmediato (ver sección 3).
 
 ### 2.6 Derechos del titular (LOPDP)

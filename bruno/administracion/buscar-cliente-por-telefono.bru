@@ -1,0 +1,24 @@
+meta {
+  name: Buscar cliente por teléfono
+  type: http
+  seq: 31
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/clientes?telefono=0991234567
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+}
+
+docs {
+  RES-16, D-66, SEG-04. P o B. `telefono` se normaliza a +593. Devuelve 0 o 1 `{ id, nombre }`: solo un usuario activo con ese teléfono y alguna cita en la barbería; si no, `[]` (no revela si tiene cuenta). Teléfono inválido: 422 DATOS_INVALIDOS. Límite de 30 por minuto por usuario: 429 DEMASIADAS_SOLICITUDES.
+}

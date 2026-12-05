@@ -414,4 +414,38 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
       expect.objectContaining({ cuerpo: 'Corte clasico en Barberia Norte, vie 4 dic, 09:00' }),
     ]);
   });
+  it('D-67: una cita registrada por el personal (clienteId nulo) se ignora: ni 24 h ni 1 h, ni marca de envio', async () => {
+    const cita = await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: null,
+      nombreCliente: 'Ana Perez',
+      telefonoCliente: '+593991234567',
+      iniciaEn: INICIO_CITA,
+      creadoEn: new Date(INICIO_CITA.getTime() - 30 * HORA),
+    });
+    // Control: una cita con cuenta en la misma ventana si recibe el recordatorio.
+    const conCuenta = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: CLIENTE,
+      iniciaEn: INICIO_CITA,
+      creadoEn: new Date(INICIO_CITA.getTime() - 30 * HORA),
+    });
+
+    fijarAhora(new Date(INICIO_CITA.getTime() - 24 * HORA));
+    expect(await recordarCitas()).toEqual({ enviados24h: 1, enviados1h: 0 });
+    fijarAhora(new Date(INICIO_CITA.getTime() - 30 * MINUTO));
+    expect(await recordarCitas()).toEqual({ enviados24h: 0, enviados1h: 1 });
+
+    const citasAvisadas = envio.enviados.map((e) =>
+      'citaId' in e.aviso.datos ? e.aviso.datos.citaId : null,
+    );
+    expect(citasAvisadas.every((id) => id === conCuenta.id)).toBe(true);
+    const fila = await baseDatos.cita.findUniqueOrThrow({ where: { id: cita.id } });
+    expect(fila.recordatorio24hEnviadoEn).toBeNull();
+    expect(fila.recordatorio1hEnviadoEn).toBeNull();
+  });
 });
