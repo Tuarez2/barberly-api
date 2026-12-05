@@ -29,9 +29,9 @@ Contratos (prefijo /api/v1):
 - PATCH /pagos/:id `{ metodo?, monto?, motivo }` (P): al menos uno de `metodo` o `monto`; `motivo` obligatorio, 1 a 200 sin control; extra o regla de pago FINAL incumplida: DATOS_INVALIDOS. En una sola transacción con la auditoría, el pago se lee con `FOR UPDATE` (o se actualiza con condición sobre `estado` APROBADO y tipo FINAL), de modo que `antes` es el valor realmente reemplazado; dos correcciones simultáneas se serializan. Solo un FINAL APROBADO; un anticipo o un pago PENDIENTE, FALLIDO o REEMBOLSADO: TRANSICION_INVALIDA 409 (D-47, cuerpo D-47). Si el monto nuevo difiere del sugerido, `motivoAjuste` pasa a ser `motivo`; si coincide, queda nulo; si solo cambia `metodo`, `motivoAjuste` no cambia (decisión menor). Audita siempre con `antes`, `despues` y `motivo`; no cambia el estado de la cita ni la fecha. 200 `{ datos: <pago> }`.
 
 Esbozo E5.B (T6.5; sin detalle hasta entonces, D-24):
-- PAG-04, POST /citas/:id/anticipo (C dueño, 201): crea el Pago ANTICIPO PENDIENTE (TARJETA, `monto` = `Barberia.montoAnticipo`) con `PasarelaPagos` (Payphone, Simulada en pruebas; solo modo de prueba) y devuelve lo que abre el formulario. La cita nace PENDIENTE con `anticipoVenceEn` = creación + 15 min (RN-34).
+- PAG-04, POST /citas/:id/anticipo (C dueño, 201): crea el Pago ANTICIPO PENDIENTE (TARJETA, `monto` según RN-PAG-D: fijo o porcentaje, D-61) con `PasarelaPagos` (Payphone, Simulada en pruebas; solo modo de prueba) y devuelve lo que abre el formulario. La cita nace PENDIENTE solo si se aplica RN-PAG-E (exclusiones D-62 y alcance D-65), con `anticipoVenceEn` = el menor entre creación + `minutosPagoAnticipo` e inicio (D-63). La configuración del anticipo (ADM-15: tipo, monto o porcentaje, plazo, alcance y servicios excluidos) está en `panel-2.md`; T6.5 quita el bloqueo ANTICIPO_NO_DISPONIBLE (RN-PAG-F).
 - PAG-05, POST /pagos/webhook (Pasarela, 200): firma verificada (FIRMA_INVALIDA 401 si no), idempotente por `referenciaPasarela` (SEG-16); el pago aprobado marca APROBADO y confirma la cita; un duplicado no repite nada.
-- PAG-06: `vencerAnticipos` (cada minuto, pg-boss) cancela la PENDIENTE vencida y libera el horario; pagar tarde: ANTICIPO_VENCIDO. PAG-07: devolución del anticipo (a REEMBOLSADO) si cancela el cliente en plazo o la barbería; la conserva si cancela tarde o no llega (RN-35).
+- PAG-06: `vencerAnticipos` (cada minuto, pg-boss) cancela la PENDIENTE vencida y libera el horario; pagar tarde: ANTICIPO_VENCIDO. PAG-07: devolución del anticipo (a REEMBOLSADO) si cancela el cliente en plazo o la barbería; la conserva si cancela tarde o no llega (RN-35); reasignar no la devuelve (D-64).
 
 ## API
 | Método | Ruta | Rol | Éxito |
@@ -74,7 +74,7 @@ Tomadas de docs/pantallas.md. Variantes: estados de la misma ruta.
 - Por regla: RN-32 (sugerido con y sin anticipo, motivo), RN-33 (métodos), RN-PAG-A (Decimal sin redondeo flotante), RN-PAG-B (transacción), RN-PAG-C (auditoría); también con otra barbería.
 
 ## Fuera de alcance
-- Estadísticas (RN-37, RN-38, EST-03), configurar el anticipo (ADM-15), el cierre de la cita (agenda.md), cobros reales (D-24), suscripción Kushki y la comisión de D-28.
+- Estadísticas (RN-37, RN-38, EST-03), configurar el anticipo (ADM-15, en `panel-2.md`), el cierre de la cita (agenda.md), cobros reales (D-24), suscripción Kushki y la comisión de D-28.
 
 ## Decisiones menores
 Resueltas por D-46 y D-47 (ya en las secciones de arriba). Para el PR: `monto` en JSON como texto decimal; `motivoAjuste` sobrante con monto igual es DATOS_INVALIDOS; la corrección no cambia la fecha del pago; la lista excluye PENDIENTE y FALLIDO y trae ambos tipos; `barberoId` ajeno es NO_ENCONTRADO; PAGO_YA_REGISTRADO queda como respaldo del índice único y la carrera la gana la actualización condicionada (TRANSICION_INVALIDA); RN-PAG-A a RN-PAG-C nuevas en reglas.md. El hueco del panel (sin Registrar pago; completa desde Detalle de cita 17:1190) ya está en pantallas.md. Si solo cambia `metodo` en la corrección, `motivoAjuste` no cambia.

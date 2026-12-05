@@ -111,35 +111,33 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Registrar barbería | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
 | Editar perfil | 75:831 | `/perfil/editar` | `PATCH /usuarios/yo` |
-| Resumen | 17:990 | `/resumen` | `GET /barberias/:id/estadisticas`, `GET /barberias/:id/agenda` |
-| Agenda | 17:1068 | `/agenda` | `GET /barberias/:id/agenda` |
-| Detalle de cita | 17:1190 | `/citas/:id` | `GET /citas/:id`, `GET /citas/:id/ficha-estilo`, `PATCH /citas/:id/estado` |
-| Gestión | 17:1233 | `/gestion` | `GET /barberias/:id` |
-| Datos de la barbería (con pin de ubicación OSM/Leaflet) | 17:1333 | `/gestion/datos` | `PATCH /barberias/:id`, `PUT` y `DELETE /barberias/:id/portada` (D-58) |
-| Reseñas de la barbería (solo lectura y reportar) | — | `/gestion/resenas` | `GET /barberias/:id/resenas`, `POST /barberias/:id/resenas/:resenaId/reportar` (D-57) |
-| Servicios | 17:1367 | `/gestion/servicios` | `GET /barberias/:id/servicios?incluirInactivos=true` |
-| Editar servicio | 18:1233 | `/gestion/servicios/:servicioId` | `PATCH /barberias/:id/servicios/:servicioId` |
-| Personal | 18:1273 | `/gestion/personal` | `GET /barberias/:id/personal` |
-| Detalle de barbero con citas | 18:1315 | `/gestion/personal/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto`, `GET /barberias/:id/horarios` |
-| Editar día del barbero (Hueco 9) | — | `/gestion/personal/:membresiaId/horarios/:dia` | `GET` y `PUT /barberias/:id/horarios` con `barberoId` (D-44) |
-| Invitar barbero | 18:1347 | `/gestion/personal/invitar` | `POST /barberias/:id/personal/invitaciones` |
-| Horarios | 18:1365 | `/gestion/horarios` | `GET` y `PUT /barberias/:id/horarios` (D-44) |
-| Horario con citas afectadas | 18:1424 | `/gestion/horarios` | `PUT /barberias/:id/horarios` |
-| Reglas de reserva | 18:1450 | `/gestion/reglas` | `PATCH /barberias/:id` |
-| Pagos | 19:1366 | `/gestion/pagos` | `GET /barberias/:id/pagos?desde&hasta&barberoId&metodo` |
-| Corregir pago | 19:1426 | `/gestion/pagos/:id` | `PATCH /pagos/:id` (D-47); los datos salen de la lista |
-| Anticipo | 19:1459 | `/gestion/anticipo` | `PATCH /barberias/:id` |
-| Perfil | 19:1482 | `/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` |
+| Resumen | 17:990 | `/resumen` (inicio; `/` redirige) | `GET /barberias/:id/resumen`, `GET /barberias/:id/configuracion`, `GET /barberias/:id/agenda` (panel-2.md) |
+| Configura tu barbería (pasos y causa de no publicada) | 23:2147 | `/configurar` | `GET /barberias/:id/configuracion` (ADM-13, panel-2.md) |
+| Agenda | 17:1068 | `/agenda` | `GET /barberias/:id/agenda`, `GET /barberias/:id/citas` |
+| Detalle de cita (panel lateral) | 17:1190 | `/agenda/citas/:id` | `GET /citas/:id`, `GET /citas/:id/ficha-estilo`, `PATCH /citas/:id/estado` |
+| Cancelar cita (diálogo) | 25:2060 | `/agenda/citas/:id` | `PATCH /citas/:id/cancelar` |
+| Reasignar cita | 23:1951 | `/agenda/citas/:id/reasignar` | `GET /barberias/:id/barberos`, `GET /barberias/:id/disponibilidad`, `PATCH /citas/:id/reasignar` |
+| Registrar cita | 23:1981 | `/agenda/citas/nueva` | `POST /barberias/:id/citas`, `GET /barberias/:id/clientes`, `GET /barberias/:id/disponibilidad` (D-66, D-67) |
+| Barbería (datos, portada y pin de ubicación OSM/Leaflet) | 17:1333 | `/barberia` | `PATCH /barberias/:id`, `PUT` y `DELETE /barberias/:id/portada` (D-58) |
+| Reseñas de la barbería (solo lectura y reportar) | — | `/resenas` | `GET /barberias/:id/resenas`, `POST /barberias/:id/resenas/:resenaId/reportar` (D-57) |
+| Servicios | 17:1367 | `/servicios` | `GET /barberias/:id/servicios?incluirInactivos=true` |
+| Agregar servicio | 23:2107 | `/servicios/nuevo` | `POST /barberias/:id/servicios` |
+| Editar servicio | 18:1233 | `/servicios/:servicioId` | `PATCH /barberias/:id/servicios/:servicioId` (con `sinAnticipo`, D-62) |
+| Equipo | 18:1273 | `/equipo` | `GET /barberias/:id/personal` |
+| Detalle de barbero | 18:1315 | `/equipo/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
+| Citas futuras de barbero | 23:2168 | `/equipo/:membresiaId/citas` | `GET /barberias/:id/citas`, `PATCH /citas/:id/reasignar` |
+| Invitar barbero | 18:1347 | `/equipo/invitar` | `POST /barberias/:id/personal/invitaciones` |
+| Horarios (grilla semanal; pestañas Barbería y cada barbero, Hueco 9) | 18:1365, 23:2025 | `/horarios` (`?barbero=<id>`) | `GET` y `PUT /barberias/:id/horarios` con `barberoId` opcional (D-44) |
+| Horario con citas afectadas (diálogo) | 18:1424 | `/horarios` | `PUT /barberias/:id/horarios` |
+| Feriados y cierres | 23:2063 | `/horarios/cierres` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId` |
+| Agregar cierre (o bloqueo de un barbero, Hueco 7) | 23:2085 | `/horarios/cierres/nuevo` (`?barbero=<id>`) | `POST /barberias/:id/bloqueos` |
+| Reglas de reserva y Anticipo (una pantalla) | 18:1450, 19:1459 | `/reglas` | `GET /barberias/:id`, `PATCH /barberias/:id/reglas` (D-61 a D-65) |
+| Pagos | 19:1366 | `/pagos` | `GET /barberias/:id/pagos?desde&hasta&barberoId&metodo` |
+| Corregir pago | 19:1426 | `/pagos/:id` | `PATCH /pagos/:id` (D-47); los datos salen de la lista |
 | Estadísticas | 19:1581 | `/estadisticas` | `GET /barberias/:id/estadisticas`, `GET /barberias/:id/estadisticas/exportar` |
-| Reasignar cita | 23:1951 | `/citas/:id/reasignar` | `GET /barberias/:id/barberos`, `PATCH /citas/:id/reasignar` |
-| Registrar cita | 23:1981 | `/citas/nueva` | `POST /barberias/:id/citas`, `GET /barberias/:id/disponibilidad` |
-| Editar día | 23:2025 | `/gestion/horarios/:dia` | `GET` y `PUT /barberias/:id/horarios` (D-44) |
-| Feriados y cierres | 23:2063 | `/gestion/horarios/cierres` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId` |
-| Agregar cierre | 23:2085 | `/gestion/horarios/cierres/nuevo` | `POST /barberias/:id/bloqueos` |
-| Agregar servicio | 23:2107 | `/gestion/servicios/nuevo` | `POST /barberias/:id/servicios` |
-| Gestión no publicada | 23:2147 | `/gestion` | `GET /barberias/:id` |
-| Citas futuras de barbero | 23:2168 | `/gestion/personal/:membresiaId/citas` | `GET /barberias/:id/citas`, `PATCH /citas/:id/reasignar` |
-| Cancelar cita (hoja) | 25:2060 | `/citas/:id` | `PATCH /citas/:id/cancelar` |
+| Perfil | 19:1482 | `/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` |
+
+Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos grupos (Negocio: Resumen, Agenda, Pagos, Estadísticas, Reseñas; Configuración: Barbería, Servicios, Horarios y cierres, Equipo, Reglas y anticipo). Las rutas viejas `/gestion/*` redirigen a las nuevas; `/gestion/personal/:membresiaId/horarios/:dia` y `/gestion/horarios/:dia` pasan a `/horarios?barbero=<id>`.
 
 ## Estados
 
@@ -158,7 +156,7 @@ Pantallas con diseño que §10.2 todavía no cubre. No se inventan rutas: se dec
 3. Servicios inactivos: resuelto en docs/especificaciones/administracion.md (`incluirInactivos=true`, solo propietario).
 4. Registrar cita del barbero: §10.5 la incluye, pero Figma solo tiene el nodo de Propietario (23:1981). Se reutiliza ese diseño en `(barbero)/agenda/citas/nueva` con `POST /barberias/:id/citas`.
 5. Recuperar la contraseña con sendPasswordResetEmail, Verifica tu correo y Completa tu perfil (D-40): no hay nodo en Figma; se arman con CampoTexto, Boton y los componentes App 2.0 existentes.
-6. Panel web (D-10): Figma solo tiene el diseño móvil del propietario. Falta el diseño de escritorio (menú lateral, tablas y gráficos) con los mismos tokens de `docs/identidad-visual.md`, y la pantalla Sin acceso.
+6. Panel web (D-10): Figma solo tiene el diseño móvil del propietario. Falta el diseño de escritorio (menú lateral, tablas y gráficos) con los mismos tokens de `docs/identidad-visual.md`, y la pantalla Sin acceso. La estructura de escritorio (menú, anchos, controles y estados) se define en `docs/especificaciones/panel-2.md` sin nodo nuevo.
 7. Panel: no hay diseño para bloquear el horario o un día de un barbero, ni para Citas sin cerrar; se arman con los componentes de Feriados y cierres y de Agenda (docs/especificaciones/agenda.md).
 8. Panel: no hay Registrar pago; el propietario completa desde Detalle de cita (17:1190) reutilizando el diseño móvil 78:1113 (docs/especificaciones/pagos.md).
 9. Panel: no hay diseño en Figma para editar el horario propio de un barbero (D-31: un barbero sin horario propio no trabaja, y un barbero recién aceptado nace sin horario). Se resuelve en `/gestion/personal/:membresiaId` y `/gestion/personal/:membresiaId/horarios/:dia` reutilizando el formulario de Editar día (23:2025) con `PUT /barberias/:id/horarios` y `barberoId` (D-44).

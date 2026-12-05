@@ -162,6 +162,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.F | `funcionalidad/resenas` | T8.15, T8.16, T8.17 | Reseñas de citas completadas, push post-visita y vista/reporte en panel |
 | E4B.G | `funcionalidad/explorar-2` | T8.18, T8.19, T8.20 | Explorar 2.0, favoritas, ubicación sin guardar, pin en mapa del panel y "Libre hoy" |
 | E4B.H | `funcionalidad/mis-citas-2` | T8.21, T8.22 | Mis citas 2.0, calendario nativo, "Cómo llegar", repetir reserva y calificar visita |
+| E4B.I | `fix/limpiar-archivos` | T8.25 | **Siguiente a implementar** (antes de la Etapa 4C): las fotos de referencia hoy nunca se borran (RN-27, RN-31, D-60) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -189,6 +190,35 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.22 | App: Mis citas 2.0 (`71:509`, `71:567`, `72:590`: portada en destacada, "Cómo llegar", "Agregar al calendario" con `expo-calendar`, "Reservar de nuevo" y "Califica tu visita") | RES-07 a RES-10, D-59 | `feat/movil-mis-citas-2` | T8.16, T8.20, T8.21 | hecha |
 | T8.23 | App: alinear las dependencias de Expo con las versiones esperadas por el SDK 58 (`npx expo install --check`: `expo`, `expo-router`, `expo-notifications`, `expo-file-system`, `@expo/ui`) | — | `chore/alinear-sdk-58` | — | hecha |
 | T8.24 | App: retomar "¿Cómo usarás Barberly?" al reabrir la app si el primer registro (correo o Google) se cerró sin elegir, en vez de entrar como cliente | AUT-01, D-53 | `fix/retomar-como-usaras` | T8.8 | hecha |
+| T8.25 | API: trabajo `limpiarArchivos` en `pg-boss` cada hora: borra la foto de referencia de citas no finales 7 días después de `terminaEn` (sin cambiar el estado) y reintenta las eliminaciones fallidas de citas finales recorriendo `citas/`; pruebas con reloj fijo (con `/directa`) | RN-20, RN-27, RN-31, §8.7, D-22, D-60 | `fix/limpiar-archivos` | T4.11, T4.9 | pendiente |
+
+## Etapa 4C. Panel del propietario 2.0
+
+Demo: el propietario configura toda su barbería con la lista de pasos hasta publicarla, ve su Resumen y su Agenda, registra, reasigna y cancela citas, define horarios, cierres y reglas de reserva, y deja el anticipo listo (bloqueado hasta E5.B). Arranca después de T8.25. Especificación: `docs/especificaciones/panel-2.md` (D-60 a D-67).
+
+| Func. | Rama del PR | Tareas | Entrega |
+| --- | --- | --- | --- |
+| E4C.A | `docs/panel-2` | T9.1 | Auditoría, especificación del panel 2.0, decisiones D-60 a D-67 y hoja de ruta |
+| E4C.B | `funcionalidad/panel-navegacion-resumen` | T9.2, T9.3, T9.4, T9.5 | Menú lateral en dos grupos, componentes guiados, Resumen (17:990) y "Configura tu barbería" con la causa de no publicada (ADM-13) |
+| E4C.C | `funcionalidad/panel-agenda-citas` | T9.6, T9.7, T9.8, T9.9 | Agenda, detalle, cancelar, reasignar (ADM-09), registrar cita sin cuenta (RES-16) y citas futuras del barbero; registrar cita en la app del barbero |
+| E4C.D | `funcionalidad/panel-horarios-cierres` | T9.10 | Horario semanal en una grilla (barbería y cada barbero), feriados, cierres y bloqueos (ADM-05, ADM-06, ADM-07) |
+| E4C.E | `funcionalidad/panel-reglas-anticipo` | T9.11, T9.12, T9.13 | Reglas de reserva (ADM-10) y configuración del anticipo con el interruptor bloqueado (ADM-15, D-61 a D-65); mensajes de reglas en la app |
+
+| ID | Tarea | Códigos | Rama | Depende | Estado |
+| --- | --- | --- | --- | --- | --- |
+| T9.1 | API (`docs/`): auditoría del panel, `docs/especificaciones/panel-2.md`, decisiones D-60 a D-67, reglas RN-PNL y RN-PAG-D a F, errores, pantallas y hoja de ruta | ADM-07 a ADM-15, RES-16, D-60 a D-67 | `docs/panel-2` | T8.24 | en-curso |
+| T9.2 | Panel: componentes base 2.0 con `radix-ui` (Switch, Select, SelectorHora, CampoNumero con − y +, ayuda ⓘ con Tooltip/Popover, Dialog, AlertDialog, Sheet, Tabs, Badge, Skeleton, Table, Breadcrumb), avisos con `sonner`, barra "Cambios sin guardar" con `useBlocker`, `EstadoVacio` y `EstadoError` | PNL-01, D-26 | `feat/panel-componentes-2` | T9.1 | pendiente |
+| T9.3 | API: `GET /barberias/:id/configuracion` (pasos y causa de no publicada, misma función que recalcula `publicada`) y `GET /barberias/:id/resumen` (citas, ingresos, ocupación, próximas y avisos del día) | ADM-13, PNL-02, PNL-03, D-07, RN-20, RN-37, RN-38 | `feat/panel-resumen-api` | T9.1 | pendiente |
+| T9.4 | Panel: marco 2.0 (menú lateral en dos grupos con íconos, conmutador de barbería, migas, 404, anchos por tipo de página, redirecciones de `/gestion/*`) y Barbería, Servicios, Equipo, Reseñas y Perfil pasados al nuevo guardado y estados | PNL-01, D-10 | `feat/panel-navegacion` | T9.2 | pendiente |
+| T9.5 | Panel: Resumen (17:990) y "Configura tu barbería" (`/configurar`, tarjeta con progreso e insignia en el menú) | ADM-13, PNL-02, PNL-03 | `feat/panel-resumen` | T9.3, T9.4 | pendiente |
+| T9.6 | API: `GET /barberias/:id/citas` con filtros y búsqueda `q` (sale de T4.5) | ADM-08, D-41 | `feat/administracion-citas` | T9.1 | pendiente |
+| T9.7 | API: `POST /barberias/:id/citas` (cita del personal, con o sin cuenta), `GET /barberias/:id/clientes?telefono` y `PATCH /citas/:id/reasignar` con concurrencia, auditoría y avisos `CITA_CREADA`/`CITA_CANCELADA`; recordatorios y reseñas ignoran citas sin cuenta; copia del contrato | ADM-09, RES-16, RN-PNL-B, RN-PNL-C, D-66, D-67, NOT-02 | `feat/citas-personal-reasignar` | T9.6 | pendiente |
+| T9.8 | Panel: Agenda (17:1068, día por barbero, semana y lista), Detalle de cita en panel lateral (17:1190) con completar, ausente y cancelar (25:2060), Reasignar (23:1951), Registrar cita (23:1981) y Citas futuras del barbero (23:2168) | AGE-01 a AGE-05, AGE-11, ADM-08, ADM-09, RES-16 | `feat/panel-agenda-citas` | T9.4, T9.7 | pendiente |
+| T9.9 | App barbero: registrar cita en su agenda (Hueco 4, `(barbero)/agenda/citas/nueva`), cliente sin cuenta en agenda y detalle, y detalle de una cita reasignada fuera de su agenda | RES-16, ADM-09, D-66, D-67 | `feat/movil-registrar-cita` | T9.7 | pendiente |
+| T9.10 | Panel: Horarios en grilla semanal con pestañas Barbería y cada barbero (18:1365, 23:2025), citas afectadas (18:1424), Feriados y cierres (23:2063), Agregar cierre (23:2085) y bloqueo o día libre de un barbero (Hueco 7); usa la API existente | ADM-05, ADM-06, ADM-07, AGE-08, AGE-09, RN-26, D-44 | `feat/panel-horarios-cierres` | T9.4 | pendiente |
+| T9.11 | API: `tipoAnticipo`, `porcentajeAnticipo`, `minutosPagoAnticipo`, `alcanceAnticipo` y `Servicio.sinAnticipo` (migración y CHECK), `PATCH /barberias/:id/reglas` con ANTICIPO_NO_DISPONIBLE, reglas en `GET /barberias/:id`, `sinAnticipo` en servicios y copia del contrato | ADM-10, ADM-15, RN-PNL-A, RN-PAG-D a RN-PAG-F, D-61 a D-65 | `feat/reglas-anticipo-api` | T9.1 | pendiente |
+| T9.12 | Panel: Reglas y anticipo (18:1450 y 19:1459 en una pantalla) con campos − y +, interruptor bloqueado "Con pagos en línea", fijo o porcentaje, plazo, alcance, servicios excluidos y vista previa; `sinAnticipo` en Editar servicio | ADM-10, ADM-15, D-61 a D-65 | `feat/panel-reglas-anticipo` | T9.4, T9.11 | pendiente |
+| T9.13 | App cliente: mensajes con los valores de la barbería (`LIMITE_DE_CITAS` con el máximo, anticipación mínima y máxima en el calendario) y "Cancela gratis hasta <hora>" en Confirmar reserva | RN-06, RN-07, RN-09, RN-13 | `feat/movil-mensajes-reglas` | T9.11 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -196,20 +226,21 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 
 | Func. | Rama del PR | Tareas | Entrega |
 | --- | --- | --- | --- |
-| E5.A | `docs/pagos-estadisticas` | T6.1 | Especificaciones |
-| E5.B | `funcionalidad/anticipo` | T4.5, T6.5 | PAG-02, PAG-04 a PAG-07, D-24 |
-| E5.C | `funcionalidad/panel-estadisticas` | T6.2, T6.3, T6.4, T6.6, T6.7 | HU-ADM-04, HU-EST-01, HU-EST-02, IA-11, IA-12 |
+| E5.A | `docs/pagos-estadisticas` | T6.1 | Especificaciones de estadísticas y del flujo de pago del anticipo (la configuración ya está en `panel-2.md`) |
+| E5.B | `funcionalidad/anticipo` | T6.5 | PAG-04 a PAG-07, D-24, D-61 a D-65; desbloquea el interruptor del anticipo |
+| E5.C | `funcionalidad/panel-estadisticas` | T4.5, T9.14, T6.2, T6.3, T6.4, T6.6, T6.7 | PAG-02, PAG-03, HU-ADM-04, HU-EST-01, HU-EST-02, IA-11, IA-12; Pagos y Estadísticas en el menú del panel 2.0 |
 | E5.D | `chore/prueba-cerrada` | T6.8 | Prueba cerrada de Google Play |
 | E5.E | `funcionalidad/asesor-de-la-app` | T5.10, T5.11, T5.12, T5.13 | Asesor mixto sin elegir barbería (D-48 a D-50) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
-| T6.1 | Especificaciones de pagos y estadísticas, y sus Dudas | §3.8, §3.9, §4.6 | `docs/pagos-estadisticas` | Etapa 4 | pendiente |
-| T4.5 | API: citas y pagos de la barbería con filtros | ADM-08, PAG-02 | `feat/administracion-citas-pagos` | T6.1 | pendiente |
-| T6.5 | API y app: anticipo con PasarelaPagos (Payphone en modo de prueba) y webhook | PAG-04 a PAG-07, RN-34, RN-35, SEG-16, D-24 | `feat/pagos-anticipo` | T4.9 | pendiente |
+| T6.1 | Especificaciones de estadísticas y del flujo de pago del anticipo (cobro, webhook, vencimiento y devolución), y sus Dudas; la configuración del anticipo ya está decidida (D-61 a D-65, `panel-2.md`) | §3.8, §3.9, §4.6 | `docs/pagos-estadisticas` | Etapa 4C | pendiente |
+| T4.5 | API: pagos de la barbería con filtros y corregir pago (`PATCH /pagos/:id`); las citas pasaron a T9.6 | PAG-02, PAG-03, D-47 | `feat/administracion-pagos` | T6.1 | pendiente |
+| T6.5 | API, app y panel: anticipo con PasarelaPagos (Payphone en modo de prueba) y webhook; monto fijo o porcentaje, exclusiones, plazo, alcance y devolución según D-61 a D-65; quitar ANTICIPO_NO_DISPONIBLE y desbloquear el interruptor del panel | PAG-04 a PAG-07, RN-34, RN-35, RN-PAG-D a RN-PAG-F, SEG-16, D-24, D-61 a D-65 | `feat/pagos-anticipo` | T4.9, T9.11, T9.12 | pendiente |
 | T6.2 | API: indicadores e ingresos | EST-01 a EST-03, RN-37, RN-38, HU-EST-01 | `feat/estadisticas-ingresos` | T6.1 | pendiente |
 | T6.3 | API: ocupación, mapa de calor, servicios y asesor | EST-04 a EST-06, HU-EST-02 | `feat/estadisticas-demanda` | T6.2 | pendiente |
-| T6.4 | Panel: estadísticas del propietario | ADM-11, EST-01 a EST-06, D-10 | `feat/panel-estadisticas` | T6.3 | pendiente |
+| T9.14 | Panel: Pagos (19:1366) y Corregir pago (19:1426) en el menú del panel 2.0 | PAG-02, PAG-03, D-47 | `feat/panel-pagos` | T4.5, T9.4 | pendiente |
+| T6.4 | Panel: estadísticas del propietario (`/estadisticas` en el menú del panel 2.0) | ADM-11, EST-01 a EST-06, D-10 | `feat/panel-estadisticas` | T6.3, T9.4 | pendiente |
 | T6.6 | API y panel: resumen semanal del negocio con IA | IA-12, D-23 | `feat/estadisticas-resumen-ia` | T6.3 | pendiente |
 | T6.7 | API y app: riesgo de ausencia (reglas) y anticipo solo cuando hay riesgo | IA-11, D-23 | `feat/riesgo-ausencia` | T6.5 | pendiente |
 | T6.8 | EAS Build de producción, ficha interna e inicio de la prueba cerrada | §13.2, D-25 | `chore/prueba-cerrada` | Etapa 4 | pendiente |
@@ -242,4 +273,4 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 
 ## Pendientes Debería y Podría
 
-Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, RES-16, AGE-06, AGE-07, AGE-11, ADM-06, ADM-07, ADM-09, ADM-10, IA-08, IA-09, PAG-03, EST-07, EST-08, NOT-05, NOT-06, NOT-07.
+Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AGE-06, AGE-07, IA-08, IA-09, EST-07, EST-08, NOT-05, NOT-06, NOT-07.

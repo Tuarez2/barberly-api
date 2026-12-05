@@ -38,6 +38,7 @@ Contratos (prefijo /api/v1):
 - DELETE /citas/:id/foto-referencia → 204, también sin foto; solo el cliente dueño; elimina el archivo tras el commit.
 - GET /citas/:id/ficha-estilo (D-38): B asignado o P → 200 `{ datos: { citaId, notas, urlFotoReferencia, ultimoServicio } }`; `ultimoServicio` = la COMPLETADA más reciente del mismo cliente en esta barbería con `iniciaEn` anterior: `{ iniciaEn, servicio: { id, nombre }, barbero: { id, nombreVisible } }`, nulo si no hay (o cita manual). Sin rasgos de IA ni recomendación de la `ConsultaEstilo` (D-43). Cliente: ACCESO_DENEGADO; ajena o de otro barbero: NO_ENCONTRADO (D-41).
 - Al llegar a estado final (cancelar, estado, `vencerAnticipos`): `archivoFotoReferencia` nulo en la misma transacción y archivo eliminado tras el commit; si falla, se registra y `limpiarArchivos` reintenta.
+- `limpiarArchivos` (pg-boss, cada hora, D-22, D-60): (1) a las citas no finales con `archivoFotoReferencia` y `terminaEn` + 7 días < ahora les pone `archivoFotoReferencia` en nulo (condicionado a que la clave no haya cambiado) y elimina el archivo tras el commit, sin cambiar el estado ni avisar a nadie (RN-20, RN-31); (2) recorre `citas/` con `listar` y elimina los archivos de citas finales o que no coinciden con su `archivoFotoReferencia`. Sin registrar la clave ni datos del cliente en el log, solo el `citaId`.
 
 ## API
 | Método | Ruta | Rol | Éxito |
