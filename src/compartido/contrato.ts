@@ -1385,6 +1385,20 @@ export type RespuestaReporteResena = z.infer<typeof esquemaRespuestaReporteResen
 // D-59 en T8.15): GET /citas/:id y PUT /citas/:id/foto-referencia. urlFotoReferencia: URL temporal
 // de 10 minutos; nula sin foto o en estado final. La clave del almacen nunca se expone.
 export const esquemaCitaConFoto = esquemaCita.extend({
+  // D-59: portada, zona horaria y coordenadas de la barberia (null si no las tiene).
+  barberia: esquemaCita.shape.barberia.extend({
+    urlPortada: z.string().nullable(),
+    zonaHoraria: z.string(),
+    latitud: z.number().nullable(),
+    longitud: z.number().nullable(),
+  }),
+  // D-59: iniciaEn - minutosMinCancelacion (ISO UTC) solo en PENDIENTE/CONFIRMADA; si no, null.
+  cancelableHastaEn: z.iso.datetime().nullable(),
+  // D-59: monto del Pago ANTICIPO APROBADO como texto decimal, o null.
+  anticipoPagado: z
+    .string()
+    .regex(/^\d+\.\d{2}$/)
+    .nullable(),
   urlFotoReferencia: z.string().nullable(),
   tieneResena: z.boolean(),
   puedeResenar: z.boolean(),
@@ -1562,7 +1576,13 @@ export type EntradaCambiarEstadoCita = z.infer<typeof esquemaCambiarEstadoCita>;
 export const esquemaCitaResumida = esquemaCita
   .omit({ notas: true, canceladaEn: true, motivoCancelacion: true })
   .extend({
-    barberia: z.object({ id: z.uuid(), nombre: z.string(), telefono: z.string() }),
+    barberia: z.object({
+      id: z.uuid(),
+      nombre: z.string(),
+      telefono: z.string(),
+      urlPortada: z.string().nullable(),
+      zonaHoraria: z.string(),
+    }),
     // Adelanto de D-59 en T8.15: calculados en el servidor con el reloj de la API.
     tieneResena: z.boolean(),
     puedeResenar: z.boolean(),
