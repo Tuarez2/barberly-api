@@ -5,6 +5,8 @@ import { leerImagen } from '../../compartido/imagen-subida';
 import type {
   BarberiaEditada,
   ConfiguracionBarberia,
+  ConsultaCitasBarberia,
+  RespuestaCitasBarberia,
   ConsultaResumen,
   ResumenDia,
   ConsultaHorarios,
@@ -202,4 +204,16 @@ export async function obtenerResumen(
 ): Promise<void> {
   const datos = await servicio.obtenerResumen(contextoDe(req), req.validado as ConsultaResumen);
   res.status(200).json({ datos });
+}
+
+// ADM-08, RN-38: 200 con <citaAgenda> + precioReserva por iniciaEn descendente.
+export async function listarCitas(
+  req: Request,
+  res: Response<RespuestaCitasBarberia>,
+): Promise<void> {
+  const { datos, meta } = await servicio.listarCitas(
+    contextoDe(req),
+    req.validado as ConsultaCitasBarberia,
+  );
+  res.status(200).json({ datos, meta });
 }

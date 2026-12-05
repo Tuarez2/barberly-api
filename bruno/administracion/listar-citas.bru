@@ -1,0 +1,25 @@
+meta {
+  name: Listar citas de la barbería
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/citas?desde=2026-12-01&hasta=2026-12-31&estado=PENDIENTE,CONFIRMADA&q=jose
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+  res.body.meta.total: isNumber
+}
+
+docs {
+  ADM-08, RN-38. P ve todas; B solo las suyas (barberoId ajeno: 404 NO_ENCONTRADO, D-41). desde y hasta son fechas locales de la barbería; `q` busca por nombre o teléfono sin tildes (2 a 40 caracteres).
+}
