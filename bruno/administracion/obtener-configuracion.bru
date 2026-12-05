@@ -1,0 +1,25 @@
+meta {
+  name: Obtener configuración
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/configuracion
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.pasos: isArray
+  res.body.datos.progreso.total: eq 4
+}
+
+docs {
+  PNL-03, ADM-13. Solo el propietario. Siete pasos en orden; los cuatro primeros son la regla D-07 (la misma que recalcula `publicada`, RN-ADM-B) y `progreso` cuenta solo los requeridos. `HORARIO_BARBEROS.cantidad` = barberos ACTIVOS sin horario propio (D-31). Un barbero recibe 403 ACCESO_DENEGADO; sin membresía ACTIVO, 404 NO_ENCONTRADO.
+}

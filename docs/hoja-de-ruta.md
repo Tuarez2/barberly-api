@@ -206,9 +206,9 @@ Demo: el propietario configura toda su barbería con la lista de pasos hasta pub
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
-| T9.1 | API (`docs/`): auditoría del panel, `docs/especificaciones/panel-2.md`, decisiones D-60 a D-67, reglas RN-PNL y RN-PAG-D a F, errores, pantallas y hoja de ruta | ADM-07 a ADM-15, RES-16, D-60 a D-67 | `docs/panel-2` | T8.24 | en-curso |
+| T9.1 | API (`docs/`): auditoría del panel, `docs/especificaciones/panel-2.md`, decisiones D-60 a D-67, reglas RN-PNL y RN-PAG-D a F, errores, pantallas y hoja de ruta | ADM-07 a ADM-15, RES-16, D-60 a D-67 | `docs/panel-2` | T8.24 | hecha |
 | T9.2 | Panel: componentes base 2.0 con `radix-ui` (Switch, Select, SelectorHora, CampoNumero con − y +, ayuda ⓘ con Tooltip/Popover, Dialog, AlertDialog, Sheet, Tabs, Badge, Skeleton, Table, Breadcrumb), avisos con `sonner`, barra "Cambios sin guardar" con `useBlocker`, `EstadoVacio` y `EstadoError` | PNL-01, D-26 | `feat/panel-componentes-2` | T9.1 | pendiente |
-| T9.3 | API: `GET /barberias/:id/configuracion` (pasos y causa de no publicada, misma función que recalcula `publicada`) y `GET /barberias/:id/resumen` (citas, ingresos, ocupación, próximas y avisos del día) | ADM-13, PNL-02, PNL-03, D-07, RN-20, RN-37, RN-38 | `feat/panel-resumen-api` | T9.1 | pendiente |
+| T9.3 | API: `GET /barberias/:id/configuracion` (pasos y causa de no publicada, misma función que recalcula `publicada`) y `GET /barberias/:id/resumen` (citas, ingresos, ocupación, próximas y avisos del día) | ADM-13, PNL-02, PNL-03, D-07, RN-20, RN-37, RN-38 | `feat/panel-resumen-api` | T9.1 | hecha |
 | T9.4 | Panel: marco 2.0 (menú lateral en dos grupos con íconos, conmutador de barbería, migas, 404, anchos por tipo de página, redirecciones de `/gestion/*`) y Barbería, Servicios, Equipo, Reseñas y Perfil pasados al nuevo guardado y estados | PNL-01, D-10 | `feat/panel-navegacion` | T9.2 | pendiente |
 | T9.5 | Panel: Resumen (17:990) y "Configura tu barbería" (`/configurar`, tarjeta con progreso e insignia en el menú) | ADM-13, PNL-02, PNL-03 | `feat/panel-resumen` | T9.3, T9.4 | pendiente |
 | T9.6 | API: `GET /barberias/:id/citas` con filtros y búsqueda `q` (sale de T4.5) | ADM-08, D-41 | `feat/administracion-citas` | T9.1 | pendiente |
