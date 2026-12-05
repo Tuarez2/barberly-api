@@ -4,6 +4,9 @@ import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagen } from '../../compartido/imagen-subida';
 import type {
   BarberiaEditada,
+  ConfiguracionBarberia,
+  ConsultaResumen,
+  ResumenDia,
   ConsultaHorarios,
   ConsultaPersonal,
   ElementoPersonal,
@@ -180,5 +183,23 @@ export async function editarPersonal(
     membresiaRuta(req),
     req.validado as EntradaEdicionPersonal,
   );
+  res.status(200).json({ datos });
+}
+
+// PNL-03, ADM-13: 200 con los pasos de configuracion y la causa de "no publicada".
+export async function obtenerConfiguracion(
+  req: Request,
+  res: Response<RespuestaExito<ConfiguracionBarberia>>,
+): Promise<void> {
+  const datos = await servicio.obtenerConfiguracion(contextoDe(req));
+  res.status(200).json({ datos });
+}
+
+// PNL-02: 200 con el resumen del dia local de la barberia.
+export async function obtenerResumen(
+  req: Request,
+  res: Response<RespuestaExito<ResumenDia>>,
+): Promise<void> {
+  const datos = await servicio.obtenerResumen(contextoDe(req), req.validado as ConsultaResumen);
   res.status(200).json({ datos });
 }

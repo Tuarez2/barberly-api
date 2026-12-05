@@ -2192,3 +2192,90 @@ export const esquemaEliminarCuenta = z.strictObject(
 );
 
 export type EntradaEliminarCuenta = z.infer<typeof esquemaEliminarCuenta>;
+
+// ---------------------------------------------------------------------------------------------
+// Panel 2 (T9.3, PNL-02, PNL-03, ADM-13, D-07, RN-ADM-B, RN-37, RN-38).
+
+// GET /barberias/:id/configuracion: los 4 primeros pasos son la regla D-07; `progreso` cuenta solo
+// los requeridos. `cantidad` es opcional (por ejemplo, los barberos sin horario propio).
+export const CODIGOS_PASO_CONFIGURACION = [
+  'DATOS',
+  'SERVICIOS',
+  'HORARIO',
+  'EQUIPO',
+  'HORARIO_BARBEROS',
+  'PORTADA',
+  'UBICACION',
+] as const;
+
+export const esquemaPasoConfiguracion = z.object({
+  codigo: z.enum(CODIGOS_PASO_CONFIGURACION),
+  requerido: z.boolean(),
+  completo: z.boolean(),
+  cantidad: z.number().int().nonnegative().optional(),
+});
+
+export const esquemaConfiguracionBarberia = z.object({
+  publicada: z.boolean(),
+  activo: z.boolean(),
+  progreso: z.object({
+    completos: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  }),
+  pasos: z.array(esquemaPasoConfiguracion),
+});
+
+export const esquemaRespuestaConfiguracion = z.object({ datos: esquemaConfiguracionBarberia });
+
+export type PasoConfiguracion = z.infer<typeof esquemaPasoConfiguracion>;
+export type ConfiguracionBarberia = z.infer<typeof esquemaConfiguracionBarberia>;
+export type RespuestaConfiguracion = z.infer<typeof esquemaRespuestaConfiguracion>;
+
+// GET /barberias/:id/resumen?fecha?: AAAA-MM-DD local; sin fecha, hoy en zonaHoraria (RN-38).
+export const esquemaConsultaResumen = z.strictObject(
+  { fecha: esquemaFechaLocal('La fecha').optional() },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa la consulta del resumen',
+  },
+);
+
+export type ConsultaResumen = z.infer<typeof esquemaConsultaResumen>;
+
+export const TIPOS_AVISO_RESUMEN = [
+  'CITAS_FUERA_DE_HORARIO',
+  'CITAS_SIN_CERRAR',
+  'INVITACION_PENDIENTE',
+  'BARBERO_SIN_HORARIO',
+] as const;
+
+export const esquemaAvisoResumen = z.object({
+  tipo: z.enum(TIPOS_AVISO_RESUMEN),
+  cantidad: z.number().int().nonnegative(),
+  barberoId: z.uuid().optional(), // id del PerfilBarbero
+  nombre: z.string().optional(),
+  membresiaId: z.uuid().optional(),
+});
+
+export const esquemaResumenDia = z.object({
+  fecha: z.string().regex(FORMATO_FECHA_LOCAL),
+  citas: z.object({
+    total: z.number().int().nonnegative(),
+    completadas: z.number().int().nonnegative(),
+    porAtender: z.number().int().nonnegative(),
+    canceladas: z.number().int().nonnegative(),
+    ausentes: z.number().int().nonnegative(),
+  }),
+  ingresos: z.string().regex(/^\d+\.\d{2}$/), // RN-37
+  ocupacion: z.number().int().min(0).max(100),
+  proximas: z.array(esquemaCitaAgenda),
+  avisos: z.array(esquemaAvisoResumen),
+});
+
+export const esquemaRespuestaResumen = z.object({ datos: esquemaResumenDia });
+
+export type AvisoResumen = z.infer<typeof esquemaAvisoResumen>;
+export type ResumenDia = z.infer<typeof esquemaResumenDia>;
+export type RespuestaResumen = z.infer<typeof esquemaRespuestaResumen>;
