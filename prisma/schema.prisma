@@ -300,6 +300,7 @@ model Cita {
   resena          Resena?
 
   @@unique([clienteId, claveIdempotencia])
+  @@unique([barberiaId, claveIdempotencia], where: raw("\"clienteId\" IS NULL AND \"claveIdempotencia\" IS NOT NULL"), map: "uq_citas_idempotencia_personal")
   @@unique([id, barberiaId])
   @@index([perfilBarberoId, iniciaEn, estado])
   @@index([clienteId, iniciaEn])

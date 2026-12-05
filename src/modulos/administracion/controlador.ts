@@ -1,11 +1,16 @@
 import type { Request, Response } from 'express';
 
+import type { Cita } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagen } from '../../compartido/imagen-subida';
 import type {
   BarberiaEditada,
   ConfiguracionBarberia,
   ConsultaCitasBarberia,
+  ConsultaClientes,
+  EntradaRegistrarCita,
+  EntradaReasignarCita,
+  RespuestaClientes,
   RespuestaCitasBarberia,
   ConsultaResumen,
   ResumenDia,
@@ -216,4 +221,36 @@ export async function listarCitas(
     req.validado as ConsultaCitasBarberia,
   );
   res.status(200).json({ datos, meta });
+}
+
+// RES-16, D-66, SEG-04: 200 con 0 o 1 elemento { id, nombre }.
+export async function buscarClientes(
+  req: Request,
+  res: Response<RespuestaClientes>,
+): Promise<void> {
+  const datos = await servicio.buscarClientes(contextoDe(req), req.validado as ConsultaClientes);
+  res.status(200).json({ datos });
+}
+
+// RES-16, D2: 201 con la cita creada, o 200 con la ya existente para esa clave.
+export async function registrarCita(
+  req: Request,
+  res: Response<RespuestaExito<Cita>>,
+): Promise<void> {
+  const { cita, creada } = await servicio.registrarCita(
+    contextoDe(req),
+    req.validado as EntradaRegistrarCita,
+  );
+  res.status(creada ? 201 : 200).json({ datos: cita });
+}
+
+// ADM-09, RN-PNL-B: 200 con la cita ya con el barbero nuevo.
+export async function reasignarCita(
+  req: Request,
+  res: Response<RespuestaExito<Cita>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const id = typeof req.params.id === 'string' ? req.params.id : '';
+  const cita = await servicio.reasignarCita(req.usuario.id, id, req.validado as EntradaReasignarCita);
+  res.status(200).json({ datos: cita });
 }

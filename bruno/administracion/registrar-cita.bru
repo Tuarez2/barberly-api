@@ -1,0 +1,37 @@
+meta {
+  name: Registrar cita (personal)
+  type: http
+  seq: 32
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/citas
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "servicioId": "{{servicioId}}",
+    "barberoId": "{{perfilBarberoId}}",
+    "iniciaEn": "2026-12-08T15:00:00.000Z",
+    "claveIdempotencia": "{{claveIdempotencia}}",
+    "nombreCliente": "Cliente de mostrador",
+    "telefonoCliente": "+593991234567",
+    "notas": "Registrada en el local"
+  }
+}
+
+assert {
+  res.status: oneOf [200, 201]
+  res.body.datos.id: isString
+  res.body.datos.estado: eq CONFIRMADA
+}
+
+docs {
+  RES-16, D-66, D-67, RN-PNL-C. P, o B solo en su agenda (barberoId ajeno: 404, D-41). Va `clienteId` (de GET clientes) o `nombreCliente` más `telefonoCliente` (+593), nunca ambos. `claveIdempotencia` es un UUID obligatorio: el reintento con la misma clave responde 200 con la misma cita. Nace CONFIRMADA, sin anticipo. Errores: HORARIO_PASADO 422, FUERA_DE_HORARIO 422, BARBERO_NO_DISPONIBLE 409, HORARIO_OCUPADO 409, CRUCE_DEL_CLIENTE 409 (solo con `clienteId`).
+}
