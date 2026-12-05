@@ -612,6 +612,8 @@ const SELECCION_CITA = {
       direccion: true,
       telefono: true,
       minutosMinCancelacion: true,
+      archivoPortada: true,
+      zonaHoraria: true,
     },
   },
   servicio: { select: { id: true, nombre: true } },
@@ -623,7 +625,7 @@ type FilaCita = Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA }>;
 // D4: puedeCancelar si sigue activa y faltan al menos minutosMinCancelacion (RN-13, exacto vale).
 function aCita(fila: FilaCita, instante: Date): Cita {
   const activa = fila.estado === 'PENDIENTE' || fila.estado === 'CONFIRMADA';
-  const { minutosMinCancelacion, ...barberia } = fila.barberia;
+  const { id, nombre, direccion, telefono, minutosMinCancelacion } = fila.barberia;
   return {
     id: fila.id,
     estado: fila.estado,
@@ -633,7 +635,7 @@ function aCita(fila: FilaCita, instante: Date): Cita {
     precioReserva: fila.precioReserva.toFixed(2),
     notas: fila.notas,
     anticipoVenceEn: fila.anticipoVenceEn?.toISOString() ?? null,
-    barberia,
+    barberia: { id, nombre, direccion, telefono },
     servicio: fila.servicio,
     barbero: {
       id: fila.perfilBarbero.id,
@@ -1117,6 +1119,8 @@ function aCitaResumida(fila: FilaCita, instante: Date): CitaResumida {
       id: cita.barberia.id,
       nombre: cita.barberia.nombre,
       telefono: cita.barberia.telefono,
+      urlPortada: urlPublicaArchivo(fila.barberia.archivoPortada),
+      zonaHoraria: fila.barberia.zonaHoraria,
     },
     servicio: cita.servicio,
     barbero: cita.barbero,
@@ -1199,6 +1203,19 @@ export function clienteDeCita(fila: {
 export const SELECCION_DETALLE = {
   ...SELECCION_CITA,
   barberiaId: true,
+  barberia: {
+    select: {
+      id: true,
+      nombre: true,
+      direccion: true,
+      telefono: true,
+      minutosMinCancelacion: true,
+      archivoPortada: true,
+      zonaHoraria: true,
+      latitud: true,
+      longitud: true,
+    },
+  },
   clienteId: true,
   nombreCliente: true,
   telefonoCliente: true,
@@ -1260,6 +1277,33 @@ export function montoSugerido(
   return Prisma.Decimal.max(precio.minus(anticipos), 0);
 }
 
+// D-59: barberia ampliada, cancelableHastaEn (solo activa) y anticipoPagado, de la misma consulta.
+function extrasDetalle(fila: FilaDetalle, personal = false) {
+  const activa = ESTADOS_ACTIVOS.includes(fila.estado);
+  const { latitud, longitud, archivoPortada, zonaHoraria } = fila.barberia;
+  const anticipo = fila.pagos.find((pago) => pago.tipo === 'ANTICIPO');
+  return {
+    barberia: {
+      id: fila.barberia.id,
+      nombre: fila.barberia.nombre,
+      direccion: fila.barberia.direccion,
+      telefono: fila.barberia.telefono,
+      urlPortada: urlPublicaArchivo(archivoPortada),
+      zonaHoraria,
+      latitud: latitud === null ? null : latitud.toNumber(),
+      longitud: longitud === null ? null : longitud.toNumber(),
+    },
+    // Personal: hasta el inicio (RN-14); cliente: iniciaEn - minutosMinCancelacion (RN-13).
+    cancelableHastaEn: activa
+      ? new Date(
+          fila.iniciaEn.getTime() -
+            (personal ? 0 : fila.barberia.minutosMinCancelacion * MS_MINUTO),
+        ).toISOString()
+      : null,
+    anticipoPagado: anticipo ? anticipo.monto.toFixed(2) : null,
+  };
+}
+
 // Vista del personal (T4.2, T4.3): <cita> con cliente, pendienteDeCierre, puedeCancelar = activa e
 // iniciaEn > ahora (RN-14, sin plazo minimo), montoSugerido (solo CONFIRMADA) y el FINAL APROBADO.
 // urlFotoReferencia: la URL temporal ya pedida (urlFotoReferencia) o nula.
@@ -1272,6 +1316,7 @@ export function aCitaPersonal(
   const tieneResena = fila.resena !== null;
   return {
     ...aCita(fila, instante),
+    ...extrasDetalle(fila, true),
     urlFotoReferencia: urlFoto,
     tieneResena,
     puedeResenar: false,
@@ -1326,6 +1371,7 @@ export async function detalleCita(usuarioId: string, id: string): Promise<Detall
   const tieneResena = fila.resena !== null;
   return {
     ...aCita(fila, instante),
+    ...extrasDetalle(fila),
     urlFotoReferencia: urlFoto,
     tieneResena,
     puedeResenar: puedeResenarCita(fila.estado, fila.completadaEn, tieneResena, instante),
@@ -1619,7 +1665,7 @@ export async function ponerFotoReferencia(
   const clave = `citas/${citaId}/referencia-${randomUUID()}.jpg`;
   await almacenArchivos().guardar(clave, procesada, 'image/jpeg');
 
-  let resultado: { fila: FilaCita; instante: Date; anterior: string | null };
+  let resultado: { fila: FilaDetalle; instante: Date; anterior: string | null };
   try {
     resultado = await baseDatos.$transaction(
       async (tx) => {
@@ -1640,7 +1686,7 @@ export async function ponerFotoReferencia(
         if (count === 0) throw fotoNoPermitida();
         const cita = await tx.cita.findFirstOrThrow({
           where: { id: citaId },
-          select: SELECCION_CITA,
+          select: SELECCION_DETALLE,
         });
         return { fila: cita, instante, anterior: actual.archivoFotoReferencia };
       },
@@ -1660,6 +1706,7 @@ export async function ponerFotoReferencia(
   }
   return {
     ...aCita(resultado.fila, resultado.instante),
+    ...extrasDetalle(resultado.fila),
     urlFotoReferencia: await almacenArchivos().urlTemporal(clave, SEGUNDOS_URL_FOTO),
     tieneResena: false,
     puedeResenar: false,

@@ -324,7 +324,13 @@ describe('HU-RES-03, RES-07, RES-08: GET /api/v1/citas/mias', () => {
       servicio: { id: CORTE_NORTE, nombre: 'Corte clasico' },
       barbero: { id: ANDRES, nombreVisible: 'Andres', urlFoto: null },
     });
-    expect(norte!.barberia).toEqual({ id: NORTE, nombre: 'Barberia Norte', telefono: '042345678' });
+    expect(norte!.barberia).toEqual({
+      id: NORTE,
+      nombre: 'Barberia Norte',
+      telefono: '042345678',
+      urlPortada: null,
+      zonaHoraria: 'America/Guayaquil',
+    });
     expect(norte).not.toHaveProperty('notas');
     expect(norte).not.toHaveProperty('canceladaEn');
     expect(norte).not.toHaveProperty('motivoCancelacion');
@@ -422,7 +428,13 @@ describe('HU-RES-03, RES-09: GET /api/v1/citas/:id', () => {
         nombre: 'Barberia Centro',
         direccion: 'Av. 9 de Octubre 100, Guayaquil',
         telefono: '042345678',
+        urlPortada: null,
+        zonaHoraria: 'America/Guayaquil',
+        latitud: null,
+        longitud: null,
       },
+      anticipoPagado: null,
+      cancelableHastaEn: '2026-12-03T13:00:00.000Z',
       servicio: { id: CORTE, nombre: 'Corte clasico' },
       barbero: { id: CARLOS, nombreVisible: 'Carlos', urlFoto: null },
       canceladaEn: null,
@@ -601,5 +613,244 @@ describe('PO-06, SEG-05: GET /api/v1/citas/:id no revela citas ajenas', () => {
       .set({ Authorization: 'Bearer no-es-un-jwt' });
 
     esperarError(respuesta, 401, 'AUTENTICACION_REQUERIDA');
+  });
+});
+
+describe('E4B.H (D-59): barberia, cancelableHastaEn, anticipoPagado y resena', () => {
+  const INICIO = new Date('2026-12-10T15:00:00.000Z');
+  const LIMITE = new Date('2026-12-10T13:00:00.000Z');
+  const PORTADA = `barberias/${CENTRO}/portada-test.jpg`;
+  let numeroPago = 0;
+
+  async function pago(citaId: string, tipo: 'ANTICIPO' | 'FINAL', estado: 'APROBADO' | 'FALLIDO') {
+    numeroPago += 1;
+    await baseDatos.pago.create({
+      data: {
+        id: idPrueba(870_000 + numeroPago),
+        citaId,
+        barberiaId: CENTRO,
+        tipo,
+        metodo: 'TARJETA',
+        monto: '5000.00',
+        estado,
+        referenciaPasarela: `e4bh-${numeroPago}`,
+      },
+    });
+  }
+
+  it('E4B.H: GET /citas/mias trae barberia.urlPortada (URL de la portada) y zonaHoraria', async () => {
+    await baseDatos.barberia.update({
+      where: { id: CENTRO },
+      data: { archivoPortada: PORTADA, zonaHoraria: 'America/Bogota' },
+    });
+    await cita(INICIO);
+    await citaEnNorte(local('2026-12-11', '10:00'));
+
+    const { datos } = await listar();
+    const centro = datos.find((d) => (d.barberia as { id: string }).id === CENTRO)!;
+    const norte = datos.find((d) => (d.barberia as { id: string }).id === NORTE)!;
+
+    expect((centro.barberia as { urlPortada: string }).urlPortada).toEqual(
+      expect.stringContaining(PORTADA),
+    );
+    expect(centro.barberia).toMatchObject({ zonaHoraria: 'America/Bogota' });
+    expect(norte.barberia).toMatchObject({ urlPortada: null, zonaHoraria: 'America/Guayaquil' });
+  });
+
+  it('E4B.H: la cita resumida no trae direccion, coordenadas, cancelableHastaEn ni resena', async () => {
+    await cita(INICIO);
+
+    const primera = (await listar()).datos[0]!;
+
+    expect(primera.barberia).not.toHaveProperty('direccion');
+    expect(primera.barberia).not.toHaveProperty('latitud');
+    expect(primera.barberia).not.toHaveProperty('longitud');
+    expect(primera).not.toHaveProperty('cancelableHastaEn');
+    expect(primera).not.toHaveProperty('resena');
+  });
+
+  it('E4B.H: GET /citas/:id trae barberia con urlPortada, zonaHoraria y coordenadas numericas', async () => {
+    await baseDatos.barberia.update({
+      where: { id: CENTRO },
+      data: { archivoPortada: PORTADA, latitud: '-2.170998', longitud: '-79.922359' },
+    });
+    const id = await cita(INICIO);
+
+    const datos = await detalle(id);
+
+    expect(datos.barberia).toMatchObject({
+      id: CENTRO,
+      zonaHoraria: 'America/Guayaquil',
+      latitud: -2.170998,
+      longitud: -79.922359,
+    });
+    expect((datos.barberia as { urlPortada: string }).urlPortada).toEqual(
+      expect.stringContaining(PORTADA),
+    );
+  });
+
+  it('E4B.H: sin portada ni coordenadas urlPortada, latitud y longitud son null', async () => {
+    const id = await cita(INICIO);
+
+    expect((await detalle(id)).barberia).toMatchObject({
+      urlPortada: null,
+      latitud: null,
+      longitud: null,
+    });
+  });
+
+  it.each<EstadoCita>(['CONFIRMADA', 'PENDIENTE'])(
+    'E4B.H API: una %s a las 15:00Z con minutosMinCancelacion 120 trae cancelableHastaEn 13:00:00Z',
+    async (estado) => {
+      const id = await cita(INICIO, { estado, anticipoVenceEn: enMinutos(15) });
+
+      expect((await detalle(id)).cancelableHastaEn).toBe(LIMITE.toISOString());
+    },
+  );
+
+  it('E4B.H: cancelableHastaEn usa minutosMinCancelacion de la barberia de la cita (Norte 60: 14:00Z)', async () => {
+    await baseDatos.barberia.update({ where: { id: NORTE }, data: { minutosMinCancelacion: 60 } });
+    const id = await citaEnNorte(INICIO);
+
+    expect((await detalle(id)).cancelableHastaEn).toBe('2026-12-10T14:00:00.000Z');
+  });
+
+  it.each<EstadoCita>(['CANCELADA', 'COMPLETADA', 'AUSENTE'])(
+    'E4B.H API: una %s trae cancelableHastaEn null',
+    async (estado) => {
+      const id = await cita(INICIO, { estado });
+
+      const datos = await detalle(id);
+
+      expect(datos).toHaveProperty('cancelableHastaEn', null);
+    },
+  );
+
+  it('E4B.H API: puedeCancelar es true a las 13:00:00Z exactas y false a las 13:00:01Z', async () => {
+    const id = await cita(INICIO);
+
+    fijarAhora(LIMITE);
+    const enElLimite = await detalle(id);
+    fijarAhora(new Date(LIMITE.getTime() + 1000));
+    const pasado = await detalle(id);
+
+    expect(enElLimite.cancelableHastaEn).toBe(LIMITE.toISOString());
+    expect(enElLimite.puedeCancelar).toBe(true);
+    expect(pasado.puedeCancelar).toBe(false);
+  });
+
+  it('E4B.H anticipo: con Pago ANTICIPO APROBADO de 5000.00 anticipoPagado es "5000.00"', async () => {
+    const id = await cita(INICIO);
+    await pago(id, 'ANTICIPO', 'APROBADO');
+
+    expect((await detalle(id)).anticipoPagado).toBe('5000.00');
+  });
+
+  it('E4B.H anticipo: sin pago anticipoPagado es null', async () => {
+    const id = await cita(INICIO);
+
+    expect(await detalle(id)).toHaveProperty('anticipoPagado', null);
+  });
+
+  it('E4B.H anticipo: con el ANTICIPO no APROBADO anticipoPagado es null; un FINAL no cuenta', async () => {
+    const fallido = await cita(INICIO);
+    await pago(fallido, 'ANTICIPO', 'FALLIDO');
+    const soloFinal = await cita(local('2026-12-11', '10:00'));
+    await pago(soloFinal, 'FINAL', 'APROBADO');
+
+    expect(await detalle(fallido)).toHaveProperty('anticipoPagado', null);
+    expect(await detalle(soloFinal)).toHaveProperty('anticipoPagado', null);
+  });
+
+  it('E4B.H anticipo: GET /citas/mias no trae anticipoPagado (solo el detalle)', async () => {
+    const id = await cita(INICIO);
+    await pago(id, 'ANTICIPO', 'APROBADO');
+
+    const [primera] = (await listar()).datos;
+
+    expect(primera).not.toHaveProperty('anticipoPagado');
+  });
+
+  it('E4B.H resena: una COMPLETADA con resena trae resena con todos los campos de esquemaResena', async () => {
+    const inicio = local('2026-11-28', '10:00');
+    const creada = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: CLIENTE,
+      iniciaEn: inicio,
+      completadaEn: enMinutos(30, inicio),
+      estado: 'COMPLETADA',
+    });
+    const publicada = await request(app)
+      .post(`${RUTA}/${creada.id}/resena`)
+      .set('X-Forwarded-For', ip)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
+      .send({ calificacion: 4, comentario: 'Muy buen corte' });
+    expect(publicada.status, JSON.stringify(publicada.body)).toBe(201);
+
+    const datos = await detalle(creada.id);
+    const { datos: lista } = await listar('?estado=COMPLETADA');
+
+    expect(datos).toMatchObject({ tieneResena: true, puedeResenar: false });
+    expect(Object.keys(datos.resena as object).sort()).toEqual(
+      [
+        'id',
+        'citaId',
+        'calificacion',
+        'comentario',
+        'autor',
+        'barbero',
+        'servicio',
+        'esPropia',
+        'editableHastaEn',
+        'creadoEn',
+        'actualizadoEn',
+      ].sort(),
+    );
+    expect(datos.resena).toEqual(publicada.body.datos);
+    expect(datos.resena).toMatchObject({
+      citaId: creada.id,
+      calificacion: 4,
+      comentario: 'Muy buen corte',
+      barbero: { id: CARLOS, nombreVisible: 'Carlos' },
+      servicio: { id: CORTE, nombre: 'Corte clasico' },
+      esPropia: true,
+    });
+    expect(lista[0]).toMatchObject({ tieneResena: true, puedeResenar: false });
+  });
+
+  it('E4B.H: una COMPLETADA hace 3 dias sin resena sigue con puedeResenar true y resena null', async () => {
+    const inicio = local('2026-11-28', '10:00');
+    const creada = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: CLIENTE,
+      iniciaEn: inicio,
+      completadaEn: enMinutos(30, inicio),
+      estado: 'COMPLETADA',
+    });
+
+    expect(await detalle(creada.id)).toMatchObject({
+      tieneResena: false,
+      puedeResenar: true,
+      resena: null,
+    });
+    expect((await listar('?estado=COMPLETADA')).datos[0]).toMatchObject({
+      tieneResena: false,
+      puedeResenar: true,
+    });
+  });
+
+  it('E4B.H: otra cuenta no ve la cita ni sus campos nuevos (404 NO_ENCONTRADO)', async () => {
+    const id = await cita(INICIO);
+    await pago(id, 'ANTICIPO', 'APROBADO');
+    // Control: la duena ve el anticipo.
+    expect((await detalle(id)).anticipoPagado).toBe('5000.00');
+
+    esperarNoEncontrado(await pedirCita(id, ANA));
+    esperarNoEncontrado(await pedirCita(id, IDS_PRUEBA.propietarioOtra));
+    expect(await ids('', ANA)).toEqual([]);
   });
 });
