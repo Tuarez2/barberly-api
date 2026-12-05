@@ -187,6 +187,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.20 | App: Explorar 2.0 (`56:20`: ticket próxima cita, accesos rápidos, hoja de filtros, tarjeta asesor, carrusel con estrellas/distancia/"Libre hoy", "Ver todas"), Favoritas en Perfil, ubicación bajo demanda, "Cómo llegar" y Detalle 2.0 (`56:132`) | BUS-03, BUS-04, BUS-09, D-58 | `feat/movil-explorar-2` | T8.10, T8.14, T8.16, T8.18 | hecha |
 | T8.21 | API: ampliar `<cita resumida>` y `<cita>` con portada, zona horaria, coordenadas, `cancelableHastaEn`, `anticipoPagado` y estado de reseña (`tieneResena`, `puedeResenar`, `resena`) | RES-07 a RES-09, D-59 | `feat/mis-citas-2-api` | T8.15, T8.18 | hecha |
 | T8.22 | App: Mis citas 2.0 (`71:509`, `71:567`, `72:590`: portada en destacada, "Cómo llegar", "Agregar al calendario" con `expo-calendar`, "Reservar de nuevo" y "Califica tu visita") | RES-07 a RES-10, D-59 | `feat/movil-mis-citas-2` | T8.16, T8.20, T8.21 | hecha |
+| T8.23 | App: alinear las dependencias de Expo con las versiones esperadas por el SDK 58 (`npx expo install --check`: `expo`, `expo-router`, `expo-notifications`, `expo-file-system`, `@expo/ui`) | — | `chore/alinear-sdk-58` | — | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
