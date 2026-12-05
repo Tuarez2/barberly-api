@@ -69,6 +69,7 @@ interface FilaListado {
   nombre: string;
   direccion: string;
   archivoPortada: string | null;
+  zonaHoraria: string;
   abierta: boolean;
   calificacionPromedio: string | number;
   totalResenas: number;
@@ -108,7 +109,7 @@ function sqlFilasBase(
   filtros: Prisma.Sql[],
 ): Prisma.Sql {
   return Prisma.sql`
-    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", ${sqlAbierta(instanteIso)} AS "abierta",
+    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", b."zonaHoraria", ${sqlAbierta(instanteIso)} AS "abierta",
       b."calificacionPromedio", b."totalResenas",
       EXISTS (
         SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
@@ -130,6 +131,7 @@ export function aBarberiaListada(
     nombre: fila.nombre,
     direccion: fila.direccion,
     urlPortada: urlPublicaArchivo(fila.archivoPortada),
+    zonaHoraria: fila.zonaHoraria,
     abierta: fila.abierta,
     calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
     totalResenas: fila.totalResenas,

@@ -463,6 +463,8 @@ export const esquemaBarberiaListada = z.object({
   nombre: z.string(),
   direccion: z.string(),
   urlPortada: z.string().nullable(),
+  // Zona IANA de la barberia: la app muestra proximoHorarioHoy en ella.
+  zonaHoraria: z.string(),
   abierta: z.boolean(),
   // Adelanto de T8.18 (D-57, T8.15): decimal con 2 decimales ("0.00".."5.00") y conteo visible.
   calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),

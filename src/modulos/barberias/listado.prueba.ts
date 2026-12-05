@@ -137,6 +137,7 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           abierta: true,
           calificacionPromedio: '0.00',
           totalResenas: 0,
+          zonaHoraria: 'America/Guayaquil',
           esFavorita: false,
           distanciaKm: null,
           proximoHorarioHoy: null,
@@ -150,6 +151,7 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           abierta: true,
           calificacionPromedio: '0.00',
           totalResenas: 0,
+          zonaHoraria: 'America/Guayaquil',
           esFavorita: false,
           distanciaKm: null,
           proximoHorarioHoy: null,
@@ -286,6 +288,7 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
         'proximoHorarioHoy',
         'totalResenas',
         'urlPortada',
+        'zonaHoraria',
       ]);
     }
   });
@@ -439,6 +442,7 @@ describe('BUS-03: abierta ahora (zona America/Guayaquil, horario general)', () =
       abierta: true,
       calificacionPromedio: '0.00',
       totalResenas: 0,
+      zonaHoraria: 'America/Guayaquil',
       esFavorita: false,
       distanciaKm: null,
       proximoHorarioHoy: null,
