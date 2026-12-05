@@ -10,6 +10,7 @@ const UNA_HORA_MS = 60 * 60 * 1000;
 
 const almacenCanjeFirebasePorIp = new MemoryStore();
 const almacenInvitacionesPorBarberia = new MemoryStore();
+const almacenLibreHoyPorUsuario = new MemoryStore();
 
 const demasiadasSolicitudes = () =>
   new ErrorNegocio('DEMASIADAS_SOLICITUDES', 429, 'Demasiados intentos. Espera un momento.');
@@ -44,8 +45,27 @@ export const limitarInvitacionesPorBarberia = rateLimit({
   },
 });
 
+// T8.18, D-58: libreHoy=true calcula disponibilidad de hasta 100 barberias; se limita por usuario
+// (30 por minuto). Solo cuenta las peticiones con libreHoy=true y va despues de autenticar. Sin cache
+// de resultados (RN-BUS-A: con lat/lng no se guarda nada).
+export const LIMITE_LIBRE_HOY_POR_MINUTO = 30;
+export const limitarLibreHoyPorUsuario = rateLimit({
+  windowMs: 60 * 1000,
+  limit: LIMITE_LIBRE_HOY_POR_MINUTO,
+  store: almacenLibreHoyPorUsuario,
+  standardHeaders: false,
+  legacyHeaders: false,
+  identifier: 'libre-hoy-usuario',
+  skip: (req) => req.query.libreHoy !== 'true',
+  keyGenerator: (req) => req.usuario?.id ?? 'anonimo',
+  handler: (_req, _res, next) => {
+    next(demasiadasSolicitudes());
+  },
+});
+
 // Solo para pruebas: cada caso empieza sin intentos acumulados.
 export function reiniciarLimites(): void {
   void almacenCanjeFirebasePorIp.resetAll();
   void almacenInvitacionesPorBarberia.resetAll();
+  void almacenLibreHoyPorUsuario.resetAll();
 }

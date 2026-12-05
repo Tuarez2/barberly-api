@@ -38,9 +38,9 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/barberias',
     tags: ['barberias'],
-    summary: 'Listar y buscar barberías publicadas (BUS-01 a BUS-04)',
+    summary: 'Listar y buscar barberías publicadas (BUS-01 a BUS-04, BUS-09)',
     description:
-      'Solo barberías activas y publicadas (D-07), para cualquier usuario autenticado. `q` (nombre) y `servicio` (nombre de un servicio activo) buscan sin tildes ni mayúsculas, en cualquier parte del texto y con `%` y `_` literales. `abierta=true` deja solo las abiertas ahora según el horario general y los bloqueos de la barbería en su zona horaria (D-31). Orden por nombre y luego id; `pagina` y `limite` por defecto 1 y 10, máximo 50. Sin coincidencias: `datos` vacío y `total` 0.',
+      'Solo barberías activas y publicadas (D-07), para cualquier usuario autenticado. `q` (nombre o dirección) y `servicio` (nombre de un servicio activo) buscan sin tildes ni mayúsculas, en cualquier parte del texto y con `%` y `_` literales. `abierta=true` deja solo las abiertas ahora según el horario general y los bloqueos de la barbería en su zona horaria (D-31). `favoritas=true` deja las marcadas por el usuario (aún publicadas y activas). `libreHoy=true` deja las que tienen un horario libre hoy: prefiltro SQL y disponibilidad de solo las 100 primeras candidatas en el orden pedido (`total` cuenta las que pasaron). `orden`: `nombre` (defecto), `cercania` (exige `lat` y `lng`; sin coordenadas al final) o `valoracion` (mínimo 3 reseñas). `lat` y `lng` van juntos, en rango, y solo se usan durante la consulta (RN-BUS-A): devuelven `distanciaKm` (1 decimal). Cada fila trae `esFavorita`, `distanciaKm`, `proximoHorarioHoy` (ISO UTC del primer hueco de hoy en la zona de la barbería, solo página devuelta) y `precioDesde`. Orden por nombre y luego id; `pagina` y `limite` por defecto 1 y 10, máximo 50. Sin coincidencias: `datos` vacío y `total` 0.',
     security: SEGURIDAD_BEARER,
     request: { query: esquemaConsultaBarberias },
     responses: {
@@ -52,7 +52,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
       ),
       422: respuestaError(
-        'DATOS_INVALIDOS: parámetro desconocido, `limite` fuera de 1 a 50, `pagina` menor de 1, `q` o `servicio` vacíos o de más de 80, `orden` distinto de nombre o `abierta` distinto de true y false',
+        'DATOS_INVALIDOS: parámetro desconocido, `limite` fuera de 1 a 50, `pagina` menor de 1, `q` o `servicio` vacíos o de más de 80, `orden` desconocido, `lat` sin `lng` o fuera de rango, `orden=cercania` sin `lat` y `lng`, o una bandera distinta de true y false',
       ),
     },
   });
@@ -92,7 +92,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}',
     tags: ['barberias'],
     summary: 'Detalle de una barbería con horario y cierres (BUS-05, BUS-08)',
-    description: `${VISIBILIDAD} \`horarios\`: horario general por día (0 = domingo), horas locales HH:mm; los días sin fila no atienden. \`cierres\`: bloqueos de toda la barbería que no terminaron y empiezan dentro de \`diasMaxAnticipacion\` (días locales, inclusive), por \`iniciaEn\`, sin motivo. \`abierta\` como en el listado (D-31). \`zonaHoraria\` (IANA) es la zona de la barbería, en la que la app muestra las horas de la disponibilidad (T3.2). Solo los miembros ACTIVO reciben además \`publicada\` y \`activo\`. No incluye servicios ni barberos.`,
+    description: `${VISIBILIDAD} \`horarios\`: horario general por día (0 = domingo), horas locales HH:mm; los días sin fila no atienden. \`cierres\`: bloqueos de toda la barbería que no terminaron y empiezan dentro de \`diasMaxAnticipacion\` (días locales, inclusive), por \`iniciaEn\`, sin motivo. \`abierta\` como en el listado (D-31); \`cierraA\` es la hora local HH:mm en que termina el tramo actual (inicio de la pausa o cierre), null si está cerrada; \`precioDesde\` el servicio activo más económico; \`latitud\` y \`longitud\` (número o null, D-58); \`esFavorita\` del usuario autenticado. \`zonaHoraria\` (IANA) es la zona de la barbería, en la que la app muestra las horas de la disponibilidad (T3.2). Solo los miembros ACTIVO reciben además \`publicada\` y \`activo\`. No incluye servicios ni barberos.`,
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia },
     responses: {
@@ -154,4 +154,28 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
       422: ERROR_CONSULTA,
     },
   });
+
+  for (const metodo of ['put', 'delete'] as const) {
+    registro.registerPath({
+      method: metodo,
+      path: '/barberias/{id}/favorito',
+      tags: ['barberias'],
+      summary:
+        metodo === 'put'
+          ? 'Marcar una barbería como favorita (BUS-09, D-58)'
+          : 'Quitar una barbería de favoritas (BUS-09, D-58)',
+      description:
+        metodo === 'put'
+          ? 'Idempotente (upsert). Solo barberías activas y publicadas: una no visible es NO_ENCONTRADO, también para su propietario.'
+          : 'Idempotente: borra solo la fila del usuario autenticado y responde 204 aunque no existiera.',
+      security: SEGURIDAD_BEARER,
+      request: { params: parametrosBarberia },
+      responses: {
+        204: { description: 'Hecho, sin cuerpo' },
+        401: ERROR_SESION,
+        ...(metodo === 'put' && { 404: ERROR_NO_ENCONTRADA }),
+        422: respuestaError('DATOS_INVALIDOS: el id no es un UUID o la ruta recibió parámetros'),
+      },
+    });
+  }
 };

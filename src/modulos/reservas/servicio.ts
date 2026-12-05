@@ -509,6 +509,27 @@ export async function disponibilidad(
   };
 }
 
+// E4B.G, BUS-03: primer inicio libre de HOY (fecha local de la zona de la barberia) para un servicio,
+// con Cualquiera disponible, en ISO UTC; null si no hay hueco. Reutiliza preparar y calcular con
+// un solo dia y el minimo de los inicios de todos los candidatos. Una barberia o servicio que dejo de ser
+// valido entre la consulta del listado y esta (carrera) cuenta como sin hueco, no como error.
+export async function primerHorarioHoy(
+  barberiaId: string,
+  servicioId: string,
+): Promise<string | null> {
+  try {
+    const preparacion = await preparar(baseDatos, barberiaId, { servicioId });
+    const { hoyFecha } = ventana(preparacion.barberia, ahora());
+    // Sin soloUno: el minimo entre TODOS los candidatos (el de id menor puede tenerlo mas tarde).
+    const [dia] = await calcular(preparacion, hoyFecha, hoyFecha, false);
+    const inicio = dia?.inicios[0];
+    return inicio === undefined ? null : new Date(inicio).toISOString();
+  } catch (error) {
+    if (error instanceof ErrorNegocio) return null;
+    throw error;
+  }
+}
+
 // RES-03: un elemento por dia del rango; disponible si conserva al menos un inicio (CU-07).
 export async function diasDisponibles(
   id: string,

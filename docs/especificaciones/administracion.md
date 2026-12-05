@@ -89,6 +89,7 @@ Tomadas de docs/pantallas.md (panel; la de la app, D-44).
 - D-07: Dada una barbería publicada, cuando se desactiva su único servicio, entonces `publicada` pasa a falso; reactivarlo la recalcula. Dado un barbero que acepta su invitación en una barbería con servicios y horario pero sin barbero ACTIVO, cuando PATCH /invitaciones/:id acepta, entonces sigue sin publicar hasta que PATCH personal le asigna un servicio activo; entonces `publicada` pasa a verdadero y GET /barberias/:id del propietario lo muestra.
 - ADM-01: Dado un JPEG de 1 MB, cuando PUT portada, entonces 200 con `urlPortada`; una segunda la reemplaza y el archivo anterior se elimina; un GIF o 5 MB + 1 byte: DATOS_INVALIDOS.
 - PO-06, PO-07: Dado un propietario de otra barbería, cuando llama cualquier ruta con otro `:id`, entonces NO_ENCONTRADO; un barbero o cliente en rutas P: ACCESO_DENEGADO o NO_ENCONTRADO según membresía.
+- ADM-01, D-58: Dado PATCH `/barberias/:id` con `{ latitud: -2.17, longitud: -79.92 }`, entonces 200 con ambos; con `{ latitud: null, longitud: null }` quita el pin; con solo `latitud`, solo `longitud`, una sola `null`, `latitud: 91` o `longitud: -181`: DATOS_INVALIDOS y nada cambia.
 - ADM-08: Dadas 12 citas de dos barberos, cuando se pide `barberoId`, `estado=CONFIRMADA` y un rango, entonces solo coinciden y `meta.total` las cuenta.
 
 ## Pruebas

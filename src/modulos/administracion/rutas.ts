@@ -15,7 +15,7 @@ import {
   esquemaInvitacionPersonal,
 } from './esquemas';
 
-// Se monta en /barberias despues de rutasBarberias (que solo tiene GET y POST): PATCH /:id y las
+// Se monta en /barberias despues de rutasBarberias (GET, POST, PUT y DELETE /:id/favorito): PATCH /:id y las
 // subrutas /:id/portada, /:id/barberos/:barberoId/foto, /:id/servicios y /:id/horarios no se pisan
 // con ellas.
 // GET /:id/servicios llega aqui solo con incluirInactivos: rutasBarberias le cede la peticion.

@@ -68,10 +68,22 @@ const SELECCION_BARBERIA = {
   publicada: true,
   activo: true,
   archivoPortada: true,
+  latitud: true,
+  longitud: true,
 } satisfies Prisma.BarberiaSelect;
 
-type CampoEditable = 'nombre' | 'descripcion' | 'direccion' | 'telefono';
-const CAMPOS_EDITABLES: CampoEditable[] = ['nombre', 'descripcion', 'direccion', 'telefono'];
+type CampoEditable = 'nombre' | 'descripcion' | 'direccion' | 'telefono' | 'latitud' | 'longitud';
+const CAMPOS_EDITABLES: CampoEditable[] = [
+  'nombre',
+  'descripcion',
+  'direccion',
+  'telefono',
+  'latitud',
+  'longitud',
+];
+// D-58: el pin es del negocio (no coordenadas del cliente): se audita como Decimal convertido a numero.
+const valorAuditado = (valor: string | number | boolean | null | Prisma.Decimal) =>
+  valor instanceof Prisma.Decimal ? valor.toNumber() : valor;
 
 // Cambia solo los campos enviados y audita antes/despues de esos campos, en una transaccion.
 export async function editarBarberia(
@@ -83,6 +95,9 @@ export async function editarBarberia(
     ...(entrada.descripcion !== undefined && { descripcion: entrada.descripcion }),
     ...(entrada.direccion !== undefined && { direccion: entrada.direccion }),
     ...(entrada.telefono !== undefined && { telefono: entrada.telefono }),
+    // D-58: el esquema garantiza que latitud y longitud llegan juntas (numeros o ambas null).
+    ...(entrada.latitud !== undefined && { latitud: entrada.latitud }),
+    ...(entrada.longitud !== undefined && { longitud: entrada.longitud }),
   };
 
   return baseDatos.$transaction(async (tx) => {
@@ -110,13 +125,19 @@ export async function editarBarberia(
         accion: 'BARBERIA_EDITADA',
         tipoEntidad: 'Barberia',
         entidadId: fila.id,
-        antes: Object.fromEntries(campos.map((campo) => [campo, antes[campo]])),
-        despues: Object.fromEntries(campos.map((campo) => [campo, fila[campo]])),
+        antes: Object.fromEntries(campos.map((campo) => [campo, valorAuditado(antes[campo])])),
+        despues: Object.fromEntries(campos.map((campo) => [campo, valorAuditado(fila[campo])])),
       },
     });
 
-    const { archivoPortada, ...datos } = fila;
-    return { ...datos, membresia, urlPortada: urlPublicaArchivo(archivoPortada) };
+    const { archivoPortada, latitud, longitud, ...datos } = fila;
+    return {
+      ...datos,
+      latitud: latitud === null ? null : latitud.toNumber(),
+      longitud: longitud === null ? null : longitud.toNumber(),
+      membresia,
+      urlPortada: urlPublicaArchivo(archivoPortada),
+    };
   }, OPCIONES_TRANSACCION);
 }
 

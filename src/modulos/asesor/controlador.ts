@@ -46,6 +46,7 @@ export async function listarBarberiasPorEstilo(req: Request, res: Response): Pro
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const resultado = await servicio.listarBarberiasPorEstilo(
     req.validado as ConsultaBarberiasPorEstilo,
+    req.usuario.id,
   );
   res.status(200).json(resultado);
 }

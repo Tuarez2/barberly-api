@@ -343,6 +343,8 @@ export async function sembrarDatos(): Promise<void> {
     data: {
       direccion: 'Av. Victor Emilio Estrada 420, Urdesa',
       publicada: true,
+      latitud: '-2.172500',
+      longitud: '-79.906300',
     },
   });
   await crearBarberoDePrueba({
@@ -488,11 +490,21 @@ export async function sembrarDatos(): Promise<void> {
   });
   await baseDatos.barberia.update({
     where: { id: IDS_PRUEBA.barberia },
-    data: { calificacionPromedio: '4.50', totalResenas: 2 },
+    data: {
+      calificacionPromedio: '4.50',
+      totalResenas: 2,
+      latitud: '-2.190300',
+      longitud: '-79.883700',
+    },
   });
   await baseDatos.barberia.update({
     where: { id: IDS_PRUEBA.otraBarberia },
-    data: { calificacionPromedio: '5.00', totalResenas: 1 },
+    data: {
+      calificacionPromedio: '5.00',
+      totalResenas: 1,
+      latitud: '-2.145000',
+      longitud: '-79.900000',
+    },
   });
   const cancelada = await crearCitaDePrueba({
     ...centro,

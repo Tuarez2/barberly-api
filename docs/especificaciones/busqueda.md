@@ -18,14 +18,14 @@ Que el cliente encuentre una barbería y vea su detalle (datos, horario, servici
 | BUS-10 | Botón Reservar en el detalle (barra fija `"Desde $X"`) y en cada servicio (solo app) | Debe |
 
 ## Reglas aplicables
-RN-21 (un servicio desactivado no se muestra), D-07 (listado solo con `activo` y `publicada`), RN-BUS-A (ubicación solo en memoria, nunca almacenada) y RN-BUS-B (mínimo 3 reseñas para Mejor valoradas; sin coordenadas al final en cercanía). Ver docs/reglas.md.
+RN-21 (un servicio desactivado no se muestra), D-07 (listado solo con `activo` y `publicada`), RN-BUS-A (ubicación usada solo durante la consulta, nunca almacenada) y RN-BUS-B (mínimo 3 reseñas para Mejor valoradas; sin coordenadas al final en cercanía). Ver docs/reglas.md.
 
 ## Modelo
 Referencia: DERCAS §9.2 y ampliaciones D-57, D-58. Tablas: Barberia, HorarioAtencion, Bloqueo, Servicio, ServicioBarbero, PerfilBarbero, Membresia, Favorito, Resena.
 - `Barberia` (ampliación D-57, D-58): `latitud` (`Decimal(9,6)` nula, rango `-90` a `90`), `longitud` (`Decimal(9,6)` nula, rango `-180` a `180`), `calificacionPromedio` (`Decimal(3,2)`, default `0.00`), `totalResenas` (`Int`, default `0`). El propietario marca el pin en el panel web con un mapa libre (Leaflet + OpenStreetMap, sin clave de pago) al editar datos (`PATCH /barberias/:id`).
 - `Favorito` (`favoritos`, D-58): `usuarioId` (UUID, FK a `Usuario`), `barberiaId` (UUID, FK a `Barberia`), `creadoEn` (`Timestamptz(3)`). Clave primaria compuesta `(usuarioId, barberiaId)`, índice `(usuarioId, creadoEn DESC)`.
 - Visible al público: Barberia con `activo` y `publicada` verdaderos (D-07). Las URL (`urlPortada`, `urlFoto`) se generan al leer con AlmacenArchivos; nunca se expone la clave del archivo.
-- `abierta` se calcula en `zonaHoraria` de la barbería con el horario general (`perfilBarberoId` nulo): hay un HorarioAtencion del `diaSemana` de hoy con `horaApertura` <= ahora < `horaCierre`, fuera de `inicioPausa`-`finPausa`, y sin Bloqueo de la barbería (`perfilBarberoId` nulo) que cubra el instante. `diaSemana`: 0 = domingo a 6 = sábado. `cierraA` = hora local `HH:mm` de fin del tramo actual (`inicioPausa` si está antes de la pausa, o `horaCierre`), o `null` si está cerrada.
+- `abierta` se calcula en `zonaHoraria` de la barbería con el horario general (`perfilBarberoId` nulo): hay un HorarioAtencion del `diaSemana` de hoy con `horaApertura` <= ahora < `horaCierre`, fuera de `inicioPausa`-`finPausa`, y sin Bloqueo de la barbería (`perfilBarberoId` nulo) que cubra el instante. `diaSemana`: 0 = domingo a 6 = sábado. `cierraA` = hora local `HH:mm` de fin del tramo actual (`inicioPausa` si está antes de la pausa, o `horaCierre`), o `null` si está cerrada. "Hoy", `abierta`, `cierraA` y `proximoHorarioHoy` se calculan siempre con la fecha y hora locales de la `zonaHoraria` de cada barbería, no con las de UTC ni las del servidor (a las 23:30 en America/Guayaquil ya es el día siguiente en UTC).
 - Todas las rutas exigen sesión (Pub, §10.2): sin token, AUTENTICACION_REQUERIDA.
 
 Listado, GET /barberias (BUS-01 a BUS-04, BUS-09, D-58):
@@ -33,21 +33,23 @@ Listado, GET /barberias (BUS-01 a BUS-04, BUS-09, D-58):
   - `q` (1 a 80 caracteres tras recortar; coincide si `nombre` o `direccion` lo contienen, sin tildes ni mayúsculas, con `%` y `_` literales; así buscar `"Urdesa"` encuentra barberías cuya dirección lo incluya, BUS-02).
   - `servicio` (texto, 1 a 80 caracteres: barberías con un Servicio activo cuyo nombre lo contiene).
   - `abierta` (`true`: solo las abiertas ahora).
-  - `libreHoy` (`true`: solo barberías con al menos un horario libre hoy para la duración mínima de sus servicios activos ofrecidos por algún barbero activo).
-  - `favoritas` (`true`: solo barberías marcadas en `Favorito` por el usuario autenticado).
+  - `libreHoy` (`true`: solo barberías con al menos un horario libre hoy para la duración mínima, definida abajo). Estrategia: (1) prefiltro SQL barato: publicada y activa, demás filtros, HorarioAtencion general con fila para el día local de hoy y `horaCierre` > hora local actual, sin Bloqueo de toda la barbería vigente ahora, y con al menos un servicio activo de un barbero activo (membresía ACTIVO y Usuario activo); (2) disponibilidad de `reservas` solo para las candidatas, en el orden pedido, con **tope de 100 candidatas**; (3) paginación después. Si hay más de 100 candidatas solo se evalúan las 100 primeras y `meta.total` cuenta únicamente las que pasaron esa evaluación.
+  - `favoritas` (`true`: solo barberías marcadas en `Favorito` por el usuario autenticado que además cumplen publicada y activa; una favorita despublicada o desactivada desaparece, aunque la fila `Favorito` se conserve).
   - `orden`: `nombre` (defecto, ascendente, luego `id`), `cercania` (requiere `lat` y `lng` válidos; ordena por distancia Haversine ascendente y coloca las barberías sin coordenadas al final, luego por nombre) o `valoracion` ("Mejor valoradas": filtra `totalResenas >= 3`, ordena por `calificacionPromedio` descendente, luego `totalResenas` descendente y `nombre`, RN-BUS-B).
-  - `lat` y `lng`: opcionales (números finitos `-90..90` y `-180..180`; enviar solo uno, o usar `orden=cercania` sin ambos → `DATOS_INVALIDOS`). Si se envían, se calcula `distanciaKm` (redondeado a 1 decimal) en memoria sin guardarlos jamás en BD, caché ni logs (RN-BUS-A).
+  - `lat` y `lng`: opcionales y siempre juntos (números finitos `-90..90` y `-180..180`). Enviar solo uno, un valor fuera de rango, o `orden=cercania` sin ambos → `DATOS_INVALIDOS`; los mensajes de validación no repiten los valores recibidos. Sin `orden=cercania` se aceptan (juntos) solo para devolver `distanciaKm`. La distancia Haversine se calcula **en SQL** con `lat`/`lng` como parámetros de `Prisma.sql` etiquetado (nunca `$queryRawUnsafe` ni concatenación); el orden y la paginación de `cercania` y `valoracion` también ocurren en la base de datos. `distanciaKm` se redondea a 1 decimal. Las coordenadas se usan solo durante la consulta: no se guardan en BD, caché, registro (pino) ni auditoría (RN-BUS-A).
   - `pagina` y `limite` (§10.1: 1 y 10 por defecto, máximo 50). Parámetro desconocido, `limite` > 50 o `q` vacío → `DATOS_INVALIDOS`.
-- 200 `{ datos: [{ id, nombre, direccion, urlPortada, abierta, calificacionPromedio, totalResenas, esFavorita, distanciaKm, proximoHorarioHoy, precioDesde }], meta: { pagina, limite, total } }`.
+- 200 `{ datos: [{ id, nombre, direccion, urlPortada, zonaHoraria, abierta, calificacionPromedio, totalResenas, esFavorita, distanciaKm, proximoHorarioHoy, precioDesde }], meta: { pagina, limite, total } }`.
   - `urlPortada` es `null` sin portada; `distanciaKm` es `number | null`; `precioDesde` es texto decimal (`"8.00"`) del servicio activo más económico.
-  - `proximoHorarioHoy`: primer horario libre de hoy (`HH:mm` en `zonaHoraria` de la barbería, o `null` si no hay hueco hoy), calculado reutilizando el servicio de disponibilidad de `reservas` con la **duración mínima de los servicios activos** ofrecidos por barberos activos de esa barbería, **solo para las barberías de la página devuelta** (para mostrar `"Libre hoy 15:30"`).
+  - `zonaHoraria` (IANA) permite a la app mostrar `proximoHorarioHoy` (ISO UTC) como "Libre hoy HH:MM" en la hora de la barbería; también la devuelve `GET /asesor-estilo/barberias` por compartir `esquemaBarberiaListada`.
+  - `proximoHorarioHoy`: `iniciaEn` del primer hueco libre de hoy (hoy según `zonaHoraria` de la barbería) en ISO UTC (`"2026-12-04T20:30:00.000Z"`), o `null` si no hay hueco hoy. Se calcula reutilizando el servicio de disponibilidad de `reservas` con la **duración mínima** = servicio activo más corto ofrecido por un barbero activo de esa barbería, con "Cualquiera disponible", **solo para las barberías de la página devuelta**. La app lo muestra como `"Libre hoy HH:MM"` en la hora de la barbería (`zonaHoraria`, que ya llega en el detalle).
+  - Las filas del listado salen de un único constructor de filas (`esquemaBarberiaListada`), también usado por `GET /asesor-estilo/barberias` (asesor.md).
   - Sin coincidencias: `datos` vacío y `total` 0 (no es error).
 
 Favoritas (BUS-09, D-58):
-- `PUT /barberias/:id/favorito` (Pub): barbería inexistente, inactiva o no publicada, o `:id` no UUID → `NO_ENCONTRADO` 404 (o `DATOS_INVALIDOS` si no UUID). Upsert idempotente en `Favorito`; responde `204`.
+- `PUT /barberias/:id/favorito` (Pub): barbería inexistente, inactiva o no publicada (no visible, incluso para un miembro) → `NO_ENCONTRADO` 404; `:id` no UUID → `DATOS_INVALIDOS`. Upsert idempotente en `Favorito`; responde `204`.
 - `DELETE /barberias/:id/favorito` (Pub): elimina `(usuarioId, barberiaId)` si existe; responde `204` siempre (idempotente).
 - El listado de favoritas usa `GET /barberias?favoritas=true`, reutilizando la misma tarjeta con estrellas, distancia y `proximoHorarioHoy`.
-- Eliminación de cuenta (D-56, RN-CTA-C): al agregar la tabla `Favorito` en E4B.G (T8.18), `DELETE /usuarios/yo` deberá eliminar las filas de `Favorito` del usuario dentro de su transacción de eliminación.
+- Eliminación de cuenta (D-56, RN-CTA-C): al agregar la tabla `Favorito` en E4B.G (T8.18), `DELETE /usuarios/yo` elimina las filas de `Favorito` del usuario dentro de su transacción de eliminación (verificado en reglas.md, RN-CTA-C "favoritas"; con prueba).
 
 Detalle, GET /barberias/:id (BUS-05, BUS-08, D-58):
 - 200 `{ datos: { id, nombre, descripcion, direccion, latitud, longitud, telefono, urlPortada, zonaHoraria, abierta, cierraA, calificacionPromedio, totalResenas, esFavorita, precioDesde, horarios: [{ diaSemana, horaApertura, horaCierre, inicioPausa, finPausa }], cierres: [{ iniciaEn, terminaEn }] } }`. Horas locales `HH:mm`; `horarios` solo del horario general, ordenado por día; los días sin fila no atienden. `cierres`: Bloqueo de toda la barbería que aún no terminó y empieza dentro de `diasMaxAnticipacion`, por `iniciaEn`; sin `motivo`.
@@ -98,7 +100,13 @@ Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos d
 - BUS-04 (RN-BUS-A, cercanía): Dadas tres barberías (A a 1 km, B a 5 km y C sin coordenadas), cuando se pide `GET /barberias?orden=cercania&lat=-2.17&lng=-79.92`, entonces salen en orden `[A, B, C]` con `distanciaKm` numérico en A y B y `null` en C, y las coordenadas del cliente no se escriben en BD ni logs.
 - BUS-04 (RN-BUS-B, mejor valoradas): Dadas barbería A (promedio 5.0 con 2 reseñas), B (4.6 con 5 reseñas) y C (4.9 con 3 reseñas), cuando `GET /barberias?orden=valoracion`, entonces sale `[C, B]` y A queda excluida por tener menos de 3 reseñas.
 - BUS-09 (favoritas): Dado un cliente autenticado, cuando hace `PUT /barberias/:id/favorito`, entonces `204`, `esFavorita` es `true` en listado y detalle y la barbería aparece en `GET /barberias?favoritas=true`; repetir `PUT` sigue dando `204`; tras `DELETE /barberias/:id/favorito` (`204`), desaparece de favoritas; intentar marcar una no publicada da `NO_ENCONTRADO` 404.
-- E4B.G (`proximoHorarioHoy` y `libreHoy`): Dada una barbería con primer hueco hoy a las 15:30 local y otra sin huecos hoy, cuando `GET /barberias`, entonces la primera trae `proximoHorarioHoy: "15:30"` y la segunda `null`; con `libreHoy=true`, solo aparece la primera.
+- E4B.G (`proximoHorarioHoy` y `libreHoy`): Dada una barbería con primer hueco hoy a las 15:30 local (America/Guayaquil, UTC-5) y otra sin huecos hoy, cuando `GET /barberias`, entonces la primera trae `proximoHorarioHoy` `"<hoy>T20:30:00.000Z"` y la segunda `null`; con `libreHoy=true`, solo aparece la primera.
+- E4B.G (`libreHoy`, prefiltro y tope): Dadas una barbería sin fila de horario para hoy, una ya cerrada por hora, una con Bloqueo de toda la barbería vigente y una sin barbero activo con servicio activo, cuando `libreHoy=true`, entonces ninguna sale sin consultar disponibilidad; dadas 101 candidatas, solo se evalúan las 100 primeras en el orden pedido y `meta.total` no pasa de 100.
+- E4B.G (zona horaria, `fijarAhora`): Dado `fijarAhora` a las 23:30 hora local en America/Guayaquil (04:30 UTC del día siguiente) y una barbería abierta hasta las 23:59 con un hueco a las 23:45, cuando se lista y se pide el detalle, entonces "hoy" es el día local: `proximoHorarioHoy` es ese hueco en ISO UTC, `libreHoy=true` la incluye y `cierraA` es `"23:59"`.
+- BUS-04 (distancia): Dados `lat=-2.17` sin `lng`, `lat=95&lng=0`, o `orden=cercania` sin ambos, entonces DATOS_INVALIDOS sin repetir los valores en el mensaje; con `lat` y `lng` y `orden=nombre`, el orden es por nombre y `distanciaKm` viene calculado; con `orden=cercania` y `valoracion`, orden y paginación salen de la base (`pagina=2` no repite filas).
+- RN-BUS-A: Dada una petición con `lat=-2.17&lng=-79.92`, cuando termina (200 o error), entonces ninguna tabla de BD ni la salida capturada del registro (pino, incluida la URL con query) ni `AuditoriaEvento` contiene esos valores.
+- BUS-03/BUS-09 (favoritas visibles): Dada una favorita que luego se despublica, cuando `favoritas=true`, entonces no aparece; un `PUT` favorito sobre una barbería inactiva o no publicada da NO_ENCONTRADO aunque el usuario sea su miembro.
+- RN-CTA-C: Dado un usuario con 2 favoritas, cuando `DELETE /usuarios/yo` termina, entonces no quedan filas `Favorito` suyas.
 - BUS-05: Dada una barbería publicada abierta hasta las 20:00 con servicio más barato de `"8.00"`, cuando GET /barberias/:id, entonces 200 con `cierraA: "20:00"`, `precioDesde: "8.00"`, `latitud`, `longitud`, `calificacionPromedio`, `totalResenas`, `esFavorita`, horarios por día, `cierres` futuros sin `motivo` y sin `claveArchivo` ni reglas internas; con un UUID inexistente, NO_ENCONTRADO.
 - BUS-05: Dada una no publicada, cuando la pide un cliente, entonces NO_ENCONTRADO; cuando la pide su propietario, 200 con `publicada` false.
 - HU-BUS-02: Dados un servicio activo ("Corte", "25.00", 30) y otro desactivado, cuando GET /barberias/:id/servicios, entonces solo el activo con precio y `duracionMinutos`.
@@ -108,7 +116,7 @@ Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos d
 
 ## Pruebas
 - Casos PO: §15.1 no asigna ninguno; se verifica con aceptación y SEG-02 (no ver otra barbería no publicada).
-- Por regla: D-07 (no publicada o inactiva no aparece ni se abre), RN-21 (servicio inactivo oculto), `abierta` en límites (apertura inclusive, cierre y pausa exclusivos), RN-BUS-A (sin persistir ni loguear `lat`/`lng`), RN-BUS-B (mínimo 3 reseñas y sin coordenadas al final), favoritas idempotentes y cálculo de `proximoHorarioHoy`.
+- Por regla: D-07 (no publicada o inactiva no aparece ni se abre), RN-21 (servicio inactivo oculto), `abierta` en límites (apertura inclusive, cierre y pausa exclusivos), RN-BUS-A (sin persistir ni registrar `lat`/`lng`), RN-BUS-B (mínimo 3 reseñas y sin coordenadas al final), favoritas idempotentes y cálculo de `proximoHorarioHoy`.
 
 ## Fuera de alcance
 - Mapa interactivo dentro de la app móvil (reemplazado por `"Ver todas"` y `"Cómo llegar"` en Google Maps), disponibilidad por día completo (módulo de reservas), servicios inactivos y lectura de horarios para el propietario (`administracion.md`).
@@ -122,6 +130,7 @@ Ninguna abierta. Decididas:
 5. `precio` como texto "25.00"; `limite` > 50 es DATOS_INVALIDOS en vez de recortarse.
 6. Barbería no publicada o inactiva en el detalle: NO_ENCONTRADO salvo para miembros ACTIVO (D-32).
 7. BUS-08: cierres futuros de toda la barbería dentro de `diasMaxAnticipacion`, sin motivo (D-32).
+9. Distancia en SQL (Haversine con `Prisma.sql`), `libreHoy` con prefiltro y tope de 100, `proximoHorarioHoy` en ISO UTC y `favoritas` solo visibles: decididos por el usuario para T8.18.
 8. Explorar 2.0, favoritas `BUS-09`, ubicación sin almacenar, búsqueda en `nombre` y `direccion` (sin campo `barrio`) y `"Libre hoy"` con la duración mínima de servicios activos: D-58.
 
 ## Referencias

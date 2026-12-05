@@ -5,6 +5,7 @@ import { ErrorNegocio } from '../../compartido/errores';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
+import { primerHorarioHoy } from '../reservas/servicio';
 import type {
   BarberiaListada,
   BarberiaRegistrada,
@@ -56,26 +57,200 @@ function sqlAbierta(instanteIso: string): Prisma.Sql {
       )`;
 }
 
+// T8.18, D-58: tope de candidatas que libreHoy evalua con la disponibilidad de reservas.
+export const TOPE_CANDIDATAS_LIBRE_HOY = 100;
+// Evaluaciones de disponibilidad en paralelo (cada una hace 7 consultas pequenas).
+const CONCURRENCIA_DISPONIBILIDAD = 5;
+// RN-BUS-B: minimo de resenas para "Mejor valoradas".
+const MINIMO_RESENAS_VALORACION = 3;
+
 interface FilaListado {
   id: string;
   nombre: string;
   direccion: string;
   archivoPortada: string | null;
+  zonaHoraria: string;
   abierta: boolean;
   calificacionPromedio: string | number;
   totalResenas: number;
+  esFavorita: boolean;
+  distanciaExacta: number | null;
+  precioDesde: string | number | null;
 }
 
-// BUS-01 a BUS-04, D-07, D-31. Consultas etiquetadas (Prisma.sql, sin concatenar texto):
-// - Solo activas y publicadas; el listado es publico, tambien para sus miembros (D-32).
-// - q y servicio sin tildes ni mayusculas: unaccent en ambos lados con ILIKE.
-// - abierta en la zona horaria de cada barberia (sqlAbierta).
-export async function listar(consulta: ConsultaBarberias): Promise<RespuestaListadoBarberias> {
+// Distancia Haversine (km, R = 6371) entre la barberia b y lat/lng. lat y lng son parametros de
+// Prisma.sql: solo viven durante la consulta (RN-BUS-A). Sin coordenadas, NULL.
+function sqlDistancia(coordenadas: { lat: number; lng: number } | undefined): Prisma.Sql {
+  if (!coordenadas) return Prisma.sql`NULL::float8`;
+  const { lat, lng } = coordenadas;
+  return Prisma.sql`CASE WHEN b."latitud" IS NULL OR b."longitud" IS NULL THEN NULL::float8 ELSE
+      2 * 6371 * asin(sqrt(least(1::float8,
+        power(sin(radians(b."latitud"::float8 - ${lat}::float8) / 2), 2)
+        + cos(radians(${lat}::float8)) * cos(radians(b."latitud"::float8))
+          * power(sin(radians(b."longitud"::float8 - ${lng}::float8) / 2), 2))))
+    END`;
+}
+
+// D-33: el barbero (membresia ACTIVO y Usuario activo) ofrece el servicio s de la barberia b.
+const SQL_BARBERO_ACTIVO_OFRECE = Prisma.sql`EXISTS (
+  SELECT 1 FROM "servicios_barbero" sb
+  JOIN "perfiles_barbero" pb ON pb."id" = sb."perfilBarberoId" AND pb."barberiaId" = sb."barberiaId"
+  JOIN "membresias" m ON m."id" = pb."membresiaId"
+  JOIN "usuarios" u ON u."id" = m."usuarioId"
+  WHERE sb."barberiaId" = b."id" AND sb."servicioId" = s."id" AND m."estado" = 'ACTIVO' AND u."activo"
+)`;
+
+// Columnas de esquemaBarberiaListada que salen de SQL (el unico origen de las filas del listado) para
+// las barberias b (con l de sqlMomentoLocal) que cumplan los filtros. Siempre activas y publicadas.
+function sqlFilasBase(
+  usuarioId: string,
+  instanteIso: string,
+  coordenadas: { lat: number; lng: number } | undefined,
+  filtros: Prisma.Sql[],
+): Prisma.Sql {
+  return Prisma.sql`
+    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", b."zonaHoraria", ${sqlAbierta(instanteIso)} AS "abierta",
+      b."calificacionPromedio", b."totalResenas",
+      EXISTS (
+        SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
+      ) AS "esFavorita",
+      ${sqlDistancia(coordenadas)} AS "distanciaExacta",
+      (SELECT min(s."precio")::text FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo") AS "precioDesde"
+    FROM "barberias" b ${sqlMomentoLocal(instanteIso)}
+    WHERE b."activo" AND b."publicada"${filtros.length > 0 ? Prisma.sql` AND ${Prisma.join(filtros, ' AND ')}` : Prisma.empty}`;
+}
+
+// Unico constructor de filas del listado (esquemaBarberiaListada): lo usan GET /barberias y
+// GET /asesor-estilo/barberias.
+export function aBarberiaListada(
+  fila: FilaListado,
+  proximoHorarioHoy: string | null,
+): BarberiaListada {
+  return {
+    id: fila.id,
+    nombre: fila.nombre,
+    direccion: fila.direccion,
+    urlPortada: urlPublicaArchivo(fila.archivoPortada),
+    zonaHoraria: fila.zonaHoraria,
+    abierta: fila.abierta,
+    calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
+    totalResenas: fila.totalResenas,
+    esFavorita: fila.esFavorita,
+    distanciaKm: fila.distanciaExacta === null ? null : Math.round(fila.distanciaExacta * 10) / 10,
+    proximoHorarioHoy,
+    precioDesde: new Prisma.Decimal(fila.precioDesde ?? 0).toFixed(2),
+  };
+}
+
+// Tope global del proceso para los calculos de disponibilidad del listado (cada uno usa varias
+// conexiones del pool): ninguna combinacion de peticiones pasa de este numero a la vez.
+const MAXIMO_CALCULOS_SIMULTANEOS = 4;
+let calculosEnCurso = 0;
+const colaCalculos: (() => void)[] = [];
+
+async function conSemaforo<R>(tarea: () => Promise<R>): Promise<R> {
+  if (calculosEnCurso >= MAXIMO_CALCULOS_SIMULTANEOS) {
+    await new Promise<void>((continuar) => colaCalculos.push(continuar));
+  } else {
+    calculosEnCurso += 1;
+  }
+  try {
+    return await tarea();
+  } finally {
+    const siguiente = colaCalculos.shift();
+    if (siguiente)
+      siguiente(); // el cupo pasa directo al siguiente en espera
+    else calculosEnCurso -= 1;
+  }
+}
+
+// Ejecuta tareas con a lo sumo `limite` en paralelo y conserva el orden de entrada.
+async function enParalelo<T, R>(
+  entradas: T[],
+  limite: number,
+  tarea: (entrada: T) => Promise<R>,
+): Promise<R[]> {
+  const resultados: R[] = new Array<R>(entradas.length);
+  let siguiente = 0;
+  const trabajador = async (): Promise<void> => {
+    while (siguiente < entradas.length) {
+      const indice = siguiente;
+      siguiente += 1;
+      resultados[indice] = await tarea(entradas[indice] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limite, entradas.length) }, trabajador));
+  return resultados;
+}
+
+// D-58: servicio activo mas corto ofrecido por un barbero activo, por barberia (la duracion minima
+// con que se calcula proximoHorarioHoy). Una consulta para todas las ids.
+async function servicioMasCortoPorBarberia(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const filas = await baseDatos.$queryRaw<{ barberiaId: string; servicioId: string }[]>`
+    SELECT DISTINCT ON (b."id") b."id" AS "barberiaId", s."id" AS "servicioId"
+    FROM "barberias" b
+    JOIN "servicios" s ON s."barberiaId" = b."id" AND s."activo"
+    WHERE b."id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+      AND ${SQL_BARBERO_ACTIVO_OFRECE}
+    ORDER BY b."id", s."duracionMinutos" ASC, s."id" ASC`;
+  return new Map(filas.map((fila) => [fila.barberiaId, fila.servicioId]));
+}
+
+// proximoHorarioHoy de cada barberia (ISO UTC o null) con el calculo de disponibilidad de reservas,
+// como mucho 5 a la vez.
+async function proximosHorariosHoy(ids: string[]): Promise<Map<string, string | null>> {
+  const servicios = await servicioMasCortoPorBarberia(ids);
+  const evaluados = await enParalelo(ids, CONCURRENCIA_DISPONIBILIDAD, async (id) => {
+    const servicioId = servicios.get(id);
+    return [
+      id,
+      servicioId === undefined ? null : await conSemaforo(() => primerHorarioHoy(id, servicioId)),
+    ] as const;
+  });
+  return new Map(evaluados);
+}
+
+// Barberias visibles con esos ids (con esFavorita, precioDesde y proximoHorarioHoy; sin distancia):
+// las filas del listado para GET /asesor-estilo/barberias, por el mismo constructor.
+export async function listadasPorIds(
+  ids: string[],
+  usuarioId: string,
+): Promise<Map<string, BarberiaListada>> {
+  if (ids.length === 0) return new Map();
   const instanteIso = ahora().toISOString();
-  const filtros: Prisma.Sql[] = [Prisma.sql`b."activo" AND b."publicada"`];
+  const filas = await baseDatos.$queryRaw<FilaListado[]>(
+    sqlFilasBase(usuarioId, instanteIso, undefined, [
+      Prisma.sql`b."id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`,
+    ]),
+  );
+  const proximos = await proximosHorariosHoy(filas.map((fila) => fila.id));
+  return new Map(
+    filas.map((fila) => [fila.id, aBarberiaListada(fila, proximos.get(fila.id) ?? null)]),
+  );
+}
+
+// BUS-01 a BUS-04, BUS-09, D-07, D-31, D-58. Consultas etiquetadas (Prisma.sql, sin concatenar texto):
+// - Solo activas y publicadas; el listado es publico, tambien para sus miembros (D-32).
+// - q (nombre o direccion) y servicio sin tildes ni mayusculas: unaccent en ambos lados con ILIKE.
+// - abierta en la zona horaria de cada barberia (sqlAbierta).
+// - Orden, distancia y paginacion en SQL; lat y lng solo como parametros (RN-BUS-A).
+// - libreHoy: prefiltro SQL, disponibilidad de las primeras 100 candidatas y paginacion despues.
+export async function listar(
+  consulta: ConsultaBarberias,
+  usuarioId: string,
+): Promise<RespuestaListadoBarberias> {
+  const instanteIso = ahora().toISOString();
+  const coordenadas =
+    consulta.lat !== undefined && consulta.lng !== undefined
+      ? { lat: consulta.lat, lng: consulta.lng }
+      : undefined;
+  const filtros: Prisma.Sql[] = [];
   if (consulta.q !== undefined) {
+    const patron = patronContiene(consulta.q);
     filtros.push(
-      Prisma.sql`unaccent(b."nombre") ILIKE unaccent(${patronContiene(consulta.q)}) ESCAPE '\\'`,
+      Prisma.sql`(unaccent(b."nombre") ILIKE unaccent(${patron}) ESCAPE '\\'
+        OR unaccent(b."direccion") ILIKE unaccent(${patron}) ESCAPE '\\')`,
     );
   }
   if (consulta.servicio !== undefined) {
@@ -85,36 +260,72 @@ export async function listar(consulta: ConsultaBarberias): Promise<RespuestaList
         AND unaccent(s."nombre") ILIKE unaccent(${patronContiene(consulta.servicio)}) ESCAPE '\\'
     )`);
   }
+  if (consulta.favoritas === true) {
+    filtros.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
+    )`);
+  }
+  if (consulta.libreHoy === true) {
+    // Prefiltro barato: horario general con fila hoy y cierre aun por llegar, sin Bloqueo de toda la
+    // barberia vigente y con un servicio activo de un barbero activo.
+    filtros.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM "horarios_atencion" h
+      WHERE h."barberiaId" = b."id" AND h."perfilBarberoId" IS NULL
+        AND h."diaSemana" = EXTRACT(DOW FROM l."momento")::int
+        AND h."horaCierre"::time > l."momento"::time
+    ) AND NOT EXISTS (
+      SELECT 1 FROM "bloqueos" k
+      WHERE k."barberiaId" = b."id" AND k."perfilBarberoId" IS NULL
+        AND k."iniciaEn" <= ${instanteIso}::timestamptz AND ${instanteIso}::timestamptz < k."terminaEn"
+    ) AND EXISTS (
+      SELECT 1 FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo" AND ${SQL_BARBERO_ACTIVO_OFRECE}
+    )`);
+  }
 
-  const candidatas = Prisma.sql`
-    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", ${sqlAbierta(instanteIso)} AS "abierta",
-      b."calificacionPromedio", b."totalResenas"
-    FROM "barberias" b ${sqlMomentoLocal(instanteIso)}
-    WHERE ${Prisma.join(filtros, ' AND ')}`;
-  const soloAbiertas = consulta.abierta === true ? Prisma.sql`WHERE c."abierta"` : Prisma.empty;
+  const candidatas = sqlFilasBase(usuarioId, instanteIso, coordenadas, filtros);
+  const condiciones: Prisma.Sql[] = [];
+  if (consulta.abierta === true) condiciones.push(Prisma.sql`c."abierta"`);
+  if (consulta.orden === 'valoracion') {
+    condiciones.push(Prisma.sql`c."totalResenas" >= ${MINIMO_RESENAS_VALORACION}`);
+  }
+  const donde =
+    condiciones.length > 0 ? Prisma.sql`WHERE ${Prisma.join(condiciones, ' AND ')}` : Prisma.empty;
+  // Desempate por nombre e id: la paginacion es estable. RN-BUS-B: sin coordenadas al final.
+  const ordenSql =
+    consulta.orden === 'cercania'
+      ? Prisma.sql`c."distanciaExacta" ASC NULLS LAST, c."nombre" ASC, c."id" ASC`
+      : consulta.orden === 'valoracion'
+        ? Prisma.sql`c."calificacionPromedio" DESC, c."totalResenas" DESC, c."nombre" ASC, c."id" ASC`
+        : Prisma.sql`c."nombre" ASC, c."id" ASC`;
+
+  if (consulta.libreHoy === true) {
+    const filas = await baseDatos.$queryRaw<FilaListado[]>`
+      SELECT c.* FROM (${candidatas}) c ${donde}
+      ORDER BY ${ordenSql}
+      LIMIT ${TOPE_CANDIDATAS_LIBRE_HOY}`;
+    const proximos = await proximosHorariosHoy(filas.map((fila) => fila.id));
+    const libres = filas.filter((fila) => (proximos.get(fila.id) ?? null) !== null);
+    const desplazamiento = (consulta.pagina - 1) * consulta.limite;
+    const pagina = libres.slice(desplazamiento, desplazamiento + consulta.limite);
+    return {
+      datos: pagina.map((fila) => aBarberiaListada(fila, proximos.get(fila.id) ?? null)),
+      meta: { pagina: consulta.pagina, limite: consulta.limite, total: libres.length },
+    };
+  }
+
   const desplazamiento = (consulta.pagina - 1) * consulta.limite;
-
-  // BUS-04: unico orden por nombre, con desempate por id para que la paginacion sea estable.
   const [filas, conteo] = await baseDatos.$transaction([
     baseDatos.$queryRaw<FilaListado[]>`
-      SELECT c.* FROM (${candidatas}) c ${soloAbiertas}
-      ORDER BY c."nombre" ASC, c."id" ASC
+      SELECT c.* FROM (${candidatas}) c ${donde}
+      ORDER BY ${ordenSql}
       LIMIT ${consulta.limite} OFFSET ${desplazamiento}`,
     baseDatos.$queryRaw<{ total: number }[]>`
-      SELECT count(*)::int AS "total" FROM (${candidatas}) c ${soloAbiertas}`,
+      SELECT count(*)::int AS "total" FROM (${candidatas}) c ${donde}`,
   ]);
-
-  const datos: BarberiaListada[] = filas.map((fila) => ({
-    id: fila.id,
-    nombre: fila.nombre,
-    direccion: fila.direccion,
-    urlPortada: urlPublicaArchivo(fila.archivoPortada),
-    abierta: fila.abierta,
-    calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
-    totalResenas: fila.totalResenas,
-  }));
+  // proximoHorarioHoy solo para la pagina devuelta.
+  const proximos = await proximosHorariosHoy(filas.map((fila) => fila.id));
   return {
-    datos,
+    datos: filas.map((fila) => aBarberiaListada(fila, proximos.get(fila.id) ?? null)),
     meta: { pagina: consulta.pagina, limite: consulta.limite, total: conteo[0]?.total ?? 0 },
   };
 }
@@ -160,6 +371,11 @@ interface FilaDetalle {
   totalResenas: number;
   miembro: boolean;
   limiteCierres: Date | string;
+  cierraA: string | null;
+  esFavorita: boolean;
+  precioDesde: string | number | null;
+  latitud: number | null;
+  longitud: number | null;
 }
 
 // BUS-05, BUS-08, D-31, D-32. Una consulta etiquetada trae la barberia, abierta (sqlAbierta), si el
@@ -173,6 +389,20 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     SELECT b."id", b."nombre", b."descripcion", b."direccion", b."telefono", b."archivoPortada",
       b."zonaHoraria", b."publicada", b."activo", ${sqlAbierta(instanteIso)} AS "abierta",
       b."calificacionPromedio", b."totalResenas",
+      b."latitud"::float8 AS "latitud", b."longitud"::float8 AS "longitud",
+      EXISTS (
+        SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
+      ) AS "esFavorita",
+      (SELECT min(s."precio")::text FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo") AS "precioDesde",
+      CASE WHEN ${sqlAbierta(instanteIso)} THEN (
+        SELECT to_char(
+          CASE WHEN h."inicioPausa" IS NOT NULL AND l."momento"::time < h."inicioPausa"::time
+            THEN h."inicioPausa"::time ELSE h."horaCierre"::time END, 'HH24:MI')
+        FROM "horarios_atencion" h
+        WHERE h."barberiaId" = b."id" AND h."perfilBarberoId" IS NULL
+          AND h."diaSemana" = EXTRACT(DOW FROM l."momento")::int
+        LIMIT 1
+      ) END AS "cierraA",
       EXISTS (
         SELECT 1 FROM "membresias" m
         WHERE m."barberiaId" = b."id" AND m."usuarioId" = ${usuarioId}::uuid AND m."estado" = 'ACTIVO'
@@ -219,8 +449,13 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     telefono: fila.telefono,
     urlPortada: urlPublicaArchivo(fila.archivoPortada),
     abierta: fila.abierta,
+    cierraA: fila.cierraA,
     calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
     totalResenas: fila.totalResenas,
+    esFavorita: fila.esFavorita,
+    precioDesde: new Prisma.Decimal(fila.precioDesde ?? 0).toFixed(2),
+    latitud: fila.latitud,
+    longitud: fila.longitud,
     horarios,
     cierres: bloqueos.map((bloqueo) => ({
       iniciaEn: bloqueo.iniciaEn.toISOString(),
@@ -231,6 +466,26 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
   };
   // D-32: los miembros ACTIVO siempre reciben publicada y activo (la usa Gestion); el resto nunca.
   return fila.miembro ? { ...datos, publicada: fila.publicada, activo: fila.activo } : datos;
+}
+
+// BUS-09, D-58: solo una barberia activa y publicada se marca (ni su propietario puede marcar una no
+// visible: NO_ENCONTRADO). Upsert idempotente.
+export async function marcarFavorita(id: string, usuarioId: string): Promise<void> {
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: idBarberia(id), activo: true, publicada: true },
+    select: { id: true },
+  });
+  if (!barberia) throw noEncontrado();
+  await baseDatos.favorito.upsert({
+    where: { usuarioId_barberiaId: { usuarioId, barberiaId: barberia.id } },
+    create: { usuarioId, barberiaId: barberia.id },
+    update: {},
+  });
+}
+
+// BUS-09, D-58: borra solo la fila del usuario autenticado; sin fila no pasa nada (idempotente).
+export async function quitarFavorita(id: string, usuarioId: string): Promise<void> {
+  await baseDatos.favorito.deleteMany({ where: { usuarioId, barberiaId: idBarberia(id) } });
 }
 
 // BUS-06, HU-BUS-02, RN-21: servicios activos por nombre, sin paginar; precio como texto "25.00".

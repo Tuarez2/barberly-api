@@ -11,19 +11,24 @@ Registro de la barbería por su propietario, listado y detalle públicos y, más
 | GET    | /api/v1/barberias/:id           | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9  |
 | GET    | /api/v1/barberias/:id/servicios | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9  |
 | GET    | /api/v1/barberias/:id/barberos  | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9  |
+| PUT    | /api/v1/barberias/:id/favorito  | Pub | 204   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T8.18 |
+| DELETE | /api/v1/barberias/:id/favorito  | Pub | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T8.18 |
 
 ### GET /barberias (BUS-01 a BUS-04, HU-BUS-01, HU-BUS-03, D-07, D-31)
 
 Exige `Authorization: Bearer <token de acceso>`; cualquier rol ve el mismo listado. Consulta (`esquemaConsultaBarberias` de `src/compartido/contrato.ts`, sin parámetros extra):
 
-| Parámetro  | Regla                                                                                          |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| `q`        | 1 a 80 caracteres tras recortar; el nombre lo contiene, sin tildes ni mayúsculas               |
-| `servicio` | Igual que `q`, contra el nombre de un Servicio activo de la barbería (sin repetir la barbería) |
-| `abierta`  | `true`: solo las abiertas ahora; `false` o ausente: todas                                      |
-| `orden`    | Solo `nombre` (por defecto): ascendente y luego `id`                                           |
-| `pagina`   | Entero desde 1; por defecto 1                                                                  |
-| `limite`   | Entero de 1 a 50; por defecto 10                                                               |
+| Parámetro   | Regla                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `q`         | 1 a 80 caracteres tras recortar; el nombre lo contiene, sin tildes ni mayúsculas               |
+| `servicio`  | Igual que `q`, contra el nombre de un Servicio activo de la barbería (sin repetir la barbería) |
+| `abierta`   | `true`: solo las abiertas ahora; `false` o ausente: todas                                      |
+| `orden`     | `nombre` (por defecto), `cercania` (exige `lat` y `lng`) o `valoracion` (mínimo 3 reseñas)     |
+| `lat`,`lng` | Siempre juntos, números en `-90..90` y `-180..180`; solo calculan `distanciaKm`                |
+| `favoritas` | `true`: solo las marcadas por el usuario (siguen publicadas y activas)                         |
+| `libreHoy`  | `true`: solo con un horario libre hoy (ver límite abajo)                                       |
+| `pagina`    | Entero desde 1; por defecto 1                                                                  |
+| `limite`    | Entero de 1 a 50; por defecto 10                                                               |
 
 Respuesta 200:
 
@@ -35,7 +40,13 @@ Respuesta 200:
       "nombre": "Clásica Norte",
       "direccion": "Av. 9 de Octubre 100",
       "urlPortada": null,
-      "abierta": true
+      "abierta": true,
+      "calificacionPromedio": "4.60",
+      "totalResenas": 5,
+      "esFavorita": false,
+      "distanciaKm": 1.2,
+      "proximoHorarioHoy": "2026-12-04T20:30:00.000Z",
+      "precioDesde": "8.00"
     }
   ],
   "meta": { "pagina": 1, "limite": 10, "total": 1 }
@@ -46,6 +57,11 @@ Respuesta 200:
 - Búsqueda con `unaccent` de PostgreSQL en los dos lados e `ILIKE`; `%`, `_` y `\` del texto se escapan y se buscan literales. La consulta es `$queryRaw` con `Prisma.sql` etiquetada: nunca se concatena el texto.
 - `abierta` (D-31) se calcula en la `zonaHoraria` de cada barbería con el horario general (`perfilBarberoId` nulo) del día de hoy (0 = domingo): apertura inclusive, cierre y pausa exclusivos, y sin un Bloqueo de toda la barbería que cubra el instante. Los horarios y bloqueos de barberos no cuentan.
 - `urlPortada` se genera al leer con `urlPublicaArchivo` de `src/compartido/urls-archivos.ts` y es `null` sin portada; nunca se expone `archivoPortada`. Mientras no exista `AlmacenArchivos`, apunta a `/api/v1/almacen/<clave>`.
+- `q` busca en `nombre` y `direccion`. Orden, distancia (Haversine) y paginación de `nombre`, `cercania` y `valoracion` ocurren en SQL (`Prisma.sql`); sin coordenadas van al final (RN-BUS-B). `lat` y `lng` son parámetros de la consulta: no se guardan ni llegan al registro (solo `req.path`) ni a la auditoría (RN-BUS-A); los mensajes de validación no repiten sus valores.
+- `proximoHorarioHoy`: primer hueco de hoy (día local de la barbería) en ISO UTC o `null`, solo para las barberías de la página. Usa `primerHorarioHoy` de `reservas/servicio.ts` (mismo cálculo de disponibilidad, Cualquiera disponible) con el servicio activo más corto de un barbero activo; hasta 5 cálculos en paralelo.
+- **Límite de `libreHoy`**: un prefiltro SQL (horario general hoy con cierre por llegar, sin Bloqueo vigente de la barbería y con servicio activo de barbero activo) deja las candidatas en el orden pedido; solo las **100 primeras** pasan por la disponibilidad y la paginación se aplica después. `meta.total` cuenta únicamente las que tienen hueco entre esas 100.
+- **Protección de recursos**: los cálculos de disponibilidad del listado (`proximoHorarioHoy` y `libreHoy`) pasan por un semáforo de módulo de 4 simultáneos en todo el proceso (además de 5 por petición), para no agotar el pool de conexiones. `GET /barberias?libreHoy=true` tiene un límite de tasa por usuario de 30 por minuto (`limitarLibreHoyPorUsuario`, `compartido/limites.ts`; DEMASIADAS_SOLICITUDES 429); sin `libreHoy` no cuenta. No hay caché de resultados (RN-BUS-A).
+- Las filas salen de `aBarberiaListada` (`esquemaBarberiaListada`), también usada por `GET /asesor-estilo/barberias` (`listadasPorIds`).
 - Página sin resultados o sin coincidencias: `datos` vacío con el `total` real (no es error).
 
 ### Visibilidad de GET /barberias/:id, /servicios y /barberos (D-07, D-32)
@@ -70,6 +86,13 @@ Respuesta 200:
     "telefono": "042345678",
     "urlPortada": null,
     "abierta": true,
+    "cierraA": "13:00",
+    "calificacionPromedio": "0.00",
+    "totalResenas": 0,
+    "esFavorita": false,
+    "precioDesde": "5.00",
+    "latitud": -2.17,
+    "longitud": -79.92,
     "horarios": [
       {
         "diaSemana": 0,
@@ -91,8 +114,13 @@ Respuesta 200:
 - `abierta`: el mismo cálculo SQL que el listado (D-31).
 - `cierres`: Bloqueo de toda la barbería con `terminaEn` posterior a ahora (uno que termina justo ahora ya no sale) e `iniciaEn` antes del inicio del día local siguiente a hoy + `diasMaxAnticipacion` (días calendario locales de la barbería, inclusive, como reservas D5). Por `iniciaEn`; nunca `motivo`.
 - Solo los miembros ACTIVO reciben además `publicada` y `activo`, también si está publicada (la usa Gestión, pantalla 23:2147); el resto nunca. Nunca salen `archivoPortada` ni las reglas internas.
+- `cierraA` (D-58): `HH:mm` local en que termina el tramo actual (inicio de la pausa si está antes de ella, o cierre); `null` si está cerrada. `latitud` y `longitud` son número o `null`; `precioDesde` y `esFavorita` como en el listado.
 - `zonaHoraria` (IANA, T3.2): para todos; la app muestra en ella las horas de la disponibilidad.
 - No incluye servicios ni barberos: la app los pide en sus rutas.
+
+### PUT y DELETE /barberias/:id/favorito (BUS-09, D-58)
+
+Responden 204 sin cuerpo y son idempotentes. `PUT` hace upsert de `(usuarioId, barberiaId)` solo si la barbería está activa y publicada; si no (también para su propietario) responde NO_ENCONTRADO 404. `DELETE` borra solo la fila del usuario autenticado. `:id` que no es UUID es DATOS_INVALIDOS. `DELETE /usuarios/yo` borra sus favoritos (RN-CTA-C).
 
 ### GET /barberias/:id/servicios (BUS-06, HU-BUS-02, RN-21)
 

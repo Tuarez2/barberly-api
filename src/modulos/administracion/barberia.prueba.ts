@@ -139,6 +139,9 @@ describe('ADM-01: PATCH /api/v1/barberias/:id', () => {
         activo: true,
         membresia: { id: membresia.id, rol: 'PROPIETARIO', estado: 'ACTIVO' },
         urlPortada: null,
+        // T8.18 (D-58): siempre presentes, number | null, envie o no el pin.
+        latitud: null,
+        longitud: null,
       },
     });
     expect(await leer()).toMatchObject({
