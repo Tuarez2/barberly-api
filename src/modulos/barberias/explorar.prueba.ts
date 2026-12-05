@@ -438,6 +438,25 @@ describe('BUS-09 (D-58): favoritas en el listado', () => {
   });
 });
 
+describe('BUS-01 (D-58): zonaHoraria en el listado', () => {
+  it('cada fila trae la zonaHoraria IANA de su barberia, tambien una en otra zona', async () => {
+    await baseDatos.barberia.update({
+      where: { id: NORTE },
+      data: { zonaHoraria: 'Pacific/Galapagos' },
+    });
+
+    const porId = Object.fromEntries(
+      (await listar()).body.datos.map((fila: { id: string; zonaHoraria: string }) => [
+        fila.id,
+        fila.zonaHoraria,
+      ]),
+    );
+
+    expect(porId[CENTRO]).toBe('America/Guayaquil');
+    expect(porId[NORTE]).toBe('Pacific/Galapagos');
+  });
+});
+
 describe('BUS-01: precioDesde en el listado', () => {
   it('es el precio del servicio activo mas economico, con dos decimales; uno desactivado no cuenta', async () => {
     const { servicios } = await crearBarberia({
