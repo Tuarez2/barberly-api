@@ -491,3 +491,91 @@ describe('D-46, RN-32, RN-36: montoSugerido y pago en GET /api/v1/citas/:id', ()
     }
   });
 });
+
+describe('E4B.H (D-59): campos nuevos del detalle para el personal', () => {
+  const INICIO = new Date('2026-12-10T15:00:00.000Z');
+  const PORTADA = `barberias/${CENTRO}/portada-test.jpg`;
+
+  async function conBarberiaCompleta() {
+    await baseDatos.barberia.update({
+      where: { id: CENTRO },
+      data: { archivoPortada: PORTADA, latitud: '-2.170998', longitud: '-79.922359' },
+    });
+  }
+  async function anticipo(citaId: string) {
+    await baseDatos.pago.create({
+      data: {
+        id: idPrueba(860_001),
+        citaId,
+        barberiaId: CENTRO,
+        tipo: 'ANTICIPO',
+        metodo: 'TARJETA',
+        monto: '5000.00',
+        estado: 'APROBADO',
+        referenciaPasarela: 'e4bh-personal-1',
+      },
+    });
+  }
+
+  it.each([
+    ['propietario', PROPIETARIO],
+    ['barbero asignado', USUARIO_CARLOS],
+  ])('E4B.H: el %s recibe barberia ampliada y anticipoPagado', async (_quien, usuario) => {
+    await conBarberiaCompleta();
+    const id = await cita(INICIO);
+    await anticipo(id);
+
+    const datos = await detalle(id, usuario);
+
+    expect(datos).toMatchObject({
+      barberia: {
+        id: CENTRO,
+        zonaHoraria: 'America/Guayaquil',
+        latitud: -2.170998,
+        longitud: -79.922359,
+      },
+      anticipoPagado: '5000.00',
+    });
+    expect((datos.barberia as { urlPortada: string }).urlPortada).toEqual(
+      expect.stringContaining(PORTADA),
+    );
+  });
+
+  it.each([
+    ['propietario', PROPIETARIO],
+    ['barbero asignado', USUARIO_CARLOS],
+  ])('E4B.H: el %s sin anticipo recibe anticipoPagado null', async (_quien, usuario) => {
+    const id = await cita(INICIO);
+
+    expect(await detalle(id, usuario)).toHaveProperty('anticipoPagado', null);
+  });
+
+  it.each<EstadoCita>(['CONFIRMADA', 'PENDIENTE'])(
+    'RN-14, E4B.H: para el personal cancelableHastaEn es iniciaEn en %s',
+    async (estado) => {
+      const id = await cita(INICIO, { estado, anticipoVenceEn: enMinutos(15) });
+
+      expect((await detalle(id, PROPIETARIO)).cancelableHastaEn).toBe(INICIO.toISOString());
+      expect((await detalle(id, USUARIO_CARLOS)).cancelableHastaEn).toBe(INICIO.toISOString());
+    },
+  );
+
+  it.each<EstadoCita>(['CANCELADA', 'COMPLETADA', 'AUSENTE'])(
+    'E4B.H: para el personal cancelableHastaEn es null en %s',
+    async (estado) => {
+      const id = await cita(INICIO, { estado });
+
+      expect(await detalle(id, PROPIETARIO)).toHaveProperty('cancelableHastaEn', null);
+      expect(await detalle(id, USUARIO_CARLOS)).toHaveProperty('cancelableHastaEn', null);
+    },
+  );
+
+  it('E4B.H: barbero no asignado y propietaria de otra barberia reciben NO_ENCONTRADO', async () => {
+    const id = await cita(INICIO);
+    // Control: el asignado ve los campos nuevos.
+    expect(await detalle(id, USUARIO_CARLOS)).toHaveProperty('anticipoPagado', null);
+
+    esperarNoEncontrado(await pedirCita(id, USUARIO_LUIS));
+    esperarNoEncontrado(await pedirCita(id, PROPIETARIA_NORTE));
+  });
+});
