@@ -9,6 +9,8 @@ import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
   esquemaConsultaPersonal,
+  esquemaConsultaCitasBarberia,
+  esquemaRespuestaCitasBarberiaDoc,
   esquemaEdicionBarberiaDoc,
   esquemaEdicionPersonalDoc,
   esquemaInvitacionPersonalDoc,
@@ -339,6 +341,26 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       422: respuestaError(
         'DATOS_INVALIDOS: `fecha` con otro formato o inexistente, o parámetro extra',
       ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/citas',
+    tags: ['administracion'],
+    summary: 'Listar las citas de la barbería con filtros (ADM-08)',
+    description:
+      'Propietario: todas; barbero: solo las suyas (un `barberoId` ajeno da NO_ENCONTRADO, D-41). `desde` y `hasta` son fechas locales AAAA-MM-DD de la barbería (inclusivas). `estado` admite varios valores separados por coma. `q` (2 a 40 caracteres) busca por nombre o teléfono del cliente sin distinguir tildes (RN-38). Orden por `iniciaEn` descendente.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaCitasBarberia },
+    responses: {
+      200: {
+        description: 'Citas paginadas',
+        content: { 'application/json': { schema: esquemaRespuestaCitasBarberiaDoc } },
+      },
+      401: ERROR_SESION,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: fechas, `estado`, `q`, paginación o parámetro extra'),
     },
   });
 

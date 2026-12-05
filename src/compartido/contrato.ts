@@ -1854,6 +1854,66 @@ export const esquemaCitaAgenda = z.object({
 
 export type CitaAgenda = z.infer<typeof esquemaCitaAgenda>;
 
+// GET /barberias/:id/citas (ADM-08, RN-38, D-41): desde y hasta AAAA-MM-DD locales de la barberia
+// (inclusivos, sin tope de dias); estado: varios separados por coma; q: nombre o telefono del
+// cliente (2 a 40 caracteres, sin tildes); barberoId: PerfilBarbero (B: solo el suyo).
+export const esquemaConsultaCitasBarberia = z
+  .strictObject(
+    {
+      desde: esquemaFechaLocal('La fecha desde'),
+      hasta: esquemaFechaLocal('La fecha hasta'),
+      barberoId: esquemaIdConsulta('barberoId').optional(),
+      estado: z
+        .string({ error: 'estado debe ser texto' })
+        .regex(
+          FORMATO_ESTADOS_CITA,
+          `estado admite uno o varios de ${ESTADOS_CITA.join(', ')} separados por coma`,
+        )
+        .transform((valor) => [...new Set(valor.split(','))] as EstadoCita[])
+        .optional(),
+      q: z
+        .string({ error: 'q debe ser texto' })
+        .trim()
+        .min(2, 'q debe tener de 2 a 40 caracteres')
+        .max(40, 'q debe tener de 2 a 40 caracteres')
+        .optional(),
+      ...esquemaPaginacion.shape,
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los filtros de las citas',
+    },
+  )
+  .superRefine((consulta, contexto) => {
+    if (diasDesdeEpoca(consulta.hasta) < diasDesdeEpoca(consulta.desde)) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: 'hasta no puede ser anterior a desde',
+      });
+    }
+  });
+
+export type ConsultaCitasBarberia = z.infer<typeof esquemaConsultaCitasBarberia>;
+
+// <citaAgenda> + precioReserva (texto con 2 decimales).
+export const esquemaCitaListada = esquemaCitaAgenda.extend({ precioReserva: z.string() });
+
+export type CitaListada = z.infer<typeof esquemaCitaListada>;
+
+export const esquemaRespuestaCitasBarberia = z.object({
+  datos: z.array(esquemaCitaListada),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaCitasBarberia = z.infer<typeof esquemaRespuestaCitasBarberia>;
+
 // <bloqueo>: barberoId nulo = toda la barberia (cierre, ADM-07).
 export const esquemaBloqueo = z.object({
   id: z.uuid(),

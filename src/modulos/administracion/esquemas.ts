@@ -12,12 +12,15 @@ import {
   esquemaRespuestaHorarios,
   esquemaRespuestaHorariosActualizados,
   esquemaRespuestaInvitacionEnviada,
+  esquemaRespuestaCitasBarberia,
   esquemaRespuestaPersonal,
   esquemaRespuestaServicioGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
 export {
+  esquemaConsultaCitasBarberia,
+  esquemaRespuestaCitasBarberia,
   esquemaConsultaHorarios,
   esquemaConsultaResumen,
   esquemaConsultaPersonal,
@@ -31,6 +34,8 @@ export {
 } from '../../compartido/contrato';
 export type {
   BarberiaEditada,
+  ConsultaCitasBarberia,
+  RespuestaCitasBarberia,
   ConfiguracionBarberia,
   ConsultaResumen,
   ResumenDia,
@@ -243,6 +248,10 @@ export const esquemaEdicionPersonalDoc = z
   })
   .partial()
   .meta({ id: 'EntradaEdicionPersonal', description: 'Al menos un campo' });
+
+export const esquemaRespuestaCitasBarberiaDoc = esquemaRespuestaCitasBarberia.meta({
+  id: 'RespuestaCitasBarberia',
+});
 
 export const esquemaRespuestaPersonalDoc = esquemaRespuestaPersonal.meta({
   id: 'RespuestaPersonal',

@@ -4,6 +4,7 @@ import { limitarInvitacionesPorBarberia } from '../../compartido/limites';
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
+  esquemaConsultaCitasBarberia,
   esquemaConsultaHorarios,
   esquemaConsultaResumen,
   esquemaConsultaPersonal,
@@ -169,4 +170,15 @@ rutasAdministracion.get(
   exigirRol('PROPIETARIO'),
   validar(esquemaConsultaResumen, 'query'),
   controlador.obtenerResumen,
+);
+
+// ADM-08, D-41 (P, o B con las suyas): misma cadena → validar la consulta (422) → barberoId ajeno
+// (404) → listado paginado con q (RN-38).
+rutasAdministracion.get(
+  '/:id/citas',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaConsultaCitasBarberia, 'query'),
+  controlador.listarCitas,
 );

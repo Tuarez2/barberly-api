@@ -15,7 +15,9 @@ import { baseDatos } from '../../compartido/base-datos';
 import {
   type AvisoResumen,
   type ConfiguracionBarberia,
+  type ConsultaCitasBarberia,
   type ConsultaResumen,
+  type CitaListada,
   esCodigoEstiloCorte,
   esquemaUuid,
   type PasoConfiguracion,
@@ -34,7 +36,12 @@ import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
-import { aCitaAgenda, SELECCION_CITA_AGENDA, zonaValida } from '../agenda/servicio';
+import {
+  aCitaAgenda,
+  barberoConsultado,
+  SELECCION_CITA_AGENDA,
+  zonaValida,
+} from '../agenda/servicio';
 import type {
   BarberiaEditada,
   CitaAfectada,
@@ -1493,4 +1500,102 @@ async function avisosDelResumen(
     }
   }
   return avisos;
+}
+
+// Escapa \\, % y _ para que q sea texto literal dentro de ILIKE ... ESCAPE '\\'.
+function patronContiene(texto: string): string {
+  return `%${texto.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+// ADM-08, RN-38, D-41. Un barbero ve solo las suyas (barberoId ajeno: NO_ENCONTRADO); el propietario
+// todas o las de un barbero de su barberia. desde y hasta son fechas locales de la barberia
+// (zonaHoraria de la barberia, nunca la del servidor). Con q, una consulta etiquetada (Prisma.sql)
+// obtiene los ids por nombre o telefono sin tildes (unaccent en ambos lados, con barberiaId siempre);
+// despues Prisma cuenta y pagina. q no se escribe en logs.
+export async function listarCitas(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaCitasBarberia,
+): Promise<{ datos: CitaListada[]; meta: { pagina: number; limite: number; total: number } }> {
+  const { barberiaId } = contexto;
+  const [barberia, perfilId] = await Promise.all([
+    baseDatos.barberia.findFirst({
+      where: { id: barberiaId },
+      select: { id: true, zonaHoraria: true },
+    }),
+    barberoConsultado(contexto, consulta.barberoId),
+  ]);
+  if (!barberia) throw noEncontrado();
+  const zona = zonaValida(barberia);
+  const inicio = DateTime.fromISO(consulta.desde, { zone: zona }).startOf('day').toJSDate();
+  const fin = DateTime.fromISO(consulta.hasta, { zone: zona })
+    .plus({ days: 1 })
+    .startOf('day')
+    .toJSDate();
+
+  const donde: Prisma.CitaWhereInput = {
+    barberiaId,
+    ...(perfilId === null ? {} : { perfilBarberoId: perfilId }),
+    ...(consulta.estado === undefined ? {} : { estado: { in: consulta.estado } }),
+    iniciaEn: { gte: inicio, lt: fin },
+  };
+  const { pagina, limite } = consulta;
+  const instante = ahora();
+  const seleccion = { ...SELECCION_CITA_AGENDA, precioReserva: true };
+  let total: number;
+  let filas: Array<Prisma.CitaGetPayload<{ select: typeof seleccion }>>;
+  if (consulta.q === undefined) {
+    [total, filas] = await Promise.all([
+      baseDatos.cita.count({ where: donde }),
+      baseDatos.cita.findMany({
+        where: donde,
+        orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+        skip: (pagina - 1) * limite,
+        take: limite,
+        select: seleccion,
+      }),
+    ]);
+  } else {
+    // Filtros, conteo y pagina en SQL: nunca hay una lista de ids sin tope. Todo parametrizado.
+    const patron = patronContiene(consulta.q);
+    const condiciones: Prisma.Sql[] = [
+      Prisma.sql`c."barberiaId" = ${barberiaId}::uuid`,
+      Prisma.sql`c."iniciaEn" >= ${inicio.toISOString()}::timestamptz`,
+      Prisma.sql`c."iniciaEn" < ${fin.toISOString()}::timestamptz`,
+      Prisma.sql`(
+        unaccent(COALESCE(c."nombreCliente", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+        OR unaccent(COALESCE(c."telefonoCliente", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+        OR unaccent(COALESCE(u."nombre", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+        OR unaccent(COALESCE(u."telefono", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+      )`,
+    ];
+    if (perfilId !== null) condiciones.push(Prisma.sql`c."perfilBarberoId" = ${perfilId}::uuid`);
+    if (consulta.estado !== undefined) {
+      condiciones.push(Prisma.sql`c."estado"::text = ANY(${consulta.estado}::text[])`);
+    }
+    const clausula = Prisma.join(condiciones, ' AND ');
+    const desdeCitas = Prisma.sql`FROM "citas" c LEFT JOIN "usuarios" u ON u."id" = c."clienteId"`;
+    const [conteo, idsPagina] = await Promise.all([
+      baseDatos.$queryRaw<Array<{ total: number }>>(
+        Prisma.sql`SELECT COUNT(*)::int AS "total" ${desdeCitas} WHERE ${clausula}`,
+      ),
+      baseDatos.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT c."id"::text AS "id" ${desdeCitas} WHERE ${clausula}
+        ORDER BY c."iniciaEn" DESC, c."id" DESC
+        LIMIT ${limite} OFFSET ${(pagina - 1) * limite}
+      `),
+    ]);
+    total = conteo[0]?.total ?? 0;
+    const orden = idsPagina.map((fila) => fila.id);
+    const encontradas = await baseDatos.cita.findMany({
+      where: { id: { in: orden }, barberiaId },
+      select: seleccion,
+    });
+    const porId = new Map(encontradas.map((fila) => [fila.id, fila]));
+    filas = orden.flatMap((id) => porId.get(id) ?? []);
+  }
+  const datos = filas.map((fila) => ({
+    ...aCitaAgenda(fila, instante),
+    precioReserva: fila.precioReserva.toFixed(2),
+  }));
+  return { datos, meta: { pagina, limite, total } };
 }
