@@ -56,7 +56,7 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 | RN-28 | Antes de la primera consulta hay consentimiento explícito; se guarda su fecha (`consentimientoIaEn`) y puede retirarse. | CONSENTIMIENTO_IA_REQUERIDO |
 | RN-29 | Cada cliente tiene un límite de consultas diarias (propuesta: 5), configurable en el servidor. El día es el día calendario de America/Guayaquil y suma todas las barberías (D-34); "Pruébatelo" tiene su propio límite de 2 (D-36). | LIMITE_IA_ALCANZADO |
 | RN-30 | Sin barbería recomienda hasta 3 estilos de la lista fija `ESTILOS_CORTE` (D-48, D-49); desde una barbería, solo servicios activos de esa barbería (máximo 3). Si ninguno encaja, lo indica y sugiere consultar al barbero. | — |
-| RN-31 | Una cita admite como máximo una foto de referencia; una segunda reemplaza a la anterior, que se elimina, y la foto se elimina al llegar a un estado final. | — |
+| RN-31 | Una cita admite como máximo una foto de referencia; una segunda reemplaza a la anterior, que se elimina, y la foto se elimina al llegar a un estado final. Si la cita nunca se cierra (sigue PENDIENTE o CONFIRMADA, RN-20), `limpiarArchivos` borra la foto 7 días después de `terminaEn` sin cambiar el estado (D-60). | — |
 
 ## Pagos y estadísticas (§4.6)
 
@@ -64,8 +64,8 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 | --- | --- | --- |
 | RN-32 | Solo una cita completada tiene pago registrado, a lo sumo uno (`FINAL`); monto sugerido = precio congelado − anticipo; si se cambia, exige motivo (`motivoAjuste`). | TRANSICION_INVALIDA, PAGO_YA_REGISTRADO, DATOS_INVALIDOS |
 | RN-33 | Métodos registrables: efectivo, transferencia y DeUna; el anticipo en línea se cobra con tarjeta en la pasarela. | DATOS_INVALIDOS |
-| RN-34 | Con anticipo nace pendiente y ocupa el horario; solo el pago aprobado confirma; sin pago en 15 minutos (`anticipoVenceEn`) se cancela sola y libera el horario. | ANTICIPO_VENCIDO |
-| RN-35 | Anticipo: se devuelve si el cliente cancela en plazo (RN-13) o cancela la barbería; si cancela tarde o no llega, lo conserva la barbería. | — |
+| RN-34 | Con anticipo nace pendiente y ocupa el horario; solo el pago aprobado confirma; sin pago en el plazo de la barbería (`minutosPagoAnticipo`: 15, 30 o 60 min, por defecto 30; `anticipoVenceEn` = el menor entre creación + plazo e inicio, D-63) se cancela sola y libera el horario. | ANTICIPO_VENCIDO |
+| RN-35 | Anticipo: se devuelve si el cliente cancela en plazo (RN-13) o cancela la barbería; si cancela tarde o no llega, lo conserva la barbería. Reasignar la cita a otro barbero no lo devuelve ni lo cambia (D-64). | — |
 | RN-36 | El anticipo pagado se descuenta del pago final. | — |
 | RN-37 | Los ingresos de las estadísticas se calculan con pagos registrados y anticipos conservados, no con el precio de las citas. | — |
 | RN-38 | Las estadísticas solo incluyen datos de la barbería del propietario y se calculan en su zona horaria. | NO_ENCONTRADO |
@@ -135,6 +135,16 @@ Reglas añadidas al especificar la administración (docs/especificaciones/admini
 | RN-ADM-C | Un servicio nunca se elimina, solo se desactiva; precio y duración nuevos no cambian las citas existentes (RN-21, RN-02, RN-03). | — |
 | RN-ADM-D | Invitar responde igual exista o no la cuenta y no crea membresía si no existe (CU-20 A1); la invitación liga al `usuarioId`, no al correo (D-40); se limita a 20 invitaciones por hora por barbería (D-15) para frenar la enumeración de correos. | DEMASIADAS_SOLICITUDES |
 
+## Panel del propietario 2.0 (E4C; D-65 a D-67)
+
+Reglas añadidas al especificar el panel 2.0 (`docs/especificaciones/panel-2.md`).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-PNL-A | `anticipoActivo` no puede pasar a verdadero mientras la pasarela de pagos no esté disponible (E5.B); el panel muestra el interruptor bloqueado (D-65). | ANTICIPO_NO_DISPONIBLE |
+| RN-PNL-B | Reasignar (solo P) cambia únicamente el barbero de una cita PENDIENTE o CONFIRMADA futura; conserva hora, servicio, precio, notas, foto y anticipo, y valida al barbero nuevo como una reserva (RN-04, RN-05, RN-11, RN-26) con el mismo bloqueo de concurrencia (ADM-09, D-64). | TRANSICION_INVALIDA, SERVICIO_NO_OFRECIDO, FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO |
+| RN-PNL-C | La cita que registra el personal nace CONFIRMADA, nunca exige anticipo y no aplica `minutosMinAnticipacion`, `diasMaxAnticipacion` ni `maxCitasActivas`; sí aplica RN-04, RN-05, RN-06 (no en el pasado), RN-10, RN-11 y RN-26. El cliente se identifica por `clienteId` (solo si ya tiene citas en esa barbería) o por nombre y teléfono; sin cuenta no recibe avisos ni pide reseña, pero cuenta en estadísticas (RES-16, D-66, D-67). | HORARIO_PASADO y los de RN-PNL-B |
+
 ## Pagos (D-24)
 
 Reglas añadidas al especificar los pagos (docs/especificaciones/pagos.md).
@@ -144,6 +154,9 @@ Reglas añadidas al especificar los pagos (docs/especificaciones/pagos.md).
 | RN-PAG-A | El dinero es `Decimal` en la base y texto decimal con dos decimales en JSON, mayor que 0; nunca `float` ni `Number`. | DATOS_INVALIDOS |
 | RN-PAG-B | Completar una cita crea su Pago FINAL en la misma transacción; si algo falla, la cita sigue CONFIRMADA. | TRANSICION_INVALIDA, PAGO_YA_REGISTRADO |
 | RN-PAG-C | Corregir un pago exige motivo, solo lo hace el propietario y siempre se audita con antes y después (PAG-03). | DATOS_INVALIDOS |
+| RN-PAG-D | Monto del anticipo: `FIJO` = `montoAnticipo`; `PORCENTAJE` = `precioReserva` × `porcentajeAnticipo` / 100 redondeado a centavos (mitad hacia arriba), mínimo 1.00 y nunca mayor que `precioReserva`. Se calcula al reservar y no cambia si luego se edita la configuración (D-61). | — |
+| RN-PAG-E | Con `anticipoActivo`, se exige salvo en servicios con `sinAnticipo` (D-62) y, con `alcanceAnticipo` `CON_AUSENCIAS`, solo al cliente con al menos una cita AUSENTE en esa barbería en los últimos 180 días (D-65). Las citas que registra el personal nunca lo exigen (D-67). | — |
+| RN-PAG-F | `anticipoActivo` no puede activarse mientras la pasarela de pagos no esté disponible (E5.B); hasta entonces se rechaza (D-65, RN-PNL-A). | ANTICIPO_NO_DISPONIBLE |
 
 ## Cuenta y privacidad (E4B.C, E4B.E; D-53, D-56)
 
@@ -178,6 +191,4 @@ Reglas añadidas al especificar Explorar 2.0 (`docs/especificaciones/busqueda.md
 
 1. RN-10: §8.5 no valida un inicio fuera del bloque de 15 minutos; se usa DATOS_INVALIDOS (anotado en RN-10; verificado: el DERCAS no asocia código a RN-10, y RN-26 incluye los cierres de toda la barbería por ADM-07).
 
-2. RN-31 y RN-20: la foto de referencia de una cita CONFIRMADA que nunca se cierra queda guardada sin plazo; falta decidir (con `/decidir`) un plazo para `limpiarArchivos`.
-
-Resueltas: RN-14, RN-18 y RN-19 quedaron resueltas por D-41 (antes Dudas 2, 3 y 4).
+Resueltas: RN-14, RN-18 y RN-19 quedaron resueltas por D-41 (antes Dudas 2, 3 y 4); el plazo de la foto de referencia de una cita sin cerrar (RN-31 y RN-20), por D-60.
