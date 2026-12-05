@@ -34,3 +34,4 @@ Fuente: DERCAS §8.7.
 - RN-31: una foto por cita; la segunda reemplaza a la anterior y se elimina la vieja.
 - Estado final (incluida la cancelacion por anticipo vencido): `archivoFotoReferencia` en nulo dentro de la misma transaccion; el archivo se elimina despues del commit.
 - Si falla la eliminacion: registrar en el log, sin fallar la solicitud; `limpiarArchivos` lo reintenta recorriendo `citas/` con `listar`.
+- Cita que nunca se cierra (PENDIENTE o CONFIRMADA): `limpiarArchivos` borra su foto 7 dias despues de `terminaEn`, sin cambiar el estado (D-60).

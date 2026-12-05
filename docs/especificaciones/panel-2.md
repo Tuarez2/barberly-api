@@ -1,0 +1,399 @@
+# Especificación: panel-2 (panel del propietario 2.0)
+
+## Propósito
+Rehacer el panel web (`barberly-panel`, D-10) para que el propietario configure **todo** lo de su barbería y opere su día (agenda, citas, cierres, reglas y anticipo) con poco texto, controles guiados y una lista de pasos que le dice qué falta para publicar. Se entrega en la Etapa 4C (`docs/hoja-de-ruta.md`) antes de los pagos en línea (E5.B) y las estadísticas (E5.C), que se montan sobre esta estructura.
+
+## Auditoría del panel actual (2026-12-05)
+Revisión del código de `web/` (subagente `disenador-ui`). El panel levantó en local, pero sin una sesión de propietario no se pudo pasar del inicio de sesión. Problemas concretos:
+
+**Navegación**
+- El menú tiene 3 ítems (Inicio, Gestión y Perfil) y Gestión es un cajón de sastre (`marco-panel.tsx:20-24`). `/gestion` es una página de enlaces que obliga a dar dos clics.
+- Inicio (`inicio.tsx`) queda fuera de `MarcoPanel` (`rutas.ts:75`), con su propio encabezado y sin menú.
+- Editar perfil, Elegir barbería y Registrar barbería usan `MarcoAcceso`: al entrar se pierde el menú.
+- No hay migas. El enlace "‹ Volver" se repite en 8 pantallas y en una se escribe a mano ("←").
+- El horario se edita en 7 pantallas, una por día. El de cada barbero vive en otra ruta, a la que se llega desde Personal → detalle → día.
+- Cambiar de barbería es un enlace pequeño.
+- Una ruta desconocida redirige a `/` sin avisar.
+- En el móvil, el menú hace `flex-wrap` y empuja el contenido.
+
+**Texto**
+- Hay un subtítulo bajo cada h1 y bajo cada ítem de Gestión, y un `FormDescription` en casi todos los campos.
+- El estado de publicación es un título con un párrafo, sin la causa (falta ADM-13).
+- Hay botones con etiquetas largas y relleno como "Pronto verás…".
+
+**Controles**
+- Las horas y la duración se eligen con `<select>` nativo, y "abierto" y "con pausa" son checkboxes nativos.
+- El precio es texto libre y "activo" es un botón con un párrafo.
+- No hay confirmación en acciones destructivas: desactivar barbero, cancelar invitación, quitar portada o foto.
+- El aviso de éxito queda en línea, puede quedar fuera de la vista y se pierde al recargar.
+- No hay detección de cambios sin guardar: "Guardar" siempre está activo.
+
+**Estados**
+- La carga es un `<p>` que dice "Cargando…".
+- Hay 4 copias del bloque de error con "Reintentar".
+- Los vacíos son solo texto, sin ícono ni acción.
+
+**Ancho y diseño**
+- Todo está en `max-w-3xl` y solo se usan los cortes `sm:` y `md:`.
+- Las listas no son tablas y esconden el precio, la duración y el estado.
+- Los formularios van en una columna y los botones quedan lejos del título.
+
+**Accesibilidad**
+- El diálogo de reportar reseña es un `div` propio, sin trampa de foco ni Escape.
+- Los enlaces "Volver", los chips de estilo y el botón `size="sm"` miden menos de 44 px.
+- La descripción de los estilos va en `title`, que no funciona con teclado ni en pantallas táctiles.
+- El ítem activo del menú se distingue solo por el color.
+
+**Inventario reutilizable**
+- `lucide-react` 1.82 (con `strokeWidth` 1.75), `radix-ui` 1.8.1 (paquete unificado, hoy solo se usa `Slot`), react-hook-form + zod, TanStack Query y `leaflet`.
+- Componentes shadcn: `alert`, `button`, `card`, `form`, `input`, `label` y `textarea`.
+- Componentes propios: `AvisoError`, `AvisoExito`, `CampoTexto`, `CampoAreaTexto`, `SelectorUbicacion`, `MarcoPanel` y `MarcoAcceso`.
+- Faltan `select`, `switch`, `dialog`, `alert-dialog`, `tooltip`, `tabs`, `badge`, `skeleton`, `table`, `popover` y `sheet`. Salen de `radix-ui` sin dependencias nuevas. Los avisos al guardar necesitan `sonner`, que es la única dependencia nueva y se justifica en el PR de T9.2.
+
+## Funcionalidades
+| Código | Qué debe hacer | Prioridad |
+| --- | --- | --- |
+| ADM-08 | Ver las citas de la barbería con filtros | Debe |
+| ADM-09 | Cancelar o reasignar una cita a otro barbero disponible | Debería |
+| ADM-10 | Configurar el tiempo mínimo de cancelación y la anticipación mínima y máxima | Debería |
+| ADM-13 | Mostrar si la barbería es visible y qué le falta para publicarse | Debería |
+| ADM-15 | Activar el anticipo y definir su monto (D-61 a D-65) | Podría |
+| ADM-07 | Feriados y cierres de toda la barbería | Debería |
+| AGE-01 a AGE-05, AGE-11 | Agenda de la barbería, detalle, completar, ausencia y citas sin cerrar, desde el panel | Debe |
+| RES-16 | Registrar una cita a nombre de un cliente sin cuenta (D-66, D-67) | Debería |
+| PNL-01 | Menú lateral con íconos en dos grupos, conmutador de barbería y migas | Debe |
+| PNL-02 | Resumen del día (17:990) con indicadores y avisos accionables | Debe |
+| PNL-03 | "Configura tu barbería": pasos con progreso y causa de "no publicada" | Debe |
+
+`PNL-xx` son códigos de esta especificación (el DERCAS no cubre el diseño de escritorio, Hueco 6 de `pantallas.md`).
+
+## Reglas aplicables
+D-07 (publicación), RN-05 a RN-13, RN-14, RN-17, RN-20, RN-25, RN-26, RN-34 a RN-36 (con D-61 a D-65), RN-37 y RN-38, RN-NOT-A y RN-NOT-B, y D-41 (aislamiento entre compañeros). Ver `docs/reglas.md`. Reglas nuevas:
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-PNL-A | `anticipoActivo` no puede pasar a verdadero mientras la pasarela de pagos no esté disponible (E5.B). Hasta entonces el panel muestra el interruptor bloqueado (D-65). | ANTICIPO_NO_DISPONIBLE |
+| RN-PNL-B | Reasignar solo cambia el barbero de una cita PENDIENTE o CONFIRMADA futura. Conserva hora, servicio, precio, notas, foto y anticipo, y valida al barbero nuevo como una reserva (RN-04, RN-05, RN-11 y RN-26) con el mismo bloqueo de concurrencia (D-64). | TRANSICION_INVALIDA, SERVICIO_NO_OFRECIDO, FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO |
+| RN-PNL-C | La cita que registra el personal nace CONFIRMADA, nunca exige anticipo y no aplica `minutosMinAnticipacion`, `diasMaxAnticipacion` ni `maxCitasActivas` (son reglas del cliente). Sí aplica RN-04, RN-05, RN-06 (no en el pasado), RN-10, RN-11 y RN-26 (D-67). | HORARIO_PASADO y los de RN-PNL-B |
+
+## Arquitectura de información
+Menú lateral fijo de 240 px en escritorio, colapsable a solo íconos en tablet y en hoja lateral (`Sheet`) en móvil. Cada ítem lleva su ícono de lucide-react. El ítem activo lleva fondo, barra lateral y `aria-current`.
+
+| Grupo | Ítem | Ícono | Ruta | Llega en |
+| --- | --- | --- | --- | --- |
+| — | Conmutador de barbería (arriba) | `Store` + `ChevronsUpDown` | — (reemplaza `/elegir-barberia` cuando hay sesión) | E4C.B |
+| Negocio | Resumen | `LayoutDashboard` | `/resumen` (inicio) | E4C.B |
+| Negocio | Agenda | `CalendarDays` | `/agenda` | E4C.C |
+| Negocio | Pagos | `Wallet` | `/pagos` | E5.C |
+| Negocio | Estadísticas | `ChartColumn` | `/estadisticas` | E5.C |
+| Negocio | Reseñas | `Star` | `/resenas` | E4C.B (pantalla existente) |
+| Configuración | Barbería | `Store` | `/barberia` | E4C.B (pantalla existente) |
+| Configuración | Servicios | `Scissors` | `/servicios` | E4C.B (pantalla existente) |
+| Configuración | Horarios y cierres | `Clock` | `/horarios` | E4C.D |
+| Configuración | Equipo | `Users` | `/equipo` | E4C.B (pantalla existente) |
+| Configuración | Reglas y anticipo | `SlidersHorizontal` | `/reglas` | E4C.E |
+| Pie | Perfil y cerrar sesión | `CircleUser`, `LogOut` | `/perfil` | E4C.B |
+
+- Un ítem aparece en el menú cuando se entrega su funcionalidad. Pagos y Estadísticas no se muestran antes de la E5.C, para no dejar pantallas vacías sin salida.
+- Las rutas `/gestion/*` redirigen con `replace` a las nuevas y `/` redirige a `/resumen`. La ruta desconocida muestra una página 404 con ícono y botón "Ir al Resumen".
+- Las migas (`Breadcrumb`) reemplazan los "Volver". Ejemplo: Equipo › Luis › Citas futuras.
+- Mientras la barbería no esté publicada, Configuración lleva una insignia con el número de pasos requeridos pendientes.
+
+## Configura tu barbería (PNL-03, ADM-13)
+Tarjeta fija arriba del Resumen mientras falten pasos requeridos, más la página `/configurar` con la lista completa. Cada paso muestra ícono, estado (`CircleCheck` o `Circle`), una línea y el botón que lleva a su pantalla. La barra de progreso cuenta solo los requeridos. Al completar los 4, la tarjeta pasa a "Tu barbería es visible" con `Eye` y se puede ocultar.
+
+| Orden | Código | Requerido | Completo cuando | Lleva a |
+| --- | --- | --- | --- | --- |
+| 1 | `DATOS` | Sí | nombre, dirección y teléfono (siempre lo están al registrarla) | `/barberia` |
+| 2 | `SERVICIOS` | Sí | al menos un servicio activo | `/servicios/nuevo` |
+| 3 | `HORARIO` | Sí | al menos un día con HorarioAtencion general | `/horarios` |
+| 4 | `EQUIPO` | Sí | al menos un barbero ACTIVO que ofrece un servicio activo | `/equipo` |
+| 5 | `HORARIO_BARBEROS` | No | cada barbero ACTIVO tiene horario propio (sin él no recibe citas, D-31) | `/horarios?barbero=<id>` |
+| 6 | `PORTADA` | No | hay portada | `/barberia` |
+| 7 | `UBICACION` | No | hay latitud y longitud (D-58) | `/barberia` |
+
+Los pasos 1 a 4 son exactamente la regla D-07 (no la cambian). La causa de "no publicada" es la lista de pasos requeridos incompletos, y Gestión deja de decir solo "no publicada".
+
+## Principios de UI
+1. **Controles guiados en vez de texto libre:**
+   - interruptor (`Switch`) para todo sí/no: abierto, pausa, activo, anticipo y excluir servicio;
+   - selector de hora con intervalos de 15 min (RN-10), que se puede escribir o elegir de una lista;
+   - campo numérico con − y + y su unidad (min, días, citas, %, $), con mínimo y máximo visibles y pasos de 15 min o 1;
+   - chips o segmentos para opciones cortas (15 / 30 / 60 min; Fijo / Porcentaje);
+   - precio con prefijo `$` y 2 decimales.
+2. **Poco texto:** un h1 por página, sin subtítulo. La ayuda va en un ícono ⓘ (`Info`) con `Tooltip` en escritorio y `Popover` en táctil, que se puede abrir con el teclado. Las etiquetas tienen como máximo 3 palabras.
+3. **Guardado claro:**
+   - botón "Guardar" deshabilitado sin cambios (`isDirty`);
+   - barra fija inferior "Cambios sin guardar · Descartar · Guardar" mientras haya cambios;
+   - `useBlocker` pide confirmar al salir con cambios;
+   - aviso breve (`sonner`, 3 s, `CircleCheck`) al guardar;
+   - los errores de la API van en el campo afectado y, si son generales, en un aviso con `CircleAlert`.
+4. **Acciones destructivas con `AlertDialog`:** dicen el impacto ("3 citas futuras", "Se avisará al cliente") y el botón rojo repite el verbo ("Cancelar cita").
+5. **Estados:**
+   - la carga usa esqueletos con la forma del contenido;
+   - el error usa el componente único `EstadoError` (`CloudOff` + "Reintentar" con `RotateCw`);
+   - el vacío usa `EstadoVacio` con ícono, una línea y una acción primaria (por ejemplo, Servicios vacío → `Scissors` "Aún no hay servicios" + "Agregar servicio");
+   - los tres estados globales de Figma (80:1309, 80:1331, 80:1344) son la referencia.
+6. **Ancho según el tipo de página:**
+   - Agenda, Pagos, Estadísticas y las tablas usan todo el ancho, hasta `max-w-7xl`;
+   - las listas usan tablas en escritorio y tarjetas en móvil, con acciones rápidas por fila;
+   - los formularios llegan hasta `max-w-5xl`, en 2 columnas desde `lg:`, con la vista previa "Así te ven los clientes" en la columna derecha;
+   - las acciones principales van en la cabecera de la página y quedan fijas al desplazar.
+7. **Accesibilidad:**
+   - áreas de clic de 44 px como mínimo;
+   - foco visible con `--color-ring`;
+   - el estado no depende solo del color (siempre ícono y texto);
+   - los diálogos de radix tienen trampa de foco y Escape;
+   - enlace "Saltar al contenido" y contraste WCAG AA, con los tokens de `docs/identidad-visual.md`.
+8. **Íconos:** solo lucide-react, con `strokeWidth` 1.75, `aria-hidden` cuando acompañan a un texto y `aria-label` cuando van solos.
+
+## Modelo
+Referencia: DERCAS §9.2. Los cambios son de la E4C.E (T9.11):
+- Barberia:
+  - `tipoAnticipo` (`FIJO` o `PORCENTAJE`, por defecto `FIJO`, D-61);
+  - `porcentajeAnticipo` (Int nulo, 1 a 100);
+  - `minutosPagoAnticipo` (Int, 15, 30 o 60, por defecto 30, D-63);
+  - `alcanceAnticipo` (`TODOS` o `CON_AUSENCIAS`, por defecto `TODOS`, D-65);
+  - `montoAnticipo` ya existe.
+- Servicio: `sinAnticipo` (Boolean, por defecto `false`, D-62).
+- Cita: no cambia. RES-16 usa `clienteId` nulo, `nombreCliente` y `telefonoCliente`, que ya existen.
+- Restricciones CHECK:
+  - `porcentajeAnticipo` entre 1 y 100 o nulo;
+  - `minutosPagoAnticipo` en (15, 30, 60);
+  - con `tipoAnticipo` `FIJO` y `anticipoActivo`, `montoAnticipo` > 0;
+  - con `PORCENTAJE` y `anticipoActivo`, `porcentajeAnticipo` no nulo.
+
+## API
+Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin membresía: NO_ENCONTRADO (D-18).
+
+| Método | Ruta | Rol | Éxito | Estado |
+| --- | --- | --- | --- | --- |
+| GET | /barberias/:id/configuracion | P | 200 | Nueva (T9.3) |
+| GET | /barberias/:id/resumen | P | 200 | Nueva (T9.3) |
+| GET | /barberias/:id/citas | P (B: las suyas) | 200 | Especificada en `administracion.md`, sin código; pasa de T4.5 a T9.6 |
+| GET | /barberias/:id/clientes | P, B | 200 | Nueva (T9.7) |
+| POST | /barberias/:id/citas | P, B | 201 | Nueva (T9.7) |
+| PATCH | /citas/:id/reasignar | P | 200 | Nueva (T9.7) |
+| PATCH | /barberias/:id/reglas | P | 200 | Nueva (T9.11) |
+| GET | /barberias/:id/agenda, /citas/:id, /citas/:id/ficha-estilo | P, B | 200 | Existe (T4.2) |
+| PATCH | /citas/:id/estado, /citas/:id/cancelar | P, B asignado | 200 | Existe (T4.3) |
+| GET, POST, DELETE | /barberias/:id/bloqueos | P, B | 200, 201, 204 | Existe (T4.4) |
+| GET, PUT | /barberias/:id/horarios | P | 200 | Existe (T2.4, D-44) |
+| GET | /barberias/:id/disponibilidad | Pub | 200 | Existe (reservas); el panel la usa en Registrar y Reasignar |
+
+### GET /barberias/:id/configuracion (ADM-13, PNL-03)
+- Responde 200 `{ datos: { publicada, activo, progreso: { completos, total }, pasos: [{ codigo, requerido, completo, cantidad? }] } }`, en el orden de la tabla de "Configura tu barbería".
+- `progreso` cuenta solo los pasos requeridos.
+- `cantidad` es opcional y lleva lo que sirve a la pantalla: por ejemplo, los barberos sin horario en `HORARIO_BARBEROS`.
+- Lee la misma regla que recalcula `publicada` (RN-ADM-B), extraída a una sola función para que nunca discrepen.
+
+### GET /barberias/:id/resumen `?fecha?` (PNL-02)
+- `fecha` es AAAA-MM-DD local y por defecto es hoy en `zonaHoraria` (RN-38).
+- Responde 200 `{ datos: { fecha, citas: { total, completadas, porAtender, canceladas, ausentes }, ingresos, ocupacion, proximas: [<citaAgenda>], avisos: [<aviso>] } }`.
+- `ingresos` (texto decimal): suma de los Pago APROBADO (FINAL y ANTICIPO conservados) de las citas del día (RN-37). Se usa la misma función que usará EST-01 (T6.2).
+- `ocupacion` (entero en %): minutos de citas activas y completadas del día entre los minutos laborables de los barberos ACTIVOS (su horario menos la pausa y los bloqueos). Es 0 si no hay minutos laborables.
+- `proximas`: como mucho 5 citas activas desde ahora.
+- `<aviso>` = `{ tipo, cantidad, barberoId?, nombre?, membresiaId? }`. Cada tipo abre una pantalla:
+  - `CITAS_FUERA_DE_HORARIO`: citas futuras activas que ya no caen dentro del horario vigente (RN-05). Abre la Agenda filtrada.
+  - `CITAS_SIN_CERRAR`: por barbero, con `pendienteDeCierre` (RN-20, AGE-11). Abre la Agenda.
+  - `INVITACION_PENDIENTE`: por membresía INVITADO. Abre Equipo.
+  - `BARBERO_SIN_HORARIO`: por barbero. Abre Horarios.
+- No incluye comparación con el periodo anterior: eso es EST-01 (E5.C).
+
+### GET /barberias/:id/citas (ADM-08)
+- Contrato de `administracion.md` (`?desde&hasta&barberoId?&estado?&pagina&limite`, máximo 50), sin cambios.
+- Suma `?q=` (nombre o teléfono del cliente, de 2 a 40 caracteres, sin distinguir tildes) para buscar desde la Agenda.
+- B ve solo las suyas; un `barberoId` ajeno da NO_ENCONTRADO (D-41).
+- Lo usan la lista de Agenda y Citas futuras del barbero (23:2168), con `estado=PENDIENTE,CONFIRMADA` y `desde=hoy`.
+
+### GET /barberias/:id/clientes `?telefono` (D-66)
+- `telefono` se normaliza a `+593` como en el registro. Si no es válido: DATOS_INVALIDOS.
+- Responde 200 `{ datos: [{ id, nombre }] }` con 0 o 1 elemento.
+- Solo devuelve un `Usuario` activo con ese teléfono si tiene al menos una cita en esta barbería. Si no la tiene, la respuesta es `[]`: nunca revela si el teléfono tiene cuenta en la app (SEG-04).
+- Límite de 30 solicitudes por minuto por usuario (DEMASIADAS_SOLICITUDES).
+
+### POST /barberias/:id/citas (RES-16, D-66, D-67)
+- Cuerpo: `{ servicioId, barberoId, iniciaEn, clienteId? , nombreCliente?, telefonoCliente?, notas? }`.
+  - Va `clienteId` (que debe venir de GET clientes y cumplir la misma condición) **o** `nombreCliente` (2 a 80) más `telefonoCliente` (`+593`). Si vienen los dos o ninguno: DATOS_INVALIDOS.
+  - `notas` es opcional, de hasta 200 caracteres.
+  - B solo puede crear en su propia agenda: un `barberoId` ajeno da NO_ENCONTRADO.
+- Usa el patrón obligatorio de `reservas-concurrencia` (transacción, `FOR UPDATE` y respaldo EXCLUDE) con las validaciones de RN-PNL-C.
+- Con `clienteId` aplica también RN-08 (CRUCE_DEL_CLIENTE). Sin `clienteId` no se valida cruce del cliente.
+- Responde 201 `{ datos: <cita> }` (CONFIRMADA). Audita `CITA_REGISTRADA_POR_PERSONAL`.
+- Avisos: ver "Avisos" más abajo.
+
+### PATCH /citas/:id/reasignar (ADM-09, RN-PNL-B)
+- Cuerpo: `{ barberoId, motivo? }` (`motivo` de hasta 200 caracteres, solo para la auditoría). Solo P. B o el cliente reciben ACCESO_DENEGADO, y una cita ajena, NO_ENCONTRADO.
+- Si la cita no es PENDIENTE o CONFIRMADA, o `iniciaEn` ≤ ahora: TRANSICION_INVALIDA. Si `barberoId` es el mismo: DATOS_INVALIDOS. Si el barbero nuevo no es ACTIVO: RECURSO_INACTIVO.
+- En una transacción toma `FOR UPDATE` sobre los dos PerfilBarbero en orden de id (para evitar bloqueos cruzados) y valida con el barbero nuevo: SERVICIO_NO_OFRECIDO, FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE y HORARIO_OCUPADO (respaldo `ex_citas_barbero_sin_cruce`).
+- Actualiza solo `perfilBarberoId`. Precio, duración, notas, foto y Pago ANTICIPO se conservan (D-64).
+- Responde 200 `{ datos: <cita> }`. Audita `CITA_REASIGNADA` con el barbero anterior y el nuevo.
+- `GET /barberias/:id/barberos` (BUS-07, existente: barberos ACTIVOS con sus servicios) alimenta la lista. El panel marca como deshabilitados a los que no ofrecen el servicio o no están libres a esa hora, según `GET /barberias/:id/disponibilidad` con `servicioId`, `barberoId` y la fecha.
+
+### PATCH /barberias/:id/reglas (ADM-10, ADM-15, D-61 a D-65)
+- Cuerpo, con al menos un campo:
+
+  | Campo | Valores |
+  | --- | --- |
+  | `minutosMinCancelacion` | 0 a 2880, múltiplo de 15 |
+  | `minutosMinAnticipacion` | 0 a 1440, múltiplo de 15 |
+  | `diasMaxAnticipacion` | 1 a 90 |
+  | `maxCitasActivas` | 1 a 10 (D-09) |
+  | `anticipoActivo` | booleano |
+  | `tipoAnticipo` | `FIJO` o `PORCENTAJE` |
+  | `montoAnticipo` | 0.01 a 999.99, con 2 decimales |
+  | `porcentajeAnticipo` | 1 a 100 |
+  | `minutosPagoAnticipo` | 15, 30 o 60 |
+  | `alcanceAnticipo` | `TODOS` o `CON_AUSENCIAS` |
+  | `serviciosSinAnticipo` | arreglo de `servicioId` de la barbería, que reemplaza el conjunto |
+
+- Validación cruzada: si queda `anticipoActivo` con `FIJO` sin monto, o con `PORCENTAJE` sin porcentaje, da DATOS_INVALIDOS.
+- Pasar `anticipoActivo` a `true` mientras `PasarelaPagos` no esté configurada da ANTICIPO_NO_DISPONIBLE 409 (RN-PNL-A). En la E5.B la condición pasa a ser "pasarela configurada en modo de prueba".
+- Los demás campos del anticipo se pueden guardar aunque el interruptor esté apagado, para dejarlo listo.
+- Responde 200 `{ datos: <reglas> }`. `<reglas>` (los mismos campos, más `anticipoDisponible` booleano) también viaja en `GET /barberias/:id` para los miembros.
+- Audita `REGLAS_ACTUALIZADAS` con `antes` y `despues`.
+- Los cambios no afectan a las citas ya creadas: el plazo de cancelación se evalúa con el valor vigente al cancelar (RN-13), como hoy.
+- `PATCH /barberias/:id/servicios/:servicioId` acepta también `sinAnticipo`.
+
+### Avisos de las acciones del panel
+Solo se reutilizan los tipos existentes, `CITA_CREADA` y `CITA_CANCELADA` (siempre se envían y se guardan, RN-NOT-D, D-55), con `datos = { tipo, citaId }`. Nunca se avisa a quien actúa (RN-NOT-B) y nunca a un cliente sin cuenta.
+
+| Acción | Cliente con cuenta | Barbero anterior o asignado | Barbero nuevo |
+| --- | --- | --- | --- |
+| Cancelar (P) | `CITA_CANCELADA` "Cita cancelada: <servicio>, <fecha>" | `CITA_CANCELADA` | — |
+| Reasignar (P) | `CITA_CREADA` "Tu cita ahora es con <barbero>: <servicio>, <fecha>" | `CITA_CANCELADA` "Cita reasignada a <barbero>: …" | `CITA_CREADA` "Nueva cita: …" |
+| Registrar cita (P o B) | `CITA_CREADA` si va vinculada a su cuenta (D-66) | `CITA_CREADA` al barbero asignado si no es quien la crea | — |
+
+- Se envían tras el commit, sin esperar el resultado, igual que hoy (`notificaciones.md`).
+- Los recordatorios (`recordarCitas`) y `solicitar-resenas` ignoran las citas con `clienteId` nulo (D-67). La reasignación conserva `recordatorio24hEnviadoEn` y `recordatorio1hEnviadoEn`.
+
+## Errores
+Se reutilizan DATOS_INVALIDOS, NO_ENCONTRADO, ACCESO_DENEGADO, TRANSICION_INVALIDA, HORARIO_PASADO, HORARIO_OCUPADO, FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, SERVICIO_NO_OFRECIDO, RECURSO_INACTIVO, CRUCE_DEL_CLIENTE y DEMASIADAS_SOLICITUDES. Hay uno nuevo: **ANTICIPO_NO_DISPONIBLE** (409, D-65). Ver `docs/errores.md`.
+
+## Pantallas
+Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de referencia de contenido. El escritorio sigue los Principios de UI (Hueco 6).
+
+| Pantalla | Nodo | Ruta nueva | Endpoints existentes | Endpoints nuevos | Func. |
+| --- | --- | --- | --- | --- | --- |
+| Marco: menú, conmutador y migas | — | todas | `GET /usuarios/yo` | — | E4C.B |
+| Resumen | 17:990 | `/resumen` | `GET /barberias/:id/agenda` | `GET /barberias/:id/resumen`, `GET /barberias/:id/configuracion` | E4C.B |
+| Configura tu barbería | — | `/configurar` | — | `GET /barberias/:id/configuracion` | E4C.B |
+| Gestión no publicada (se reemplaza por los pasos) | 23:2147 | `/configurar` | — | `GET /barberias/:id/configuracion` | E4C.B |
+| Barbería (datos, portada y ubicación) | 17:1333 | `/barberia` | `PATCH /barberias/:id`, `PUT`/`DELETE` portada | — | E4C.B |
+| Servicios, Agregar y Editar | 17:1367, 23:2107, 18:1233 | `/servicios`, `/servicios/nuevo`, `/servicios/:servicioId` | `GET`/`POST`/`PATCH` servicios | — (`sinAnticipo` en E4C.E) | E4C.B |
+| Equipo, Detalle e Invitar | 18:1273, 18:1315, 18:1347 | `/equipo`, `/equipo/:membresiaId`, `/equipo/invitar` | personal, invitaciones y foto | — | E4C.B |
+| Reseñas | — | `/resenas` | `GET` reseñas y reportar | — | E4C.B |
+| Perfil y Editar perfil | 19:1482, 75:831 | `/perfil` | `GET`/`PATCH /usuarios/yo` | — | E4C.B |
+| Agenda (día con columnas por barbero, semana y lista) | 17:1068 | `/agenda` | `GET /barberias/:id/agenda` | `GET /barberias/:id/citas` | E4C.C |
+| Detalle de cita (panel lateral sobre la Agenda) | 17:1190 | `/agenda/citas/:id` | `GET /citas/:id`, ficha-estilo, `PATCH /citas/:id/estado` | — | E4C.C |
+| Cancelar cita (`AlertDialog` con motivo) | 25:2060 | `/agenda/citas/:id` | `PATCH /citas/:id/cancelar` | — | E4C.C |
+| Reasignar cita | 23:1951 | `/agenda/citas/:id/reasignar` | `GET /barberias/:id/barberos`, disponibilidad | `PATCH /citas/:id/reasignar` | E4C.C |
+| Registrar cita | 23:1981 | `/agenda/citas/nueva` | `GET /barberias/:id/disponibilidad` | `POST /barberias/:id/citas`, `GET /barberias/:id/clientes` | E4C.C |
+| Citas futuras del barbero | 23:2168 | `/equipo/:membresiaId/citas` | — | `GET /barberias/:id/citas`, `PATCH /citas/:id/reasignar` | E4C.C |
+| Horarios (grilla semanal: pestaña Barbería y una por barbero) | 18:1365, 23:2025 | `/horarios` | `GET`/`PUT /barberias/:id/horarios` | — | E4C.D |
+| Horario con citas afectadas | 18:1424 | `/horarios` (diálogo) | `PUT /barberias/:id/horarios` | — | E4C.D |
+| Feriados y cierres, Agregar cierre | 23:2063, 23:2085 | `/horarios/cierres`, `/horarios/cierres/nuevo` | `GET`/`POST`/`DELETE /barberias/:id/bloqueos` | — | E4C.D |
+| Bloqueo o día libre de un barbero (Hueco 7) | — | `/horarios/cierres/nuevo?barbero=<id>` | `POST /barberias/:id/bloqueos` con `barberoId` | — | E4C.D |
+| Reglas y anticipo | 18:1450, 19:1459 | `/reglas` | `GET /barberias/:id` | `PATCH /barberias/:id/reglas` | E4C.E |
+| Pagos y Corregir pago | 19:1366, 19:1426 | `/pagos`, `/pagos/:id` | — | `GET /barberias/:id/pagos` (T4.5), `PATCH /pagos/:id` (D-47) | E5.C |
+| Estadísticas | 19:1581 | `/estadisticas` | — | estadísticas (T6.2, T6.3) | E5.C |
+
+### Detalles por pantalla
+- **Resumen (17:990):**
+  - fila de 4 tarjetas: Citas hoy, Ingresos hoy, Ocupación y Por atender;
+  - "Avisos" como lista de filas con ícono y `ChevronRight`;
+  - "Próximas" con 5 citas.
+  En escritorio se ve en 2 columnas.
+- **Agenda (17:1068):**
+  - selector Día / Semana / Lista y flechas de fecha con "Hoy";
+  - filtros por barbero (chips con foto) y por estado (segmentado);
+  - en Día, una columna por barbero con línea de tiempo cada 15 min, bloqueos en gris y una franja "ahora";
+  - clic en un hueco → Registrar cita con barbero y hora precargados;
+  - clic en una cita → Detalle en panel lateral (`Sheet`) sin salir de la Agenda;
+  - botón "Registrar cita" (`Plus`) en la cabecera.
+- **Detalle de cita:**
+  - estado con insignia, cliente (nombre y teléfono con `Phone`), servicio, barbero, notas, ficha de estilo (D-38) y foto si la hay;
+  - acciones según el estado: Completar (con el pago de `pagos.md`), Ausente, Reasignar y Cancelar.
+- **Registrar cita (23:1981):** pasos en una sola página: servicio → barbero → fecha y hora (horarios de la disponibilidad como chips) → cliente (teléfono primero; si GET clientes coincide, aparece el chip "Usar <nombre>"; si no, el campo nombre) → notas.
+- **Reasignar (23:1951):** lista de barberos que ofrecen el servicio; los no disponibles a esa hora aparecen deshabilitados con su motivo en ⓘ.
+- **Horarios:**
+  - una grilla de 7 filas con `Switch` "Abierto", apertura y cierre con selector de hora, `Switch` "Pausa" con su rango, y la acción "Copiar a todos";
+  - un solo "Guardar" con la barra de cambios;
+  - si el PUT afecta citas, se abre un diálogo con la lista y enlaces a Reasignar o Cancelar (18:1424);
+  - pestañas: Barbería y un barbero por pestaña (D-44); en las de barbero se muestra el horario de la barbería como fondo.
+- **Feriados y cierres (23:2063):** lista por fecha con íconos `CalendarOff` (toda la barbería) o `UserX` (un barbero), y quitar con `AlertDialog`.
+- **Agregar cierre (23:2085):** "Todo el día" (`Switch`), rango de fechas y horas y el motivo. Un HORARIO_OCUPADO muestra las citas afectadas con acciones.
+- **Reglas y anticipo:**
+  - bloque Reservas con 4 campos − / +: Cancelar hasta (`minutosMinCancelacion`, mostrado en h y min), Anticipación mínima, Reservar hasta (días) y Citas activas por cliente, cada uno con ⓘ;
+  - bloque Anticipo con:
+    - el `Switch` "Pedir anticipo", bloqueado con `Lock` y la insignia "Con pagos en línea" mientras `anticipoDisponible` sea falso (RN-PNL-A);
+    - el segmentado Fijo / Porcentaje con su campo;
+    - los chips "Plazo para pagar" 15 / 30 / 60;
+    - el segmentado "A quién" (Todos / Solo quien faltó);
+    - la lista de servicios con `Switch` (todos encendidos; apagar excluye, D-62);
+    - la tarjeta "Así lo verá el cliente" con el monto de ejemplo del servicio más caro y más barato;
+  - al pie, "Modo de prueba: no se hace ningún cobro real" (D-24).
+
+## Cambios en la app (`frontend/`)
+- **E4C.C (T9.9), barbero:**
+  - Registrar cita desde su agenda (Hueco 4: reutiliza 23:1981 en `(barbero)/agenda/citas/nueva` con `POST /barberias/:id/citas` y su propio `barberoId`);
+  - la agenda y el detalle muestran `nombreCliente` y `telefonoCliente` en las citas sin cuenta;
+  - el aviso `CITA_CANCELADA` de una reasignación abre el detalle en modo solo lectura (la cita ya no es suya: NO_ENCONTRADO → pantalla "Esta cita ya no está en tu agenda").
+- **E4C.E (T9.13), cliente:** mensajes con los valores de la barbería en lugar de textos genéricos:
+  - `LIMITE_DE_CITAS`: "Ya tienes 3 citas activas en <barbería>". Para mostrarlo, `GET /barberias/:id` expone las reglas públicas `maxCitasActivas`, `minutosMinCancelacion`, `minutosMinAnticipacion` y `diasMaxAnticipacion`.
+  - `ANTICIPACION_INSUFICIENTE`: "Reserva con al menos 30 min".
+  - `FECHA_DEMASIADO_LEJANA`: el calendario ya no ofrece días más allá de `diasMaxAnticipacion`.
+  - En Confirmar reserva, la línea "Cancela gratis hasta <hora>" (con `minutosMinCancelacion`).
+  - Los textos del anticipo (plazo variable D-63 y devolución D-64) quedan para la E5.B, junto con la pantalla de pago (70:488).
+
+## Criterios de aceptación
+**Configuración y Resumen**
+- PNL-03, ADM-13: Dada una barbería con 1 servicio activo y horario pero sin barberos, `GET /configuracion` responde `publicada` false, `progreso { completos: 3, total: 4 }` y `EQUIPO` con `completo` false. Después de que un barbero acepta y se le asigna el servicio, `publicada` es true y los 4 requeridos están completos.
+- PNL-02, RN-37: Dado un día con 2 citas COMPLETADAS con Pago FINAL de "10.00" y "15.00" y 1 CONFIRMADA de "20.00", `GET /resumen?fecha=` da `ingresos` "25.00" y `citas.completadas` 2. La CONFIRMADA no suma.
+- PNL-02: Dado un barbero ACTIVO con horario 09:00–13:00 (240 min) y citas por 60 min ese día, `ocupacion` es 25.
+
+**Registrar cita**
+- RES-16, D-66: Dado un teléfono de un usuario con una cita previa en esta barbería, `GET /clientes?telefono=` devuelve `[{ id, nombre }]`. Con el teléfono de un usuario sin citas aquí devuelve `[]`, aunque tenga cuenta. Con el teléfono de un usuario de otra barbería, también `[]`.
+- RES-16, D-67, RN-PNL-C: Dado P y un horario libre dentro del horario de Luis, `POST /barberias/:id/citas` con `nombreCliente` y `telefonoCliente` responde 201 CONFIRMADA con `clienteId` nulo, aun con `anticipoActivo`, a 10 minutos del inicio (sin aplicar `minutosMinAnticipacion`). Luis recibe `CITA_CREADA` y no se envía ningún otro aviso. En el pasado da HORARIO_PASADO, y en un bloqueo, BARBERO_NO_DISPONIBLE.
+- RES-16: Dados 2 POST simultáneos al mismo horario y barbero, uno da 201 y el otro HORARIO_OCUPADO (PO-05 con el personal).
+- RES-16: Dado B que hace POST con el `barberoId` de un compañero, responde NO_ENCONTRADO (D-41).
+
+**Reasignar**
+- ADM-09, RN-PNL-B: Dada una CONFIRMADA de Luis con foto y anticipo APROBADO, cuando P la reasigna a Diego (libre y con el servicio), responde 200 con `barbero.id` = Diego y conserva precio, foto y anticipo. Luis recibe `CITA_CANCELADA`, Diego y el cliente reciben `CITA_CREADA`, y queda un RegistroAuditoria `CITA_REASIGNADA`.
+- ADM-09: Con Diego ocupado responde HORARIO_OCUPADO, y si no ofrece el servicio, SERVICIO_NO_OFRECIDO. En los dos casos la cita sigue con Luis. Una cita ya iniciada da TRANSICION_INVALIDA. Si la pide B, ACCESO_DENEGADO.
+- ADM-09, concurrencia: Dadas dos reasignaciones simultáneas de citas distintas al mismo horario de Diego, solo una tiene éxito.
+
+**Reglas y anticipo**
+- ADM-10: `PATCH /reglas { minutosMinCancelacion: 180 }` responde 200 y audita. Con 170 (no es múltiplo de 15) da DATOS_INVALIDOS, y `maxCitasActivas: 11` también.
+- RN-PNL-A, D-65: Sin pasarela configurada, `PATCH /reglas { anticipoActivo: true, tipoAnticipo: "FIJO", montoAnticipo: "2.00" }` da ANTICIPO_NO_DISPONIBLE y nada cambia. `{ tipoAnticipo: "PORCENTAJE", porcentajeAnticipo: 20, minutosPagoAnticipo: 30 }` responde 200 con `anticipoActivo` false.
+- D-62: `PATCH /reglas { serviciosSinAnticipo: [<barba>] }` deja `sinAnticipo` true solo en ese servicio. Un id de otra barbería da NO_ENCONTRADO.
+
+**Panel**
+- Panel, PNL-01: Dada la URL vieja `/gestion/servicios`, el panel redirige a `/servicios`. Una ruta inexistente muestra la página 404 con "Ir al Resumen".
+- Panel, guardado: Dado el formulario de Barbería sin cambios, "Guardar" está deshabilitado. Al editar el nombre aparece la barra "Cambios sin guardar", y al salir con cambios se pide confirmar.
+
+## Pruebas
+- API:
+  - cada endpoint nuevo, también con otra barbería (NO_ENCONTRADO) y con el rol equivocado;
+  - concurrencia en POST citas y reasignar (skill `reservas-concurrencia`);
+  - la misma función de publicación para `configuracion` y `publicada`;
+  - avisos con `EnvioNotificaciones` simulado.
+- Panel: Vitest y Testing Library por pantalla (estados de carga, vacío y error; `isDirty`; `AlertDialog`; redirecciones), y las pruebas de navegador de `qa-e2e` para Registrar cita y Reasignar.
+- App: jest-expo para Registrar cita del barbero y los mensajes de reglas.
+
+## Fuera de alcance
+- Cobro del anticipo, webhook, vencimiento, devolución y desbloquear el interruptor: E5.B (T6.5), con D-61 a D-65 ya decididas.
+- Pagos y Corregir pago del panel, estadísticas y resumen con IA: E5.C.
+- Riesgo de ausencia por reglas (IA-11): T6.7 amplía `alcanceAnticipo` sin cambiar el campo.
+- Ver la agenda de los compañeros desde la app (ADM-12), reprogramar (RES-11) y responder reseñas.
+- Diseño de escritorio en Figma: se construye con los tokens y estos principios. Si el usuario lo pide, `disenador-ui` lo lleva a Figma aparte.
+
+## Decisiones menores (se anotan en el PR)
+1. Ruta propia `PATCH /barberias/:id/reglas`, en vez de ampliar `PATCH /barberias/:id`: separa la validación cruzada y la auditoría, y `pantallas.md` se actualiza.
+2. Rangos de las reglas: cancelación de 0 a 48 h y anticipación mínima de 0 a 24 h, en pasos de 15 min (RN-10); máximo de 1 a 90 días.
+3. `GET /barberias/:id/citas` sale de T4.5 y pasa a T9.6. T4.5 queda solo con los pagos.
+4. Pagos y Estadísticas no aparecen en el menú hasta la E5.C.
+5. Ocupación del Resumen: minutos ocupados entre minutos laborables de los barberos ACTIVOS. La E5.C (EST-04) la reutiliza.
+
+## Referencias
+DERCAS §3.5 (ADM), §3.8 (PAG), §4.3 y §4.6, §9.2 y §10.2. `docs/especificaciones/administracion.md`, `agenda.md`, `pagos.md`, `notificaciones.md`, `reservas.md`. D-07, D-09, D-24, D-31, D-38, D-41, D-44, D-47, D-55, D-58 y D-60 a D-67.
