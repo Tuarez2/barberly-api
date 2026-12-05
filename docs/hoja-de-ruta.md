@@ -162,7 +162,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.F | `funcionalidad/resenas` | T8.15, T8.16, T8.17 | Reseñas de citas completadas, push post-visita y vista/reporte en panel |
 | E4B.G | `funcionalidad/explorar-2` | T8.18, T8.19, T8.20 | Explorar 2.0, favoritas, ubicación sin guardar, pin en mapa del panel y "Libre hoy" |
 | E4B.H | `funcionalidad/mis-citas-2` | T8.21, T8.22 | Mis citas 2.0, calendario nativo, "Cómo llegar", repetir reserva y calificar visita |
-| E4B.I | `fix/limpiar-archivos` | T8.25 | **Siguiente a implementar** (antes de la Etapa 4C): las fotos de referencia hoy nunca se borran (RN-27, RN-31, D-60) |
+| E4B.I | `fix/limpiar-archivos` | T8.25 | Limpieza horaria de fotos de referencia: citas sin cerrar a los 7 días y reintento de borrados fallidos (RN-27, RN-31, D-60) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.22 | App: Mis citas 2.0 (`71:509`, `71:567`, `72:590`: portada en destacada, "Cómo llegar", "Agregar al calendario" con `expo-calendar`, "Reservar de nuevo" y "Califica tu visita") | RES-07 a RES-10, D-59 | `feat/movil-mis-citas-2` | T8.16, T8.20, T8.21 | hecha |
 | T8.23 | App: alinear las dependencias de Expo con las versiones esperadas por el SDK 58 (`npx expo install --check`: `expo`, `expo-router`, `expo-notifications`, `expo-file-system`, `@expo/ui`) | — | `chore/alinear-sdk-58` | — | hecha |
 | T8.24 | App: retomar "¿Cómo usarás Barberly?" al reabrir la app si el primer registro (correo o Google) se cerró sin elegir, en vez de entrar como cliente | AUT-01, D-53 | `fix/retomar-como-usaras` | T8.8 | hecha |
-| T8.25 | API: trabajo `limpiarArchivos` en `pg-boss` cada hora: borra la foto de referencia de citas no finales 7 días después de `terminaEn` (sin cambiar el estado) y reintenta las eliminaciones fallidas de citas finales recorriendo `citas/`; pruebas con reloj fijo (con `/directa`) | RN-20, RN-27, RN-31, §8.7, D-22, D-60 | `fix/limpiar-archivos` | T4.11, T4.9 | pendiente |
+| T8.25 | API: trabajo `limpiarArchivos` en `pg-boss` cada hora: borra la foto de referencia de citas no finales 7 días después de `terminaEn` (sin cambiar el estado) y reintenta las eliminaciones fallidas de citas finales recorriendo `citas/`; pruebas con reloj fijo (con `/directa`) | RN-20, RN-27, RN-31, §8.7, D-22, D-60 | `fix/limpiar-archivos` | T4.11, T4.9 | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 

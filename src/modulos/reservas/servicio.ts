@@ -16,6 +16,7 @@ import sharp from 'sharp';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
+import { citaDeClave, codigoDeError } from '../../compartido/claves-archivos';
 import { esquemaUuid, MAXIMO_DIAS_DISPONIBILIDAD } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
@@ -1003,17 +1004,6 @@ export function eliminarFotosReferencia(claves: string[]): void {
         );
       });
   }
-}
-
-function citaDeClave(clave: string): string | null {
-  const [carpeta, citaId] = clave.split('/');
-  return carpeta === 'citas' && citaId !== undefined && citaId !== '' ? citaId : null;
-}
-
-function codigoDeError(error: unknown): string {
-  if (!(error instanceof Error)) return 'desconocido';
-  const codigo: unknown = (error as Error & { code?: unknown }).code;
-  return typeof codigo === 'string' ? codigo : error.name;
 }
 
 export interface CitaCreada {

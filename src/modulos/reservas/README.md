@@ -177,3 +177,16 @@ Cualquiera disponible: de los candidatos que pueden atender, el de menos citas a
 - `urlFotoReferencia` (`urlTemporal` de 10 minutos; nula sin foto o en estado final) en `GET /citas/:id` y en la respuesta del PUT; la clave nunca se expone.
 - `AlmacenArchivos` vive en `src/compartido/almacen-archivos.ts`: `memoria` (pruebas), `local` (carpeta `almacen/`, servida por `GET /api/v1/almacen/*` solo con `ALMACEN_TIPO=local`; las claves `citas/` exigen la firma HMAC y el vencimiento de `urlTemporal`), `s3` aún no implementado. La firma usa una clave derivada de `JWT_SECRETO`.
 - Pruebas: `foto-referencia.prueba.ts`. Bruno: `poner-foto-referencia.bru`, `quitar-foto-referencia.bru`, `poner-foto-referencia-ajena.bru`.
+
+## Limpieza de archivos (T8.25, RN-20, RN-27, RN-31, RN-AGE-A, §8.7, D-22, D-60)
+
+Trabajo `limpiar-archivos` de pg-boss, cada hora en punto (`0 * * * *`, UTC). Función `limpiarArchivos` en `src/tareas/limpiar-archivos.ts`; devuelve `{ vencidas, huerfanas, fallidas, noReconocidas }`.
+
+- Candado: toda la ejecución corre en una transacción con `pg_try_advisory_xact_lock`; si otra ejecución lo tiene, devuelve todo en 0 sin tocar nada. Las actualizaciones de citas no van en esa transacción: cada reclamo se confirma solo.
+- Fase 1, reclamo: citas PENDIENTE o CONFIRMADA con foto y `terminaEn` anterior a ahora menos 7 días. Se pone `archivoFotoReferencia` en null con una actualización condicionada (id, clave y estado); solo si afectó una fila se elimina el archivo. El estado de la cita no cambia. Si el borrado falla, cuenta en `fallidas` (aviso con `citaId` y código del error) y la fase 2 lo reintenta la hora siguiente, sin tocar la cita.
+- Fase 2, barrido de `citas/`: borra la clave si la cita no existe, está en estado final o ya venció (`terminaEn` + 7 días), y la clave no es la de la columna (si la cita es final se borra aunque coincida: dato antiguo, sin tocar la cita). Una cita activa no vencida nunca pierde archivos. Las claves intentadas en la fase 1 se saltan en esa ejecución.
+- Claves no reconocidas: las que no son `citas/<uuid>/...` se cuentan en `noReconocidas` y no se borran.
+- `LIMITE_BARRIDO_POR_EJECUCION = 500`: máximo de borrados del barrido por hora; lo que sobre sigue la hora siguiente. La fase 1 toma como máximo 500 citas por ejecución y ambas fases se cortan a los 8 minutos (`cortadaPorTiempo` en el log); lo pendiente sigue la hora siguiente.
+- Errores: si la ejecución falla se relanza `limpiar-archivos fallo: <código>`, sin el mensaje original (puede traer rutas, SEG-14).
+- Log: un `info` final solo con conteos y si se alcanzó el tope; nunca claves, rutas ni datos del cliente (RN-27).
+- Pruebas: `src/tareas/limpiar-archivos.prueba.ts`.
