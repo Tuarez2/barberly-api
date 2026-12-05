@@ -73,7 +73,7 @@ async function barberoConsultado(
 }
 
 // Dato interno corrupto: 500 INTERNO, el detalle va al log.
-function zonaValida(barberia: { id: string; zonaHoraria: string }): string {
+export function zonaValida(barberia: { id: string; zonaHoraria: string }): string {
   if (!IANAZone.isValidZone(barberia.zonaHoraria)) {
     throw new Error(`Zona horaria no valida en la barberia ${barberia.id}`);
   }
@@ -114,7 +114,7 @@ function fechasDelRango(desde: string, hasta: string, zona: string): string[] {
 }
 
 // RNF-17: select explicito; del cliente solo nombre y telefono.
-const SELECCION_CITA_AGENDA = {
+export const SELECCION_CITA_AGENDA = {
   id: true,
   estado: true,
   iniciaEn: true,
@@ -128,7 +128,7 @@ const SELECCION_CITA_AGENDA = {
 
 type FilaCitaAgenda = Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA_AGENDA }>;
 
-function aCitaAgenda(fila: FilaCitaAgenda, instante: Date): CitaAgenda {
+export function aCitaAgenda(fila: FilaCitaAgenda, instante: Date): CitaAgenda {
   return {
     id: fila.id,
     estado: fila.estado,

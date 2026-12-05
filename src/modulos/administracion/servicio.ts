@@ -12,14 +12,29 @@ import sharp from 'sharp';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
-import { esCodigoEstiloCorte, esquemaUuid, type RolMembresia } from '../../compartido/contrato';
+import {
+  type AvisoResumen,
+  type ConfiguracionBarberia,
+  type ConsultaResumen,
+  esCodigoEstiloCorte,
+  esquemaUuid,
+  type PasoConfiguracion,
+  type ResumenDia,
+  type RolMembresia,
+} from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
-import { recalcularPublicada } from '../../compartido/publicacion';
+import { sumarIngresos } from '../../compartido/ingresos';
+import {
+  evaluarPublicacion,
+  filtroBarberoActivo,
+  recalcularPublicada,
+} from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
+import { aCitaAgenda, SELECCION_CITA_AGENDA, zonaValida } from '../agenda/servicio';
 import type {
   BarberiaEditada,
   CitaAfectada,
@@ -1209,4 +1224,273 @@ async function editarPersonalEnTransaccion(
   });
 
   return elementoPersonal(despues, await contarCitasFuturas(tx, [despues]));
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /barberias/:id/configuracion (PNL-03, ADM-13, D-07, RN-ADM-B, D-31, D-58).
+
+export async function obtenerConfiguracion(
+  contexto: ContextoAdministracion,
+): Promise<ConfiguracionBarberia> {
+  const [evaluacion, barberia, barberos] = await Promise.all([
+    evaluarPublicacion(baseDatos, contexto.barberiaId),
+    baseDatos.barberia.findFirst({
+      where: { id: contexto.barberiaId },
+      select: { archivoPortada: true, latitud: true, longitud: true },
+    }),
+    baseDatos.perfilBarbero.findMany({
+      where: filtroBarberoActivo(contexto.barberiaId),
+      select: { id: true, horariosAtencion: { select: { id: true }, take: 1 } },
+    }),
+  ]);
+  if (!evaluacion || !barberia) throw noEncontrado();
+
+  // D-31: sin horario propio el barbero no recibe citas. Sin barberos activos el paso no esta completo.
+  const sinHorario = barberos.filter((barbero) => barbero.horariosAtencion.length === 0).length;
+  const pasos: PasoConfiguracion[] = [
+    { codigo: 'DATOS', requerido: true, completo: evaluacion.datos },
+    { codigo: 'SERVICIOS', requerido: true, completo: evaluacion.servicios },
+    { codigo: 'HORARIO', requerido: true, completo: evaluacion.horario },
+    { codigo: 'EQUIPO', requerido: true, completo: evaluacion.equipo },
+    {
+      codigo: 'HORARIO_BARBEROS',
+      requerido: false,
+      completo: barberos.length > 0 && sinHorario === 0,
+      cantidad: sinHorario,
+    },
+    { codigo: 'PORTADA', requerido: false, completo: barberia.archivoPortada !== null },
+    {
+      codigo: 'UBICACION',
+      requerido: false,
+      completo: barberia.latitud !== null && barberia.longitud !== null,
+    },
+  ];
+  const requeridos = pasos.filter((paso) => paso.requerido);
+  return {
+    publicada: evaluacion.publicada, // valor guardado: lo que ven los clientes
+    activo: evaluacion.activo,
+    progreso: {
+      completos: requeridos.filter((paso) => paso.completo).length,
+      total: requeridos.length,
+    },
+    pasos,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /barberias/:id/resumen (PNL-02, RN-37, RN-38, RN-20, RN-05, D-31).
+
+const MINUTO_MS = 60_000;
+const MAXIMO_PROXIMAS = 5;
+const MS_CIERRE_CITA = 24 * 60 * MINUTO_MS; // RN-20: misma ventana que pendienteDeCierre
+
+type Intervalo = [number, number];
+
+function restarIntervalo(tramos: Intervalo[], quitar: Intervalo): Intervalo[] {
+  const [desde, hasta] = quitar;
+  return tramos.flatMap(([inicio, fin]): Intervalo[] => {
+    if (hasta <= inicio || desde >= fin) return [[inicio, fin]];
+    const restos: Intervalo[] = [];
+    if (desde > inicio) restos.push([inicio, desde]);
+    if (hasta < fin) restos.push([hasta, fin]);
+    return restos;
+  });
+}
+
+// Minutos laborables de un barbero en el dia: su horario propio menos la pausa y los bloqueos.
+function minutosLaborables(
+  dia: DateTime,
+  horario: {
+    horaApertura: string;
+    horaCierre: string;
+    inicioPausa: string | null;
+    finPausa: string | null;
+  },
+  bloqueos: { iniciaEn: Date; terminaEn: Date }[],
+): number {
+  let tramos: Intervalo[] = [
+    [instanteLocal(dia, horario.horaApertura), instanteLocal(dia, horario.horaCierre)],
+  ];
+  if (horario.inicioPausa !== null && horario.finPausa !== null) {
+    tramos = restarIntervalo(tramos, [
+      instanteLocal(dia, horario.inicioPausa),
+      instanteLocal(dia, horario.finPausa),
+    ]);
+  }
+  for (const bloqueo of bloqueos) {
+    tramos = restarIntervalo(tramos, [bloqueo.iniciaEn.getTime(), bloqueo.terminaEn.getTime()]);
+  }
+  return tramos.reduce((suma, [inicio, fin]) => suma + (fin - inicio) / MINUTO_MS, 0);
+}
+
+export async function obtenerResumen(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaResumen,
+): Promise<ResumenDia> {
+  const { barberiaId } = contexto;
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: barberiaId },
+    select: { id: true, zonaHoraria: true },
+  });
+  if (!barberia) throw noEncontrado();
+  const zona = zonaValida(barberia);
+  const instante = ahora();
+  // RN-38: el dia es el local de la barberia, no el UTC.
+  const fecha = consulta.fecha ?? DateTime.fromJSDate(instante, { zone: zona }).toISODate() ?? '';
+  const dia = DateTime.fromISO(fecha, { zone: zona }).startOf('day');
+  const inicio = dia.toJSDate();
+  const fin = dia.plus({ days: 1 }).startOf('day').toJSDate();
+  const diaSemana = dia.weekday % 7; // D5: 0 = domingo
+
+  const vencida: Prisma.CitaWhereInput = { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } };
+  const [porEstado, vencidas, ingresos, proximas, barberos, bloqueos, citasOcupan] =
+    await Promise.all([
+      baseDatos.cita.groupBy({
+        by: ['estado'],
+        where: { barberiaId, iniciaEn: { gte: inicio, lt: fin } },
+        _count: { _all: true },
+      }),
+      baseDatos.cita.count({
+        where: { barberiaId, iniciaEn: { gte: inicio, lt: fin }, ...vencida },
+      }),
+      sumarIngresos(baseDatos, barberiaId, inicio, fin),
+      baseDatos.cita.findMany({
+        where: {
+          barberiaId,
+          estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
+          NOT: vencida,
+          iniciaEn: { gte: instante },
+        },
+        orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+        take: MAXIMO_PROXIMAS,
+        select: SELECCION_CITA_AGENDA,
+      }),
+      baseDatos.perfilBarbero.findMany({
+        where: filtroBarberoActivo(barberiaId),
+        orderBy: [{ nombreVisible: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          nombreVisible: true,
+          horariosAtencion: {
+            where: { barberiaId },
+            select: {
+              diaSemana: true,
+              horaApertura: true,
+              horaCierre: true,
+              inicioPausa: true,
+              finPausa: true,
+            },
+          },
+        },
+      }),
+      baseDatos.bloqueo.findMany({
+        where: { barberiaId, iniciaEn: { lt: fin }, terminaEn: { gt: inicio } },
+        select: { perfilBarberoId: true, iniciaEn: true, terminaEn: true },
+      }),
+      baseDatos.cita.findMany({
+        where: {
+          barberiaId,
+          estado: { in: ['PENDIENTE', 'CONFIRMADA', 'COMPLETADA'] },
+          NOT: vencida,
+          iniciaEn: { gte: inicio, lt: fin },
+        },
+        select: { perfilBarberoId: true, iniciaEn: true, terminaEn: true },
+      }),
+    ]);
+
+  const contar = (...estados: string[]) =>
+    porEstado
+      .filter((fila) => estados.includes(fila.estado))
+      .reduce((suma, fila) => suma + fila._count._all, 0);
+  const citas = {
+    total: porEstado.reduce((suma, fila) => suma + fila._count._all, 0),
+    completadas: contar('COMPLETADA'),
+    porAtender: contar('PENDIENTE', 'CONFIRMADA') - vencidas, // RN-34: el anticipo vencido no ocupa
+    canceladas: contar('CANCELADA'),
+    ausentes: contar('AUSENTE'),
+  };
+
+  // Ocupacion: minutos de citas activas y completadas de barberos ACTIVOS entre sus minutos laborables.
+  const idsActivos = new Set(barberos.map((barbero) => barbero.id));
+  let laborables = 0;
+  for (const barbero of barberos) {
+    const horario = barbero.horariosAtencion.find((fila) => fila.diaSemana === diaSemana);
+    if (!horario) continue;
+    const propios = bloqueos.filter(
+      (bloqueo) => bloqueo.perfilBarberoId === null || bloqueo.perfilBarberoId === barbero.id,
+    );
+    laborables += minutosLaborables(dia, horario, propios);
+  }
+  const ocupados = citasOcupan
+    .filter((cita) => idsActivos.has(cita.perfilBarberoId))
+    .reduce(
+      (suma, cita) => suma + (cita.terminaEn.getTime() - cita.iniciaEn.getTime()) / MINUTO_MS,
+      0,
+    );
+  const ocupacion = laborables > 0 ? Math.min(100, Math.round((ocupados / laborables) * 100)) : 0;
+
+  return {
+    fecha,
+    citas,
+    ingresos: ingresos.toFixed(2),
+    ocupacion,
+    proximas: proximas.map((cita) => aCitaAgenda(cita, instante)),
+    avisos: await avisosDelResumen(contexto, zona, instante, barberos),
+  };
+}
+
+// Avisos accionables: cada tipo abre una pantalla del panel.
+async function avisosDelResumen(
+  contexto: ContextoAdministracion,
+  zona: string,
+  instante: Date,
+  barberos: { id: string; nombreVisible: string; horariosAtencion: unknown[] }[],
+): Promise<AvisoResumen[]> {
+  const { barberiaId } = contexto;
+  const [fuera, sinCerrar, invitaciones] = await Promise.all([
+    citasAfectadas(baseDatos, barberiaId, zona, null), // RN-05, RN-24
+    baseDatos.cita.groupBy({
+      by: ['perfilBarberoId'],
+      // RN-20: mismo limite que pendienteDeCierre (fin + 24 h <= ahora).
+      where: {
+        barberiaId,
+        estado: 'CONFIRMADA',
+        terminaEn: { lte: new Date(instante.getTime() - MS_CIERRE_CITA) },
+      },
+      _count: { _all: true },
+    }),
+    baseDatos.membresia.findMany({
+      where: { barberiaId, estado: 'INVITADO' },
+      orderBy: [{ creadoEn: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    }),
+  ]);
+
+  const avisos: AvisoResumen[] = [];
+  if (fuera.length > 0) avisos.push({ tipo: 'CITAS_FUERA_DE_HORARIO', cantidad: fuera.length });
+  for (const barbero of barberos) {
+    const fila = sinCerrar.find((grupo) => grupo.perfilBarberoId === barbero.id);
+    if (fila) {
+      avisos.push({
+        tipo: 'CITAS_SIN_CERRAR',
+        cantidad: fila._count._all,
+        barberoId: barbero.id,
+        nombre: barbero.nombreVisible,
+      });
+    }
+  }
+  for (const invitacion of invitaciones) {
+    avisos.push({ tipo: 'INVITACION_PENDIENTE', cantidad: 1, membresiaId: invitacion.id });
+  }
+  for (const barbero of barberos) {
+    if (barbero.horariosAtencion.length === 0) {
+      avisos.push({
+        tipo: 'BARBERO_SIN_HORARIO',
+        cantidad: 1,
+        barberoId: barbero.id,
+        nombre: barbero.nombreVisible,
+      });
+    }
+  }
+  return avisos;
 }

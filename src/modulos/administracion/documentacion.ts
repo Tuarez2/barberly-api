@@ -17,6 +17,9 @@ import {
   esquemaRespuestaPersonalDoc,
   esquemaEdicionServicioDoc,
   esquemaConsultaHorarios,
+  esquemaConsultaResumen,
+  esquemaRespuestaConfiguracionDoc,
+  esquemaRespuestaResumenDoc,
   esquemaEntradaHorariosDoc,
   esquemaEntradaImagenDoc,
   esquemaEntradaServicioDoc,
@@ -293,6 +296,49 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
         'NO_ENCONTRADO: como en la barbería, y además `barberoId` inexistente, de otra barbería o, para un barbero, el de un compañero (D-44, PO-06)',
       ),
       422: respuestaError('DATOS_INVALIDOS: parámetro extra o `barberoId` que no es UUID'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/configuracion',
+    tags: ['administracion'],
+    summary: 'Pasos para configurar la barbería y causa de "no publicada" (PNL-03, ADM-13)',
+    description:
+      'Solo el propietario. Siete pasos en orden fijo; los cuatro primeros son la regla D-07 (los mismos que recalculan `publicada`, RN-ADM-B) y `progreso` cuenta solo los requeridos. `HORARIO_BARBEROS` lleva en `cantidad` los barberos ACTIVOS sin horario propio (D-31); con cero barberos activos está incompleto. `PORTADA` y `UBICACION` (D-58) son opcionales.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia },
+    responses: {
+      200: {
+        description: 'Pasos y progreso',
+        content: { 'application/json': { schema: esquemaRespuestaConfiguracionDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/resumen',
+    tags: ['administracion'],
+    summary: 'Resumen del día de la barbería (PNL-02)',
+    description:
+      'Solo el propietario. `fecha` AAAA-MM-DD local; sin ella, hoy en la `zonaHoraria` de la barbería (RN-38). `ingresos` suma los pagos APROBADO (FINAL y anticipos conservados; el REEMBOLSADO no, RN-37). `ocupacion` es el porcentaje entero de minutos de citas activas y completadas sobre los minutos laborables de los barberos ACTIVOS (horario propio menos pausa y bloqueos); 0 sin minutos laborables. `proximas`: hasta 5 citas PENDIENTE o CONFIRMADA desde ahora. `avisos`: CITAS_FUERA_DE_HORARIO (RN-05), CITAS_SIN_CERRAR por barbero (RN-20), INVITACION_PENDIENTE por membresía y BARBERO_SIN_HORARIO por barbero (D-31).',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBarberia, query: esquemaConsultaResumen },
+    responses: {
+      200: {
+        description: 'Resumen del día',
+        content: { 'application/json': { schema: esquemaRespuestaResumenDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError(
+        'DATOS_INVALIDOS: `fecha` con otro formato o inexistente, o parámetro extra',
+      ),
     },
   });
 

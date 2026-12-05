@@ -5,6 +5,7 @@ import { autenticar, contextoBarberia, exigirRol, validar } from '../../comparti
 import * as controlador from './controlador';
 import {
   esquemaConsultaHorarios,
+  esquemaConsultaResumen,
   esquemaConsultaPersonal,
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
@@ -149,4 +150,23 @@ rutasAdministracion.patch(
   exigirRol('PROPIETARIO'),
   validar(esquemaEdicionPersonal),
   controlador.editarPersonal,
+);
+
+// PNL-03, ADM-13 (P): misma cadena (un barbero: 403) → lectura de la regla D-07.
+rutasAdministracion.get(
+  '/:id/configuracion',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  controlador.obtenerConfiguracion,
+);
+
+// PNL-02 (P): misma cadena → validar la consulta (422) → resumen del dia local.
+rutasAdministracion.get(
+  '/:id/resumen',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaConsultaResumen, 'query'),
+  controlador.obtenerResumen,
 );

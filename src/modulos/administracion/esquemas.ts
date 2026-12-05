@@ -6,7 +6,9 @@ import {
   ESTADOS_EDICION_PERSONAL,
   ESTADOS_MEMBRESIA,
   ESTILOS_CORTE,
+  esquemaRespuestaConfiguracion,
   esquemaRespuestaElementoPersonal,
+  esquemaRespuestaResumen,
   esquemaRespuestaHorarios,
   esquemaRespuestaHorariosActualizados,
   esquemaRespuestaInvitacionEnviada,
@@ -17,6 +19,7 @@ import {
 
 export {
   esquemaConsultaHorarios,
+  esquemaConsultaResumen,
   esquemaConsultaPersonal,
   esquemaEdicionPersonal,
   esquemaInvitacionPersonal,
@@ -28,6 +31,9 @@ export {
 } from '../../compartido/contrato';
 export type {
   BarberiaEditada,
+  ConfiguracionBarberia,
+  ConsultaResumen,
+  ResumenDia,
   CitaAfectada,
   ConsultaHorarios,
   ConsultaPersonal,
@@ -190,6 +196,14 @@ export const esquemaEntradaHorariosDoc = z
       .meta({ description: 'Reemplaza todo el horario; un día sin fila queda cerrado (D-31)' }),
   })
   .meta({ id: 'EntradaHorarios' });
+
+export const esquemaRespuestaConfiguracionDoc = esquemaRespuestaConfiguracion.meta({
+  id: 'RespuestaConfiguracion',
+});
+
+export const esquemaRespuestaResumenDoc = esquemaRespuestaResumen.meta({
+  id: 'RespuestaResumen',
+});
 
 export const esquemaRespuestaHorariosDoc = esquemaRespuestaHorarios.meta({
   id: 'RespuestaHorarios',
