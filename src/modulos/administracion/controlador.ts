@@ -251,6 +251,10 @@ export async function reasignarCita(
 ): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const id = typeof req.params.id === 'string' ? req.params.id : '';
-  const cita = await servicio.reasignarCita(req.usuario.id, id, req.validado as EntradaReasignarCita);
+  const cita = await servicio.reasignarCita(
+    req.usuario.id,
+    id,
+    req.validado as EntradaReasignarCita,
+  );
   res.status(200).json({ datos: cita });
 }

@@ -1915,7 +1915,16 @@ function avisarReasignacion(
 ): void {
   const { citaId, texto, nuevoNombre, zona, iniciaEn, avisos } = datos;
   const detalle = `${texto}, ${fechaLocal(iniciaEn, zona)}`;
-  const envios: Array<[string, { titulo: string; cuerpo: string; datos: { tipo: 'CITA_CREADA' | 'CITA_CANCELADA'; citaId: string } }]> = [
+  const envios: Array<
+    [
+      string,
+      {
+        titulo: string;
+        cuerpo: string;
+        datos: { tipo: 'CITA_CREADA' | 'CITA_CANCELADA'; citaId: string };
+      },
+    ]
+  > = [
     [
       avisos.anteriorUsuarioId,
       {
@@ -1977,7 +1986,12 @@ export async function reasignarCita(
     });
     if (!previa) throw noEncontrado();
     const membresia = await baseDatos.membresia.findFirst({
-      where: { usuarioId, barberiaId: previa.barberiaId, estado: 'ACTIVO', barberia: { activo: true } },
+      where: {
+        usuarioId,
+        barberiaId: previa.barberiaId,
+        estado: 'ACTIVO',
+        barberia: { activo: true },
+      },
       select: { rol: true },
     });
     // El cliente duenio de la cita recibe 403; otra barberia u otra persona, 404.
@@ -1996,7 +2010,9 @@ export async function reasignarCita(
 
     // Bloqueo de los dos barberos en orden de id: sin interbloqueos entre reasignaciones cruzadas.
     const bloqueados = [...new Set([previa.perfilBarberoId, nuevoId])].sort();
-    const reasignar = async (tx: Prisma.TransactionClient): Promise<ResultadoReasignacion | null> => {
+    const reasignar = async (
+      tx: Prisma.TransactionClient,
+    ): Promise<ResultadoReasignacion | null> => {
       for (const perfilId of bloqueados) {
         await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${perfilId}::uuid FOR UPDATE`;
       }

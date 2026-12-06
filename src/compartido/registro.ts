@@ -3,7 +3,9 @@ import pino from 'pino';
 // Un error de PostgreSQL puede traer la fila completa ("Failing row contains (...)"): se tapa.
 const FILA_FALLIDA = /Failing row contains \([^)]*\)/g;
 const ocultarFila = (texto: unknown) =>
-  typeof texto === 'string' ? texto.replace(FILA_FALLIDA, 'Failing row contains ([oculto])') : texto;
+  typeof texto === 'string'
+    ? texto.replace(FILA_FALLIDA, 'Failing row contains ([oculto])')
+    : texto;
 
 export const registro = pino({
   serializers: {
