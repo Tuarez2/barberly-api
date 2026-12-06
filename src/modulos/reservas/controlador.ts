@@ -8,6 +8,7 @@ import type {
   ConsultaMisCitas,
   EntradaCancelarCita,
   EntradaCrearCita,
+  EntradaReprogramarCita,
   RespuestaCita,
   RespuestaCitaConFoto,
   RespuestaDetalleCita,
@@ -28,7 +29,11 @@ export async function disponibilidad(
 ): Promise<void> {
   // autenticar va antes en la ruta; esto solo protege si alguien la quita.
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
-  const datos = await servicio.disponibilidad(idRuta(req), req.validado as ConsultaDisponibilidad);
+  const datos = await servicio.disponibilidad(
+    idRuta(req),
+    req.validado as ConsultaDisponibilidad,
+    req.usuario.id,
+  );
   res.status(200).json({ datos });
 }
 
@@ -40,6 +45,7 @@ export async function diasDisponibles(
   const datos = await servicio.diasDisponibles(
     idRuta(req),
     req.validado as ConsultaDiasDisponibles,
+    req.usuario.id,
   );
   res.status(200).json({ datos });
 }
@@ -79,6 +85,17 @@ export async function cancelarCita(req: Request, res: Response<RespuestaCita>): 
     req.usuario.id,
     idRuta(req),
     req.validado as EntradaCancelarCita,
+  );
+  res.status(200).json({ datos });
+}
+
+// RES-11 (E4D.C, D-71): el cliente reprograma fecha, hora y opcionalmente barbero de su cita.
+export async function reprogramarCita(req: Request, res: Response<RespuestaCita>): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.reprogramarCita(
+    req.usuario.id,
+    idRuta(req),
+    req.validado as EntradaReprogramarCita,
   );
   res.status(200).json({ datos });
 }

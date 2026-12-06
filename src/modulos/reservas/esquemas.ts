@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   esquemaCancelarCita,
   esquemaCrearCita,
+  esquemaReprogramarCita,
   esquemaRespuestaCita,
   esquemaRespuestaCitaConFoto,
   esquemaRespuestaDetalleCita,
@@ -20,6 +21,7 @@ export {
   esquemaConsultaDisponibilidad,
   esquemaConsultaMisCitas,
   esquemaCrearCita,
+  esquemaReprogramarCita,
 } from '../../compartido/contrato';
 export type {
   Cita,
@@ -35,6 +37,7 @@ export type {
   Disponibilidad,
   EntradaCancelarCita,
   EntradaCrearCita,
+  EntradaReprogramarCita,
   HorarioDisponible,
   RespuestaCita,
   RespuestaCitaConFoto,
@@ -63,6 +66,9 @@ export const esquemaRespuestaMisCitasDoc = esquemaRespuestaMisCitas.meta({
   id: 'RespuestaMisCitas',
 });
 export const esquemaCancelarCitaDoc = esquemaCancelarCita.meta({ id: 'EntradaCancelarCita' });
+export const esquemaReprogramarCitaDoc = esquemaReprogramarCita.meta({
+  id: 'EntradaReprogramarCita',
+});
 
 // PUT /citas/{id}/foto-referencia (T4.11): multipart con un solo archivo `imagen`.
 export const esquemaEntradaFotoReferencia = z
