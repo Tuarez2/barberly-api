@@ -41,6 +41,7 @@ Ni `fecha` ni rango, ambos, o solo uno de `desde` y `hasta`: DATOS_INVALIDOS con
 - `pendienteDeCierre` (AGE-11, RN-20): CONFIRMADA y `terminaEn` + 24 h ≤ ahora (límite incluido); el estado no cambia. Citas sin cerrar: la app pide los últimos 31 días y filtra.
 - `bloqueos`: los que tocan el día (`iniciaEn` < fin del día y `terminaEn` > su inicio), también uno que empezó la víspera; del barbero consultado más los de toda la barbería (`barberoId` nulo); sin barbero, todos los de la barbería.
 - `huecos`: solo con un barbero consultado; si no, nulo. Tramos `{ iniciaEn, terminaEn }` de su jornada (horario propio recortado al general, RN-05, D-31) menos pausas, bloqueos suyos y de toda la barbería (RN-26) y citas activas (CONFIRMADA o PENDIENTE con anticipo vigente, RN-04, RN-34). Día sin jornada: lista vacía. Usa `huecosDeBarbero` de `reservas/servicio.ts`, el mismo cálculo de la disponibilidad, sin bloques de 15 minutos, sin anticipación mínima y sin ventana de días.
+- `jornada`: solo con un barbero consultado; si no, nula. `{ inicio, fin }` en `"HH:mm"` locales de `Barberia.zonaHoraria` (horario propio dentro del general, RN-05, D-31); `null` si ese día no trabaja o si un cierre de toda la barbería (feriado) o un bloqueo de día completo del barbero cubre toda su jornada.
 
 ### Rendimiento (RNF-01)
 

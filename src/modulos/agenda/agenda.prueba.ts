@@ -90,6 +90,7 @@ interface DiaAgenda {
   citas: CitaAgenda[];
   bloqueos: BloqueoAgenda[];
   huecos: Array<{ iniciaEn: string; terminaEn: string }> | null;
+  jornada: { inicio: string; fin: string } | null;
 }
 interface Agenda {
   desde: string;
@@ -292,6 +293,7 @@ describe('HU-AGE-01, AGE-01: GET /api/v1/barberias/:id/agenda?fecha (agenda diar
             hueco(HOY, '12:00', '13:00'),
             hueco(HOY, '14:00', '19:00'),
           ],
+          jornada: { inicio: '09:00', fin: '19:00' },
         },
       ],
     });
@@ -306,6 +308,7 @@ describe('HU-AGE-01, AGE-01: GET /api/v1/barberias/:id/agenda?fecha (agenda diar
       citas: [],
       bloqueos: [],
       huecos: [hueco(HOY, '09:00', '13:00'), hueco(HOY, '14:00', '19:00')],
+      jornada: { inicio: '09:00', fin: '19:00' },
     });
   });
 
@@ -704,5 +707,76 @@ describe('RN-18, D-41, D-18, SEG-05, PO-06: aislamiento de la agenda', () => {
       .set({ Authorization: 'Bearer no-es-un-jwt' });
 
     esperarError(respuesta, 401, 'AUTENTICACION_REQUERIDA');
+  });
+});
+
+describe('jornada en GET /barberias/:id/agenda (RN-05, D-31, RN-26)', () => {
+  it('dia normal: devuelve horario propio recortado al general en zonaHoraria, incluso con bloqueo parcial', async () => {
+    // Martes 2026-12-01 (diaSemana = 2): general 09:00-19:00; propio 08:00-17:30 -> 09:00-17:30.
+    await baseDatos.horarioAtencion.updateMany({
+      where: { barberiaId: CENTRO, perfilBarberoId: CARLOS, diaSemana: 2 },
+      data: { horaApertura: '08:00', horaCierre: '17:30' },
+    });
+    await bloqueo(local(HOY, '11:00'), local(HOY, '12:00'), CARLOS, 'Tramite');
+
+    const d = await dia(HOY, USUARIO_CARLOS);
+
+    expect(d.jornada).toEqual({ inicio: '09:00', fin: '17:30' });
+  });
+
+  it('dia sin horario propio (D-31): jornada es null', async () => {
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: CENTRO, perfilBarberoId: CARLOS, diaSemana: 2 },
+    });
+
+    const d = await dia(HOY, USUARIO_CARLOS);
+
+    expect(d.jornada).toBeNull();
+    expect(d.huecos).toEqual([]);
+  });
+
+  it('feriado (cierre de toda la barberia): jornada es null', async () => {
+    // Cierre de toda la barberia de medianoche a medianoche local de HOY.
+    await bloqueo(local(HOY, '00:00'), local('2026-12-02', '00:00'), null, 'Feriado');
+
+    const d = await dia(HOY, USUARIO_CARLOS);
+
+    expect(d.jornada).toBeNull();
+    expect(d.huecos).toEqual([]);
+  });
+
+  it('bloqueo de dia completo del barbero: jornada es null', async () => {
+    await bloqueo(local(HOY, '00:00'), local('2026-12-02', '00:00'), CARLOS, 'Dia libre');
+
+    const d = await dia(HOY, USUARIO_CARLOS);
+
+    expect(d.jornada).toBeNull();
+    expect(d.huecos).toEqual([]);
+  });
+
+  it('domingo cerca de la medianoche local (ya lunes en UTC): usa diaSemana 0 en zonaHoraria de la barberia', async () => {
+    // Domingo 2026-12-06 a las 23:50 en America/Guayaquil (2026-12-07T04:50:00Z, lunes en UTC).
+    fijarAhora(new Date('2026-12-07T04:50:00.000Z'));
+    // Horario de domingo (diaSemana = 0): 09:00-21:00 (general y propio); lunes (1) distinto.
+    await baseDatos.horarioAtencion.updateMany({
+      where: { barberiaId: CENTRO, diaSemana: 0 },
+      data: { horaApertura: '09:00', horaCierre: '21:00', inicioPausa: null, finPausa: null },
+    });
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: CENTRO, perfilBarberoId: CARLOS, diaSemana: 1 },
+    });
+    await cita(local('2026-12-06', '20:00'));
+
+    const d = await dia('2026-12-06', USUARIO_CARLOS);
+
+    expect(d.jornada).toEqual({ inicio: '09:00', fin: '21:00' });
+    expect(d.totalCitas).toBe(1);
+  });
+
+  it('propietario sin barberoId: jornada es null', async () => {
+    const d = await dia(HOY, PROPIETARIO);
+
+    expect(d.jornada).toBeNull();
+    expect(d.huecos).toBeNull();
   });
 });

@@ -2272,14 +2272,25 @@ export const esquemaHuecoAgenda = z.object({
 
 export type HuecoAgenda = z.infer<typeof esquemaHuecoAgenda>;
 
+// Jornada efectiva del barbero en el dia (RN-05, D-31): horario propio dentro del general en
+// zonaHoraria de la barberia; null si no trabaja, hay cierre o bloqueo de dia completo, o sin
+// barbero consultado.
+export const esquemaJornadaAgenda = z.object({
+  inicio: esquemaHoraLocal,
+  fin: esquemaHoraLocal,
+});
+
+export type JornadaAgenda = z.infer<typeof esquemaJornadaAgenda>;
+
 // Un dia local: citas por iniciaEn ascendente; totalCitas sin CANCELADA; bloqueos que tocan el dia
-// (tambien los de toda la barberia); huecos solo al consultar un barbero, si no nulo.
+// (tambien los de toda la barberia); huecos y jornada solo al consultar un barbero, si no nulos.
 export const esquemaDiaAgenda = z.object({
   fecha: z.string().regex(FORMATO_FECHA_LOCAL),
   totalCitas: z.number().int(),
   citas: z.array(esquemaCitaAgenda),
   bloqueos: z.array(esquemaBloqueo),
   huecos: z.array(esquemaHuecoAgenda).nullable(),
+  jornada: esquemaJornadaAgenda.nullable(),
 });
 
 export type DiaAgenda = z.infer<typeof esquemaDiaAgenda>;
