@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 
 import {
   limitarClientesPorUsuario,
@@ -12,6 +12,7 @@ import {
   esquemaRegistrarCita,
   esquemaReasignarCita,
   esquemaConsultaHorarios,
+  esquemaConsultaSimularHorarios,
   esquemaConsultaResumen,
   esquemaConsultaPersonal,
   esquemaConsultaServiciosGestion,
@@ -21,6 +22,7 @@ import {
   esquemaEntradaHorarios,
   esquemaEntradaServicio,
   esquemaInvitacionPersonal,
+  type ConsultaSimularHorarios,
 } from './esquemas';
 
 // Se monta en /barberias despues de rutasBarberias (GET, POST, PUT y DELETE /:id/favorito): PATCH /:id y las
@@ -104,6 +106,13 @@ rutasAdministracion.get(
   controlador.listarServicios,
 );
 
+// validar deja el resultado en req.validado y la validacion del cuerpo lo reemplaza: la consulta
+// `?simular=` se guarda aparte (T9.15).
+function guardarConsultaSimular(req: Request, res: Response, next: NextFunction): void {
+  res.locals.simular = (req.validado as ConsultaSimularHorarios).simular === true;
+  next();
+}
+
 // ADM-05, ADM-06, D-44 (P, o B con su barberoId): misma cadena → validar el cuerpo (422) → sin
 // barberoId solo P (403) → barbero de la barberia; B solo el suyo (404) → B con
 // puedeEditarHorario (403) → FUERA_DE_HORARIO (422, RN-05) → reemplazo y auditoria.
@@ -112,6 +121,8 @@ rutasAdministracion.put(
   autenticar,
   contextoBarberia,
   exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaConsultaSimularHorarios, 'query'),
+  guardarConsultaSimular,
   validar(esquemaEntradaHorarios),
   controlador.ponerHorarios,
 );

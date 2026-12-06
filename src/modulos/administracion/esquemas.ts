@@ -188,6 +188,26 @@ const horaDoc = (descripcion: string) =>
     .string()
     .meta({ example: '09:00', description: `${descripcion}; HH:mm en bloques de 15 (RN-10)` });
 
+// T9.15: `?simular=` de PUT horarios. Estricto: solo las cadenas `true` o `false`; otro valor o
+// parametro extra es DATOS_INVALIDOS.
+export const esquemaConsultaSimularHorarios = z.strictObject(
+  {
+    simular: z
+      .enum(['true', 'false'], { error: 'simular solo acepta true o false' })
+      .transform((valor) => valor === 'true')
+      .optional()
+      .meta({ description: 'true: calcula el resultado sin guardar nada (T9.15)' }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de la consulta',
+  },
+);
+
+export type ConsultaSimularHorarios = z.infer<typeof esquemaConsultaSimularHorarios>;
+
 export const esquemaEntradaHorariosDoc = z
   .strictObject({
     barberoId: z.uuid().optional().meta({

@@ -178,7 +178,7 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
 | GET | /barberias/:id/agenda, /citas/:id, /citas/:id/ficha-estilo | P, B | 200 | Existe (T4.2) |
 | PATCH | /citas/:id/estado, /citas/:id/cancelar | P, B asignado | 200 | Existe (T4.3) |
 | GET, POST, DELETE | /barberias/:id/bloqueos | P, B | 200, 201, 204 | Existe (T4.4) |
-| GET, PUT | /barberias/:id/horarios | P | 200 | Existe (T2.4, D-44) |
+| GET, PUT | /barberias/:id/horarios | P | 200 | Existe (T2.4, D-44); `PUT ?simular=true` (T9.15): el panel lo llama primero, sin guardar; si hay `citasAfectadas` abre el diálogo 18:1424 y al confirmar hace el PUT real |
 | GET | /barberias/:id/disponibilidad | Pub | 200 | Existe (reservas); el panel la usa en Registrar y Reasignar |
 
 ### GET /barberias/:id/configuracion (ADM-13, PNL-03)
@@ -325,10 +325,10 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 - **Horarios:**
   - una grilla de 7 filas con `Switch` "Abierto", apertura y cierre con selector de hora, `Switch` "Pausa" con su rango, y la acción "Copiar a todos";
   - un solo "Guardar" con la barra de cambios;
-  - si el PUT afecta citas, se abre un diálogo con la lista y enlaces a Reasignar o Cancelar (18:1424);
+  - al guardar, el panel llama primero `PUT ?simular=true`; si hay `citasAfectadas` abre el diálogo con la lista y enlaces a Reasignar o Cancelar (18:1424), y al confirmar hace el PUT real; sin citas afectadas guarda directo;
   - pestañas: Barbería y un barbero por pestaña (D-44); en las de barbero se muestra el horario de la barbería como fondo.
 - **Feriados y cierres (23:2063):** lista por fecha con íconos `CalendarOff` (toda la barbería) o `UserX` (un barbero), y quitar con `AlertDialog`.
-- **Agregar cierre (23:2085):** "Todo el día" (`Switch`), rango de fechas y horas y el motivo. Un HORARIO_OCUPADO muestra las citas afectadas con acciones.
+- **Agregar cierre (23:2085):** "Todo el día" (`Switch`), rango de fechas y horas y el motivo. Un HORARIO_OCUPADO muestra las citas (enriquecidas con `GET /citas/:id`) y ofrece "Cancelar estas N citas": se cancelan una por una con `PATCH /citas/:id/cancelar` (pide motivo y confirmación), se informan los fallos parciales y, si se cancelaron todas, se reintenta el cierre (T9.15).
 - **Reglas y anticipo:**
   - bloque Reservas con 4 campos − / +: Cancelar hasta (`minutosMinCancelacion`, mostrado en h y min), Anticipación mínima, Reservar hasta (días) y Citas activas por cliente, cada uno con ⓘ;
   - bloque Anticipo con:
