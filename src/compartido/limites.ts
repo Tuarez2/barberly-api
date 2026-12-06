@@ -11,6 +11,7 @@ const UNA_HORA_MS = 60 * 60 * 1000;
 const almacenCanjeFirebasePorIp = new MemoryStore();
 const almacenInvitacionesPorBarberia = new MemoryStore();
 const almacenLibreHoyPorUsuario = new MemoryStore();
+const almacenClientesPorUsuario = new MemoryStore();
 
 const demasiadasSolicitudes = () =>
   new ErrorNegocio('DEMASIADAS_SOLICITUDES', 429, 'Demasiados intentos. Espera un momento.');
@@ -63,9 +64,27 @@ export const limitarLibreHoyPorUsuario = rateLimit({
   },
 });
 
+// D-66, SEG-04: GET /barberias/:id/clientes?telefono confirma si un telefono tiene citas aqui; se
+// limita por usuario (30 por minuto) para que nadie recorra numeros. Va despues de autenticar y de
+// contextoBarberia, y antes de validar: cuentan tambien las consultas con telefono invalido.
+export const LIMITE_CLIENTES_POR_MINUTO = 30;
+export const limitarClientesPorUsuario = rateLimit({
+  windowMs: 60 * 1000,
+  limit: LIMITE_CLIENTES_POR_MINUTO,
+  store: almacenClientesPorUsuario,
+  standardHeaders: false,
+  legacyHeaders: false,
+  identifier: 'clientes-usuario',
+  keyGenerator: (req) => req.usuario?.id ?? 'anonimo',
+  handler: (_req, _res, next) => {
+    next(demasiadasSolicitudes());
+  },
+});
+
 // Solo para pruebas: cada caso empieza sin intentos acumulados.
 export function reiniciarLimites(): void {
   void almacenCanjeFirebasePorIp.resetAll();
   void almacenInvitacionesPorBarberia.resetAll();
   void almacenLibreHoyPorUsuario.resetAll();
+  void almacenClientesPorUsuario.resetAll();
 }

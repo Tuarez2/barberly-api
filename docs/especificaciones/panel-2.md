@@ -213,13 +213,18 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
 - Límite de 30 solicitudes por minuto por usuario (DEMASIADAS_SOLICITUDES).
 
 ### POST /barberias/:id/citas (RES-16, D-66, D-67)
-- Cuerpo: `{ servicioId, barberoId, iniciaEn, clienteId? , nombreCliente?, telefonoCliente?, notas? }`.
+- Cuerpo: `{ servicioId, barberoId, iniciaEn, claveIdempotencia, clienteId? , nombreCliente?, telefonoCliente?, notas? }`.
+  - `claveIdempotencia` (UUID) es obligatoria: si falta o no es UUID, DATOS_INVALIDOS. `POST /citas` del cliente no cambia.
   - Va `clienteId` (que debe venir de GET clientes y cumplir la misma condición) **o** `nombreCliente` (2 a 80) más `telefonoCliente` (`+593`). Si vienen los dos o ninguno: DATOS_INVALIDOS.
   - `notas` es opcional, de hasta 200 caracteres.
   - B solo puede crear en su propia agenda: un `barberoId` ajeno da NO_ENCONTRADO.
 - Usa el patrón obligatorio de `reservas-concurrencia` (transacción, `FOR UPDATE` y respaldo EXCLUDE) con las validaciones de RN-PNL-C.
 - Con `clienteId` aplica también RN-08 (CRUCE_DEL_CLIENTE). Sin `clienteId` no se valida cruce del cliente.
+- Idempotencia (misma semántica que D2 de `reservas.md`): primero se busca por (`barberiaId`, `claveIdempotencia`); si existe y quien llama puede verla, responde 200 con esa cita sin revalidar, aunque el cuerpo cambie. Si el insert falla con P2002 de un índice de idempotencia, se relee la cita y se responde 200 (distinto de `ex_citas_barbero_sin_cruce`, que da HORARIO_OCUPADO).
+  - Índice único parcial (`barberiaId`, `claveIdempotencia`) WHERE `clienteId` IS NULL. Con `clienteId`, el índice existente (`clienteId`, `claveIdempotencia`) ya cubre el caso.
+  - El panel y la app del barbero generan una clave por intento y la reutilizan en los reintentos.
 - Responde 201 `{ datos: <cita> }` (CONFIRMADA). Audita `CITA_REGISTRADA_POR_PERSONAL`.
+- Privacidad: `telefonoCliente` y `nombreCliente` nunca van a logs ni a `RegistroAuditoria` (solo ids); lo mismo el teléfono de `GET /clientes`.
 - Avisos: ver "Avisos" más abajo.
 
 ### PATCH /citas/:id/reasignar (ADM-09, RN-PNL-B)
@@ -314,6 +319,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 - **Detalle de cita:**
   - estado con insignia, cliente (nombre y teléfono con `Phone`), servicio, barbero, notas, ficha de estilo (D-38) y foto si la hay;
   - acciones según el estado: Completar (con el pago de `pagos.md`), Ausente, Reasignar y Cancelar.
+- **Zona horaria:** la agenda, el detalle y el formulario de Registrar cita usan la `zonaHoraria` de la barbería, no la del navegador ni la del teléfono.
 - **Registrar cita (23:1981):** pasos en una sola página: servicio → barbero → fecha y hora (horarios de la disponibilidad como chips) → cliente (teléfono primero; si GET clientes coincide, aparece el chip "Usar <nombre>"; si no, el campo nombre) → notas.
 - **Reasignar (23:1951):** lista de barberos que ofrecen el servicio; los no disponibles a esa hora aparecen deshabilitados con su motivo en ⓘ.
 - **Horarios:**
@@ -357,6 +363,10 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 - RES-16, D-67, RN-PNL-C: Dado P y un horario libre dentro del horario de Luis, `POST /barberias/:id/citas` con `nombreCliente` y `telefonoCliente` responde 201 CONFIRMADA con `clienteId` nulo, aun con `anticipoActivo`, a 10 minutos del inicio (sin aplicar `minutosMinAnticipacion`). Luis recibe `CITA_CREADA` y no se envía ningún otro aviso. En el pasado da HORARIO_PASADO, y en un bloqueo, BARBERO_NO_DISPONIBLE.
 - RES-16: Dados 2 POST simultáneos al mismo horario y barbero, uno da 201 y el otro HORARIO_OCUPADO (PO-05 con el personal).
 - RES-16: Dado B que hace POST con el `barberoId` de un compañero, responde NO_ENCONTRADO (D-41).
+- RES-16, idempotencia: Dado un POST repetido con la misma `claveIdempotencia`, responde 200 con la misma cita y no crea otra, aunque cambie el cuerpo. Sin la clave o con una que no es UUID: DATOS_INVALIDOS.
+- RES-16, idempotencia concurrente: Dados 2 POST en paralelo con la misma clave, con `clienteId` y sin `clienteId`, se crea una sola cita: uno responde 201 y el otro 200 con la misma cita.
+- RES-16, SEG-04, privacidad: Dado un POST con `nombreCliente` "Ana Pérez" y `telefonoCliente` "+593991234567", ni los logs ni el `RegistroAuditoria` de `CITA_REGISTRADA_POR_PERSONAL` contienen ese nombre ni ese teléfono (solo ids); tampoco el teléfono consultado en `GET /clientes`.
+- Panel, zona horaria: Dada una cita a las 23:50 locales de la barbería (`zonaHoraria` "America/Guayaquil") y un navegador en otra zona (por ejemplo "Asia/Tokyo"), la agenda y el detalle la muestran en el día y la hora correctos de la barbería, y el formulario de Registrar cita interpreta fecha y hora en esa zona.
 
 **Reasignar**
 - ADM-09, RN-PNL-B: Dada una CONFIRMADA de Luis con foto y anticipo APROBADO, cuando P la reasigna a Diego (libre y con el servicio), responde 200 con `barbero.id` = Diego y conserva precio, foto y anticipo. Luis recibe `CITA_CANCELADA`, Diego y el cliente reciben `CITA_CREADA`, y queda un RegistroAuditoria `CITA_REASIGNADA`.
@@ -378,7 +388,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
   - concurrencia en POST citas y reasignar (skill `reservas-concurrencia`);
   - la misma función de publicación para `configuracion` y `publicada`;
   - avisos con `EnvioNotificaciones` simulado.
-- Panel: Vitest y Testing Library por pantalla (estados de carga, vacío y error; `isDirty`; `AlertDialog`; redirecciones), y las pruebas de navegador de `qa-e2e` para Registrar cita y Reasignar.
+- Panel: Vitest y Testing Library por pantalla (estados de carga, vacío y error; `isDirty`; `AlertDialog`; redirecciones). Las pruebas de navegador quedan para la T7.7.
 - App: jest-expo para Registrar cita del barbero y los mensajes de reglas.
 
 ## Fuera de alcance
@@ -394,6 +404,8 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 3. `GET /barberias/:id/citas` sale de T4.5 y pasa a T9.6. T4.5 queda solo con los pagos.
 4. Pagos y Estadísticas no aparecen en el menú hasta la E5.C.
 5. Ocupación del Resumen: minutos ocupados entre minutos laborables de los barberos ACTIVOS. La E5.C (EST-04) la reutiliza.
+6. Índice único parcial (`barberiaId`, `claveIdempotencia`) WHERE `clienteId` IS NULL para la idempotencia de las citas sin cuenta; con `clienteId` basta el índice (`clienteId`, `claveIdempotencia`).
+7. Las pruebas de navegador (`qa-e2e`) quedan para la T7.7; el panel se cubre con Testing Library.
 
 ## Referencias
 DERCAS §3.5 (ADM), §3.8 (PAG), §4.3 y §4.6, §9.2 y §10.2. `docs/especificaciones/administracion.md`, `agenda.md`, `pagos.md`, `notificaciones.md`, `reservas.md`. D-07, D-09, D-24, D-31, D-38, D-41, D-44, D-47, D-55, D-58 y D-60 a D-67.

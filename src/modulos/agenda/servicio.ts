@@ -47,7 +47,7 @@ const noEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramo
 // §2.4, D-41: el propietario consulta cualquier barbero de su barberia (o todos, sin barberoId); el
 // barbero solo su propia agenda: sin barberoId se toma el suyo y otro (companero, de otra barberia o
 // inexistente) responde NO_ENCONTRADO. Devuelve el PerfilBarbero consultado o null (todos).
-async function barberoConsultado(
+export async function barberoConsultado(
   contexto: ContextoAgenda,
   barberoId: string | undefined,
 ): Promise<string | null> {

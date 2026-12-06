@@ -1,9 +1,16 @@
 import { Router } from 'express';
 
-import { limitarInvitacionesPorBarberia } from '../../compartido/limites';
+import {
+  limitarClientesPorUsuario,
+  limitarInvitacionesPorBarberia,
+} from '../../compartido/limites';
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
+  esquemaConsultaCitasBarberia,
+  esquemaConsultaClientes,
+  esquemaRegistrarCita,
+  esquemaReasignarCita,
   esquemaConsultaHorarios,
   esquemaConsultaResumen,
   esquemaConsultaPersonal,
@@ -169,4 +176,52 @@ rutasAdministracion.get(
   exigirRol('PROPIETARIO'),
   validar(esquemaConsultaResumen, 'query'),
   controlador.obtenerResumen,
+);
+
+// ADM-08, D-41 (P, o B con las suyas): misma cadena → validar la consulta (422) → barberoId ajeno
+// (404) → listado paginado con q (RN-38).
+rutasAdministracion.get(
+  '/:id/citas',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaConsultaCitasBarberia, 'query'),
+  controlador.listarCitas,
+);
+
+// RES-16, D-66 (P o B): misma cadena → limite por usuario (429, SEG-04) → validar la consulta (422)
+// → cliente con cuenta activa y alguna cita en la barberia, o [].
+rutasAdministracion.get(
+  '/:id/clientes',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  limitarClientesPorUsuario,
+  validar(esquemaConsultaClientes, 'query'),
+  controlador.buscarClientes,
+);
+
+// RES-16, D-66, D-67, RN-PNL-C (P, o B en su agenda): misma cadena → validar el cuerpo (422) →
+// barberoId ajeno de B (404) → idempotencia (200) → transaccion de reservas-concurrencia (409/422)
+// → auditoria; avisos tras el commit.
+rutasAdministracion.post(
+  '/:id/citas',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaRegistrarCita),
+  controlador.registrarCita,
+);
+
+// Se monta en /citas (src/rutas.ts), despues de rutasCitas.
+export const rutasCitasAdministracion = Router();
+
+// ADM-09, RN-PNL-B, D-64 (solo P): autenticar (401) → validar el cuerpo (422) → servicio: cita y
+// membresia (404), rol (403), estado e inicio (409), barbero nuevo (404, 409, 422) y transaccion
+// con FOR UPDATE sobre los dos barberos (409). El id que no es UUID responde NO_ENCONTRADO.
+rutasCitasAdministracion.patch(
+  '/:id/reasignar',
+  autenticar,
+  validar(esquemaReasignarCita),
+  controlador.reasignarCita,
 );

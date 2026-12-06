@@ -1854,6 +1854,165 @@ export const esquemaCitaAgenda = z.object({
 
 export type CitaAgenda = z.infer<typeof esquemaCitaAgenda>;
 
+// GET /barberias/:id/citas (ADM-08, RN-38, D-41): desde y hasta AAAA-MM-DD locales de la barberia
+// (inclusivos, sin tope de dias); estado: varios separados por coma; q: nombre o telefono del
+// cliente (2 a 40 caracteres, sin tildes); barberoId: PerfilBarbero (B: solo el suyo).
+export const esquemaConsultaCitasBarberia = z
+  .strictObject(
+    {
+      desde: esquemaFechaLocal('La fecha desde'),
+      hasta: esquemaFechaLocal('La fecha hasta'),
+      barberoId: esquemaIdConsulta('barberoId').optional(),
+      estado: z
+        .string({ error: 'estado debe ser texto' })
+        .regex(
+          FORMATO_ESTADOS_CITA,
+          `estado admite uno o varios de ${ESTADOS_CITA.join(', ')} separados por coma`,
+        )
+        .transform((valor) => [...new Set(valor.split(','))] as EstadoCita[])
+        .optional(),
+      q: z
+        .string({ error: 'q debe ser texto' })
+        .trim()
+        .min(2, 'q debe tener de 2 a 40 caracteres')
+        .max(40, 'q debe tener de 2 a 40 caracteres')
+        .optional(),
+      ...esquemaPaginacion.shape,
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los filtros de las citas',
+    },
+  )
+  .superRefine((consulta, contexto) => {
+    if (diasDesdeEpoca(consulta.hasta) < diasDesdeEpoca(consulta.desde)) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: 'hasta no puede ser anterior a desde',
+      });
+    }
+  });
+
+export type ConsultaCitasBarberia = z.infer<typeof esquemaConsultaCitasBarberia>;
+
+// <citaAgenda> + precioReserva (texto con 2 decimales).
+export const esquemaCitaListada = esquemaCitaAgenda.extend({ precioReserva: z.string() });
+
+export type CitaListada = z.infer<typeof esquemaCitaListada>;
+
+export const esquemaRespuestaCitasBarberia = z.object({
+  datos: z.array(esquemaCitaListada),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaCitasBarberia = z.infer<typeof esquemaRespuestaCitasBarberia>;
+
+// T9.7, RES-16, D-66: telefono ecuatoriano normalizado a +593 y 9 digitos (como el registro, que
+// acepta 09xxxxxxxx), mas estricto que esquemaTelefono para no aceptar numeros de otro pais.
+const esquemaTelefonoEcuador = esquemaTelefono.pipe(
+  z.string().regex(/^\+593\d{9}$/, 'El teléfono debe ser un número de Ecuador (+593)'),
+);
+
+// GET /barberias/:id/clientes?telefono (D-66, SEG-04).
+export const esquemaConsultaClientes = z.strictObject(
+  { telefono: esquemaTelefonoEcuador },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa el teléfono',
+  },
+);
+
+export type ConsultaClientes = z.infer<typeof esquemaConsultaClientes>;
+
+export const esquemaRespuestaClientes = z.object({
+  datos: z.array(z.object({ id: z.uuid(), nombre: z.string() })).max(1),
+});
+
+export type RespuestaClientes = z.infer<typeof esquemaRespuestaClientes>;
+
+// POST /barberias/:id/citas (RES-16, D-66, D-67): clienteId (de GET clientes) o nombreCliente mas
+// telefonoCliente, nunca ambos ni ninguno. claveIdempotencia (UUID) obligatoria (D2).
+export const esquemaRegistrarCita = z
+  .strictObject(
+    {
+      servicioId: z.uuid({ error: 'servicioId debe ser un identificador válido' }),
+      barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }),
+      iniciaEn: z.iso
+        .datetime({ offset: true, error: 'iniciaEn debe ser fecha y hora ISO 8601 con zona' })
+        .refine(
+          enBloqueDeCita,
+          'iniciaEn debe caer en un bloque de 15 minutos (:00, :15, :30, :45)',
+        ),
+      claveIdempotencia: z.uuid({ error: 'claveIdempotencia debe ser un UUID' }),
+      clienteId: z.uuid({ error: 'clienteId debe ser un identificador válido' }).optional(),
+      nombreCliente: esquemaNombre.optional(),
+      telefonoCliente: esquemaTelefonoEcuador.optional(),
+      notas: z
+        .string({ error: 'Las notas deben ser texto' })
+        .trim()
+        .max(MAXIMO_NOTAS_CITA, `Las notas deben tener como máximo ${MAXIMO_NOTAS_CITA} caracteres`)
+        .regex(SIN_CONTROL, 'Las notas no pueden tener caracteres de control')
+        .optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los datos de la cita',
+    },
+  )
+  .superRefine((entrada, contexto) => {
+    const vinculada = entrada.clienteId !== undefined;
+    const manual = entrada.nombreCliente !== undefined && entrada.telefonoCliente !== undefined;
+    const algunoManual =
+      entrada.nombreCliente !== undefined || entrada.telefonoCliente !== undefined;
+    if (vinculada ? algunoManual : !manual) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['clienteId'],
+        message: 'Indica clienteId, o bien nombreCliente y telefonoCliente (no ambos)',
+      });
+    }
+  });
+
+export type EntradaRegistrarCita = z.infer<typeof esquemaRegistrarCita>;
+
+// Reasignar una cita, PATCH /citas/:id/reasignar (T9.7, ADM-09, RN-PNL-B, D-64). Solo P. motivo
+// opcional (hasta 200, solo para la auditoria); la respuesta es <cita> (RespuestaCita).
+export const MAXIMO_MOTIVO_REASIGNACION = 200;
+
+export const esquemaReasignarCita = z.strictObject(
+  {
+    barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }),
+    motivo: z
+      .string({ error: 'El motivo debe ser texto' })
+      .trim()
+      .max(
+        MAXIMO_MOTIVO_REASIGNACION,
+        `El motivo debe tener como máximo ${MAXIMO_MOTIVO_REASIGNACION} caracteres`,
+      )
+      .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control')
+      .optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos de la reasignación',
+  },
+);
+
+export type EntradaReasignarCita = z.infer<typeof esquemaReasignarCita>;
+
 // <bloqueo>: barberoId nulo = toda la barberia (cierre, ADM-07).
 export const esquemaBloqueo = z.object({
   id: z.uuid(),

@@ -180,4 +180,43 @@ describe('T8.15 (D-57): trabajo periodico solicitarResenas()', () => {
     const citaDespues = await baseDatos.cita.findUniqueOrThrow({ where: { id: cita.id } });
     expect(citaDespues.resenaSolicitadaEn).toBeNull();
   });
+  it('D-67: una cita COMPLETADA sin cliente con cuenta (clienteId nulo) se ignora: sin aviso, sin Notificacion y sin marca', async () => {
+    await crearDispositivoPushDePrueba({
+      usuarioId: IDS_PRUEBA.cliente,
+      token: 'ExponentPushToken[resena-control]',
+    });
+    const manual = await crearCitaDePrueba({
+      barberiaId: IDS_PRUEBA.barberia,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      clienteId: null,
+      nombreCliente: 'Ana Perez',
+      telefonoCliente: '+593991234567',
+      iniciaEn: new Date(AHORA.getTime() - 4 * MS_HORA),
+      completadaEn: new Date(AHORA.getTime() - 3 * MS_HORA),
+      estado: 'COMPLETADA',
+    });
+    // Control: una con cuenta, en la misma ventana, si se solicita.
+    const conCuenta = await crearCitaDePrueba({
+      barberiaId: IDS_PRUEBA.barberia,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: new Date(AHORA.getTime() - 5 * MS_HORA),
+      completadaEn: new Date(AHORA.getTime() - 3 * MS_HORA),
+      estado: 'COMPLETADA',
+    });
+
+    const resultado = await solicitarResenas();
+
+    expect(resultado.enviadas).toBe(1);
+    expect(envioNotificacionesDePrueba.enviados).toHaveLength(1);
+    expect(await baseDatos.notificacion.count()).toBe(1);
+    expect(
+      (await baseDatos.cita.findUniqueOrThrow({ where: { id: manual.id } })).resenaSolicitadaEn,
+    ).toBeNull();
+    expect(
+      (await baseDatos.cita.findUniqueOrThrow({ where: { id: conCuenta.id } })).resenaSolicitadaEn,
+    ).not.toBeNull();
+  });
 });

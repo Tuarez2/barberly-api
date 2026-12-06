@@ -12,12 +12,22 @@ import {
   esquemaRespuestaHorarios,
   esquemaRespuestaHorariosActualizados,
   esquemaRespuestaInvitacionEnviada,
+  esquemaRegistrarCita,
+  esquemaReasignarCita,
+  esquemaRespuestaCitasBarberia,
+  esquemaRespuestaClientes,
   esquemaRespuestaPersonal,
   esquemaRespuestaServicioGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
 export {
+  esquemaConsultaClientes,
+  esquemaRegistrarCita,
+  esquemaReasignarCita,
+  esquemaRespuestaClientes,
+  esquemaConsultaCitasBarberia,
+  esquemaRespuestaCitasBarberia,
   esquemaConsultaHorarios,
   esquemaConsultaResumen,
   esquemaConsultaPersonal,
@@ -30,7 +40,13 @@ export {
   esquemaEntradaServicio,
 } from '../../compartido/contrato';
 export type {
+  ConsultaClientes,
+  EntradaRegistrarCita,
+  EntradaReasignarCita,
+  RespuestaClientes,
   BarberiaEditada,
+  ConsultaCitasBarberia,
+  RespuestaCitasBarberia,
   ConfiguracionBarberia,
   ConsultaResumen,
   ResumenDia,
@@ -243,6 +259,16 @@ export const esquemaEdicionPersonalDoc = z
   })
   .partial()
   .meta({ id: 'EntradaEdicionPersonal', description: 'Al menos un campo' });
+
+export const esquemaRespuestaCitasBarberiaDoc = esquemaRespuestaCitasBarberia.meta({
+  id: 'RespuestaCitasBarberia',
+});
+
+export const esquemaRegistrarCitaDoc = esquemaRegistrarCita.meta({ id: 'EntradaRegistrarCita' });
+export const esquemaReasignarCitaDoc = esquemaReasignarCita.meta({ id: 'EntradaReasignarCita' });
+export const esquemaRespuestaClientesDoc = esquemaRespuestaClientes.meta({
+  id: 'RespuestaClientes',
+});
 
 export const esquemaRespuestaPersonalDoc = esquemaRespuestaPersonal.meta({
   id: 'RespuestaPersonal',

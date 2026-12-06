@@ -1,0 +1,31 @@
+meta {
+  name: Reasignar cita
+  type: http
+  seq: 33
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaId}}/reasignar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "barberoId": "{{barberoId}}",
+    "motivo": "El barbero asignado no puede atender"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.barbero.id: eq {{barberoId}}
+}
+
+docs {
+  ADM-09, RN-PNL-B, D-64. Solo P (B: 403 ACCESO_DENEGADO; cita ajena: 404). Cita PENDIENTE o CONFIRMADA que no ha empezado. Solo cambia el barbero; precio, notas, foto, anticipo y recordatorios se conservan. Errores: 409 HORARIO_OCUPADO, BARBERO_NO_DISPONIBLE, RECURSO_INACTIVO, TRANSICION_INVALIDA; 422 SERVICIO_NO_OFRECIDO, FUERA_DE_HORARIO, DATOS_INVALIDOS (mismo barbero). Avisa CITA_CANCELADA al barbero anterior y CITA_CREADA al nuevo y al cliente con cuenta.
+}

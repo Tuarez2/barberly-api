@@ -15,7 +15,10 @@ import { baseDatos } from '../../compartido/base-datos';
 import {
   type AvisoResumen,
   type ConfiguracionBarberia,
+  type Cita,
+  type ConsultaCitasBarberia,
   type ConsultaResumen,
+  type CitaListada,
   esCodigoEstiloCorte,
   esquemaUuid,
   type PasoConfiguracion,
@@ -23,7 +26,7 @@ import {
   type RolMembresia,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
-import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
+import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { sumarIngresos } from '../../compartido/ingresos';
 import {
   evaluarPublicacion,
@@ -34,10 +37,33 @@ import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
-import { aCitaAgenda, SELECCION_CITA_AGENDA, zonaValida } from '../agenda/servicio';
+import {
+  aCitaAgenda,
+  barberoConsultado,
+  SELECCION_CITA_AGENDA,
+  zonaValida,
+} from '../agenda/servicio';
+import { enviarAvisoAUsuario, avisarCita, fechaLocal } from '../notificaciones/servicio';
+import {
+  aCita,
+  cargarRango,
+  diaLocal,
+  elegirBarbero,
+  ERRORES_BARBERO,
+  eliminarFotosReferencia,
+  MAXIMO_REINTENTOS,
+  preparar,
+  SELECCION_CITA,
+  validarCliente,
+  type Vencidas,
+  cancelarVencidas,
+} from '../reservas/servicio';
 import type {
   BarberiaEditada,
   CitaAfectada,
+  ConsultaClientes,
+  EntradaRegistrarCita,
+  EntradaReasignarCita,
   ConsultaHorarios,
   ConsultaPersonal,
   ElementoPersonal,
@@ -1493,4 +1519,628 @@ async function avisosDelResumen(
     }
   }
   return avisos;
+}
+
+// Escapa \\, % y _ para que q sea texto literal dentro de ILIKE ... ESCAPE '\\'.
+function patronContiene(texto: string): string {
+  return `%${texto.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+// ADM-08, RN-38, D-41. Un barbero ve solo las suyas (barberoId ajeno: NO_ENCONTRADO); el propietario
+// todas o las de un barbero de su barberia. desde y hasta son fechas locales de la barberia
+// (zonaHoraria de la barberia, nunca la del servidor). Con q, una consulta etiquetada (Prisma.sql)
+// obtiene los ids por nombre o telefono sin tildes (unaccent en ambos lados, con barberiaId siempre);
+// despues Prisma cuenta y pagina. q no se escribe en logs.
+export async function listarCitas(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaCitasBarberia,
+): Promise<{ datos: CitaListada[]; meta: { pagina: number; limite: number; total: number } }> {
+  const { barberiaId } = contexto;
+  const [barberia, perfilId] = await Promise.all([
+    baseDatos.barberia.findFirst({
+      where: { id: barberiaId },
+      select: { id: true, zonaHoraria: true },
+    }),
+    barberoConsultado(contexto, consulta.barberoId),
+  ]);
+  if (!barberia) throw noEncontrado();
+  const zona = zonaValida(barberia);
+  const inicio = DateTime.fromISO(consulta.desde, { zone: zona }).startOf('day').toJSDate();
+  const fin = DateTime.fromISO(consulta.hasta, { zone: zona })
+    .plus({ days: 1 })
+    .startOf('day')
+    .toJSDate();
+
+  const donde: Prisma.CitaWhereInput = {
+    barberiaId,
+    ...(perfilId === null ? {} : { perfilBarberoId: perfilId }),
+    ...(consulta.estado === undefined ? {} : { estado: { in: consulta.estado } }),
+    iniciaEn: { gte: inicio, lt: fin },
+  };
+  const { pagina, limite } = consulta;
+  const instante = ahora();
+  const seleccion = { ...SELECCION_CITA_AGENDA, precioReserva: true };
+  let total: number;
+  let filas: Array<Prisma.CitaGetPayload<{ select: typeof seleccion }>>;
+  if (consulta.q === undefined) {
+    [total, filas] = await Promise.all([
+      baseDatos.cita.count({ where: donde }),
+      baseDatos.cita.findMany({
+        where: donde,
+        orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+        skip: (pagina - 1) * limite,
+        take: limite,
+        select: seleccion,
+      }),
+    ]);
+  } else {
+    // Filtros, conteo y pagina en SQL: nunca hay una lista de ids sin tope. Todo parametrizado.
+    const patron = patronContiene(consulta.q);
+    const condiciones: Prisma.Sql[] = [
+      Prisma.sql`c."barberiaId" = ${barberiaId}::uuid`,
+      Prisma.sql`c."iniciaEn" >= ${inicio.toISOString()}::timestamptz`,
+      Prisma.sql`c."iniciaEn" < ${fin.toISOString()}::timestamptz`,
+      Prisma.sql`(
+        unaccent(COALESCE(c."nombreCliente", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+        OR unaccent(COALESCE(c."telefonoCliente", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+        OR unaccent(COALESCE(u."nombre", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+        OR unaccent(COALESCE(u."telefono", '')) ILIKE unaccent(${patron}) ESCAPE '\\'
+      )`,
+    ];
+    if (perfilId !== null) condiciones.push(Prisma.sql`c."perfilBarberoId" = ${perfilId}::uuid`);
+    if (consulta.estado !== undefined) {
+      condiciones.push(Prisma.sql`c."estado"::text = ANY(${consulta.estado}::text[])`);
+    }
+    const clausula = Prisma.join(condiciones, ' AND ');
+    const desdeCitas = Prisma.sql`FROM "citas" c LEFT JOIN "usuarios" u ON u."id" = c."clienteId"`;
+    const [conteo, idsPagina] = await Promise.all([
+      baseDatos.$queryRaw<Array<{ total: number }>>(
+        Prisma.sql`SELECT COUNT(*)::int AS "total" ${desdeCitas} WHERE ${clausula}`,
+      ),
+      baseDatos.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT c."id"::text AS "id" ${desdeCitas} WHERE ${clausula}
+        ORDER BY c."iniciaEn" DESC, c."id" DESC
+        LIMIT ${limite} OFFSET ${(pagina - 1) * limite}
+      `),
+    ]);
+    total = conteo[0]?.total ?? 0;
+    const orden = idsPagina.map((fila) => fila.id);
+    const encontradas = await baseDatos.cita.findMany({
+      where: { id: { in: orden }, barberiaId },
+      select: seleccion,
+    });
+    const porId = new Map(encontradas.map((fila) => [fila.id, fila]));
+    filas = orden.flatMap((id) => porId.get(id) ?? []);
+  }
+  const datos = filas.map((fila) => ({
+    ...aCitaAgenda(fila, instante),
+    precioReserva: fila.precioReserva.toFixed(2),
+  }));
+  return { datos, meta: { pagina, limite, total } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Registrar cita por el personal (T9.7, RES-16, D-66, D-67, RN-PNL-C, D2, SEG-04, NOT-02).
+// Privacidad: nombreCliente y telefonoCliente (y el telefono consultado) nunca van a logs ni a la
+// auditoria: solo ids.
+
+// D-66, SEG-04: solo un Usuario activo con ese telefono y al menos una cita en esta barberia; si no,
+// [] (nunca revela si el telefono tiene cuenta).
+export async function buscarClientes(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaClientes,
+): Promise<{ id: string; nombre: string }[]> {
+  const usuario = await baseDatos.usuario.findFirst({
+    where: {
+      telefono: consulta.telefono,
+      activo: true,
+      citas: { some: { barberiaId: contexto.barberiaId } },
+    },
+    select: { id: true, nombre: true },
+  });
+  return usuario ? [usuario] : [];
+}
+
+interface ResultadoRegistro {
+  fila: Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA }>;
+  creada: boolean;
+  vencidas: Vencidas;
+  instante: Date;
+}
+
+// D2: por (barberiaId, claveIdempotencia). B solo ve las de su agenda (D-41).
+function buscarCitaPorClave(
+  cliente: Prisma.TransactionClient | typeof baseDatos,
+  barberiaId: string,
+  clave: string,
+  perfilPropio: string | null,
+) {
+  return cliente.cita.findFirst({
+    where: {
+      barberiaId,
+      claveIdempotencia: clave,
+      ...(perfilPropio === null ? {} : { perfilBarberoId: perfilPropio }),
+    },
+    orderBy: { creadoEn: 'asc' },
+    select: SELECCION_CITA,
+  });
+}
+
+// Tras el commit y sin esperar (RN-NOT-A). Avisa al barbero asignado y al cliente con cuenta, nunca a
+// quien actua (RN-NOT-B) ni a un cliente sin cuenta (clienteId nulo).
+function avisarCitaRegistrada(citaId: string, actorId: string): void {
+  const registrarFallo = (error: unknown) =>
+    registro.error(
+      {
+        tipo: 'CITA_CREADA',
+        citaId,
+        error: error instanceof Error ? error.message : 'desconocido',
+      },
+      'No se pudo enviar el aviso push de la cita',
+    );
+  void (async () => {
+    const cita = await baseDatos.cita.findUnique({
+      where: { id: citaId },
+      select: {
+        clienteId: true,
+        iniciaEn: true,
+        servicio: { select: { nombre: true } },
+        barberia: { select: { zonaHoraria: true } },
+        perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
+      },
+    });
+    if (!cita) return;
+    const destinos = new Set([cita.perfilBarbero.membresia.usuarioId]);
+    if (cita.clienteId) destinos.add(cita.clienteId);
+    destinos.delete(actorId);
+    const aviso = {
+      titulo: 'Nueva cita',
+      cuerpo: `Nueva cita: ${cita.servicio.nombre}, ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}`,
+      datos: { tipo: 'CITA_CREADA' as const, citaId },
+    };
+    await Promise.all(
+      [...destinos].map((usuarioId) => enviarAvisoAUsuario(usuarioId, aviso).catch(registrarFallo)),
+    );
+  })().catch(registrarFallo);
+}
+
+export async function registrarCita(
+  contexto: ContextoAdministracion,
+  entrada: EntradaRegistrarCita,
+): Promise<{ cita: Cita; creada: boolean }> {
+  const { barberiaId, usuarioId } = contexto;
+  const clave = entrada.claveIdempotencia.toLowerCase();
+  const barberoId = entrada.barberoId.toLowerCase();
+  const servicioId = entrada.servicioId.toLowerCase();
+  const clienteId = entrada.clienteId?.toLowerCase() ?? null;
+
+  // D-41: B solo registra en su propia agenda; un barberoId ajeno es NO_ENCONTRADO.
+  let perfilPropio: string | null = null;
+  if (contexto.rol === 'BARBERO') {
+    const perfil = await baseDatos.perfilBarbero.findFirst({
+      where: { barberiaId, membresia: { usuarioId, barberiaId } },
+      select: { id: true },
+    });
+    if (!perfil || perfil.id !== barberoId) throw noEncontrado();
+    perfilPropio = perfil.id;
+  }
+
+  // D2: la clave ya usada responde 200 con esa cita, sin revalidar.
+  const existente = await buscarCitaPorClave(baseDatos, barberiaId, clave, perfilPropio);
+  if (existente) return { cita: aCita(existente, ahora()), creada: false };
+
+  // Barberia, servicio y barbero de esta barberia (404), activos (409) y que lo ofrezcan (422). El
+  // personal registra aunque la barberia no este publicada.
+  await preparar(baseDatos, barberiaId, { servicioId, barberoId }, false);
+  if (clienteId !== null) {
+    // D-66: misma condicion que GET clientes.
+    const cliente = await baseDatos.usuario.findFirst({
+      where: { id: clienteId, activo: true, citas: { some: { barberiaId } } },
+      select: { id: true },
+    });
+    if (!cliente) throw noEncontrado();
+  }
+  const inicio = new Date(entrada.iniciaEn);
+  const notas = entrada.notas === undefined || entrada.notas === '' ? null : entrada.notas;
+
+  const registrar = async (tx: Prisma.TransactionClient): Promise<ResultadoRegistro> => {
+    // 1. Bloquear al barbero: primera instruccion.
+    await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${barberoId}::uuid FOR UPDATE`;
+    const instante = ahora();
+    // 2. Cancelar sus PENDIENTE vencidas (RN-34): siguen ocupando la restriccion de exclusion.
+    const vencidas = await cancelarVencidas(tx, instante, [barberoId]);
+    // 3. Bloquear al cliente con cuenta, siempre despues del barbero.
+    if (clienteId !== null) {
+      await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${clienteId}::uuid FOR UPDATE`;
+    }
+    const repetida = await buscarCitaPorClave(tx, barberiaId, clave, perfilPropio);
+    if (repetida) return { fila: repetida, creada: false, vencidas, instante };
+
+    // 4. Revalidar con lecturas actuales. RN-PNL-C: solo no estar en el pasado; sin
+    // minutosMinAnticipacion, diasMaxAnticipacion ni maxCitasActivas.
+    const preparacion = await preparar(tx, barberiaId, { servicioId, barberoId }, false);
+    const { barberia, duracionMs } = preparacion;
+    if (inicio.getTime() < instante.getTime()) {
+      throw new ErrorNegocio('HORARIO_PASADO', 422, 'Ese horario ya pasó');
+    }
+    const cita = { inicio: inicio.getTime(), fin: inicio.getTime() + duracionMs };
+    const local = diaLocal(
+      DateTime.fromJSDate(inicio, { zone: barberia.zonaHoraria }).startOf('day'),
+    );
+    const finDia = local.dia.plus({ days: 1 }).startOf('day');
+    const datos = await cargarRango(
+      tx,
+      barberia.id,
+      [barberoId],
+      local.dia.toJSDate(),
+      finDia.toJSDate(),
+      instante,
+    );
+    elegirBarbero([barberoId], local, finDia.toMillis(), datos, cita);
+    const terminaEn = new Date(cita.fin);
+    // RN-08 solo con cuenta; el limite RN-09 no aplica al personal.
+    if (clienteId !== null) {
+      await validarCliente(
+        tx,
+        { ...barberia, maxCitasActivas: Number.MAX_SAFE_INTEGER },
+        clienteId,
+        { iniciaEn: inicio, terminaEn },
+        instante,
+      );
+    }
+
+    // 5. Insertar CONFIRMADA, sin anticipo, copiando precio y duracion (RN-02, RN-03).
+    const fila = await tx.cita.create({
+      data: {
+        barberiaId,
+        clienteId,
+        nombreCliente: entrada.nombreCliente ?? null,
+        telefonoCliente: entrada.telefonoCliente ?? null,
+        perfilBarberoId: barberoId,
+        servicioId: preparacion.servicioId,
+        iniciaEn: inicio,
+        terminaEn,
+        precioReserva: preparacion.precio,
+        duracionReserva: preparacion.duracionMinutos,
+        estado: 'CONFIRMADA',
+        notas,
+        claveIdempotencia: clave,
+        anticipoVenceEn: null,
+      },
+      select: SELECCION_CITA,
+    });
+    // Solo ids: ni nombre, ni telefono ni notas.
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId,
+        actorId: usuarioId,
+        accion: 'CITA_REGISTRADA_POR_PERSONAL',
+        tipoEntidad: 'Cita',
+        entidadId: fila.id,
+        despues: {
+          estado: 'CONFIRMADA',
+          clienteId,
+          perfilBarberoId: barberoId,
+          servicioId: preparacion.servicioId,
+          iniciaEn: fila.iniciaEn.toISOString(),
+          terminaEn: fila.terminaEn.toISOString(),
+          precioReserva: fila.precioReserva.toFixed(2),
+          duracionReserva: fila.duracionReserva,
+        },
+      },
+    });
+    return { fila, creada: true, vencidas, instante };
+  };
+
+  for (let intento = 0; ; intento += 1) {
+    try {
+      const resultado = await baseDatos.$transaction(registrar, OPCIONES_TRANSACCION);
+      eliminarFotosReferencia(resultado.vencidas.fotos);
+      for (const vencidaId of resultado.vencidas.ids) avisarCita('CITA_CANCELADA', vencidaId);
+      if (resultado.creada) avisarCitaRegistrada(resultado.fila.id, usuarioId);
+      return { cita: aCita(resultado.fila, resultado.instante), creada: resultado.creada };
+    } catch (error) {
+      // D-19: la restriccion de respaldo vio un cruce.
+      if (esCruceDeCitas(error)) throw ERRORES_BARBERO.HORARIO_OCUPADO();
+      // D2: otra solicitud con la misma clave inserto primero (cualquiera de los dos indices).
+      if (esDuplicado(error)) {
+        const repetida = await buscarCitaPorClave(baseDatos, barberiaId, clave, perfilPropio);
+        if (repetida) return { cita: aCita(repetida, ahora()), creada: false };
+        throw noEncontrado();
+      }
+      if (esReintentable(error) && intento < MAXIMO_REINTENTOS) continue;
+      throw error;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// PATCH /citas/:id/reasignar (T9.7, ADM-09, RN-PNL-B, D-64, NOT-02)
+
+interface ResultadoReasignacion {
+  fila: Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA }>;
+  instante: Date;
+  vencidas: Vencidas;
+  avisos: { anteriorUsuarioId: string; nuevoUsuarioId: string; clienteId: string | null };
+}
+
+// Barbero destino de esta barberia: inexistente, de otra barberia, INVITADO o con Usuario inactivo
+// es NO_ENCONTRADO (como en POST /citas); el resto de reglas va en validarDestino.
+function leerDestino(
+  cliente: Prisma.TransactionClient | typeof baseDatos,
+  barberiaId: string,
+  barberoId: string,
+  servicioId: string,
+) {
+  return cliente.perfilBarbero.findFirst({
+    where: {
+      id: barberoId,
+      barberiaId,
+      membresia: { barberiaId, estado: { not: 'INVITADO' }, usuario: { activo: true } },
+    },
+    select: {
+      id: true,
+      nombreVisible: true,
+      membresia: { select: { estado: true, usuarioId: true } },
+      servicios: { where: { servicioId }, select: { servicioId: true } },
+    },
+  });
+}
+
+type Destino = NonNullable<Awaited<ReturnType<typeof leerDestino>>>;
+
+function validarDestino(destino: Destino): void {
+  if (destino.membresia.estado !== 'ACTIVO') {
+    throw new ErrorNegocio('RECURSO_INACTIVO', 409, 'Ese barbero ya no está disponible');
+  }
+  if (destino.servicios.length === 0) {
+    throw new ErrorNegocio('SERVICIO_NO_OFRECIDO', 422, 'Ese barbero no ofrece el servicio');
+  }
+}
+
+const transicionInvalida = () =>
+  new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Esa cita ya no se puede reasignar');
+
+// Tras el commit y sin esperar (RN-NOT-A, RN-NOT-B). Nunca al actor ni a un cliente sin cuenta.
+function avisarReasignacion(
+  actorId: string,
+  datos: {
+    citaId: string;
+    texto: string;
+    nuevoNombre: string;
+    zona: string;
+    iniciaEn: Date;
+    avisos: ResultadoReasignacion['avisos'];
+  },
+): void {
+  const { citaId, texto, nuevoNombre, zona, iniciaEn, avisos } = datos;
+  const detalle = `${texto}, ${fechaLocal(iniciaEn, zona)}`;
+  const envios: Array<
+    [
+      string,
+      {
+        titulo: string;
+        cuerpo: string;
+        datos: { tipo: 'CITA_CREADA' | 'CITA_CANCELADA'; citaId: string };
+      },
+    ]
+  > = [
+    [
+      avisos.anteriorUsuarioId,
+      {
+        titulo: 'Cita reasignada',
+        cuerpo: `Cita reasignada a ${nuevoNombre}: ${detalle}`,
+        datos: { tipo: 'CITA_CANCELADA', citaId },
+      },
+    ],
+    [
+      avisos.nuevoUsuarioId,
+      {
+        titulo: 'Nueva cita',
+        cuerpo: `Nueva cita: ${detalle}`,
+        datos: { tipo: 'CITA_CREADA', citaId },
+      },
+    ],
+  ];
+  if (avisos.clienteId !== null) {
+    envios.push([
+      avisos.clienteId,
+      {
+        titulo: 'Tu cita cambió de barbero',
+        cuerpo: `Tu cita ahora es con ${nuevoNombre}: ${detalle}`,
+        datos: { tipo: 'CITA_CREADA', citaId },
+      },
+    ]);
+  }
+  for (const [usuarioId, aviso] of envios) {
+    if (usuarioId === actorId) continue;
+    void enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
+      registro.error(
+        {
+          tipo: aviso.datos.tipo,
+          citaId,
+          error: error instanceof Error ? error.message : 'desconocido',
+        },
+        'No se pudo enviar el aviso push de la cita',
+      ),
+    );
+  }
+}
+
+export async function reasignarCita(
+  usuarioId: string,
+  id: string,
+  entrada: EntradaReasignarCita,
+): Promise<Cita> {
+  const resultadoId = esquemaUuid.safeParse(id);
+  if (!resultadoId.success) throw noEncontrado();
+  const citaId = resultadoId.data.toLowerCase();
+  const nuevoId = entrada.barberoId.toLowerCase();
+  const motivo = entrada.motivo === undefined || entrada.motivo === '' ? null : entrada.motivo;
+
+  for (let intento = 0; ; intento += 1) {
+    // Cita y permisos antes de bloquear: ajena o de otra barberia es NO_ENCONTRADO; B, ACCESO_DENEGADO.
+    const previa = await baseDatos.cita.findFirst({
+      where: { id: citaId },
+      select: { barberiaId: true, servicioId: true, perfilBarberoId: true, clienteId: true },
+    });
+    if (!previa) throw noEncontrado();
+    const membresia = await baseDatos.membresia.findFirst({
+      where: {
+        usuarioId,
+        barberiaId: previa.barberiaId,
+        estado: 'ACTIVO',
+        barberia: { activo: true },
+      },
+      select: { rol: true },
+    });
+    // El cliente duenio de la cita recibe 403; otra barberia u otra persona, 404.
+    if (!membresia) {
+      if (previa.clienteId === usuarioId) {
+        throw new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para reasignar citas');
+      }
+      throw noEncontrado();
+    }
+    if (membresia.rol !== 'PROPIETARIO') {
+      throw new ErrorNegocio('ACCESO_DENEGADO', 403, 'No tienes permiso para reasignar citas');
+    }
+    if (!(await leerDestino(baseDatos, previa.barberiaId, nuevoId, previa.servicioId))) {
+      throw noEncontrado();
+    }
+
+    // Bloqueo de los dos barberos en orden de id: sin interbloqueos entre reasignaciones cruzadas.
+    const bloqueados = [...new Set([previa.perfilBarberoId, nuevoId])].sort();
+    const reasignar = async (
+      tx: Prisma.TransactionClient,
+    ): Promise<ResultadoReasignacion | null> => {
+      for (const perfilId of bloqueados) {
+        await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${perfilId}::uuid FOR UPDATE`;
+      }
+      const instante = ahora();
+      await tx.$queryRaw`SELECT id FROM citas WHERE id = ${citaId}::uuid FOR UPDATE`;
+      const actual = await tx.cita.findFirst({
+        where: { id: citaId },
+        select: {
+          barberiaId: true,
+          servicioId: true,
+          clienteId: true,
+          estado: true,
+          anticipoVenceEn: true,
+          iniciaEn: true,
+          terminaEn: true,
+          perfilBarberoId: true,
+          perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
+        },
+      });
+      if (!actual) throw noEncontrado();
+      // Otra reasignacion la movio mientras esperabamos: se vuelve a empezar con el barbero actual.
+      if (actual.perfilBarberoId !== previa.perfilBarberoId) return null;
+      // PATCH personal: quien actua sigue siendo propietario ACTIVO de la barberia.
+      const vigente = await tx.membresia.findFirst({
+        where: {
+          usuarioId,
+          barberiaId: actual.barberiaId,
+          rol: 'PROPIETARIO',
+          estado: 'ACTIVO',
+          barberia: { activo: true },
+        },
+        select: { id: true },
+      });
+      if (!vigente) throw noEncontrado();
+
+      if (!['PENDIENTE', 'CONFIRMADA'].includes(actual.estado)) throw transicionInvalida();
+      if (actual.iniciaEn.getTime() <= instante.getTime()) throw transicionInvalida();
+      // RN-34: una PENDIENTE con el anticipo vencido ya no esta viva.
+      if (
+        actual.estado === 'PENDIENTE' &&
+        actual.anticipoVenceEn !== null &&
+        actual.anticipoVenceEn.getTime() < instante.getTime()
+      ) {
+        throw transicionInvalida();
+      }
+      if (actual.perfilBarberoId === nuevoId) {
+        throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+          { campo: 'barberoId', mensaje: 'La cita ya es de ese barbero' },
+        ]);
+      }
+      const destino = await leerDestino(tx, actual.barberiaId, nuevoId, actual.servicioId);
+      if (!destino) throw noEncontrado();
+      validarDestino(destino);
+
+      // RN-34: sus PENDIENTE vencidas siguen ocupando la restriccion de exclusion.
+      const vencidas = await cancelarVencidas(tx, instante, [nuevoId]);
+      const barberia = await tx.barberia.findFirstOrThrow({
+        where: { id: actual.barberiaId },
+        select: { zonaHoraria: true },
+      });
+      const cita = { inicio: actual.iniciaEn.getTime(), fin: actual.terminaEn.getTime() };
+      const local = diaLocal(
+        DateTime.fromJSDate(actual.iniciaEn, { zone: barberia.zonaHoraria }).startOf('day'),
+      );
+      const finDia = local.dia.plus({ days: 1 }).startOf('day');
+      const datos = await cargarRango(
+        tx,
+        actual.barberiaId,
+        [nuevoId],
+        local.dia.toJSDate(),
+        finDia.toJSDate(),
+        instante,
+      );
+      // FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO con el barbero nuevo.
+      elegirBarbero([nuevoId], local, finDia.toMillis(), datos, cita);
+
+      // D-64: solo cambia el barbero; precio, duracion, notas, foto, anticipo y recordatorios quedan.
+      const fila = await tx.cita.update({
+        where: { id: citaId },
+        data: { perfilBarberoId: nuevoId },
+        select: SELECCION_CITA,
+      });
+      // Solo ids y motivo: ni nombre ni telefono del cliente.
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: actual.barberiaId,
+          actorId: usuarioId,
+          accion: 'CITA_REASIGNADA',
+          tipoEntidad: 'Cita',
+          entidadId: citaId,
+          antes: { perfilBarberoId: actual.perfilBarberoId },
+          despues: { perfilBarberoId: nuevoId, motivo },
+        },
+      });
+      return {
+        fila,
+        instante,
+        vencidas,
+        avisos: {
+          anteriorUsuarioId: actual.perfilBarbero.membresia.usuarioId,
+          nuevoUsuarioId: destino.membresia.usuarioId,
+          clienteId: actual.clienteId,
+        },
+      };
+    };
+
+    try {
+      const resultado = await baseDatos.$transaction(reasignar, OPCIONES_TRANSACCION);
+      if (resultado === null) {
+        if (intento < MAXIMO_REINTENTOS) continue;
+        throw transicionInvalida();
+      }
+      eliminarFotosReferencia(resultado.vencidas.fotos);
+      for (const vencidaId of resultado.vencidas.ids) avisarCita('CITA_CANCELADA', vencidaId);
+      avisarReasignacion(usuarioId, {
+        citaId,
+        texto: resultado.fila.servicio.nombre,
+        nuevoNombre: resultado.fila.perfilBarbero.nombreVisible,
+        zona: resultado.fila.barberia.zonaHoraria,
+        iniciaEn: resultado.fila.iniciaEn,
+        avisos: resultado.avisos,
+      });
+      return aCita(resultado.fila, resultado.instante);
+    } catch (error) {
+      // D-19: la restriccion de respaldo vio un cruce.
+      if (esCruceDeCitas(error)) throw ERRORES_BARBERO.HORARIO_OCUPADO();
+      if (esReintentable(error) && intento < MAXIMO_REINTENTOS) continue;
+      throw error;
+    }
+  }
 }
