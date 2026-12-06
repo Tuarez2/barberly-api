@@ -9,9 +9,14 @@ import { configuracion } from './configuracion';
 import { registro } from './registro';
 
 export type TipoAvisoPush =
-  'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA' | 'HORARIO_LIBERADO' | 'RESENA_SOLICITADA';
+  | 'CITA_CREADA'
+  | 'CITA_CANCELADA'
+  | 'RECORDATORIO_CITA'
+  | 'HORARIO_LIBERADO'
+  | 'RESENA_SOLICITADA'
+  | 'TOCA_VOLVER';
 
-// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57).
+// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57, D-70).
 export type DatosAvisoPush =
   | {
       tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA';
@@ -28,6 +33,12 @@ export type DatosAvisoPush =
       tipo: 'RESENA_SOLICITADA';
       citaId: string;
       barberiaId: string;
+    }
+  | {
+      tipo: 'TOCA_VOLVER';
+      barberiaId: string;
+      barberoId: string;
+      servicioId: string;
     };
 
 export interface AvisoPush {
@@ -114,7 +125,9 @@ function crearEnvioExpo(tokenAcceso: string | undefined): EnvioNotificaciones {
               tipo: aviso.datos.tipo,
               ...('citaId' in aviso.datos
                 ? { citaId: aviso.datos.citaId }
-                : { barberiaId: aviso.datos.barberiaId, fecha: aviso.datos.fecha }),
+                : 'fecha' in aviso.datos
+                  ? { barberiaId: aviso.datos.barberiaId, fecha: aviso.datos.fecha }
+                  : { barberiaId: aviso.datos.barberiaId }),
               error: error instanceof Error ? error.message : 'desconocido',
             },
             'No se pudo enviar un lote de avisos push a Expo',
