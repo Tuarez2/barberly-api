@@ -29,6 +29,7 @@ export type {
   EntradaCambiarEstadoCita,
   FichaEstilo,
   HuecoAgenda,
+  JornadaAgenda,
   RespuestaAgenda,
   RespuestaBloqueo,
   RespuestaBloqueos,
