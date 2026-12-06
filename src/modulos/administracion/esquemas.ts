@@ -16,6 +16,7 @@ import {
   esquemaReasignarCita,
   esquemaRespuestaCitasBarberia,
   esquemaRespuestaClientes,
+  esquemaRespuestaClientesInactivos,
   esquemaRespuestaPersonal,
   esquemaEdicionReglas,
   esquemaRespuestaReglas,
@@ -27,9 +28,11 @@ export {
   esquemaEdicionReglas,
   esquemaRespuestaReglas,
   esquemaConsultaClientes,
+  esquemaConsultaClientesInactivos,
   esquemaRegistrarCita,
   esquemaReasignarCita,
   esquemaRespuestaClientes,
+  esquemaRespuestaClientesInactivos,
   esquemaConsultaCitasBarberia,
   esquemaRespuestaCitasBarberia,
   esquemaConsultaHorarios,
@@ -47,9 +50,12 @@ export type {
   EntradaEdicionReglas,
   ReglasBarberia,
   ConsultaClientes,
+  ConsultaClientesInactivos,
+  ClienteInactivo,
   EntradaRegistrarCita,
   EntradaReasignarCita,
   RespuestaClientes,
+  RespuestaClientesInactivos,
   BarberiaEditada,
   ConsultaCitasBarberia,
   RespuestaCitasBarberia,
@@ -314,3 +320,7 @@ export const esquemaEdicionReglasDoc = esquemaEdicionReglas.meta({
 });
 
 export const esquemaRespuestaReglasDoc = esquemaRespuestaReglas.meta({ id: 'RespuestaReglas' });
+
+export const esquemaRespuestaClientesInactivosDoc = esquemaRespuestaClientesInactivos.meta({
+  id: 'RespuestaClientesInactivos',
+});
