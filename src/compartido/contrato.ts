@@ -2453,13 +2453,16 @@ export const esquemaRespuestaFotoPerfil = z.object({
 
 export type RespuestaFotoPerfil = z.infer<typeof esquemaRespuestaFotoPerfil>;
 
-// Preferencias de notificaciones opcionales (NOT-07, E4B.E, D-55, RN-NOT-D):
-// - GET /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas } }`
-// - PATCH /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas } }`
+// Preferencias de notificaciones opcionales (NOT-07, E4B.E, D-55, D-68, RN-NOT-D):
+// - GET /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas, volver, volverPreguntadoVeces, volverPreguntadoCitaId } }`
+// - PATCH /usuarios/yo/preferencias-notificaciones → 200 `{ datos: <preferencias> }`
 export const esquemaPreferenciasNotificaciones = z.object({
   recordatorios: z.boolean(),
   listaEspera: z.boolean(),
   resenas: z.boolean(),
+  volver: z.boolean().nullable(),
+  volverPreguntadoVeces: z.number().int().min(0).max(2),
+  volverPreguntadoCitaId: z.uuid().nullable(),
 });
 
 export type PreferenciasNotificaciones = z.infer<typeof esquemaPreferenciasNotificaciones>;
@@ -2478,6 +2481,8 @@ export const esquemaActualizarPreferenciasNotificaciones = z
       recordatorios: z.boolean({ error: 'recordatorios debe ser verdadero o falso' }).optional(),
       listaEspera: z.boolean({ error: 'listaEspera debe ser verdadero o falso' }).optional(),
       resenas: z.boolean({ error: 'resenas debe ser verdadero o falso' }).optional(),
+      volver: z.boolean({ error: 'volver debe ser verdadero o falso' }).optional(),
+      omitirVolverCitaId: esquemaUuid.optional(),
     },
     {
       error: (problema) =>
@@ -2490,9 +2495,14 @@ export const esquemaActualizarPreferenciasNotificaciones = z
     (datos) =>
       datos.recordatorios !== undefined ||
       datos.listaEspera !== undefined ||
-      datos.resenas !== undefined,
+      datos.resenas !== undefined ||
+      datos.volver !== undefined ||
+      datos.omitirVolverCitaId !== undefined,
     { message: 'Envía al menos una preferencia para actualizar' },
-  );
+  )
+  .refine((datos) => !(datos.volver !== undefined && datos.omitirVolverCitaId !== undefined), {
+    message: 'No puedes responder y omitir la preferencia volver al mismo tiempo',
+  });
 
 export type EntradaActualizarPreferenciasNotificaciones = z.infer<
   typeof esquemaActualizarPreferenciasNotificaciones

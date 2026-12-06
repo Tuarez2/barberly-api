@@ -736,6 +736,7 @@ async function eliminarCuentaEnTx(
   await tx.dispositivoPush.deleteMany({ where: { usuarioId } });
   await tx.notificacion.deleteMany({ where: { usuarioId } });
   await tx.preferenciaNotificacion.deleteMany({ where: { usuarioId } });
+  await tx.recordatorioVolver.deleteMany({ where: { usuarioId } }); // E4D.B, D-70
   await tx.favorito.deleteMany({ where: { usuarioId } }); // RN-CTA-C, D-58
   await tx.tokenRenovacion.deleteMany({ where: { usuarioId } });
 

@@ -224,9 +224,9 @@ export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/usuarios/yo/preferencias-notificaciones',
     tags: ['notificaciones'],
-    summary: 'Consultar mis preferencias de notificaciones (NOT-07, D-55)',
+    summary: 'Consultar mis preferencias de notificaciones (NOT-07, D-55, D-68)',
     description:
-      'Devuelve las categorías opcionales del usuario autenticado (`recordatorios`, `listaEspera`, `resenas`); por defecto todas en `true`. `CITA_CREADA` y `CITA_CANCELADA` siempre llegan (RN-NOT-D).',
+      'Devuelve las categorías opcionales del usuario autenticado (`recordatorios`, `listaEspera`, `resenas` en `true` por defecto; `volver` en `null` hasta consentimiento explícito LOPDP) junto con el seguimiento de ocasiones preguntadas (`volverPreguntadoVeces`, `volverPreguntadoCitaId`). `CITA_CREADA` y `CITA_CANCELADA` siempre llegan (RN-NOT-D).',
     security: SEGURIDAD_BEARER,
     responses: {
       200: {
@@ -247,9 +247,9 @@ export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
     method: 'patch',
     path: '/usuarios/yo/preferencias-notificaciones',
     tags: ['notificaciones'],
-    summary: 'Actualizar mis preferencias de notificaciones (NOT-07, D-55)',
+    summary: 'Actualizar mis preferencias de notificaciones (NOT-07, D-55, D-68)',
     description:
-      'Actualiza al menos una categoría opcional (`recordatorios`, `listaEspera`, `resenas`). Si una categoría está en `false`, no se envía push ni se guarda en la bandeja `Notificacion` (RN-NOT-D).',
+      'Actualiza al menos una categoría opcional (`recordatorios`, `listaEspera`, `resenas`, `volver`) o registra el cierre sin respuesta de la hoja de consentimiento con `omitirVolverCitaId` (D-68: 1.ª omisión mantiene `volver = null`, 2.ª omisión con otra cita guarda `false`). Si una categoría está apagada (o `volver` es `null`/`false`), no se envía push ni se guarda en la bandeja `Notificacion` (RN-NOT-D).',
     security: SEGURIDAD_BEARER,
     request: {
       body: {
