@@ -513,6 +513,146 @@ export const esquemaCierreBarberia = z.object({
 
 export type CierreBarberia = z.infer<typeof esquemaCierreBarberia>;
 
+// ---------------------------------------------------------------------------------------------
+// Reglas y anticipo (T9.11, ADM-10, ADM-15, D-61 a D-65, RN-PNL-A, RN-PAG-A)
+
+export const TIPOS_ANTICIPO = ['FIJO', 'PORCENTAJE'] as const;
+export const ALCANCES_ANTICIPO = ['TODOS', 'CON_AUSENCIAS'] as const;
+export const MINUTOS_PAGO_ANTICIPO = [15, 30, 60] as const;
+
+export type TipoAnticipo = (typeof TIPOS_ANTICIPO)[number];
+
+// Las 4 reglas que ve cualquier usuario (RN-13).
+export const esquemaReglasPublicas = z.object({
+  minutosMinCancelacion: z.number().int(),
+  minutosMinAnticipacion: z.number().int(),
+  diasMaxAnticipacion: z.number().int(),
+  maxCitasActivas: z.number().int(),
+});
+
+export type ReglasPublicas = z.infer<typeof esquemaReglasPublicas>;
+
+// <reglas> completo: para el personal ACTIVO y la respuesta de PATCH /barberias/:id/reglas.
+export const esquemaReglasBarberia = esquemaReglasPublicas.extend({
+  anticipoActivo: z.boolean(),
+  tipoAnticipo: z.enum(TIPOS_ANTICIPO),
+  montoAnticipo: z
+    .string()
+    .regex(/^\d+\.\d{2}$/)
+    .nullable(),
+  porcentajeAnticipo: z.number().int().nullable(),
+  minutosPagoAnticipo: z.number().int(),
+  alcanceAnticipo: z.enum(ALCANCES_ANTICIPO),
+  serviciosSinAnticipo: z.array(z.uuid()),
+  anticipoDisponible: z.boolean(),
+});
+
+export type ReglasBarberia = z.infer<typeof esquemaReglasBarberia>;
+
+export const esquemaRespuestaReglas = z.object({ datos: esquemaReglasBarberia });
+
+export type RespuestaReglas = z.infer<typeof esquemaRespuestaReglas>;
+
+// Cuerpo de PATCH /barberias/:id/reglas: al menos un campo, estricto. La validacion cruzada sobre
+// el estado resultante (anticipo activo con FIJO sin monto o PORCENTAJE sin porcentaje) la hace el servicio.
+const entero = (campo: string, min: number, max: number) =>
+  z
+    .number({ error: `${campo} debe ser un número entero` })
+    .int(`${campo} debe ser un número entero`)
+    .min(min, `${campo} debe estar entre ${min} y ${max}`)
+    .max(max, `${campo} debe estar entre ${min} y ${max}`);
+
+const multiploDe15 = (campo: string, max: number) =>
+  entero(campo, 0, max).multipleOf(15, `${campo} debe ser múltiplo de 15`);
+
+export const esquemaEdicionReglas = z
+  .strictObject(
+    {
+      minutosMinCancelacion: multiploDe15('minutosMinCancelacion', 2880),
+      minutosMinAnticipacion: multiploDe15('minutosMinAnticipacion', 1440),
+      diasMaxAnticipacion: entero('diasMaxAnticipacion', 1, 90),
+      maxCitasActivas: entero('maxCitasActivas', 1, 10),
+      anticipoActivo: z.boolean({ error: 'anticipoActivo debe ser verdadero o falso' }),
+      tipoAnticipo: z.enum(TIPOS_ANTICIPO, { error: 'tipoAnticipo debe ser FIJO o PORCENTAJE' }),
+      montoAnticipo: z
+        .string({ error: 'El monto debe ser un texto, por ejemplo "2.00"' })
+        .regex(/^\d{1,3}\.\d{2}$/, 'El monto debe tener 2 decimales, por ejemplo "2.00"')
+        .refine(
+          (monto) => BigInt(monto.replace('.', '')) >= 100n,
+          'El monto debe estar entre 1.00 y 999.99',
+        ),
+      porcentajeAnticipo: entero('porcentajeAnticipo', 1, 100),
+      minutosPagoAnticipo: z
+        .number({ error: 'minutosPagoAnticipo debe ser 15, 30 o 60' })
+        .refine(
+          (minutos) => (MINUTOS_PAGO_ANTICIPO as readonly number[]).includes(minutos),
+          'minutosPagoAnticipo debe ser 15, 30 o 60',
+        ),
+      alcanceAnticipo: z.enum(ALCANCES_ANTICIPO, {
+        error: 'alcanceAnticipo debe ser TODOS o CON_AUSENCIAS',
+      }),
+      serviciosSinAnticipo: z
+        .array(z.uuid('Cada servicio debe ser un identificador válido'), {
+          error: 'serviciosSinAnticipo debe ser una lista de identificadores',
+        })
+        .refine(
+          (ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length,
+          'Los servicios no se pueden repetir',
+        ),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Envía las reglas de la barbería',
+    },
+  )
+  .partial()
+  .refine(
+    (reglas) => Object.values(reglas).some((valor) => valor !== undefined),
+    'Envía al menos una regla',
+  );
+
+export type EntradaEdicionReglas = z.infer<typeof esquemaEdicionReglas>;
+
+// Texto decimal no negativo ("8.3", "10", "8.30") a centavos enteros, sin punto flotante.
+function aCentavos(texto: string): bigint {
+  const partes = /^(\d+)(?:\.(\d{1,2}))?$/.exec(texto);
+  if (!partes) throw new RangeError(`Importe inválido: ${texto}`);
+  return BigInt(partes[1]!) * 100n + BigInt((partes[2] ?? '').padEnd(2, '0'));
+}
+
+function deCentavos(centavos: bigint): string {
+  return `${centavos / 100n}.${(centavos % 100n).toString().padStart(2, '0')}`;
+}
+
+// D-61, RN-PAG-A, ADM-15: monto del anticipo para un precio. Pura; centavos enteros (BigInt), la
+// mitad redondea hacia arriba. FIJO usa montoAnticipo; PORCENTAJE, precio x porcentaje / 100. El
+// resultado es como minimo 1.00 y nunca mayor que el precio. Devuelve texto con 2 decimales.
+export function calcularMontoAnticipo(
+  precio: string,
+  configuracion: {
+    tipoAnticipo: TipoAnticipo;
+    montoAnticipo?: string | null;
+    porcentajeAnticipo?: number | null;
+  },
+): string {
+  const precioCentavos = aCentavos(precio);
+  let bruto: bigint;
+  if (configuracion.tipoAnticipo === 'FIJO') {
+    if (configuracion.montoAnticipo == null) throw new RangeError('Falta montoAnticipo');
+    bruto = aCentavos(configuracion.montoAnticipo);
+  } else {
+    const porcentaje = configuracion.porcentajeAnticipo;
+    if (porcentaje == null || !Number.isInteger(porcentaje) || porcentaje < 1 || porcentaje > 100) {
+      throw new RangeError('porcentajeAnticipo debe ser un entero de 1 a 100');
+    }
+    bruto = (precioCentavos * BigInt(porcentaje) + 50n) / 100n;
+  }
+  const conMinimo = bruto < 100n ? 100n : bruto;
+  return deCentavos(conMinimo > precioCentavos ? precioCentavos : conMinimo);
+}
+
 export const esquemaDetalleBarberia = z.object({
   id: z.uuid(),
   nombre: z.string(),
@@ -534,6 +674,8 @@ export const esquemaDetalleBarberia = z.object({
   cierres: z.array(esquemaCierreBarberia),
   // Zona IANA de la barberia (T3.2): la app muestra en ella las horas de la disponibilidad.
   zonaHoraria: z.string(),
+  // ADM-10: las 4 reglas publicas para cualquier usuario; un miembro ACTIVO recibe el <reglas> completo.
+  reglas: z.union([esquemaReglasBarberia, esquemaReglasPublicas]),
   // Solo para miembros ACTIVO de la barberia (D-32); nunca para el resto.
   publicada: z.boolean().optional(),
   activo: z.boolean().optional(),
@@ -722,6 +864,8 @@ export const esquemaEdicionServicio = z
       ...camposServicio,
       etiquetasEstilo: esquemaEtiquetasEstilo,
       activo: z.boolean({ error: 'activo debe ser verdadero o falso' }),
+      // D-62: el servicio no pide anticipo aunque la barberia lo active.
+      sinAnticipo: z.boolean({ error: 'sinAnticipo debe ser verdadero o falso' }),
     },
     { error: errorCuerpoServicio },
   )
@@ -758,6 +902,8 @@ export const esquemaServicioGestion = z.object({
   precio: z.string().regex(/^\d+\.\d{2}$/), // dinero como texto con 2 decimales ("25.00")
   duracionMinutos: z.number().int(),
   activo: z.boolean(),
+  // D-62: no pide anticipo aunque la barberia lo active (solo Gestion; el publico no lo expone).
+  sinAnticipo: z.boolean(),
 });
 
 export type ServicioGestion = z.infer<typeof esquemaServicioGestion>;

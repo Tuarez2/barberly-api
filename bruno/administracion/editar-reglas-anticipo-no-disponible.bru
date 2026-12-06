@@ -1,0 +1,32 @@
+meta {
+  name: Editar reglas, anticipo no disponible
+  type: http
+  seq: 41
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/reglas
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "anticipoActivo": true,
+    "tipoAnticipo": "FIJO",
+    "montoAnticipo": "2.00"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.codigo: eq ANTICIPO_NO_DISPONIBLE
+}
+
+docs {
+  RN-PNL-A, D-65. Sin pasarela de pagos no se puede activar el anticipo y no cambia nada.
+}

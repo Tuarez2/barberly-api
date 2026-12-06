@@ -23,6 +23,8 @@ import {
   esquemaRespuestaInvitacionEnviadaDoc,
   esquemaRespuestaPersonalDoc,
   esquemaEdicionServicioDoc,
+  esquemaEdicionReglasDoc,
+  esquemaRespuestaReglasDoc,
   esquemaConsultaHorarios,
   esquemaConsultaSimularHorarios,
   esquemaConsultaResumen,
@@ -248,6 +250,40 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       ),
       422: respuestaError(
         'DATOS_INVALIDOS: cuerpo vacío, campo extra, un campo fuera de sus reglas o el nombre de otro servicio de la barbería',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/reglas',
+    tags: ['administracion'],
+    summary: 'Cambiar las reglas y el anticipo de la barbería (ADM-10, ADM-15, D-61 a D-65)',
+    description:
+      'Solo el propietario. Al menos un campo; cambia solo los enviados. `serviciosSinAnticipo` reemplaza el conjunto de servicios sin anticipo dentro de la misma transacción (si algún id no es de la barbería: NO_ENCONTRADO y no cambia nada). Valida sobre el estado resultante: con el anticipo activo, FIJO exige `montoAnticipo` y PORCENTAJE exige `porcentajeAnticipo`. `anticipoActivo: true` da ANTICIPO_NO_DISPONIBLE mientras no exista la pasarela de pagos (RN-PNL-A) y no cambia nada; los demás campos del anticipo se guardan con el interruptor apagado. No toca ninguna cita (RN-13, RN-09). Audita REGLAS_ACTUALIZADAS con antes y después.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEdicionReglasDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'El <reglas> completo, con `anticipoDisponible`',
+        content: { 'application/json': { schema: esquemaRespuestaReglasDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: respuestaError(
+        'NO_ENCONTRADO: como en la barbería, y además algún id de `serviciosSinAnticipo` inexistente o de otra barbería (PO-06)',
+      ),
+      409: respuestaError(
+        'ANTICIPO_NO_DISPONIBLE: se intenta activar el anticipo sin pasarela de pagos (RN-PNL-A, D-65)',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra, valor fuera de rango o anticipo activo sin monto o porcentaje',
       ),
     },
   });

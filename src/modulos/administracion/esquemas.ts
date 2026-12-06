@@ -17,11 +17,15 @@ import {
   esquemaRespuestaCitasBarberia,
   esquemaRespuestaClientes,
   esquemaRespuestaPersonal,
+  esquemaEdicionReglas,
+  esquemaRespuestaReglas,
   esquemaRespuestaServicioGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
 export {
+  esquemaEdicionReglas,
+  esquemaRespuestaReglas,
   esquemaConsultaClientes,
   esquemaRegistrarCita,
   esquemaReasignarCita,
@@ -40,6 +44,8 @@ export {
   esquemaEntradaServicio,
 } from '../../compartido/contrato';
 export type {
+  EntradaEdicionReglas,
+  ReglasBarberia,
   ConsultaClientes,
   EntradaRegistrarCita,
   EntradaReasignarCita,
@@ -301,3 +307,10 @@ export const esquemaRespuestaElementoPersonalDoc = esquemaRespuestaElementoPerso
 export const esquemaRespuestaInvitacionEnviadaDoc = esquemaRespuestaInvitacionEnviada.meta({
   id: 'RespuestaInvitacionEnviada',
 });
+
+export const esquemaEdicionReglasDoc = esquemaEdicionReglas.meta({
+  id: 'EntradaEdicionReglas',
+  description: 'Al menos un campo; serviciosSinAnticipo reemplaza el conjunto ([] lo vacía)',
+});
+
+export const esquemaRespuestaReglasDoc = esquemaRespuestaReglas.meta({ id: 'RespuestaReglas' });

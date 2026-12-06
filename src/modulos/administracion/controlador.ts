@@ -20,6 +20,7 @@ import type {
   EntradaEdicionBarberia,
   EntradaEdicionPersonal,
   EntradaInvitacionPersonal,
+  EntradaEdicionReglas,
   EntradaEdicionServicio,
   EntradaHorarios,
   EntradaServicio,
@@ -29,6 +30,7 @@ import type {
   InvitacionEnviada,
   PortadaBarberia,
   RespuestaExito,
+  ReglasBarberia,
   RespuestaPersonal,
   RespuestaServiciosGestion,
   ServicioGestion,
@@ -262,4 +264,16 @@ export async function reasignarCita(
     req.validado as EntradaReasignarCita,
   );
   res.status(200).json({ datos: cita });
+}
+
+// ADM-10, ADM-15: 200 con <reglas>.
+export async function actualizarReglas(
+  req: Request,
+  res: Response<RespuestaExito<ReglasBarberia>>,
+): Promise<void> {
+  const datos = await servicio.actualizarReglas(
+    contextoDe(req),
+    req.validado as EntradaEdicionReglas,
+  );
+  res.status(200).json({ datos });
 }

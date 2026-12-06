@@ -206,6 +206,7 @@ describe('HU-ADM-01, ADM-02: POST /api/v1/barberias/:id/servicios', () => {
         precio: '25.00',
         duracionMinutos: 30,
         activo: true,
+        sinAnticipo: false,
       },
     });
     const id = respuesta.body.datos.id as string;
@@ -436,6 +437,7 @@ describe('HU-ADM-01, ADM-14, RN-21: PATCH /api/v1/barberias/:id/servicios/:servi
         precio: '30.00',
         duracionMinutos: 30,
         activo: false,
+        sinAnticipo: false,
       },
     });
     const citaDespues = await baseDatos.cita.findUniqueOrThrow({ where: { id: cita.id } });
@@ -485,6 +487,27 @@ describe('HU-ADM-01, ADM-14, RN-21: PATCH /api/v1/barberias/:id/servicios/:servi
       etiquetasEstilo: antes.etiquetasEstilo,
       activo: true,
     });
+  });
+
+  it('D-62: PATCH { sinAnticipo: true } → 200 con sinAnticipo true, no toca lo demas; { sinAnticipo: false } lo revierte', async () => {
+    const antes = await leerServicio(BARBA);
+
+    const datos = await editarBien(BARBA, { sinAnticipo: true });
+
+    expect(datos).toMatchObject({ id: BARBA, sinAnticipo: true, nombre: antes.nombre });
+    expect(await leerServicio(BARBA)).toMatchObject({
+      sinAnticipo: true,
+      nombre: antes.nombre,
+      activo: true,
+    });
+    expect((await leerServicio(CORTE)).sinAnticipo).toBe(false);
+
+    expect(await editarBien(BARBA, { sinAnticipo: false })).toMatchObject({ sinAnticipo: false });
+    expect((await leerServicio(BARBA)).sinAnticipo).toBe(false);
+  });
+
+  it('D-62: sinAnticipo que no es booleano → 422 DATOS_INVALIDOS', async () => {
+    await editarInvalido({ sinAnticipo: 'si' }, 'sinAnticipo');
   });
 
   it('ADM-02: edita descripcion, precio y duracion', async () => {
@@ -617,6 +640,7 @@ describe('Hueco 3: GET /api/v1/barberias/:id/servicios?incluirInactivos=true (so
           precio: '8.00',
           duracionMinutos: 30,
           activo: true,
+          sinAnticipo: false,
         },
         {
           id: BARBA,
@@ -626,6 +650,7 @@ describe('Hueco 3: GET /api/v1/barberias/:id/servicios?incluirInactivos=true (so
           precio: '5.00',
           duracionMinutos: 30,
           activo: false,
+          sinAnticipo: false,
         },
       ]),
     );
