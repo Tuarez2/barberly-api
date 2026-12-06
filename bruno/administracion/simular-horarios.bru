@@ -1,0 +1,38 @@
+meta {
+  name: Simular horario general
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/horarios?simular=true
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "horarios": [
+      { "diaSemana": 1, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 2, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 3, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 4, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 5, "horaApertura": "09:00", "horaCierre": "19:00", "inicioPausa": "13:00", "finPausa": "14:00" },
+      { "diaSemana": 6, "horaApertura": "09:00", "horaCierre": "14:00" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.horarios: isArray
+  res.body.datos.citasAfectadas: isArray
+}
+
+docs {
+  T9.15, ADM-05, RN-24. Con `simular=true` responde `horarios` (lo que quedaría) y `citasAfectadas` sin guardar nada: ni horario, ni auditoría, ni `publicada`. `simular=si` da DATOS_INVALIDOS (422).
+}

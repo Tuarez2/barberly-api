@@ -138,12 +138,17 @@ export async function listarServicios(
   res.status(200).json({ datos, meta });
 }
 
-// ADM-05, ADM-06, D-44: 200 con el horario guardado y las citas que ya no caben (RN-24).
+// ADM-05, ADM-06, D-44: 200 con el horario guardado y las citas que ya no caben (RN-24). Con
+// `?simular=true` (T9.15) responde lo mismo sin guardar nada.
 export async function ponerHorarios(
   req: Request,
   res: Response<RespuestaExito<HorariosActualizados>>,
 ): Promise<void> {
-  const datos = await servicio.ponerHorarios(contextoDe(req), req.validado as EntradaHorarios);
+  const datos = await servicio.ponerHorarios(
+    contextoDe(req),
+    req.validado as EntradaHorarios,
+    res.locals.simular === true,
+  );
   res.status(200).json({ datos });
 }
 

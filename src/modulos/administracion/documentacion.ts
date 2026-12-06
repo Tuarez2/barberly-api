@@ -24,6 +24,7 @@ import {
   esquemaRespuestaPersonalDoc,
   esquemaEdicionServicioDoc,
   esquemaConsultaHorarios,
+  esquemaConsultaSimularHorarios,
   esquemaConsultaResumen,
   esquemaRespuestaConfiguracionDoc,
   esquemaRespuestaResumenDoc,
@@ -257,10 +258,11 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     tags: ['administracion'],
     summary: 'Reemplazar el horario general o el de un barbero (ADM-05, ADM-06, HU-ADM-02)',
     description:
-      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Sin `barberoId`, recalcula `publicada` (D-07, RN-ADM-B). Audita HORARIO_ACTUALIZADO.',
+      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Sin `barberoId`, recalcula `publicada` (D-07, RN-ADM-B). Audita HORARIO_ACTUALIZADO. Con `?simular=true` (T9.15, solo `true` o `false`; otro valor da DATOS_INVALIDOS) se ejecuta la misma validación, permisos y cálculo, y se responde la misma forma (`horarios` es lo que quedaría), pero no se guarda nada: ni horario, ni auditoría, ni `publicada`.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
+      query: esquemaConsultaSimularHorarios,
       body: {
         required: true,
         content: { 'application/json': { schema: esquemaEntradaHorariosDoc } },
