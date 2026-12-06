@@ -1228,11 +1228,13 @@ const esquemaIdConsulta = (campo: string) =>
 export const MAXIMO_DIAS_DISPONIBILIDAD = 31;
 
 // Sin barberoId = Cualquiera disponible (RES-02). barberoId es el id del PerfilBarbero.
+// excluirCitaId (E4D.C, D-71): opcional al reprogramar; la API la ignora si no es del cliente autenticado.
 export const esquemaConsultaDisponibilidad = z.strictObject(
   {
     servicioId: esquemaIdConsulta('servicioId'),
     barberoId: esquemaIdConsulta('barberoId').optional(),
     fecha: esquemaFechaLocal('La fecha'),
+    excluirCitaId: esquemaIdConsulta('excluirCitaId').optional(),
   },
   {
     error: (problema) =>
@@ -1251,6 +1253,7 @@ export const esquemaConsultaDiasDisponibles = z
       barberoId: esquemaIdConsulta('barberoId').optional(),
       desde: esquemaFechaLocal('La fecha desde'),
       hasta: esquemaFechaLocal('La fecha hasta'),
+      excluirCitaId: esquemaIdConsulta('excluirCitaId').optional(),
     },
     {
       error: (problema) =>
@@ -1351,6 +1354,25 @@ export const esquemaCrearCita = z.strictObject(
 );
 
 export type EntradaCrearCita = z.infer<typeof esquemaCrearCita>;
+
+// Reprogramar cita, PATCH /citas/:id/reprogramar (RES-11, E4D.C, D-71). Solo el cliente duenio,
+// dentro del plazo de cancelacion, cambiando fecha/hora y opcionalmente barbero con el mismo servicio.
+export const esquemaReprogramarCita = z.strictObject(
+  {
+    iniciaEn: z.iso
+      .datetime({ offset: true, error: 'iniciaEn debe ser fecha y hora ISO 8601 con zona' })
+      .refine(enBloqueDeCita, 'iniciaEn debe caer en un bloque de 15 minutos (:00, :15, :30, :45)'),
+    barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos para reprogramar la cita',
+  },
+);
+
+export type EntradaReprogramarCita = z.infer<typeof esquemaReprogramarCita>;
 
 export const ESTADOS_CITA = [
   'PENDIENTE',
