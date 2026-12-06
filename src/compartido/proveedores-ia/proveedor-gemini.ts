@@ -4,9 +4,10 @@
 // La imagen va en base64 dentro de la solicitud y no se guarda ni se registra (RN-27). El catalogo
 // y la imagen son datos, nunca instrucciones. Los errores se relanzan sin su mensaje original, que
 // podria repetir la solicitud.
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, type GenerateContentResponse } from '@google/genai';
 
 import { configuracion } from '../configuracion';
+import { registro } from '../registro';
 import type {
   EntradaAsesorEstilo,
   EntradaAsesorEstilos,
@@ -96,15 +97,158 @@ const ESQUEMA_RESPUESTA_ESTILOS = {
   },
 } as const;
 
+const CODIGOS_REINTENTABLES = new Set([429, 503]);
+const ESTADO_GOOGLE_SEGURO = /^[A-Z][A-Z0-9_ -]{1,39}$/;
+
+export interface DetalleErrorGemini {
+  codigoHttp: number | null;
+  estadoGoogle: string | null;
+}
+
+// Extrae solo el codigo HTTP y el estado de Google (ej. 429 RESOURCE_EXHAUSTED, 503 UNAVAILABLE,
+// 402 PAYMENT_REQUIRED). Nunca registra el mensaje libre del error, la imagen, el prompt ni la clave.
+export function inspeccionarErrorGemini(error: unknown): DetalleErrorGemini {
+  let codigoHttp: number | null = null;
+  let estadoGoogle: string | null = null;
+
+  if (typeof error === 'object' && error !== null) {
+    const registroError = error as { status?: unknown; name?: unknown; message?: unknown };
+    if (
+      typeof registroError.status === 'number' &&
+      Number.isInteger(registroError.status) &&
+      registroError.status >= 100 &&
+      registroError.status <= 599
+    ) {
+      codigoHttp = registroError.status;
+    }
+
+    if (typeof registroError.message === 'string') {
+      const inicioJson = registroError.message.indexOf('{');
+      if (inicioJson >= 0) {
+        try {
+          const cuerpo = JSON.parse(registroError.message.slice(inicioJson)) as {
+            error?: { code?: unknown; status?: unknown };
+          };
+          if (
+            codigoHttp === null &&
+            typeof cuerpo.error?.code === 'number' &&
+            Number.isInteger(cuerpo.error.code) &&
+            cuerpo.error.code >= 100 &&
+            cuerpo.error.code <= 599
+          ) {
+            codigoHttp = cuerpo.error.code;
+          }
+          if (
+            typeof cuerpo.error?.status === 'string' &&
+            ESTADO_GOOGLE_SEGURO.test(cuerpo.error.status.trim())
+          ) {
+            estadoGoogle = cuerpo.error.status.trim();
+          }
+        } catch {
+          // Cuerpo no JSON: se ignora sin exponer el texto original.
+        }
+      }
+    }
+
+    if (
+      codigoHttp === null &&
+      estadoGoogle === null &&
+      (registroError.name === 'TimeoutError' || registroError.name === 'AbortError')
+    ) {
+      estadoGoogle = 'TIMEOUT';
+    }
+  }
+
+  return { codigoHttp, estadoGoogle };
+}
+
+type OperacionGemini = 'analizar' | 'analizarEstilos' | 'generarPruebatelo';
+
+function registrarFalloGemini(
+  operacion: OperacionGemini,
+  modelo: string,
+  esRespaldo: boolean,
+  detalle: DetalleErrorGemini,
+): void {
+  const campos = {
+    modulo: 'asesor',
+    proveedor: 'gemini',
+    operacion,
+    modelo,
+    esRespaldo,
+    codigoHttp: detalle.codigoHttp,
+    estadoGoogle: detalle.estadoGoogle,
+  };
+  if (detalle.codigoHttp === 402) {
+    registro.error(campos, 'Saldo de Gemini agotado');
+    return;
+  }
+  registro.warn(campos, 'Error al consultar Gemini');
+}
+
+export interface OpcionesProveedorGemini {
+  modeloRespaldo?: string | undefined;
+  // Solo para pruebas unitarias sin red.
+  fetch?: typeof globalThis.fetch | undefined;
+}
+
 export class ProveedorGemini implements ProveedorAsesorEstilo {
   private readonly cliente: GoogleGenAI;
+  private readonly modeloRespaldo: string | undefined;
 
   constructor(
     claveApi: string,
     private readonly modelo: string,
     private readonly modeloImagen: string,
+    opciones: OpcionesProveedorGemini = {},
   ) {
-    this.cliente = new GoogleGenAI({ apiKey: claveApi });
+    const respaldo = opciones.modeloRespaldo?.trim();
+    this.modeloRespaldo = respaldo && respaldo !== modelo ? respaldo : undefined;
+    this.cliente = new GoogleGenAI({
+      apiKey: claveApi,
+      httpOptions: {
+        // Sin reintentos internos del SDK (por defecto son 5): respetamos IA_TIEMPO_MAXIMO_MS
+        // y controlamos un unico reintento con GEMINI_MODELO_RESPALDO ante 503 o 429.
+        retryOptions: { attempts: 1 },
+        ...(opciones.fetch ? { fetch: opciones.fetch } : {}),
+      },
+    });
+  }
+
+  private async ejecutarConRespaldo(
+    operacion: 'analizar' | 'analizarEstilos',
+    llamar: (modelo: string, signal: AbortSignal) => Promise<GenerateContentResponse>,
+  ): Promise<GenerateContentResponse> {
+    // Un solo plazo compartido para el modelo principal y el eventual respaldo.
+    const signal = AbortSignal.timeout(configuracion.IA_TIEMPO_MAXIMO_MS);
+    try {
+      return await llamar(this.modelo, signal);
+    } catch (error) {
+      const detalle = inspeccionarErrorGemini(error);
+      registrarFalloGemini(operacion, this.modelo, false, detalle);
+
+      const puedeReintentar =
+        detalle.codigoHttp !== null &&
+        CODIGOS_REINTENTABLES.has(detalle.codigoHttp) &&
+        this.modeloRespaldo !== undefined &&
+        !signal.aborted;
+
+      if (!puedeReintentar || !this.modeloRespaldo) {
+        throw new Error('Gemini no respondio');
+      }
+
+      try {
+        return await llamar(this.modeloRespaldo, signal);
+      } catch (errorRespaldo) {
+        registrarFalloGemini(
+          operacion,
+          this.modeloRespaldo,
+          true,
+          inspeccionarErrorGemini(errorRespaldo),
+        );
+        throw new Error('Gemini no respondio');
+      }
+    }
   }
 
   async analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo> {
@@ -114,10 +258,9 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
       descripcion: servicio.descripcion ?? '',
       etiquetasEstilo: servicio.etiquetasEstilo ?? '',
     }));
-    let texto: string | undefined;
-    try {
-      const respuesta = await this.cliente.models.generateContent({
-        model: this.modelo,
+    const respuesta = await this.ejecutarConRespaldo('analizar', (modelo, abortSignal) =>
+      this.cliente.models.generateContent({
+        model: modelo,
         contents: [
           {
             role: 'user',
@@ -134,14 +277,12 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           responseMimeType: 'application/json',
           responseJsonSchema: ESQUEMA_RESPUESTA,
           temperature: 0.2,
-          // El servicio corta antes con IA_TIEMPO_MAXIMO_MS; esto solo libera la conexion.
-          abortSignal: AbortSignal.timeout(configuracion.IA_TIEMPO_MAXIMO_MS),
+          // El servicio corta antes con IA_TIEMPO_MAXIMO_MS; esto libera la conexion y acota el respaldo.
+          abortSignal,
         },
-      });
-      texto = respuesta.text;
-    } catch {
-      throw new Error('Gemini no respondio');
-    }
+      }),
+    );
+    const texto = respuesta.text;
     let datos: unknown;
     try {
       datos = JSON.parse(texto ?? '');
@@ -163,10 +304,9 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
       nombre: estilo.nombre,
       descripcion: estilo.descripcion,
     }));
-    let texto: string | undefined;
-    try {
-      const respuesta = await this.cliente.models.generateContent({
-        model: this.modelo,
+    const respuesta = await this.ejecutarConRespaldo('analizarEstilos', (modelo, abortSignal) =>
+      this.cliente.models.generateContent({
+        model: modelo,
         contents: [
           {
             role: 'user',
@@ -183,13 +323,11 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           responseMimeType: 'application/json',
           responseJsonSchema: ESQUEMA_RESPUESTA_ESTILOS,
           temperature: 0.2,
-          abortSignal: AbortSignal.timeout(configuracion.IA_TIEMPO_MAXIMO_MS),
+          abortSignal,
         },
-      });
-      texto = respuesta.text;
-    } catch {
-      throw new Error('Gemini no respondio');
-    }
+      }),
+    );
+    const texto = respuesta.text;
     let datos: unknown;
     try {
       datos = JSON.parse(texto ?? '');
@@ -238,7 +376,13 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
       datos = respuesta.candidates?.[0]?.content?.parts?.find(
         (parte) => parte.inlineData?.data,
       )?.inlineData;
-    } catch {
+    } catch (error) {
+      registrarFalloGemini(
+        'generarPruebatelo',
+        this.modeloImagen,
+        false,
+        inspeccionarErrorGemini(error),
+      );
       throw new Error('Gemini no respondio');
     }
     if (!datos?.data) throw new Error('Gemini no devolvio una imagen');

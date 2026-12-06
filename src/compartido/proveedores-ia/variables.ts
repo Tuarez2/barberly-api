@@ -3,6 +3,17 @@
 // .superRefine(exigirClaveGemini). Solo importa zod: configuracion.ts no puede depender de nada mas.
 import { z } from 'zod';
 
+const esquemaModeloAnalisis = (nombre: string) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine(
+      (modelo) => !/-image(?:-|$)/i.test(modelo),
+      `${nombre} no puede terminar en -image; usa GEMINI_MODELO_IMAGEN para Pruébatelo`,
+    );
+
 export const variablesAsesorEstilo = {
   // simulado: ProveedorSimulado (pruebas y desarrollo); gemini: ProveedorGemini (D-39).
   // D-23: en produccion debe venir explicita (simulado sigue permitido); fuera de ella, simulado.
@@ -21,18 +32,45 @@ export const variablesAsesorEstilo = {
   GEMINI_API_KEY: z.string().min(1).optional(),
   // Modelo estable fijo para analisis de texto/JSON: un alias "latest" cambia de version sin aviso
   // y un modelo "-image" es solo para generacion de imagenes (GEMINI_MODELO_IMAGEN).
-  GEMINI_MODELO: z
-    .string()
-    .min(1)
-    .max(80)
-    .default('gemini-3.8-flash')
-    .refine(
-      (modelo) => !/-image(?:-|$)/i.test(modelo.trim()),
-      'GEMINI_MODELO no puede terminar en -image; usa GEMINI_MODELO_IMAGEN para Pruébatelo',
-    ),
+  GEMINI_MODELO: esquemaModeloAnalisis('GEMINI_MODELO').default('gemini-3.8-flash'),
+  // Modelo opcional de respaldo para analisis: se usa en un unico reintento ante 503 o 429.
+  GEMINI_MODELO_RESPALDO: z.preprocess(
+    (valor) => (typeof valor === 'string' && valor.trim() === '' ? undefined : valor),
+    esquemaModeloAnalisis('GEMINI_MODELO_RESPALDO').optional(),
+  ),
   // IA-10, D-23, D-36: modelo de edicion de imagenes de Google para "Pruebatelo"; tambien fijo.
   GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-3.1-flash-image'),
 };
+
+export interface ResumenConfiguracionIa {
+  modulo: 'asesor';
+  proveedor: 'simulado' | 'gemini';
+  GEMINI_MODELO: string;
+  GEMINI_MODELO_RESPALDO: string;
+  GEMINI_MODELO_IMAGEN: string;
+  IA_TIEMPO_MAXIMO_MS: number;
+  banderasActivas: readonly string[];
+}
+
+// Resumen seguro para registrar al arrancar la API: nunca incluye GEMINI_API_KEY ni parte de ella.
+export function resumenConfiguracionIa(config: {
+  IA_PROVEEDOR: 'simulado' | 'gemini';
+  GEMINI_MODELO: string;
+  GEMINI_MODELO_RESPALDO?: string | undefined;
+  GEMINI_MODELO_IMAGEN: string;
+  IA_TIEMPO_MAXIMO_MS: number;
+  BANDERAS_ACTIVAS: readonly string[];
+}): ResumenConfiguracionIa {
+  return {
+    modulo: 'asesor',
+    proveedor: config.IA_PROVEEDOR,
+    GEMINI_MODELO: config.GEMINI_MODELO,
+    GEMINI_MODELO_RESPALDO: config.GEMINI_MODELO_RESPALDO ?? 'sin respaldo',
+    GEMINI_MODELO_IMAGEN: config.GEMINI_MODELO_IMAGEN,
+    IA_TIEMPO_MAXIMO_MS: config.IA_TIEMPO_MAXIMO_MS,
+    banderasActivas: [...config.BANDERAS_ACTIVAS],
+  };
+}
 
 // Con IA_PROVEEDOR=gemini la clave es obligatoria: la API no arranca sin ella.
 export function exigirClaveGemini(
