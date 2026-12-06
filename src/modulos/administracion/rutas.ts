@@ -18,6 +18,7 @@ import {
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
   esquemaEdicionPersonal,
+  esquemaEdicionReglas,
   esquemaEdicionServicio,
   esquemaEntradaHorarios,
   esquemaEntradaServicio,
@@ -83,6 +84,17 @@ rutasAdministracion.post(
   exigirRol('PROPIETARIO'),
   validar(esquemaEntradaServicio),
   controlador.crearServicio,
+);
+
+// ADM-10, ADM-15 (P): misma cadena → validar (422, al menos un campo) → reglas y anticipo en una
+// transaccion (409 ANTICIPO_NO_DISPONIBLE, 422 cruzada, 404 servicio ajeno) → auditoria.
+rutasAdministracion.patch(
+  '/:id/reglas',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEdicionReglas),
+  controlador.actualizarReglas,
 );
 
 // ADM-02, ADM-14 (P): misma cadena → validar (422) → servicio de la barberia (404) → auditoria.

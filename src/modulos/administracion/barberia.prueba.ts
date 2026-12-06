@@ -252,6 +252,18 @@ describe('ADM-01: PATCH /api/v1/barberias/:id', () => {
 });
 
 describe('ADM-01: validaciones de PATCH /barberias/:id (como POST /barberias)', () => {
+  it.each([
+    ['anticipoActivo true', { anticipoActivo: true }],
+    ['anticipoActivo false', { anticipoActivo: false }],
+    ['montoAnticipo', { montoAnticipo: '5.00' }],
+  ])(
+    'RN-PNL-A: %s (junto a un dato valido) → 422 DATOS_INVALIDOS sin cambios; el anticipo solo va por PATCH /reglas',
+    async (_nombre, extra) => {
+      await esperarInvalido({ nombre: 'Valido', ...extra });
+      expect(await leer()).toMatchObject({ anticipoActivo: false, montoAnticipo: null });
+    },
+  );
+
   it('§10.1: cuerpo vacio {} → 422 DATOS_INVALIDOS (al menos un campo)', async () => {
     await esperarInvalido({});
   });

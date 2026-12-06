@@ -84,6 +84,26 @@ const CENTRO_PUBLICA = {
   cierres: [],
   // T3.2: la app muestra las horas de la disponibilidad en la zona de la barberia.
   zonaHoraria: 'America/Guayaquil',
+  // T9.11 (ADM-10): las 4 reglas publicas viajan para cualquier usuario (valores por defecto).
+  reglas: {
+    minutosMinCancelacion: 120,
+    minutosMinAnticipacion: 30,
+    diasMaxAnticipacion: 30,
+    maxCitasActivas: 3,
+  },
+};
+
+// Miembro ACTIVO: <reglas> completo (anticipo sin pasarela: apagado y no disponible).
+const REGLAS_MIEMBRO = {
+  ...CENTRO_PUBLICA.reglas,
+  anticipoActivo: false,
+  anticipoDisponible: false,
+  tipoAnticipo: 'FIJO',
+  montoAnticipo: null,
+  porcentajeAnticipo: null,
+  minutosPagoAnticipo: 30,
+  alcanceAnticipo: 'TODOS',
+  serviciosSinAnticipo: [],
 };
 
 const CLAVES_DETALLE = [
@@ -100,6 +120,7 @@ const CLAVES_DETALLE = [
   'longitud',
   'nombre',
   'precioDesde',
+  'reglas',
   'telefono',
   'totalResenas',
   'urlPortada',
@@ -172,7 +193,7 @@ describe('BUS-05: GET /api/v1/barberias/:id', () => {
     expect(respuesta.body).toEqual({ datos: CENTRO_PUBLICA });
   });
 
-  it('BUS-05: sin claveArchivo ni reglas internas: solo las claves del contrato, sin publicada ni activo para el publico', async () => {
+  it('BUS-05, ADM-10: sin claveArchivo ni configuracion del anticipo: solo las claves del contrato, sin publicada ni activo para el publico', async () => {
     await baseDatos.barberia.update({
       where: { id: CENTRO },
       data: { archivoPortada: 'portadas/centro.webp', descripcion: 'Cortes desde 1990' },
@@ -183,6 +204,12 @@ describe('BUS-05: GET /api/v1/barberias/:id', () => {
     expect(Object.keys(barberia).sort()).toEqual(CLAVES_DETALLE);
     expect(barberia.descripcion).toBe('Cortes desde 1990');
     expect(barberia.urlPortada).toEqual(expect.any(String));
+    expect(Object.keys(barberia.reglas).sort()).toEqual([
+      'diasMaxAnticipacion',
+      'maxCitasActivas',
+      'minutosMinAnticipacion',
+      'minutosMinCancelacion',
+    ]);
     for (const interno of [
       'archivoPortada',
       'minutosMinCancelacion',
@@ -190,11 +217,28 @@ describe('BUS-05: GET /api/v1/barberias/:id', () => {
       'diasMaxAnticipacion',
       'maxCitasActivas',
       'anticipoActivo',
+      'anticipoDisponible',
+      'tipoAnticipo',
       'montoAnticipo',
+      'porcentajeAnticipo',
+      'minutosPagoAnticipo',
+      'alcanceAnticipo',
       'publicada',
       'activo',
     ]) {
       expect(barberia).not.toHaveProperty(interno);
+    }
+    for (const anticipo of [
+      'anticipoActivo',
+      'anticipoDisponible',
+      'tipoAnticipo',
+      'montoAnticipo',
+      'porcentajeAnticipo',
+      'minutosPagoAnticipo',
+      'alcanceAnticipo',
+      'serviciosSinAnticipo',
+    ]) {
+      expect(barberia.reglas).not.toHaveProperty(anticipo);
     }
   });
 
@@ -432,7 +476,7 @@ describe('D-07, D-32: visibilidad del detalle para miembros', () => {
 
     expect(propietario.status).toBe(200);
     expect(propietario.body).toEqual({
-      datos: { ...CENTRO_PUBLICA, publicada: false, activo: true },
+      datos: { ...CENTRO_PUBLICA, reglas: REGLAS_MIEMBRO, publicada: false, activo: true },
     });
     esperarNoEncontrado(cliente);
   });
@@ -445,7 +489,7 @@ describe('D-07, D-32: visibilidad del detalle para miembros', () => {
 
     expect(propietario.status).toBe(200);
     expect(propietario.body).toEqual({
-      datos: { ...CENTRO_PUBLICA, publicada: true, activo: false },
+      datos: { ...CENTRO_PUBLICA, reglas: REGLAS_MIEMBRO, publicada: true, activo: false },
     });
     esperarNoEncontrado(cliente);
   });

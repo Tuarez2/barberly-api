@@ -70,6 +70,7 @@ import type {
   EntradaEdicionBarberia,
   EntradaEdicionPersonal,
   EntradaInvitacionPersonal,
+  EntradaEdicionReglas,
   EntradaEdicionServicio,
   EntradaHorarios,
   EntradaServicio,
@@ -78,10 +79,12 @@ import type {
   HorariosActualizados,
   InvitacionEnviada,
   PortadaBarberia,
+  ReglasBarberia,
   RespuestaPersonal,
   RespuestaServiciosGestion,
   ServicioGestion,
 } from './esquemas';
+import { anticipoDisponible, reglasCompletas, reglasGuardadas, SELECCION_REGLAS } from './reglas';
 
 export interface ContextoAdministracion {
   usuarioId: string;
@@ -405,6 +408,7 @@ const SELECCION_SERVICIO = {
   precio: true,
   duracionMinutos: true,
   activo: true,
+  sinAnticipo: true,
 } satisfies Prisma.ServicioSelect;
 
 type FilaServicio = Prisma.ServicioGetPayload<{ select: typeof SELECCION_SERVICIO }>;
@@ -413,7 +417,12 @@ type FilaServicio = Prisma.ServicioGetPayload<{ select: typeof SELECCION_SERVICI
 // este en ESTILOS_CORTE no sale (la entrada solo guarda codigos de la lista).
 function servicioGestion(fila: FilaServicio): ServicioGestion {
   return {
-    ...fila,
+    id: fila.id,
+    nombre: fila.nombre,
+    descripcion: fila.descripcion,
+    duracionMinutos: fila.duracionMinutos,
+    activo: fila.activo,
+    sinAnticipo: fila.sinAnticipo,
     etiquetasEstilo: fila.etiquetasEstilo.filter(esCodigoEstiloCorte),
     precio: fila.precio.toFixed(2),
   };
@@ -484,6 +493,7 @@ const CAMPOS_SERVICIO: CampoServicio[] = [
   'precio',
   'duracionMinutos',
   'activo',
+  'sinAnticipo',
 ];
 
 // ADM-02, ADM-14, RN-21: cambia solo los campos enviados; desactivar nunca elimina y las citas
@@ -504,6 +514,7 @@ export async function editarServicio(
     ...(entrada.precio !== undefined && { precio: new Prisma.Decimal(entrada.precio) }),
     ...(entrada.duracionMinutos !== undefined && { duracionMinutos: entrada.duracionMinutos }),
     ...(entrada.activo !== undefined && { activo: entrada.activo }),
+    ...(entrada.sinAnticipo !== undefined && { sinAnticipo: entrada.sinAnticipo }),
   };
   const campos = CAMPOS_SERVICIO.filter((campo) => campo in cambios);
 
@@ -2161,4 +2172,118 @@ export async function reasignarCita(
       throw error;
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reglas y anticipo: PATCH /barberias/:id/reglas (ADM-10, ADM-15, D-61 a D-65, RN-PNL-A)
+
+const CAMPOS_REGLAS = [
+  'minutosMinCancelacion',
+  'minutosMinAnticipacion',
+  'diasMaxAnticipacion',
+  'maxCitasActivas',
+  'anticipoActivo',
+  'tipoAnticipo',
+  'montoAnticipo',
+  'porcentajeAnticipo',
+  'minutosPagoAnticipo',
+  'alcanceAnticipo',
+] as const;
+
+const datosInvalidosReglas = (campo: string, mensaje: string) =>
+  new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [{ campo, mensaje }]);
+
+async function idsSinAnticipo(tx: Prisma.TransactionClient, barberiaId: string): Promise<string[]> {
+  const filas = await tx.servicio.findMany({
+    where: { barberiaId, sinAnticipo: true },
+    orderBy: { id: 'asc' },
+    select: { id: true },
+  });
+  return filas.map((fila) => fila.id);
+}
+
+// Cambia solo los campos enviados en una transaccion: valida sobre el estado resultante, reemplaza
+// el conjunto serviciosSinAnticipo y audita REGLAS_ACTUALIZADAS. No toca ninguna cita (RN-13, RN-09).
+export async function actualizarReglas(
+  contexto: ContextoAdministracion,
+  entrada: EntradaEdicionReglas,
+): Promise<ReglasBarberia> {
+  // RN-PNL-A: sin pasarela no se puede activar el anticipo; no cambia nada.
+  if (entrada.anticipoActivo === true && !anticipoDisponible()) {
+    throw new ErrorNegocio(
+      'ANTICIPO_NO_DISPONIBLE',
+      409,
+      'El anticipo estará disponible cuando existan los pagos en línea',
+    );
+  }
+
+  return baseDatos.$transaction(async (tx) => {
+    await bloquearBarberia(tx, contexto.barberiaId);
+    const filaAntes = await tx.barberia.findFirst({
+      where: { id: contexto.barberiaId, activo: true },
+      select: SELECCION_REGLAS,
+    });
+    if (!filaAntes) throw noEncontrado();
+    const antes = reglasGuardadas(filaAntes, await idsSinAnticipo(tx, contexto.barberiaId));
+
+    const cambios: Record<string, unknown> = {};
+    for (const campo of CAMPOS_REGLAS) {
+      const valor = entrada[campo];
+      if (valor === undefined) continue;
+      cambios[campo] = campo === 'montoAnticipo' ? new Prisma.Decimal(valor as string) : valor;
+    }
+
+    // D-61: validacion cruzada sobre el estado resultante.
+    const activo = entrada.anticipoActivo ?? filaAntes.anticipoActivo;
+    const tipo = entrada.tipoAnticipo ?? filaAntes.tipoAnticipo;
+    if (activo && tipo === 'FIJO' && (entrada.montoAnticipo ?? antes.montoAnticipo) == null) {
+      throw datosInvalidosReglas('montoAnticipo', 'Define el monto del anticipo');
+    }
+    if (
+      activo &&
+      tipo === 'PORCENTAJE' &&
+      (entrada.porcentajeAnticipo ?? filaAntes.porcentajeAnticipo) == null
+    ) {
+      throw datosInvalidosReglas('porcentajeAnticipo', 'Define el porcentaje del anticipo');
+    }
+
+    // D-62: el conjunto se reemplaza; todo id debe ser de esta barberia (PO-06).
+    if (entrada.serviciosSinAnticipo !== undefined) {
+      const ids = [...new Set(entrada.serviciosSinAnticipo.map((id) => id.toLowerCase()))];
+      const propios = await tx.servicio.count({
+        where: { id: { in: ids }, barberiaId: contexto.barberiaId },
+      });
+      if (propios !== ids.length) throw noEncontrado();
+      await tx.servicio.updateMany({
+        where: { barberiaId: contexto.barberiaId, sinAnticipo: true, id: { notIn: ids } },
+        data: { sinAnticipo: false },
+      });
+      await tx.servicio.updateMany({
+        where: { barberiaId: contexto.barberiaId, sinAnticipo: false, id: { in: ids } },
+        data: { sinAnticipo: true },
+      });
+    }
+
+    const filaDespues = Object.keys(cambios).length
+      ? await tx.barberia.update({
+          where: { id: contexto.barberiaId },
+          data: cambios as Prisma.BarberiaUpdateInput,
+          select: SELECCION_REGLAS,
+        })
+      : filaAntes;
+    const idsDespues = await idsSinAnticipo(tx, contexto.barberiaId);
+
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion: 'REGLAS_ACTUALIZADAS',
+        tipoEntidad: 'Barberia',
+        entidadId: contexto.barberiaId,
+        antes,
+        despues: reglasGuardadas(filaDespues, idsDespues),
+      },
+    });
+    return reglasCompletas(filaDespues, idsDespues);
+  }, OPCIONES_TRANSACCION);
 }
