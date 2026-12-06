@@ -234,7 +234,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
 | T10.1 | API: hoja de ruta 4D y ganancias del barbero en `GET /barberias/:id/agenda` (`completadas` e `ingresos` por día local y total del rango, ampliando `sumarIngresos` con filtro opcional por `perfilBarberoId`) | AGE-01, AGE-02, RN-37, RN-38, D-41 | `feat/fase-1a-ganancias-api` | T9.8 | hecha |
-| T10.2 | API: promedio de reseñas por barbero en `GET /barberias/:id/barberos` (`calificacionPromedio` y `totalResenas` en un solo `groupBy` con `oculta = false`, sin N+1) y copia del contrato a `frontend/` y `web/` | BUS-07, D-57 | `feat/fase-1a-resenas-barbero-api` | T10.1 | pendiente |
+| T10.2 | API: promedio de reseñas por barbero en `GET /barberias/:id/barberos` (`calificacionPromedio` y `totalResenas` en un solo `groupBy` con `oculta = false`, sin N+1) y copia del contrato a `frontend/` y `web/` | BUS-07, D-57 | `feat/fase-1a-resenas-barbero-api` | T10.1 | hecha |
 | T10.3 | App barbero: ganancias del día en Hoy (`"Hoy: 6 cortes · $30.00"`) y total de la semana en Tu semana junto a "Por atender" | AGE-01, AGE-02, RN-37 | `feat/fase-1a-ganancias-app` | T10.2 | pendiente |
 | T10.4 | App barbero: pausa rápida en Hoy (15, 30 o 60 min desde ahora en bloques de 15 min, aviso si sale de jornada, choque `HORARIO_OCUPADO`, vibración y aviso breve) | AGE-08, RN-10, RN-26, D-42 | `feat/fase-1a-pausa-rapida` | T10.3 | pendiente |
 | T10.5 | App cliente: promedio de reseñas por barbero (`"★ 4.8 (12)"` o `"Nuevo"`) en Elegir barbero y en el detalle de barbería | BUS-07, RES-02, D-57 | `feat/fase-1a-resenas-barbero-app` | T10.2 | pendiente |
