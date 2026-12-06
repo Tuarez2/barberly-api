@@ -707,13 +707,16 @@ export const esquemaRespuestaServiciosBarberia = z.object({
 
 export type RespuestaServiciosBarberia = z.infer<typeof esquemaRespuestaServiciosBarberia>;
 
-// Barberos, GET /barberias/:id/barberos (BUS-07). id es el PerfilBarbero; servicios son ids de
-// servicios activos. Sin datos de contacto. Sin paginar.
+// Barberos, GET /barberias/:id/barberos (BUS-07, E4D.A/T10.2). id es el PerfilBarbero; servicios
+// son ids de servicios activos; calificacionPromedio y totalResenas se calculan con resenas
+// visibles (oculta = false). Sin datos de contacto. Sin paginar.
 export const esquemaBarberoBarberia = z.object({
   id: z.uuid(),
   nombreVisible: z.string(),
   urlFoto: z.string().nullable(),
   servicios: z.array(z.uuid()),
+  calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
+  totalResenas: z.number().int().min(0),
 });
 
 export type BarberoBarberia = z.infer<typeof esquemaBarberoBarberia>;

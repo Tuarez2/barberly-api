@@ -141,7 +141,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/barberos',
     tags: ['barberias'],
     summary: 'Barberos de una barbería con sus servicios (BUS-07)',
-    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio. Por \`nombreVisible\`, sin paginar, sin correo ni teléfono.`,
+    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio; \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`) del barbero. Por \`nombreVisible\`, sin paginar, sin correo ni teléfono.`,
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia },
     responses: {

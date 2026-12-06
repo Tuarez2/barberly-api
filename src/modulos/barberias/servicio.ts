@@ -547,12 +547,39 @@ export async function listarBarberos(
       },
     },
   });
-  const datos: BarberoBarberia[] = perfiles.map((perfil) => ({
-    id: perfil.id,
-    nombreVisible: perfil.nombreVisible,
-    urlFoto: urlPublicaArchivo(perfil.archivoFoto),
-    servicios: perfil.servicios.map((asignacion) => asignacion.servicioId),
-  }));
+  const promedios =
+    perfiles.length === 0
+      ? []
+      : await baseDatos.resena.groupBy({
+          by: ['perfilBarberoId'],
+          where: {
+            barberiaId,
+            oculta: false,
+            perfilBarberoId: { in: perfiles.map((perfil) => perfil.id) },
+          },
+          _avg: { calificacion: true },
+          _count: { _all: true },
+        });
+  const resumenPorBarbero = new Map(
+    promedios.map((fila) => [
+      fila.perfilBarberoId,
+      {
+        calificacionPromedio: Number(fila._avg.calificacion ?? 0).toFixed(2),
+        totalResenas: fila._count._all,
+      },
+    ]),
+  );
+  const datos: BarberoBarberia[] = perfiles.map((perfil) => {
+    const resenas = resumenPorBarbero.get(perfil.id);
+    return {
+      id: perfil.id,
+      nombreVisible: perfil.nombreVisible,
+      urlFoto: urlPublicaArchivo(perfil.archivoFoto),
+      servicios: perfil.servicios.map((asignacion) => asignacion.servicioId),
+      calificacionPromedio: resenas?.calificacionPromedio ?? '0.00',
+      totalResenas: resenas?.totalResenas ?? 0,
+    };
+  });
   return { datos, meta: { total: datos.length } };
 }
 

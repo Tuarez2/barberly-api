@@ -10,6 +10,7 @@ import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   crearBarberiaDePrueba,
   crearBarberoDePrueba,
+  crearCitaDePrueba,
   crearUsuarioDePrueba,
   escenarioBase,
   IDS_PRUEBA,
@@ -747,6 +748,8 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
           nombreVisible: 'Carlos',
           urlFoto: null,
           servicios: expect.any(Array),
+          calificacionPromedio: '0.00',
+          totalResenas: 0,
         },
       ],
       meta: { total: 1 },
@@ -754,6 +757,81 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
     expect(ordenar(respuesta.body.datos[0].servicios)).toEqual(
       ordenar([IDS_PRUEBA.servicioCorte, IDS_PRUEBA.servicioBarba]),
     );
+  });
+
+  it('E4D.A, T10.2: devuelve calificacionPromedio y totalResenas por barbero excluyendo ocultas y otra barberia', async () => {
+    const alberto = await crearOtroBarbero({
+      numero: 770,
+      nombreVisible: 'Alberto',
+      servicioIds: [IDS_PRUEBA.servicioCorte],
+    });
+    const cliente2 = await crearUsuarioDePrueba({
+      id: idPrueba(775),
+      nombre: 'Cliente Dos',
+      correo: 'cliente775@barberly.test',
+      telefono: '0987654399',
+    });
+
+    const citaVisible1 = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: fechaLocal('2026-11-28', '10:00'),
+      estado: 'COMPLETADA',
+    });
+    const citaVisible2 = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      clienteId: cliente2.id,
+      iniciaEn: fechaLocal('2026-11-29', '10:00'),
+      estado: 'COMPLETADA',
+    });
+    const citaOculta = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: fechaLocal('2026-11-30', '10:00'),
+      estado: 'COMPLETADA',
+    });
+
+    await baseDatos.resena.createMany({
+      data: [
+        {
+          citaId: citaVisible1.id,
+          barberiaId: CENTRO,
+          clienteId: IDS_PRUEBA.cliente,
+          perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+          calificacion: 5,
+          oculta: false,
+        },
+        {
+          citaId: citaVisible2.id,
+          barberiaId: CENTRO,
+          clienteId: cliente2.id,
+          perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+          calificacion: 4,
+          oculta: false,
+        },
+        {
+          citaId: citaOculta.id,
+          barberiaId: CENTRO,
+          clienteId: IDS_PRUEBA.cliente,
+          perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+          calificacion: 1,
+          oculta: true,
+        },
+      ],
+    });
+
+    const barberos = datos(await listarBarberos(CENTRO));
+    expect(barberos).toHaveLength(2);
+    const filaAlberto = barberos.find((b: { id: string }) => b.id === alberto.perfil.id);
+    const filaCarlos = barberos.find((b: { id: string }) => b.id === IDS_PRUEBA.perfilBarbero);
+    expect(filaAlberto).toMatchObject({ calificacionPromedio: '0.00', totalResenas: 0 });
+    expect(filaCarlos).toMatchObject({ calificacionPromedio: '4.50', totalResenas: 2 });
   });
 
   it('BUS-07: con un barbero ACTIVO con 2 servicios y otro INACTIVO, solo sale el activo con sus 2 ids y urlFoto null', async () => {
@@ -835,6 +913,8 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
           nombreVisible: 'Carlos',
           urlFoto: null,
           servicios: [IDS_PRUEBA.servicioCorte],
+          calificacionPromedio: '0.00',
+          totalResenas: 0,
         },
       ],
       meta: { total: 1 },
@@ -882,7 +962,14 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
     expect(texto).not.toContain('0991234567');
     expect(texto).not.toContain(IDS_PRUEBA.barbero);
     for (const barbero of respuesta.body.datos) {
-      expect(Object.keys(barbero).sort()).toEqual(['id', 'nombreVisible', 'servicios', 'urlFoto']);
+      expect(Object.keys(barbero).sort()).toEqual([
+        'calificacionPromedio',
+        'id',
+        'nombreVisible',
+        'servicios',
+        'totalResenas',
+        'urlFoto',
+      ]);
     }
   });
 
@@ -900,6 +987,8 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
         nombreVisible: 'Andres',
         urlFoto: null,
         servicios: [IDS_PRUEBA.servicioOtra],
+        calificacionPromedio: '0.00',
+        totalResenas: 0,
       },
     ]);
   });
