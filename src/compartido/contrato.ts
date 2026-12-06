@@ -2283,10 +2283,16 @@ export const esquemaJornadaAgenda = z.object({
 export type JornadaAgenda = z.infer<typeof esquemaJornadaAgenda>;
 
 // Un dia local: citas por iniciaEn ascendente; totalCitas sin CANCELADA; bloqueos que tocan el dia
-// (tambien los de toda la barberia); huecos y jornada solo al consultar un barbero, si no nulos.
+// (tambien los de toda la barberia); huecos, jornada, completadas e ingresos (RN-37) solo al
+// consultar un barbero, si no nulos.
 export const esquemaDiaAgenda = z.object({
   fecha: z.string().regex(FORMATO_FECHA_LOCAL),
   totalCitas: z.number().int(),
+  completadas: z.number().int().nullable(),
+  ingresos: z
+    .string()
+    .regex(/^\d+\.\d{2}$/)
+    .nullable(),
   citas: z.array(esquemaCitaAgenda),
   bloqueos: z.array(esquemaBloqueo),
   huecos: z.array(esquemaHuecoAgenda).nullable(),
@@ -2298,6 +2304,11 @@ export type DiaAgenda = z.infer<typeof esquemaDiaAgenda>;
 export const esquemaAgenda = z.object({
   desde: z.string().regex(FORMATO_FECHA_LOCAL),
   hasta: z.string().regex(FORMATO_FECHA_LOCAL),
+  completadas: z.number().int().nullable(),
+  ingresos: z
+    .string()
+    .regex(/^\d+\.\d{2}$/)
+    .nullable(),
   dias: z.array(esquemaDiaAgenda),
 });
 
