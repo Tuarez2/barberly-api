@@ -241,8 +241,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.6 | App cliente: cuenta regresiva precisa en Explorar (sin redondeo hacia arriba, actualización cada minuto mientras está visible y al volver al primer plano) y actualización en Mis citas | RES-07, D-59 | `feat/fase-1a-cuenta-regresiva` | T10.5 | hecha |
 | T10.7 | API y app: recordatorio periódico "Ya te toca cortarte" para clientes sin visita reciente (consentimiento LOPDP con hasta 2 intentos, preferencia `volver`, tarea `recordar-volver` y apertura de Reservar de nuevo) | NOT-07, D-54, D-55, D-59, D-68 a D-70 | `feat/fase-1b-ya-te-toca` | E4D.A | hecha |
 | T10.8 | API y panel: listado de clientes que no vuelven (`GET /barberias/:id/clientes/inactivos` con orden `recientes`/`mas_dias`), aviso en Resumen y seguimiento por WhatsApp | ADM-11, PNL-02, D-69 | `feat/fase-1b-clientes-inactivos` | T10.7 | hecha |
-| T10.9 | API: reprogramar cita (`PATCH /citas/:id/reprogramar`) con disponibilidad, concurrencia, reglas y avisos | RES-08, RN-04, RN-13, RN-26 | `feat/fase-1c-reprogramar-api` | E4D.A | pendiente |
-| T10.10 | App y panel: flujo de reprogramar cita desde el detalle de la cita | RES-08, AGE-04 | `feat/fase-1c-reprogramar-ui` | T10.9 | pendiente |
+| T10.9 | API: reprogramar cita (`PATCH /citas/:id/reprogramar`), `excluirCitaId` en disponibilidad, concurrencia, auditoría `CITA_REPROGRAMADA`, avisos y copia del contrato | RES-11, RN-04, RN-13, RN-26, D-71 | `feat/fase-1c-reprogramar-api` | E4D.A | hecha |
+| T10.10 | App cliente: «Cambiar hora» en el detalle de cita, Fecha y hora en modo reprogramar con cambio de barbero y confirmación «antes → después» (con aviso si la hora nueva ya no es cancelable) | RES-11, D-71 | `feat/fase-1c-reprogramar-app` | T10.9 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
