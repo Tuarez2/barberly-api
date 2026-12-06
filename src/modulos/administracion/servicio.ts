@@ -734,6 +734,14 @@ async function citasAfectadas(
 // skill reservas-concurrencia: P2028, P2034 y 40P01 repiten la transaccion completa.
 const MAXIMO_REINTENTOS_HORARIOS = 2;
 
+// T9.15: con `simular` se hace el mismo reemplazo dentro de la transaccion y se lanza esto para
+// revertirla (ROLLBACK libera todos los bloqueos); nada queda guardado.
+class SimulacionRevertida extends Error {
+  constructor(readonly resultado: HorariosActualizados) {
+    super('Simulacion revertida');
+  }
+}
+
 // ADM-05, ADM-06, D-44, D-07: reemplaza todo el horario general (sin barberoId, solo P) o el de un
 // barbero (P, o B el suyo con puedeEditarHorario) en una transaccion con la barberia bloqueada,
 // para que dos PUT no se crucen. Barbero fuera del general: FUERA_DE_HORARIO (RN-05). Reducir el
@@ -743,16 +751,19 @@ const MAXIMO_REINTENTOS_HORARIOS = 2;
 export async function ponerHorarios(
   contexto: ContextoAdministracion,
   entrada: EntradaHorarios,
+  simular = false,
 ): Promise<HorariosActualizados> {
   if (entrada.barberoId === undefined && contexto.rol !== 'PROPIETARIO') throw accesoDenegado();
 
   for (let intento = 0; ; intento += 1) {
     try {
       return await baseDatos.$transaction(
-        (tx) => ponerHorariosEnTransaccion(tx, contexto, entrada),
+        (tx) => ponerHorariosEnTransaccion(tx, contexto, entrada, simular),
         OPCIONES_TRANSACCION,
       );
     } catch (error) {
+      // T9.15: la transaccion se revirtio a proposito; el resultado viaja en el error.
+      if (error instanceof SimulacionRevertida) return error.resultado;
       // Tiempo agotado, conflicto o interbloqueo: se repite completa con lecturas nuevas.
       if (esReintentable(error) && intento < MAXIMO_REINTENTOS_HORARIOS) continue;
       throw error;
@@ -770,6 +781,7 @@ async function ponerHorariosEnTransaccion(
   tx: Prisma.TransactionClient,
   contexto: ContextoAdministracion,
   entrada: EntradaHorarios,
+  simular: boolean,
 ): Promise<HorariosActualizados> {
   await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${contexto.barberiaId}::uuid FOR NO KEY UPDATE`;
   const barberia = await tx.barberia.findFirst({
@@ -820,8 +832,14 @@ async function ponerHorariosEnTransaccion(
     orderBy: ORDEN_HORARIOS,
     select: SELECCION_HORARIO,
   });
-  if (barberoId === null) await recalcularPublicada(tx, contexto.barberiaId);
   const afectadas = await citasAfectadas(tx, contexto.barberiaId, barberia.zonaHoraria, barberoId);
+  if (simular) {
+    throw new SimulacionRevertida({
+      horarios: despues.map(horarioAtencion),
+      citasAfectadas: afectadas,
+    });
+  }
+  if (barberoId === null) await recalcularPublicada(tx, contexto.barberiaId);
 
   const auditable = (filas: FilaHorario[]) => filas.map(({ perfilBarberoId: _id, ...dia }) => dia);
   await tx.registroAuditoria.create({
