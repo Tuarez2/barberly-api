@@ -542,20 +542,27 @@ export async function diasDisponibles(
   return dias.map((dia) => ({ fecha: dia.fecha, disponible: dia.inicios.length > 0 }));
 }
 
-// Agenda (T4.2, AGE-01, HU-AGE-01): tramos libres de un barbero por fecha local, con el mismo
-// calculo de jornada: horario propio recortado al general (RN-05, D-31) menos pausas, bloqueos suyos
-// y de toda la barberia (RN-26) y citas activas (RN-04, RN-34). Sin bloques de 15 minutos, sin
-// anticipacion ni ventana: son los huecos del dia completo. Tres consultas en paralelo (RNF-01).
+// Agenda (T4.2, AGE-01, HU-AGE-01): jornada efectiva y tramos libres de un barbero por fecha local,
+// con el mismo calculo de jornada: horario propio recortado al general (RN-05, D-31) menos pausas,
+// bloqueos suyos y de toda la barberia (RN-26) y citas activas (RN-04, RN-34). `jornada` es null si
+// ese dia no trabaja o si un cierre o bloqueo de dia completo cubre toda la jornada. Sin bloques de
+// 15 minutos, sin anticipacion ni ventana: son los huecos del dia completo. Tres consultas en
+// paralelo (RNF-01).
+export interface DisponibilidadDiaAgenda {
+  huecos: { iniciaEn: string; terminaEn: string }[];
+  jornada: { inicio: string; fin: string } | null;
+}
+
 export async function huecosDeBarbero(
   barberia: { id: string; zonaHoraria: string },
   perfilId: string,
   fechas: string[],
   instante: Date,
-): Promise<Map<string, { iniciaEn: string; terminaEn: string }[]>> {
-  const huecos = new Map<string, { iniciaEn: string; terminaEn: string }[]>();
+): Promise<Map<string, DisponibilidadDiaAgenda>> {
+  const resultado = new Map<string, DisponibilidadDiaAgenda>();
   const primera = fechas[0];
   const ultima = fechas[fechas.length - 1];
-  if (primera === undefined || ultima === undefined) return huecos;
+  if (primera === undefined || ultima === undefined) return resultado;
 
   const zona = barberia.zonaHoraria;
   const datos = await cargarRango(
@@ -566,24 +573,33 @@ export async function huecosDeBarbero(
     DateTime.fromISO(ultima, { zone: zona }).plus({ days: 1 }).startOf('day').toJSDate(),
     instante,
   );
+  const bloqueosBarbero = bloqueosDe(perfilId, datos);
   for (const fecha of fechas) {
     const dia = jornada(perfilId, diaLocal(DateTime.fromISO(fecha, { zone: zona })), datos);
+    const sinBloqueos = dia ? restar(dia.trabajo, bloqueosBarbero) : [];
+    const jornadaDia =
+      dia && sinBloqueos.length > 0
+        ? {
+            inicio: DateTime.fromMillis(dia.trabajo.inicio, { zone: zona }).toFormat('HH:mm'),
+            fin: DateTime.fromMillis(dia.trabajo.fin, { zone: zona }).toFormat('HH:mm'),
+          }
+        : null;
     const libres = dia
       ? restar(dia.trabajo, [
           ...dia.pausas,
-          ...bloqueosDe(perfilId, datos),
+          ...bloqueosBarbero,
           ...(datos.citasPropias.get(perfilId) ?? []),
         ])
       : [];
-    huecos.set(
-      fecha,
-      libres.map((libre) => ({
+    resultado.set(fecha, {
+      huecos: libres.map((libre) => ({
         iniciaEn: new Date(libre.inicio).toISOString(),
         terminaEn: new Date(libre.fin).toISOString(),
       })),
-    );
+      jornada: jornadaDia,
+    });
   }
-  return huecos;
+  return resultado;
 }
 
 // ---------------------------------------------------------------------------------------------

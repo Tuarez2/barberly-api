@@ -204,12 +204,14 @@ export async function agenda(contexto: ContextoAgenda, consulta: ConsultaAgenda)
         (bloqueo) => bloqueo.iniciaEn.getTime() < hastaMs && bloqueo.terminaEn.getTime() > desdeMs,
       )
       .map(aBloqueo);
+    const disponibilidadDia = huecos?.get(fecha);
     return {
       fecha,
       totalCitas: delDia.filter((cita) => cita.estado !== 'CANCELADA').length,
       citas: delDia.map((cita) => aCitaAgenda(cita, instante)),
       bloqueos: bloqueosDelDia,
-      huecos: huecos ? (huecos.get(fecha) ?? []) : null,
+      huecos: huecos ? (disponibilidadDia?.huecos ?? []) : null,
+      jornada: huecos ? (disponibilidadDia?.jornada ?? null) : null,
     };
   });
   return { desde, hasta, dias };
