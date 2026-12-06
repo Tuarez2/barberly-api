@@ -87,6 +87,8 @@ interface BloqueoAgenda {
 interface DiaAgenda {
   fecha: string;
   totalCitas: number;
+  completadas: number | null;
+  ingresos: string | null;
   citas: CitaAgenda[];
   bloqueos: BloqueoAgenda[];
   huecos: Array<{ iniciaEn: string; terminaEn: string }> | null;
@@ -95,6 +97,8 @@ interface DiaAgenda {
 interface Agenda {
   desde: string;
   hasta: string;
+  completadas: number | null;
+  ingresos: string | null;
   dias: DiaAgenda[];
 }
 
@@ -252,10 +256,14 @@ describe('HU-AGE-01, AGE-01: GET /api/v1/barberias/:id/agenda?fecha (agenda diar
     expect(respuesta.body.datos).toEqual({
       desde: HOY,
       hasta: HOY,
+      completadas: 0,
+      ingresos: '0.00',
       dias: [
         {
           fecha: HOY,
           totalCitas: 2,
+          completadas: 0,
+          ingresos: '0.00',
           citas: [
             {
               id: diez,
@@ -305,6 +313,8 @@ describe('HU-AGE-01, AGE-01: GET /api/v1/barberias/:id/agenda?fecha (agenda diar
     expect(d).toEqual({
       fecha: HOY,
       totalCitas: 0,
+      completadas: 0,
+      ingresos: '0.00',
       citas: [],
       bloqueos: [],
       huecos: [hueco(HOY, '09:00', '13:00'), hueco(HOY, '14:00', '19:00')],
@@ -778,5 +788,125 @@ describe('jornada en GET /barberias/:id/agenda (RN-05, D-31, RN-26)', () => {
 
     expect(d.jornada).toBeNull();
     expect(d.huecos).toBeNull();
+    expect(d.completadas).toBeNull();
+    expect(d.ingresos).toBeNull();
+  });
+});
+
+describe('ganancias del barbero en GET /barberias/:id/agenda (E4D.A, T10.1, RN-37, RN-38, D-41)', () => {
+  async function registrarPago(
+    citaId: string,
+    datos: {
+      tipo: 'FINAL' | 'ANTICIPO';
+      monto: string;
+      estado?: 'APROBADO' | 'PENDIENTE' | 'FALLIDO' | 'REEMBOLSADO';
+    },
+  ) {
+    await baseDatos.pago.create({
+      data: {
+        citaId,
+        barberiaId: CENTRO,
+        tipo: datos.tipo,
+        metodo: datos.tipo === 'FINAL' ? 'EFECTIVO' : 'TARJETA',
+        monto: datos.monto,
+        estado: datos.estado ?? 'APROBADO',
+      },
+    });
+  }
+
+  it('suma pagos finales y anticipos conservados en canceladas, ignora canceladas sin anticipo/reembolsados y totaliza la semana', async () => {
+    // Martes (HOY): 1 completada con pago FINAL ($10.00) + 1 cancelada con ANTICIPO conservado ($3.50)
+    // + 1 cancelada con ANTICIPO REEMBOLSADO ($4.00, no suma) + 1 cancelada sin pago (no suma).
+    const completadaMartes = await cita(local(HOY, '10:00'), { estado: 'COMPLETADA' });
+    await registrarPago(completadaMartes, { tipo: 'FINAL', monto: '10.00' });
+
+    const canceladaConAnticipo = await cita(local(HOY, '11:00'), { estado: 'CANCELADA' });
+    await registrarPago(canceladaConAnticipo, { tipo: 'ANTICIPO', monto: '3.50' });
+
+    const canceladaReembolsada = await cita(local(HOY, '12:00'), { estado: 'CANCELADA' });
+    await registrarPago(canceladaReembolsada, {
+      tipo: 'ANTICIPO',
+      monto: '4.00',
+      estado: 'REEMBOLSADO',
+    });
+
+    await cita(local(HOY, '14:00'), { estado: 'CANCELADA' });
+
+    // Confirmada con anticipo en curso: todavia no suma (RN-37).
+    const confirmadaConAnticipo = await cita(local(HOY, '15:00'), { estado: 'CONFIRMADA' });
+    await registrarPago(confirmadaConAnticipo, { tipo: 'ANTICIPO', monto: '5.00' });
+
+    // Miercoles (2026-12-02): 1 completada con anticipo ($2.00) + final ($8.00) = $10.00.
+    const completadaMiercoles = await cita(local('2026-12-02', '10:00'), { estado: 'COMPLETADA' });
+    await registrarPago(completadaMiercoles, { tipo: 'ANTICIPO', monto: '2.00' });
+    await registrarPago(completadaMiercoles, { tipo: 'FINAL', monto: '8.00' });
+
+    const semana = await agenda({ desde: '2026-11-30', hasta: '2026-12-06' }, USUARIO_CARLOS);
+
+    const martes = semana.dias.find((elemento) => elemento.fecha === HOY)!;
+    const miercoles = semana.dias.find((elemento) => elemento.fecha === '2026-12-02')!;
+    const jueves = semana.dias.find((elemento) => elemento.fecha === '2026-12-03')!;
+
+    expect(martes.completadas).toBe(1);
+    expect(martes.ingresos).toBe('13.50');
+    expect(miercoles.completadas).toBe(1);
+    expect(miercoles.ingresos).toBe('10.00');
+    expect(jueves.completadas).toBe(0);
+    expect(jueves.ingresos).toBe('0.00');
+    expect(semana.completadas).toBe(2);
+    expect(semana.ingresos).toBe('23.50');
+  });
+
+  it('RN-38: agrupa ingresos por el dia LOCAL de la barberia (20:00 y 23:30 en Guayaquil son dia siguiente en UTC)', async () => {
+    // 20:00 del 2026-12-01 en Guayaquil = 2026-12-02T01:00:00Z (dia 2 en UTC).
+    const ochoNoche = await cita(local(HOY, '20:00'), { estado: 'COMPLETADA' });
+    await registrarPago(ochoNoche, { tipo: 'FINAL', monto: '12.00' });
+
+    // 23:30 del 2026-12-01 en Guayaquil = 2026-12-02T04:30:00Z (dia 2 en UTC).
+    const medianoche = await cita(local(HOY, '23:30'), { estado: 'COMPLETADA' });
+    await registrarPago(medianoche, { tipo: 'FINAL', monto: '8.50' });
+
+    const rango = await agenda({ desde: HOY, hasta: '2026-12-02' }, USUARIO_CARLOS);
+    const diaUno = rango.dias.find((elemento) => elemento.fecha === HOY)!;
+    const diaDos = rango.dias.find((elemento) => elemento.fecha === '2026-12-02')!;
+
+    expect(diaUno.completadas).toBe(2);
+    expect(diaUno.ingresos).toBe('20.50');
+    expect(diaDos.completadas).toBe(0);
+    expect(diaDos.ingresos).toBe('0.00');
+    expect(rango.completadas).toBe(2);
+    expect(rango.ingresos).toBe('20.50');
+  });
+
+  it('D-41: un barbero nunca ve los ingresos de otro (ni en su agenda ni pasando barberoId ajeno)', async () => {
+    const citaCarlos = await cita(local(HOY, '10:00'), {
+      estado: 'COMPLETADA',
+      perfilBarberoId: CARLOS,
+    });
+    await registrarPago(citaCarlos, { tipo: 'FINAL', monto: '10.00' });
+
+    const citaLuis = await cita(local(HOY, '11:00'), {
+      estado: 'COMPLETADA',
+      perfilBarberoId: LUIS,
+    });
+    await registrarPago(citaLuis, { tipo: 'FINAL', monto: '25.00' });
+
+    const agendaCarlos = await agenda({ fecha: HOY }, USUARIO_CARLOS);
+    expect(agendaCarlos.completadas).toBe(1);
+    expect(agendaCarlos.ingresos).toBe('10.00');
+    expect(agendaCarlos.dias[0]?.ingresos).toBe('10.00');
+
+    // Carlos intenta consultar la agenda de Luis -> 404 NO_ENCONTRADO.
+    const ajeno = await pedirAgenda({ fecha: HOY, barberoId: LUIS }, USUARIO_CARLOS);
+    esperarError(ajeno, 404, 'NO_ENCONTRADO');
+
+    // Propietario con barberoId=LUIS ve solo los de Luis; sin barberoId recibe null.
+    const propLuis = await agenda({ fecha: HOY, barberoId: LUIS }, PROPIETARIO);
+    expect(propLuis.completadas).toBe(1);
+    expect(propLuis.ingresos).toBe('25.00');
+
+    const propTodos = await agenda({ fecha: HOY }, PROPIETARIO);
+    expect(propTodos.completadas).toBeNull();
+    expect(propTodos.ingresos).toBeNull();
   });
 });
