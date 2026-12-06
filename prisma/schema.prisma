@@ -88,6 +88,7 @@ model Usuario {
   listasEspera            ListaEspera[]
   notificaciones          Notificacion[]
   preferenciaNotificacion PreferenciaNotificacion?
+  recordatoriosVolver     RecordatorioVolver[]
   resenas                 Resena[]
   reportesResena          ReporteResena[]
   favoritos               Favorito[]
@@ -133,8 +134,9 @@ model Barberia {
   usosPruebatelo     UsoPruebatelo[]
   pagos              Pago[]
   registrosAuditoria RegistroAuditoria[]
-  listasEspera       ListaEspera[]
-  resenas            Resena[]
+  listasEspera        ListaEspera[]
+  recordatoriosVolver RecordatorioVolver[]
+  resenas             Resena[]
   reportesResena     ReporteResena[]
   favoritos          Favorito[]
 
@@ -480,18 +482,41 @@ model Notificacion {
   @@map("notificaciones")
 }
 
-// Preferencias de notificaciones opcionales por usuario (NOT-07, E4B.E, D-55, RN-NOT-D).
+// Preferencias de notificaciones opcionales por usuario (NOT-07, E4B.E, D-55, D-68, RN-NOT-D).
+// volver: null = no respondido, true = aceptado, false = rechazado (LOPDP).
+// volverPreguntadoVeces: 0 a 2 (CHECK en SQL); volverPreguntadoCitaId: cita de la ultima omision.
 model PreferenciaNotificacion {
-  usuarioId     String   @id @db.Uuid
-  recordatorios Boolean  @default(true)
-  listaEspera   Boolean  @default(true)
-  resenas       Boolean  @default(true)
-  creadoEn      DateTime @default(now()) @db.Timestamptz(3)
-  actualizadoEn DateTime @updatedAt @db.Timestamptz(3)
+  usuarioId              String   @id @db.Uuid
+  recordatorios          Boolean  @default(true)
+  listaEspera            Boolean  @default(true)
+  resenas                Boolean  @default(true)
+  volver                 Boolean?
+  volverPreguntadoVeces  Int      @default(0) @db.SmallInt
+  volverPreguntadoCitaId String?  @db.Uuid
+  creadoEn               DateTime @default(now()) @db.Timestamptz(3)
+  actualizadoEn          DateTime @updatedAt @db.Timestamptz(3)
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("preferencias_notificacion")
+}
+
+// Reclamo atomico del recordatorio "Ya te toca cortarte" por cliente y barberia (E4D.B, D-70).
+model RecordatorioVolver {
+  id            String   @id @default(uuid()) @db.Uuid
+  usuarioId     String   @db.Uuid
+  barberiaId    String   @db.Uuid
+  ultimaCitaId  String   @db.Uuid
+  enviadoEn     DateTime @db.Timestamptz(3)
+  creadoEn      DateTime @default(now()) @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @db.Timestamptz(3)
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([usuarioId, barberiaId])
+  @@index([barberiaId])
+  @@map("recordatorios_volver")
 }
 
 // Reseñas de citas completadas (E4B.F, D-57, RN-RES-A a RN-RES-C).

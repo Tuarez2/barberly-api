@@ -70,6 +70,7 @@ export async function limpiarBase(): Promise<void> {
   await baseDatos.dispositivoPush.deleteMany();
   await baseDatos.notificacion.deleteMany(); // T8.9 (D-54)
   await baseDatos.preferenciaNotificacion.deleteMany(); // T8.11 (D-55)
+  await baseDatos.recordatorioVolver.deleteMany(); // E4D.B (D-70)
   await baseDatos.barberia.deleteMany();
   await baseDatos.usuario.deleteMany();
 }
