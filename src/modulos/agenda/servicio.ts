@@ -11,6 +11,7 @@ import type { MetaPaginacion, RolMembresia } from '../../compartido/contrato';
 import { esquemaUuid, MAXIMO_DIAS_AGENDA } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
+import { ingresosPorDia } from '../../compartido/ingresos';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
 import {
@@ -166,7 +167,7 @@ export async function agenda(contexto: ContextoAgenda, consulta: ConsultaAgenda)
   // Bloqueos del barbero consultado y de toda la barberia; sin barbero, todos los de la barberia.
   const alcanceBloqueos: Prisma.BloqueoWhereInput =
     perfilId === null ? {} : { OR: [{ perfilBarberoId: null }, { perfilBarberoId: perfilId }] };
-  const [citas, bloqueos, huecos] = await Promise.all([
+  const [citas, bloqueos, huecos, ingresosRango] = await Promise.all([
     baseDatos.cita.findMany({
       where: {
         barberiaId: barberia.id,
@@ -189,8 +190,12 @@ export async function agenda(contexto: ContextoAgenda, consulta: ConsultaAgenda)
     perfilId === null
       ? Promise.resolve(null)
       : huecosDeBarbero(barberia, perfilId, fechas, instante),
+    perfilId === null
+      ? Promise.resolve(null)
+      : ingresosPorDia(baseDatos, barberia.id, inicio, fin, zona, perfilId),
   ]);
 
+  const cero = new Prisma.Decimal(0);
   const dias: DiaAgenda[] = fechas.map((fecha) => {
     const inicioDia = DateTime.fromISO(fecha, { zone: zona }).startOf('day');
     const desdeMs = inicioDia.toMillis();
@@ -208,13 +213,19 @@ export async function agenda(contexto: ContextoAgenda, consulta: ConsultaAgenda)
     return {
       fecha,
       totalCitas: delDia.filter((cita) => cita.estado !== 'CANCELADA').length,
+      completadas:
+        perfilId === null ? null : delDia.filter((cita) => cita.estado === 'COMPLETADA').length,
+      ingresos: ingresosRango ? (ingresosRango.porDia.get(fecha) ?? cero).toFixed(2) : null,
       citas: delDia.map((cita) => aCitaAgenda(cita, instante)),
       bloqueos: bloqueosDelDia,
       huecos: huecos ? (disponibilidadDia?.huecos ?? []) : null,
       jornada: huecos ? (disponibilidadDia?.jornada ?? null) : null,
     };
   });
-  return { desde, hasta, dias };
+  const completadas =
+    perfilId === null ? null : dias.reduce((total, dia) => total + (dia.completadas ?? 0), 0);
+  const ingresos = ingresosRango ? ingresosRango.total.toFixed(2) : null;
+  return { desde, hasta, completadas, ingresos, dias };
 }
 
 // ---------------------------------------------------------------------------------------------

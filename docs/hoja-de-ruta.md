@@ -221,6 +221,29 @@ Demo: el propietario configura toda su barbería con la lista de pasos hasta pub
 | T9.12 | Panel: Reglas y anticipo (18:1450 y 19:1459 en una pantalla) con campos − y +, interruptor bloqueado "Con pagos en línea", fijo o porcentaje, plazo, alcance, servicios excluidos y vista previa; `sinAnticipo` en Editar servicio | ADM-10, ADM-15, D-61 a D-65 | `feat/panel-reglas-anticipo` | T9.4, T9.11 | hecha |
 | T9.13 | App cliente: mensajes con los valores de la barbería (`LIMITE_DE_CITAS` con el máximo, anticipación mínima y máxima en el calendario) y "Cancela gratis hasta <hora>" en Confirmar reserva | RN-06, RN-07, RN-09, RN-13 | `feat/movil-mensajes-reglas` | T9.11 | hecha |
 
+## Etapa 4D. Fases de valor
+
+Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barbero, reservas y retención).
+
+| Func. | Rama del PR | Tareas | Entrega |
+| --- | --- | --- | --- |
+| E4D.A | `funcionalidad/fase-1a` | T10.1, T10.2, T10.3, T10.4, T10.5, T10.6 | Ganancias del barbero en agenda, pausa rápida en Hoy, promedio de reseñas por barbero y cuenta regresiva precisa |
+| E4D.B | `funcionalidad/fase-1b` | T10.7, T10.8 | Recordatorio "Ya te toca cortarte" y reporte de clientes que no vuelven |
+| E4D.C | `funcionalidad/fase-1c` | T10.9, T10.10 | Reprogramar cita desde la app y el panel |
+
+| ID | Tarea | Códigos | Rama | Depende | Estado |
+| --- | --- | --- | --- | --- | --- |
+| T10.1 | API: hoja de ruta 4D y ganancias del barbero en `GET /barberias/:id/agenda` (`completadas` e `ingresos` por día local y total del rango, ampliando `sumarIngresos` con filtro opcional por `perfilBarberoId`) | AGE-01, AGE-02, RN-37, RN-38, D-41 | `feat/fase-1a-ganancias-api` | T9.8 | hecha |
+| T10.2 | API: promedio de reseñas por barbero en `GET /barberias/:id/barberos` (`calificacionPromedio` y `totalResenas` en un solo `groupBy` con `oculta = false`, sin N+1) y copia del contrato a `frontend/` y `web/` | BUS-07, D-57 | `feat/fase-1a-resenas-barbero-api` | T10.1 | hecha |
+| T10.3 | App barbero: ganancias del día en Hoy (`"Hoy: 6 cortes · $30.00"`) y total de la semana en Tu semana junto a "Por atender" | AGE-01, AGE-02, RN-37 | `feat/fase-1a-ganancias-app` | T10.2 | hecha |
+| T10.4 | App barbero: pausa rápida en Hoy (15, 30 o 60 min desde ahora en bloques de 15 min, aviso si sale de jornada, choque `HORARIO_OCUPADO`, vibración y aviso breve) | AGE-08, RN-10, RN-26, D-42 | `feat/fase-1a-pausa-rapida` | T10.3 | hecha |
+| T10.5 | App cliente: promedio de reseñas por barbero (`"★ 4.8 (12)"` o `"Nuevo"`) en Elegir barbero y en el detalle de barbería | BUS-07, RES-02, D-57 | `feat/fase-1a-resenas-barbero-app` | T10.2 | hecha |
+| T10.6 | App cliente: cuenta regresiva precisa en Explorar (sin redondeo hacia arriba, actualización cada minuto mientras está visible y al volver al primer plano) y actualización en Mis citas | RES-07, D-59 | `feat/fase-1a-cuenta-regresiva` | T10.5 | hecha |
+| T10.7 | API y app: recordatorio periódico "Ya te toca cortarte" para clientes sin visita reciente | NOT-07, D-54, D-55 | `feat/fase-1b-ya-te-toca` | E4D.A | pendiente |
+| T10.8 | API y panel: listado de clientes que no vuelven y acción de seguimiento | ADM-11, PNL-02 | `feat/fase-1b-clientes-inactivos` | T10.7 | pendiente |
+| T10.9 | API: reprogramar cita (`PATCH /citas/:id/reprogramar`) con disponibilidad, concurrencia, reglas y avisos | RES-08, RN-04, RN-13, RN-26 | `feat/fase-1c-reprogramar-api` | E4D.A | pendiente |
+| T10.10 | App y panel: flujo de reprogramar cita desde el detalle de la cita | RES-08, AGE-04 | `feat/fase-1c-reprogramar-ui` | T10.9 | pendiente |
+
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
 Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen semanal por IA en el panel. **En esta etapa arranca la prueba cerrada de Google Play (12 testers, 14 días).**
