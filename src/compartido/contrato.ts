@@ -2088,6 +2088,69 @@ export const esquemaRespuestaClientes = z.object({
 
 export type RespuestaClientes = z.infer<typeof esquemaRespuestaClientes>;
 
+// GET /barberias/:id/clientes/inactivos (E4D.B, T10.8, D-69, ADM-11, PNL-02): solo PROPIETARIO.
+export const ORDENES_CLIENTES_INACTIVOS = ['recientes', 'mas_dias'] as const;
+export type OrdenClientesInactivos = (typeof ORDENES_CLIENTES_INACTIVOS)[number];
+
+export const LIMITE_CLIENTES_INACTIVOS_DEFECTO = 20;
+export const LIMITE_CLIENTES_INACTIVOS_MAXIMO = 50;
+
+export const esquemaConsultaClientesInactivos = z.strictObject(
+  {
+    pagina: z.coerce
+      .number({ error: 'La página debe ser un entero mayor o igual a 1' })
+      .int('La página debe ser un entero mayor o igual a 1')
+      .min(1, 'La página debe ser un entero mayor o igual a 1')
+      .default(1),
+    limite: z.coerce
+      .number({ error: 'El límite debe ser un entero entre 1 y 50' })
+      .int('El límite debe ser un entero entre 1 y 50')
+      .min(1, 'El límite debe ser al menos 1')
+      .max(LIMITE_CLIENTES_INACTIVOS_MAXIMO, 'El límite máximo es 50')
+      .default(LIMITE_CLIENTES_INACTIVOS_DEFECTO),
+    orden: z
+      .enum(ORDENES_CLIENTES_INACTIVOS, {
+        error: 'El orden debe ser recientes o mas_dias',
+      })
+      .default('recientes'),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de consulta',
+  },
+);
+
+export type ConsultaClientesInactivos = z.infer<typeof esquemaConsultaClientesInactivos>;
+
+export const esquemaClienteInactivo = z.object({
+  clave: z.string(),
+  nombre: z.string(),
+  telefono: z.string().nullable(),
+  ultimoCorte: z.object({
+    fecha: z.iso.datetime(),
+    servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+    barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+  }),
+  barberoHabitual: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+  intervaloDias: z.number().int().min(7).max(90),
+  diasSinVenir: z.number().int().min(30),
+});
+
+export type ClienteInactivo = z.infer<typeof esquemaClienteInactivo>;
+
+export const esquemaRespuestaClientesInactivos = z.object({
+  datos: z.array(esquemaClienteInactivo),
+  meta: z.object({
+    pagina: z.number().int(),
+    limite: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+export type RespuestaClientesInactivos = z.infer<typeof esquemaRespuestaClientesInactivos>;
+
 // POST /barberias/:id/citas (RES-16, D-66, D-67): clienteId (de GET clientes) o nombreCliente mas
 // telefonoCliente, nunca ambos ni ninguno. claveIdempotencia (UUID) obligatoria (D2).
 export const esquemaRegistrarCita = z
@@ -2453,13 +2516,16 @@ export const esquemaRespuestaFotoPerfil = z.object({
 
 export type RespuestaFotoPerfil = z.infer<typeof esquemaRespuestaFotoPerfil>;
 
-// Preferencias de notificaciones opcionales (NOT-07, E4B.E, D-55, RN-NOT-D):
-// - GET /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas } }`
-// - PATCH /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas } }`
+// Preferencias de notificaciones opcionales (NOT-07, E4B.E, D-55, D-68, RN-NOT-D):
+// - GET /usuarios/yo/preferencias-notificaciones → 200 `{ datos: { recordatorios, listaEspera, resenas, volver, volverPreguntadoVeces, volverPreguntadoCitaId } }`
+// - PATCH /usuarios/yo/preferencias-notificaciones → 200 `{ datos: <preferencias> }`
 export const esquemaPreferenciasNotificaciones = z.object({
   recordatorios: z.boolean(),
   listaEspera: z.boolean(),
   resenas: z.boolean(),
+  volver: z.boolean().nullable(),
+  volverPreguntadoVeces: z.number().int().min(0).max(2),
+  volverPreguntadoCitaId: z.uuid().nullable(),
 });
 
 export type PreferenciasNotificaciones = z.infer<typeof esquemaPreferenciasNotificaciones>;
@@ -2478,6 +2544,8 @@ export const esquemaActualizarPreferenciasNotificaciones = z
       recordatorios: z.boolean({ error: 'recordatorios debe ser verdadero o falso' }).optional(),
       listaEspera: z.boolean({ error: 'listaEspera debe ser verdadero o falso' }).optional(),
       resenas: z.boolean({ error: 'resenas debe ser verdadero o falso' }).optional(),
+      volver: z.boolean({ error: 'volver debe ser verdadero o falso' }).optional(),
+      omitirVolverCitaId: esquemaUuid.optional(),
     },
     {
       error: (problema) =>
@@ -2490,9 +2558,14 @@ export const esquemaActualizarPreferenciasNotificaciones = z
     (datos) =>
       datos.recordatorios !== undefined ||
       datos.listaEspera !== undefined ||
-      datos.resenas !== undefined,
+      datos.resenas !== undefined ||
+      datos.volver !== undefined ||
+      datos.omitirVolverCitaId !== undefined,
     { message: 'Envía al menos una preferencia para actualizar' },
-  );
+  )
+  .refine((datos) => !(datos.volver !== undefined && datos.omitirVolverCitaId !== undefined), {
+    message: 'No puedes responder y omitir la preferencia volver al mismo tiempo',
+  });
 
 export type EntradaActualizarPreferenciasNotificaciones = z.infer<
   typeof esquemaActualizarPreferenciasNotificaciones
@@ -2579,6 +2652,7 @@ export const TIPOS_AVISO_RESUMEN = [
   'CITAS_SIN_CERRAR',
   'INVITACION_PENDIENTE',
   'BARBERO_SIN_HORARIO',
+  'CLIENTES_INACTIVOS',
 ] as const;
 
 export const esquemaAvisoResumen = z.object({

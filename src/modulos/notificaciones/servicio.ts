@@ -118,20 +118,34 @@ export function diaLocalTexto(fecha: string, zonaHoraria: string): string {
   return `${DIAS[local.weekday - 1]} ${local.day} ${MESES[local.month - 1]}`;
 }
 
-// NOT-07, E4B.E, D-55, RN-NOT-D: CITA_CREADA y CITA_CANCELADA siempre estan activas; las categorias
-// opcionales consultan PreferenciaNotificacion (creacion perezosa: sin fila, todas en true).
+// NOT-07, E4B.E, D-55, D-68, RN-NOT-D: CITA_CREADA y CITA_CANCELADA siempre estan activas; las
+// categorias opcionales consultan PreferenciaNotificacion (creacion perezosa: recordatorios,
+// listaEspera y resenas en true; volver en null = no preguntado, apagado hasta consentimiento).
 const PREFERENCIAS_POR_DEFECTO: PreferenciasNotificaciones = {
   recordatorios: true,
   listaEspera: true,
   resenas: true,
+  volver: null,
+  volverPreguntadoVeces: 0,
+  volverPreguntadoCitaId: null,
 };
 
-type CampoPreferenciaOpcional = keyof PreferenciasNotificaciones;
+const SELECCION_PREFERENCIAS = {
+  recordatorios: true,
+  listaEspera: true,
+  resenas: true,
+  volver: true,
+  volverPreguntadoVeces: true,
+  volverPreguntadoCitaId: true,
+} satisfies Prisma.PreferenciaNotificacionSelect;
+
+type CampoPreferenciaOpcional = 'recordatorios' | 'listaEspera' | 'resenas' | 'volver';
 
 const CAMPO_POR_TIPO_AVISO: Partial<Record<string, CampoPreferenciaOpcional>> = {
   RECORDATORIO_CITA: 'recordatorios',
   HORARIO_LIBERADO: 'listaEspera',
   RESENA_SOLICITADA: 'resenas',
+  TOCA_VOLVER: 'volver',
 };
 
 export async function consultarPreferenciasNotificaciones(
@@ -139,7 +153,7 @@ export async function consultarPreferenciasNotificaciones(
 ): Promise<PreferenciasNotificaciones> {
   const fila = await baseDatos.preferenciaNotificacion.findUnique({
     where: { usuarioId },
-    select: { recordatorios: true, listaEspera: true, resenas: true },
+    select: SELECCION_PREFERENCIAS,
   });
   return fila ?? { ...PREFERENCIAS_POR_DEFECTO };
 }
@@ -148,20 +162,72 @@ export async function actualizarPreferenciasNotificaciones(
   usuarioId: string,
   entrada: EntradaActualizarPreferenciasNotificaciones,
 ): Promise<PreferenciasNotificaciones> {
-  return baseDatos.preferenciaNotificacion.upsert({
-    where: { usuarioId },
-    create: {
-      usuarioId,
-      recordatorios: entrada.recordatorios ?? PREFERENCIAS_POR_DEFECTO.recordatorios,
-      listaEspera: entrada.listaEspera ?? PREFERENCIAS_POR_DEFECTO.listaEspera,
-      resenas: entrada.resenas ?? PREFERENCIAS_POR_DEFECTO.resenas,
-    },
-    update: {
-      ...(entrada.recordatorios !== undefined ? { recordatorios: entrada.recordatorios } : {}),
-      ...(entrada.listaEspera !== undefined ? { listaEspera: entrada.listaEspera } : {}),
-      ...(entrada.resenas !== undefined ? { resenas: entrada.resenas } : {}),
-    },
-    select: { recordatorios: true, listaEspera: true, resenas: true },
+  const citaOmitida = entrada.omitirVolverCitaId?.toLowerCase();
+  if (!citaOmitida) {
+    return baseDatos.preferenciaNotificacion.upsert({
+      where: { usuarioId },
+      create: {
+        usuarioId,
+        recordatorios: entrada.recordatorios ?? PREFERENCIAS_POR_DEFECTO.recordatorios,
+        listaEspera: entrada.listaEspera ?? PREFERENCIAS_POR_DEFECTO.listaEspera,
+        resenas: entrada.resenas ?? PREFERENCIAS_POR_DEFECTO.resenas,
+        volver: entrada.volver ?? null,
+      },
+      update: {
+        ...(entrada.recordatorios !== undefined ? { recordatorios: entrada.recordatorios } : {}),
+        ...(entrada.listaEspera !== undefined ? { listaEspera: entrada.listaEspera } : {}),
+        ...(entrada.resenas !== undefined ? { resenas: entrada.resenas } : {}),
+        ...(entrada.volver !== undefined ? { volver: entrada.volver } : {}),
+      },
+      select: SELECCION_PREFERENCIAS,
+    });
+  }
+
+  // D-68: cerrar la hoja sin responder no rechaza en la primera ocasion (volver sigue null,
+  // volverPreguntadoVeces = 1); en una segunda ocasion con otra cita completada guarda false.
+  return baseDatos.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${usuarioId}::uuid FOR UPDATE`;
+    const actual = await tx.preferenciaNotificacion.findUnique({
+      where: { usuarioId },
+      select: SELECCION_PREFERENCIAS,
+    });
+
+    let volver: boolean | null = actual?.volver ?? null;
+    let volverPreguntadoVeces = actual?.volverPreguntadoVeces ?? 0;
+    let volverPreguntadoCitaId: string | null = actual?.volverPreguntadoCitaId ?? null;
+
+    if (volver === null && volverPreguntadoCitaId !== citaOmitida) {
+      if (volverPreguntadoVeces === 0) {
+        volverPreguntadoVeces = 1;
+        volverPreguntadoCitaId = citaOmitida;
+      } else {
+        volver = false;
+        volverPreguntadoVeces = 2;
+        volverPreguntadoCitaId = citaOmitida;
+      }
+    }
+
+    return tx.preferenciaNotificacion.upsert({
+      where: { usuarioId },
+      create: {
+        usuarioId,
+        recordatorios: entrada.recordatorios ?? PREFERENCIAS_POR_DEFECTO.recordatorios,
+        listaEspera: entrada.listaEspera ?? PREFERENCIAS_POR_DEFECTO.listaEspera,
+        resenas: entrada.resenas ?? PREFERENCIAS_POR_DEFECTO.resenas,
+        volver,
+        volverPreguntadoVeces,
+        volverPreguntadoCitaId,
+      },
+      update: {
+        ...(entrada.recordatorios !== undefined ? { recordatorios: entrada.recordatorios } : {}),
+        ...(entrada.listaEspera !== undefined ? { listaEspera: entrada.listaEspera } : {}),
+        ...(entrada.resenas !== undefined ? { resenas: entrada.resenas } : {}),
+        volver,
+        volverPreguntadoVeces,
+        volverPreguntadoCitaId,
+      },
+      select: SELECCION_PREFERENCIAS,
+    });
   });
 }
 
@@ -172,7 +238,7 @@ async function categoriaNotificacionActiva(
   const campo = CAMPO_POR_TIPO_AVISO[tipo];
   if (!campo) return true;
   const preferencias = await consultarPreferenciasNotificaciones(usuarioId);
-  return preferencias[campo];
+  return preferencias[campo] === true;
 }
 
 // Punto unico de emision de avisos (NOT-01 a NOT-04, E4B.D, RN-NOT-A, RN-NOT-C, D-54):

@@ -5,7 +5,7 @@
 // `publicada` se recalcula dentro de la transaccion solo en las mutaciones de D-07 (crear o editar
 // `activo` de servicio, horario general, `estado` o `serviciosIds` del personal); editar datos,
 // portada, foto, horario del barbero o invitar no la recalculan.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { DateTime } from 'luxon';
 import sharp from 'sharp';
@@ -35,6 +35,13 @@ import {
 } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
+import {
+  barberoHabitualDe,
+  calcularIntervaloDias,
+  diasSinVenir,
+  MAX_CITAS_INTERVALO,
+  umbralInactivoDias,
+} from '../../compartido/retencion';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import {
@@ -61,7 +68,9 @@ import {
 import type {
   BarberiaEditada,
   CitaAfectada,
+  ClienteInactivo,
   ConsultaClientes,
+  ConsultaClientesInactivos,
   EntradaRegistrarCita,
   EntradaReasignarCita,
   ConsultaHorarios,
@@ -1502,7 +1511,7 @@ async function avisosDelResumen(
   barberos: { id: string; nombreVisible: string; horariosAtencion: unknown[] }[],
 ): Promise<AvisoResumen[]> {
   const { barberiaId } = contexto;
-  const [fuera, sinCerrar, invitaciones] = await Promise.all([
+  const [fuera, sinCerrar, invitaciones, inactivos] = await Promise.all([
     citasAfectadas(baseDatos, barberiaId, zona, null), // RN-05, RN-24
     baseDatos.cita.groupBy({
       by: ['perfilBarberoId'],
@@ -1519,6 +1528,7 @@ async function avisosDelResumen(
       orderBy: [{ creadoEn: 'asc' }, { id: 'asc' }],
       select: { id: true },
     }),
+    calcularClientesInactivos(barberiaId, zona, instante),
   ]);
 
   const avisos: AvisoResumen[] = [];
@@ -1546,6 +1556,9 @@ async function avisosDelResumen(
         nombre: barbero.nombreVisible,
       });
     }
+  }
+  if (inactivos.length > 0) {
+    avisos.push({ tipo: 'CLIENTES_INACTIVOS', cantidad: inactivos.length });
   }
   return avisos;
 }
@@ -1668,6 +1681,205 @@ export async function buscarClientes(
     select: { id: true, nombre: true },
   });
   return usuario ? [usuario] : [];
+}
+
+interface ClienteInactivoConExceso {
+  item: ClienteInactivo;
+  excesoDias: number;
+}
+
+function claveSinCuenta(telefono: string): string {
+  return `t:${createHash('sha256').update(telefono).digest('hex').slice(0, 16)}`;
+}
+
+// E4D.B, D-69, SEG-04: clientes de esta barberia sin cita COMPLETADA desde hace al menos
+// max(30, round(1.5 * intervalo)) dias y sin cita futura activa. Incluye clientes sin cuenta
+// agrupados por telefono (y fusionados con cuenta activa si coincide el telefono en esta barberia).
+// El telefono nunca se escribe en logs ni auditoria.
+async function calcularClientesInactivos(
+  barberiaId: string,
+  zona: string,
+  instante: Date,
+): Promise<ClienteInactivoConExceso[]> {
+  const [completadas, futuras] = await Promise.all([
+    baseDatos.cita.findMany({
+      where: {
+        barberiaId,
+        estado: 'COMPLETADA',
+        OR: [{ cliente: { activo: true } }, { clienteId: null, telefonoCliente: { not: null } }],
+      },
+      orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        iniciaEn: true,
+        clienteId: true,
+        nombreCliente: true,
+        telefonoCliente: true,
+        cliente: { select: { id: true, nombre: true, telefono: true } },
+        servicio: { select: { id: true, nombre: true } },
+        perfilBarbero: { select: { id: true, nombreVisible: true } },
+      },
+    }),
+    baseDatos.cita.findMany({
+      where: {
+        barberiaId,
+        estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
+        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+        iniciaEn: { gte: instante },
+      },
+      select: {
+        clienteId: true,
+        telefonoCliente: true,
+        cliente: { select: { telefono: true } },
+      },
+    }),
+  ]);
+
+  // Si un cliente sin cuenta luego creo cuenta con el mismo telefono en esta barberia, se fusiona.
+  const usuarioPorTelefono = new Map<string, { id: string; nombre: string; telefono: string }>();
+  for (const cita of completadas) {
+    if (cita.cliente?.telefono) {
+      usuarioPorTelefono.set(cita.cliente.telefono, {
+        id: cita.cliente.id,
+        nombre: cita.cliente.nombre,
+        telefono: cita.cliente.telefono,
+      });
+    }
+  }
+
+  const usuariosConFutura = new Set<string>();
+  const telefonosConFutura = new Set<string>();
+  for (const cita of futuras) {
+    if (cita.clienteId) usuariosConFutura.add(cita.clienteId);
+    const tel = cita.cliente?.telefono ?? cita.telefonoCliente;
+    if (tel) {
+      telefonosConFutura.add(tel);
+      const vinculado = usuarioPorTelefono.get(tel);
+      if (vinculado) usuariosConFutura.add(vinculado.id);
+    }
+  }
+
+  type FilaCompletada = (typeof completadas)[number];
+  interface GrupoCliente {
+    clave: string;
+    usuarioId: string | null;
+    nombre: string;
+    telefono: string | null;
+    citas: FilaCompletada[];
+  }
+  const grupos = new Map<string, GrupoCliente>();
+
+  for (const cita of completadas) {
+    let clave: string;
+    let usuarioId: string | null = null;
+    let nombre: string;
+    let telefono: string | null;
+
+    if (cita.cliente) {
+      usuarioId = cita.cliente.id;
+      clave = `u:${cita.cliente.id}`;
+      nombre = cita.cliente.nombre;
+      telefono = cita.cliente.telefono;
+    } else if (cita.telefonoCliente) {
+      const vinculado = usuarioPorTelefono.get(cita.telefonoCliente);
+      if (vinculado) {
+        usuarioId = vinculado.id;
+        clave = `u:${vinculado.id}`;
+        nombre = vinculado.nombre;
+        telefono = vinculado.telefono;
+      } else {
+        clave = claveSinCuenta(cita.telefonoCliente);
+        nombre = cita.nombreCliente?.trim() || 'Cliente';
+        telefono = cita.telefonoCliente;
+      }
+    } else {
+      continue;
+    }
+
+    const existente = grupos.get(clave);
+    if (!existente) {
+      grupos.set(clave, { clave, usuarioId, nombre, telefono, citas: [cita] });
+    } else if (existente.citas.length < MAX_CITAS_INTERVALO) {
+      existente.citas.push(cita);
+    }
+  }
+
+  const inactivos: ClienteInactivoConExceso[] = [];
+  for (const grupo of grupos.values()) {
+    if (grupo.usuarioId && usuariosConFutura.has(grupo.usuarioId)) continue;
+    if (grupo.telefono && telefonosConFutura.has(grupo.telefono)) continue;
+
+    const ultima = grupo.citas[0];
+    if (!ultima) continue;
+
+    const intervaloDias = calcularIntervaloDias(
+      grupo.citas.map((c) => c.iniciaEn),
+      zona,
+    );
+    const dias = diasSinVenir(ultima.iniciaEn, instante, zona);
+    const umbral = umbralInactivoDias(intervaloDias);
+    if (dias < umbral) continue;
+
+    inactivos.push({
+      excesoDias: dias - umbral,
+      item: {
+        clave: grupo.clave,
+        nombre: grupo.nombre,
+        telefono: grupo.telefono,
+        ultimoCorte: {
+          fecha: ultima.iniciaEn.toISOString(),
+          servicio: ultima.servicio,
+          barbero: ultima.perfilBarbero,
+        },
+        barberoHabitual: barberoHabitualDe(grupo.citas.map((c) => c.perfilBarbero)),
+        intervaloDias,
+        diasSinVenir: dias,
+      },
+    });
+  }
+
+  return inactivos;
+}
+
+// GET /barberias/:id/clientes/inactivos (solo PROPIETARIO, paginado; D-69).
+export async function listarClientesInactivos(
+  contexto: ContextoAdministracion,
+  consulta: ConsultaClientesInactivos,
+): Promise<{
+  datos: ClienteInactivo[];
+  meta: { pagina: number; limite: number; total: number };
+}> {
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: contexto.barberiaId },
+    select: { id: true, zonaHoraria: true },
+  });
+  if (!barberia) throw noEncontrado();
+  const zona = zonaValida(barberia);
+  const instante = ahora();
+
+  const todos = await calcularClientesInactivos(contexto.barberiaId, zona, instante);
+
+  todos.sort((a, b) => {
+    if (consulta.orden === 'mas_dias') {
+      return (
+        b.item.diasSinVenir - a.item.diasSinVenir ||
+        a.item.nombre.localeCompare(b.item.nombre, 'es')
+      );
+    }
+    // Por defecto ('recientes'): recien vencidos primero (menor exceso sobre su umbral).
+    return (
+      a.excesoDias - b.excesoDias ||
+      a.item.diasSinVenir - b.item.diasSinVenir ||
+      a.item.nombre.localeCompare(b.item.nombre, 'es')
+    );
+  });
+
+  const inicio = (consulta.pagina - 1) * consulta.limite;
+  const datos = todos.slice(inicio, inicio + consulta.limite).map((entrada) => entrada.item);
+  return {
+    datos,
+    meta: { pagina: consulta.pagina, limite: consulta.limite, total: todos.length },
+  };
 }
 
 interface ResultadoRegistro {

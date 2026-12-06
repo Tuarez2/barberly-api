@@ -8,9 +8,11 @@ import type {
   ConfiguracionBarberia,
   ConsultaCitasBarberia,
   ConsultaClientes,
+  ConsultaClientesInactivos,
   EntradaRegistrarCita,
   EntradaReasignarCita,
   RespuestaClientes,
+  RespuestaClientesInactivos,
   RespuestaCitasBarberia,
   ConsultaResumen,
   ResumenDia,
@@ -237,6 +239,18 @@ export async function buscarClientes(
 ): Promise<void> {
   const datos = await servicio.buscarClientes(contextoDe(req), req.validado as ConsultaClientes);
   res.status(200).json({ datos });
+}
+
+// ADM-11, PNL-02, D-69: 200 paginado con clientes que no vuelven (solo PROPIETARIO).
+export async function listarClientesInactivos(
+  req: Request,
+  res: Response<RespuestaClientesInactivos>,
+): Promise<void> {
+  const resultado = await servicio.listarClientesInactivos(
+    contextoDe(req),
+    req.validado as ConsultaClientesInactivos,
+  );
+  res.status(200).json(resultado);
 }
 
 // RES-16, D2: 201 con la cita creada, o 200 con la ya existente para esa clave.

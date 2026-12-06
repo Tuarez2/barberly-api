@@ -9,6 +9,7 @@ import * as controlador from './controlador';
 import {
   esquemaConsultaCitasBarberia,
   esquemaConsultaClientes,
+  esquemaConsultaClientesInactivos,
   esquemaRegistrarCita,
   esquemaReasignarCita,
   esquemaConsultaHorarios,
@@ -222,6 +223,17 @@ rutasAdministracion.get(
   limitarClientesPorUsuario,
   validar(esquemaConsultaClientes, 'query'),
   controlador.buscarClientes,
+);
+
+// ADM-11, PNL-02, D-69 (solo P): clientes con y sin cuenta sin cita completada desde hace
+// max(30, 1.5x intervalo) dias y sin cita futura activa.
+rutasAdministracion.get(
+  '/:id/clientes/inactivos',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaConsultaClientesInactivos, 'query'),
+  controlador.listarClientesInactivos,
 );
 
 // RES-16, D-66, D-67, RN-PNL-C (P, o B en su agenda): misma cadena → validar el cuerpo (422) →

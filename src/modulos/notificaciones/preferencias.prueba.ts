@@ -58,7 +58,14 @@ describe('T8.11 (NOT-07, D-55): GET y PATCH /usuarios/yo/preferencias-notificaci
 
     expect(inicial.status).toBe(200);
     expect(inicial.body).toEqual({
-      datos: { recordatorios: true, listaEspera: true, resenas: true },
+      datos: {
+        recordatorios: true,
+        listaEspera: true,
+        resenas: true,
+        volver: null,
+        volverPreguntadoVeces: 0,
+        volverPreguntadoCitaId: null,
+      },
     });
 
     const editado = await request(app)
@@ -68,26 +75,113 @@ describe('T8.11 (NOT-07, D-55): GET y PATCH /usuarios/yo/preferencias-notificaci
 
     expect(editado.status).toBe(200);
     expect(editado.body).toEqual({
-      datos: { recordatorios: false, listaEspera: true, resenas: true },
+      datos: {
+        recordatorios: false,
+        listaEspera: true,
+        resenas: true,
+        volver: null,
+        volverPreguntadoVeces: 0,
+        volverPreguntadoCitaId: null,
+      },
     });
 
     const segundo = await request(app)
       .patch('/api/v1/usuarios/yo/preferencias-notificaciones')
       .set('Authorization', `Bearer ${token}`)
-      .send({ listaEspera: false, resenas: false });
+      .send({ listaEspera: false, resenas: false, volver: true });
 
     expect(segundo.status).toBe(200);
     expect(segundo.body).toEqual({
-      datos: { recordatorios: false, listaEspera: false, resenas: false },
+      datos: {
+        recordatorios: false,
+        listaEspera: false,
+        resenas: false,
+        volver: true,
+        volverPreguntadoVeces: 0,
+        volverPreguntadoCitaId: null,
+      },
     });
 
-    // Aislamiento: otro usuario sigue con todas en true.
+    // Aislamiento: otro usuario sigue con todas por defecto y volver en null.
     const otro = await request(app)
       .get('/api/v1/usuarios/yo/preferencias-notificaciones')
       .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.barbero)}`);
     expect(otro.body).toEqual({
-      datos: { recordatorios: true, listaEspera: true, resenas: true },
+      datos: {
+        recordatorios: true,
+        listaEspera: true,
+        resenas: true,
+        volver: null,
+        volverPreguntadoVeces: 0,
+        volverPreguntadoCitaId: null,
+      },
     });
+  });
+
+  it('D-68: los tres caminos de consentimiento volver (aceptar, rechazar y omitir 2 veces)', async () => {
+    const tokenCliente = tokenDePrueba(IDS_PRUEBA.cliente);
+    const tokenBarbero = tokenDePrueba(IDS_PRUEBA.barbero);
+    const cita1 = randomUUID();
+    const cita2 = randomUUID();
+
+    // Camino 1: aceptar directamente ("Sí, avísame")
+    const aceptado = await request(app)
+      .patch('/api/v1/usuarios/yo/preferencias-notificaciones')
+      .set('Authorization', `Bearer ${tokenBarbero}`)
+      .send({ volver: true });
+    expect(aceptado.status).toBe(200);
+    expect(aceptado.body.datos.volver).toBe(true);
+
+    // Camino 2: rechazar directamente ("Ahora no")
+    const rechazado = await request(app)
+      .patch('/api/v1/usuarios/yo/preferencias-notificaciones')
+      .set('Authorization', `Bearer ${tokenBarbero}`)
+      .send({ volver: false });
+    expect(rechazado.status).toBe(200);
+    expect(rechazado.body.datos.volver).toBe(false);
+
+    // Camino 3: cerrar sin responder (1.a ocasion mantiene null y cuenta 1)
+    const primeraOmision = await request(app)
+      .patch('/api/v1/usuarios/yo/preferencias-notificaciones')
+      .set('Authorization', `Bearer ${tokenCliente}`)
+      .send({ omitirVolverCitaId: cita1 });
+    expect(primeraOmision.status).toBe(200);
+    expect(primeraOmision.body.datos).toMatchObject({
+      volver: null,
+      volverPreguntadoVeces: 1,
+      volverPreguntadoCitaId: cita1,
+    });
+
+    // Idempotente para la misma cita completada: no sube a 2 ni rechaza.
+    const repetida = await request(app)
+      .patch('/api/v1/usuarios/yo/preferencias-notificaciones')
+      .set('Authorization', `Bearer ${tokenCliente}`)
+      .send({ omitirVolverCitaId: cita1 });
+    expect(repetida.status).toBe(200);
+    expect(repetida.body.datos).toMatchObject({
+      volver: null,
+      volverPreguntadoVeces: 1,
+      volverPreguntadoCitaId: cita1,
+    });
+
+    // 2.a ocasion tras completar otra cita distinta sin responder: guarda false y no vuelve a preguntar.
+    const segundaOmision = await request(app)
+      .patch('/api/v1/usuarios/yo/preferencias-notificaciones')
+      .set('Authorization', `Bearer ${tokenCliente}`)
+      .send({ omitirVolverCitaId: cita2 });
+    expect(segundaOmision.status).toBe(200);
+    expect(segundaOmision.body.datos).toMatchObject({
+      volver: false,
+      volverPreguntadoVeces: 2,
+      volverPreguntadoCitaId: cita2,
+    });
+
+    // Combinar volver + omitirVolverCitaId en el mismo PATCH devuelve 422.
+    const invalido = await request(app)
+      .patch('/api/v1/usuarios/yo/preferencias-notificaciones')
+      .set('Authorization', `Bearer ${tokenCliente}`)
+      .send({ volver: true, omitirVolverCitaId: randomUUID() });
+    expect(invalido.status).toBe(422);
   });
 
   it('valida cuerpo estricto (vacio, tipo invalido o campo extra -> 422) y exige autenticacion', async () => {
