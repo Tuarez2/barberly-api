@@ -1,7 +1,9 @@
 // GET /api/v1/almacen/* (§8.7, skill almacen-archivos): sirve los archivos del AlmacenLocal solo con
 // ALMACEN_TIPO=local (se revisa en cada peticion; con otro tipo sigue al 404 NO_ENCONTRADO). Las
-// claves privadas (citas/) exigen la firma y el vencimiento de urlTemporal; sin ellos, vencidos o
-// alterados: el mismo 404, sin revelar si el archivo existe.
+// claves privadas (citas/ y usuarios/) exigen la firma y el vencimiento de urlTemporal; sin ellos,
+// vencidos o alterados: el mismo 404 (con el CORP same-origin de helmet), sin revelar si el archivo
+// existe. Solo en el 200 (publicas o privadas con firma vigente) se agrega CORP cross-origin para
+// que el panel web en otro origen pueda mostrar portadas, fotos de barberos y fotos de referencia.
 import { Router } from 'express';
 
 import { AlmacenLocal, almacenArchivos, esClavePrivada, firmaVigente } from './almacen-archivos';
@@ -32,6 +34,7 @@ rutasAlmacen.get('/*ruta', async (req, res, next) => {
   res
     .status(200)
     .set('Cache-Control', privada ? 'private, no-store' : 'public, max-age=300')
+    .set('Cross-Origin-Resource-Policy', 'cross-origin')
     .type(tipo)
     .send(contenido);
 });
