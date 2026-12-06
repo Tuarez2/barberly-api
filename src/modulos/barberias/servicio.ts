@@ -5,6 +5,7 @@ import { ErrorNegocio } from '../../compartido/errores';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
+import { reglasCompletas, reglasPublicas, SELECCION_REGLAS } from '../administracion/reglas';
 import { primerHorarioHoy } from '../reservas/servicio';
 import type {
   BarberiaListada,
@@ -415,7 +416,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     WHERE b."id" = ${barberiaId}::uuid`;
   if (!fila || !(fila.miembro || (fila.activo && fila.publicada))) throw noEncontrado();
 
-  const [horarios, bloqueos] = await Promise.all([
+  const [horarios, bloqueos, filaReglas, sinAnticipo] = await Promise.all([
     // Solo el horario general (perfilBarberoId nulo); los dias sin fila no atienden.
     baseDatos.horarioAtencion.findMany({
       where: { barberiaId: fila.id, perfilBarberoId: null },
@@ -439,6 +440,14 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
       orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
       select: { iniciaEn: true, terminaEn: true },
     }),
+    baseDatos.barberia.findUniqueOrThrow({ where: { id: fila.id }, select: SELECCION_REGLAS }),
+    fila.miembro
+      ? baseDatos.servicio.findMany({
+          where: { barberiaId: fila.id, sinAnticipo: true },
+          orderBy: { id: 'asc' },
+          select: { id: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const datos: DetalleBarberia = {
@@ -463,6 +472,13 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     })),
     // T3.2: la app muestra las horas de la disponibilidad en la zona de la barberia.
     zonaHoraria: fila.zonaHoraria,
+    // ADM-10: publicas para todos; el miembro ACTIVO recibe el <reglas> completo.
+    reglas: fila.miembro
+      ? reglasCompletas(
+          filaReglas,
+          sinAnticipo.map((servicio) => servicio.id),
+        )
+      : reglasPublicas(filaReglas),
   };
   // D-32: los miembros ACTIVO siempre reciben publicada y activo (la usa Gestion); el resto nunca.
   return fila.miembro ? { ...datos, publicada: fila.publicada, activo: fila.activo } : datos;

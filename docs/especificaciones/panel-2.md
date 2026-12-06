@@ -160,7 +160,8 @@ Referencia: DERCAS §9.2. Los cambios son de la E4C.E (T9.11):
 - Restricciones CHECK:
   - `porcentajeAnticipo` entre 1 y 100 o nulo;
   - `minutosPagoAnticipo` en (15, 30, 60);
-  - con `tipoAnticipo` `FIJO` y `anticipoActivo`, `montoAnticipo` > 0;
+  - `montoAnticipo` entre 1.00 y 999.99 o nulo;
+  - con `tipoAnticipo` `FIJO` y `anticipoActivo`, `montoAnticipo` no nulo;
   - con `PORCENTAJE` y `anticipoActivo`, `porcentajeAnticipo` no nulo.
 
 ## API
@@ -246,7 +247,7 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
   | `maxCitasActivas` | 1 a 10 (D-09) |
   | `anticipoActivo` | booleano |
   | `tipoAnticipo` | `FIJO` o `PORCENTAJE` |
-  | `montoAnticipo` | 0.01 a 999.99, con 2 decimales |
+  | `montoAnticipo` | 1.00 a 999.99, con 2 decimales |
   | `porcentajeAnticipo` | 1 a 100 |
   | `minutosPagoAnticipo` | 15, 30 o 60 |
   | `alcanceAnticipo` | `TODOS` o `CON_AUSENCIAS` |
@@ -255,9 +256,19 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
 - Validación cruzada: si queda `anticipoActivo` con `FIJO` sin monto, o con `PORCENTAJE` sin porcentaje, da DATOS_INVALIDOS.
 - Pasar `anticipoActivo` a `true` mientras `PasarelaPagos` no esté configurada da ANTICIPO_NO_DISPONIBLE 409 (RN-PNL-A). En la E5.B la condición pasa a ser "pasarela configurada en modo de prueba".
 - Los demás campos del anticipo se pueden guardar aunque el interruptor esté apagado, para dejarlo listo.
-- Responde 200 `{ datos: <reglas> }`. `<reglas>` (los mismos campos, más `anticipoDisponible` booleano) también viaja en `GET /barberias/:id` para los miembros.
+- Responde 200 `{ datos: <reglas> }`. `<reglas>` es el conjunto completo de campos de la tabla (con `serviciosSinAnticipo`), más `anticipoDisponible` (booleano).
+- `GET /barberias/:id` expone las reglas según quién llama:
+  - cualquier usuario: solo `minutosMinCancelacion`, `minutosMinAnticipacion`, `diasMaxAnticipacion` y `maxCitasActivas`;
+  - miembros ACTIVO de la barbería: el `<reglas>` completo, con la configuración del anticipo y `anticipoDisponible`.
 - Audita `REGLAS_ACTUALIZADAS` con `antes` y `despues`.
-- Los cambios no afectan a las citas ya creadas: el plazo de cancelación se evalúa con el valor vigente al cancelar (RN-13), como hoy.
+- Los cambios no modifican ni cancelan las citas existentes. El plazo de cancelación se evalúa con el valor vigente al cancelar (RN-13), y bajar `maxCitasActivas` no quita citas a nadie (solo limita reservas nuevas).
+- Pasado el límite (inicio − ahora < `minutosMinCancelacion`), el cliente no puede cancelar desde la app: CANCELACION_TARDIA (RN-13). La mención de la devolución del anticipo llega con la E5.B (RN-35).
+
+### `calcularMontoAnticipo` (D-61, RN-PAG-A)
+- Función compartida en `src/compartido/contrato.ts` (copias en app y panel). La usa la vista previa "Así lo verá el cliente" y, más adelante, el cobro de la E5.B (T6.5).
+- Entrada: el precio como texto decimal y la configuración (`tipoAnticipo`, `montoAnticipo`, `porcentajeAnticipo`). Salida: texto con 2 decimales.
+- Calcula en centavos enteros, sin punto flotante, y redondea la mitad hacia arriba. `FIJO` usa `montoAnticipo`; `PORCENTAJE` usa precio × porcentaje / 100.
+- El resultado es como mínimo "1.00" y nunca mayor que el precio.
 - `PATCH /barberias/:id/servicios/:servicioId` acepta también `sinAnticipo`.
 
 ### Avisos de las acciones del panel
@@ -330,7 +341,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 - **Feriados y cierres (23:2063):** lista por fecha con íconos `CalendarOff` (toda la barbería) o `UserX` (un barbero), y quitar con `AlertDialog`.
 - **Agregar cierre (23:2085):** "Todo el día" (`Switch`), rango de fechas y horas y el motivo. Un HORARIO_OCUPADO muestra las citas (enriquecidas con `GET /citas/:id`) y ofrece "Cancelar estas N citas": se cancelan una por una con `PATCH /citas/:id/cancelar` (pide motivo y confirmación), se informan los fallos parciales y, si se cancelaron todas, se reintenta el cierre (T9.15).
 - **Reglas y anticipo:**
-  - bloque Reservas con 4 campos − / +: Cancelar hasta (`minutosMinCancelacion`, mostrado en h y min), Anticipación mínima, Reservar hasta (días) y Citas activas por cliente, cada uno con ⓘ;
+  - bloque Reservas con 4 campos − / +: Cancelar hasta (`minutosMinCancelacion`, mostrado en h y min; el ⓘ dice "El cliente puede cancelar desde la app hasta <plazo> antes de la cita"), Anticipación mínima, Reservar hasta (días) y Citas activas por cliente, cada uno con ⓘ;
   - bloque Anticipo con:
     - el `Switch` "Pedir anticipo", bloqueado con `Lock` y la insignia "Con pagos en línea" mientras `anticipoDisponible` sea falso (RN-PNL-A);
     - el segmentado Fijo / Porcentaje con su campo;
@@ -349,7 +360,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
   - `LIMITE_DE_CITAS`: "Ya tienes 3 citas activas en <barbería>". Para mostrarlo, `GET /barberias/:id` expone las reglas públicas `maxCitasActivas`, `minutosMinCancelacion`, `minutosMinAnticipacion` y `diasMaxAnticipacion`.
   - `ANTICIPACION_INSUFICIENTE`: "Reserva con al menos 30 min".
   - `FECHA_DEMASIADO_LEJANA`: el calendario ya no ofrece días más allá de `diasMaxAnticipacion`.
-  - En Confirmar reserva, la línea "Cancela gratis hasta <hora>" (con `minutosMinCancelacion`).
+  - En Confirmar reserva, la línea "Puedes cancelar hasta las <hora>" (hora de inicio − `minutosMinCancelacion`, RN-13). Pasado el límite la app no deja cancelar (CANCELACION_TARDIA). No menciona la devolución del anticipo: llega con la E5.B (RN-35).
   - Los textos del anticipo (plazo variable D-63 y devolución D-64) quedan para la E5.B, junto con la pantalla de pago (70:488).
 
 ## Criterios de aceptación
@@ -376,6 +387,15 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 **Reglas y anticipo**
 - ADM-10: `PATCH /reglas { minutosMinCancelacion: 180 }` responde 200 y audita. Con 170 (no es múltiplo de 15) da DATOS_INVALIDOS, y `maxCitasActivas: 11` también.
 - RN-PNL-A, D-65: Sin pasarela configurada, `PATCH /reglas { anticipoActivo: true, tipoAnticipo: "FIJO", montoAnticipo: "2.00" }` da ANTICIPO_NO_DISPONIBLE y nada cambia. `{ tipoAnticipo: "PORCENTAJE", porcentajeAnticipo: 20, minutosPagoAnticipo: 30 }` responde 200 con `anticipoActivo` false.
+- ADM-10, D-61: `PATCH /reglas { montoAnticipo: "0.50" }` y `{ montoAnticipo: "1000.00" }` dan DATOS_INVALIDOS; "1.00" y "999.99" son válidos.
+- ADM-15, D-61, RN-PAG-A: `calcularMontoAnticipo` devuelve:
+  - 15% de "8.30" → "1.25" (124,5 centavos redondea a 125);
+  - 33% de "10.00" → "3.30";
+  - 100% de "5.00" → "5.00";
+  - 1% de "5.00" → "1.00" por el mínimo;
+  - fijo "12.00" sobre "10.00" → "10.00" (nunca mayor que el precio).
+- ADM-10, RN-13: Dada una barbería con las 4 reglas públicas y el anticipo configurado, `GET /barberias/:id` de un cliente trae solo `minutosMinCancelacion`, `minutosMinAnticipacion`, `diasMaxAnticipacion` y `maxCitasActivas`, sin `anticipoActivo`, `tipoAnticipo`, `montoAnticipo`, `porcentajeAnticipo`, `minutosPagoAnticipo`, `alcanceAnticipo`, `serviciosSinAnticipo` ni `anticipoDisponible`. El mismo GET de un miembro ACTIVO los trae todos.
+- ADM-10, RN-13, RN-09: Dado un cliente con 3 citas activas, cuando P cambia `minutosMinCancelacion` o baja `maxCitasActivas` a 1, las 3 citas siguen con el mismo estado y no se cancela ninguna; solo cambian las reservas nuevas.
 - D-62: `PATCH /reglas { serviciosSinAnticipo: [<barba>] }` deja `sinAnticipo` true solo en ese servicio. Un id de otra barbería da NO_ENCONTRADO.
 
 **Panel**
@@ -406,6 +426,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 5. Ocupación del Resumen: minutos ocupados entre minutos laborables de los barberos ACTIVOS. La E5.C (EST-04) la reutiliza.
 6. Índice único parcial (`barberiaId`, `claveIdempotencia`) WHERE `clienteId` IS NULL para la idempotencia de las citas sin cuenta; con `clienteId` basta el índice (`clienteId`, `claveIdempotencia`).
 7. Las pruebas de navegador (`qa-e2e`) quedan para la T7.7; el panel se cubre con Testing Library.
+8. D-61 solo dice "mínimo $1.00 y nunca mayor que `precioReserva`" al hablar del cálculo. Se aplica a los dos tipos: el monto fijo también se limita a [1.00, precio] (fijo "12.00" sobre "10.00" → "10.00"). Por eso `montoAnticipo` va de 1.00 a 999.99. Si el usuario prefiere otra lectura, se aclara D-61 con `/decidir`.
 
 ## Referencias
 DERCAS §3.5 (ADM), §3.8 (PAG), §4.3 y §4.6, §9.2 y §10.2. `docs/especificaciones/administracion.md`, `agenda.md`, `pagos.md`, `notificaciones.md`, `reservas.md`. D-07, D-09, D-24, D-31, D-38, D-41, D-44, D-47, D-55, D-58 y D-60 a D-67.

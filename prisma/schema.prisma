@@ -63,10 +63,10 @@ enum EstadoReporteResena {
 }
 
 model Usuario {
-  id                 String    @id @default(uuid()) @db.Uuid
-  nombre             String    @db.VarChar(80)
-  correo             String    @unique @db.VarChar(120)
-  firebaseUid        String?   @unique @db.VarChar(128)
+  id                  String    @id @default(uuid()) @db.Uuid
+  nombre              String    @db.VarChar(80)
+  correo              String    @unique @db.VarChar(120)
+  firebaseUid         String?   @unique @db.VarChar(128)
   telefono            String?   @db.VarChar(20)
   claveHash           String?   @db.VarChar(100)
   archivoFoto         String?   @db.VarChar(255)
@@ -96,27 +96,31 @@ model Usuario {
 }
 
 model Barberia {
-  id                     String   @id @default(uuid()) @db.Uuid
-  nombre                 String   @db.VarChar(80)
-  descripcion            String?  @db.VarChar(500)
-  direccion              String   @db.VarChar(200)
-  telefono               String   @db.VarChar(20)
-  archivoPortada         String?  @db.VarChar(255)
-  latitud                Decimal? @db.Decimal(9, 6)
-  longitud               Decimal? @db.Decimal(9, 6)
-  zonaHoraria            String   @default("America/Guayaquil") @db.VarChar(60)
-  minutosMinCancelacion  Int      @default(120)
-  minutosMinAnticipacion Int      @default(30)
-  diasMaxAnticipacion    Int      @default(30)
-  maxCitasActivas        Int      @default(3)
-  publicada              Boolean  @default(false)
-  activo                 Boolean  @default(true)
-  anticipoActivo         Boolean  @default(false)
-  montoAnticipo          Decimal? @db.Decimal(10, 2)
-  calificacionPromedio   Decimal  @default(0) @db.Decimal(3, 2)
-  totalResenas           Int      @default(0)
-  creadoEn               DateTime @default(now()) @db.Timestamptz(3)
-  actualizadoEn          DateTime @updatedAt @db.Timestamptz(3)
+  id                     String          @id @default(uuid()) @db.Uuid
+  nombre                 String          @db.VarChar(80)
+  descripcion            String?         @db.VarChar(500)
+  direccion              String          @db.VarChar(200)
+  telefono               String          @db.VarChar(20)
+  archivoPortada         String?         @db.VarChar(255)
+  latitud                Decimal?        @db.Decimal(9, 6)
+  longitud               Decimal?        @db.Decimal(9, 6)
+  zonaHoraria            String          @default("America/Guayaquil") @db.VarChar(60)
+  minutosMinCancelacion  Int             @default(120)
+  minutosMinAnticipacion Int             @default(30)
+  diasMaxAnticipacion    Int             @default(30)
+  maxCitasActivas        Int             @default(3)
+  publicada              Boolean         @default(false)
+  activo                 Boolean         @default(true)
+  anticipoActivo         Boolean         @default(false)
+  montoAnticipo          Decimal?        @db.Decimal(10, 2)
+  tipoAnticipo           TipoAnticipo    @default(FIJO)
+  porcentajeAnticipo     Int?
+  minutosPagoAnticipo    Int             @default(30)
+  alcanceAnticipo        AlcanceAnticipo @default(TODOS)
+  calificacionPromedio   Decimal         @default(0) @db.Decimal(3, 2)
+  totalResenas           Int             @default(0)
+  creadoEn               DateTime        @default(now()) @db.Timestamptz(3)
+  actualizadoEn          DateTime        @updatedAt @db.Timestamptz(3)
 
   membresias         Membresia[]
   perfilesBarbero    PerfilBarbero[]
@@ -191,6 +195,7 @@ model Servicio {
   precio          Decimal  @db.Decimal(8, 2)
   duracionMinutos Int
   activo          Boolean  @default(true)
+  sinAnticipo     Boolean  @default(false)
   creadoEn        DateTime @default(now()) @db.Timestamptz(3)
   actualizadoEn   DateTime @updatedAt @db.Timestamptz(3)
 
@@ -264,23 +269,23 @@ model Bloqueo {
 // Dos citas activas (PENDIENTE o CONFIRMADA) del mismo barbero no pueden solaparse: lo garantiza
 // la restriccion EXCLUDE ex_citas_barbero_sin_cruce de la migracion (D-19, skill reservas-concurrencia).
 model Cita {
-  id                    String     @id @default(uuid()) @db.Uuid
-  barberiaId            String     @db.Uuid
-  clienteId             String?    @db.Uuid
-  perfilBarberoId       String     @db.Uuid
-  servicioId            String     @db.Uuid
-  nombreCliente         String?    @db.VarChar(80)
-  telefonoCliente       String?    @db.VarChar(20)
-  iniciaEn              DateTime   @db.Timestamptz(3)
-  terminaEn             DateTime   @db.Timestamptz(3)
-  precioReserva         Decimal    @db.Decimal(8, 2)
-  duracionReserva       Int
-  estado                EstadoCita
-  notas                 String?    @db.VarChar(200)
-  canceladaPorId        String?    @db.Uuid
-  canceladaEn           DateTime?  @db.Timestamptz(3)
-  motivoCancelacion     String?    @db.VarChar(200)
-  claveIdempotencia     String?    @db.VarChar(64)
+  id                       String     @id @default(uuid()) @db.Uuid
+  barberiaId               String     @db.Uuid
+  clienteId                String?    @db.Uuid
+  perfilBarberoId          String     @db.Uuid
+  servicioId               String     @db.Uuid
+  nombreCliente            String?    @db.VarChar(80)
+  telefonoCliente          String?    @db.VarChar(20)
+  iniciaEn                 DateTime   @db.Timestamptz(3)
+  terminaEn                DateTime   @db.Timestamptz(3)
+  precioReserva            Decimal    @db.Decimal(8, 2)
+  duracionReserva          Int
+  estado                   EstadoCita
+  notas                    String?    @db.VarChar(200)
+  canceladaPorId           String?    @db.Uuid
+  canceladaEn              DateTime?  @db.Timestamptz(3)
+  motivoCancelacion        String?    @db.VarChar(200)
+  claveIdempotencia        String?    @db.VarChar(64)
   archivoFotoReferencia    String?    @db.VarChar(255)
   anticipoVenceEn          DateTime?  @db.Timestamptz(3)
   recordatorio24hEnviadoEn DateTime?  @db.Timestamptz(3)
@@ -547,4 +552,14 @@ model Favorito {
   @@id([usuarioId, barberiaId])
   @@index([usuarioId, creadoEn(sort: Desc)])
   @@map("favoritos")
+}
+
+enum TipoAnticipo {
+  FIJO
+  PORCENTAJE
+}
+
+enum AlcanceAnticipo {
+  TODOS
+  CON_AUSENCIAS
 }
