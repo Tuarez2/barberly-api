@@ -10,6 +10,7 @@ import {
   esquemaConsultaDisponibilidad,
   esquemaConsultaMisCitas,
   esquemaCrearCita,
+  esquemaReprogramarCita,
 } from './esquemas';
 
 // Se monta en /barberias junto a rutasBarberias: sus rutas (/:id, /:id/servicios, /:id/barberos)
@@ -63,6 +64,15 @@ rutasCitas.patch(
   autenticar,
   validar(esquemaCancelarCita),
   controlador.cancelarCita,
+);
+
+// RES-11 (E4D.C, D-71): solo el cliente duenio reprograma fecha, hora y/o barbero dentro del plazo
+// de cancelacion. Personal de la cita → 403 ACCESO_DENEGADO; ajena o no UUID → 404 NO_ENCONTRADO.
+rutasCitas.patch(
+  '/:id/reprogramar',
+  autenticar,
+  validar(esquemaReprogramarCita),
+  controlador.reprogramarCita,
 );
 
 // AGE-05, AGE-13, PAG-01 (B asignado y P, T4.3; logica en el modulo agenda): autenticar (401) →

@@ -14,6 +14,7 @@ import {
   esquemaConsultaMisCitas,
   esquemaCrearCitaDoc,
   esquemaEntradaFotoReferencia,
+  esquemaReprogramarCitaDoc,
   esquemaRespuestaCitaConFotoDoc,
   esquemaRespuestaCitaDoc,
   esquemaRespuestaDetalleCitaDoc,
@@ -193,6 +194,42 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
       ),
       422: respuestaError(
         'DATOS_INVALIDOS: `motivo` que no es texto, de más de 200 caracteres o con caracteres de control o de formato, campo extra, o el personal sin `motivo` (vacío o de solo espacios, RN-17)',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/citas/{id}/reprogramar',
+    tags: ['reservas'],
+    summary: 'Reprogramar una cita (RES-11, E4D.C)',
+    description:
+      'Solo el cliente dueño, con la cita PENDIENTE (no vencida) o CONFIRMADA y dentro del plazo de cancelación (`iniciaEn − ahora ≥ minutosMinCancelacion`, D-71). Permite cambiar fecha, hora (`iniciaEn` en bloque de 15 min) y opcionalmente `barberoId` con el mismo servicio y la misma barbería, sin límite de reprogramaciones dentro del plazo. En una sola transacción bloquea los barberos implicados en orden de id, el cliente y la cita; valida horario, bloqueos, anticipación, ventana y cruce del cliente excluyendo la propia cita y sin contar `maxCitasActivas`; actualiza `iniciaEn`, `terminaEn` y `perfilBarberoId`, reinicia las marcas de recordatorio y conserva `precioReserva`, `duracionReserva`, notas, foto de referencia y el pago de anticipo. Permite mover a una hora cuyo nuevo plazo ya esté vencido (`puedeCancelar` pasa a `false`). Audita `CITA_REPROGRAMADA`, libera el horario anterior para lista de espera (D-52) y avisa al/los barberos sin avisar al cliente.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosCita,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaReprogramarCitaDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La cita reprogramada',
+        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+      },
+      401: ERROR_SESION,
+      403: respuestaError(
+        'ACCESO_DENEGADO: el barbero asignado o el propietario; solo el cliente dueño puede reprogramar la cita',
+      ),
+      404: respuestaError(
+        'NO_ENCONTRADO: cita inexistente, ajena o id que no es UUID, barbería inactiva/no publicada, o barbero destino inexistente/ajeno',
+      ),
+      409: respuestaError(
+        'TRANSICION_INVALIDA: cita en estado final o PENDIENTE vencida. CANCELACION_TARDIA: pasó el plazo límite de la cita actual (`detalles.telefono` trae el teléfono de la barbería). RECURSO_INACTIVO: barbero destino inactivo. BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO o CRUCE_DEL_CLIENTE en el horario nuevo',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: formato inválido, campo extra, fuera de bloque de 15 min o misma hora y barbero. SERVICIO_NO_OFRECIDO: el barbero destino no ofrece el servicio. HORARIO_PASADO, ANTICIPACION_INSUFICIENTE, FECHA_DEMASIADO_LEJANA o FUERA_DE_HORARIO',
       ),
     },
   });
