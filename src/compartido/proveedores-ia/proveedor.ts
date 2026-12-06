@@ -75,6 +75,7 @@ function crearProveedor(): ProveedorAsesorEstilo {
       configuracion.GEMINI_API_KEY ?? '',
       configuracion.GEMINI_MODELO,
       configuracion.GEMINI_MODELO_IMAGEN,
+      { modeloRespaldo: configuracion.GEMINI_MODELO_RESPALDO },
     );
   }
   return new ProveedorSimulado();

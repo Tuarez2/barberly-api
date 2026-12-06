@@ -1,0 +1,387 @@
+// Resiliencia de ProveedorGemini: logs seguros con HTTP/estado/modelo, reintento unico con
+// GEMINI_MODELO_RESPALDO ante 503/429 dentro de IA_TIEMPO_MAXIMO_MS sin reintentos extra del SDK,
+// y aviso claro de saldo agotado ante 402 devolviendo IA_NO_DISPONIBLE al cliente.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { configuracion } from '../configuracion';
+import { ESTILOS_CORTE } from '../contrato';
+import { registro } from '../registro';
+import {
+  fijarProveedorAsesorEstilo,
+  restaurarProveedorAsesorEstilo,
+  type EntradaAsesorEstilo,
+  type EntradaAsesorEstilos,
+} from './proveedor';
+import { ProveedorGemini } from './proveedor-gemini';
+
+const CLAVE_PRUEBA = 'AIzaSy-SECRETO-PRUEBA-NO-LOGUEAR-12345';
+const IMAGEN_PRUEBA = Buffer.from('imagen-secreta-de-rostro-para-prueba');
+const IMAGEN_BASE64 = IMAGEN_PRUEBA.toString('base64');
+const PROMPT_DISTINTIVO = 'Servicio Ultra Secreto De Prueba 999';
+
+const ENTRADA_CATALOGO: EntradaAsesorEstilo = {
+  imagen: IMAGEN_PRUEBA,
+  tipoMime: 'image/jpeg',
+  catalogo: [
+    {
+      id: '00000000-0000-4000-8000-000000000001',
+      nombre: PROMPT_DISTINTIVO,
+      descripcion: 'Descripcion confidencial del catalogo',
+    },
+  ],
+};
+
+const ENTRADA_ESTILOS: EntradaAsesorEstilos = {
+  imagen: IMAGEN_PRUEBA,
+  tipoMime: 'image/jpeg',
+  estilos: ESTILOS_CORTE.slice(0, 3),
+};
+
+function respuestaJson(status: number, cuerpo: unknown): Response {
+  return new Response(JSON.stringify(cuerpo), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function respuestaExitoCatalogo(): Response {
+  return respuestaJson(200, {
+    candidates: [
+      {
+        content: {
+          role: 'model',
+          parts: [
+            {
+              text: JSON.stringify({
+                imagenUtil: true,
+                rasgos: {
+                  formaRostro: 'ovalado',
+                  tipoCabello: 'ondulado',
+                  largoCabello: 'corto',
+                  notas: 'Rostro equilibrado',
+                },
+                recomendaciones: [
+                  {
+                    servicioId: '00000000-0000-4000-8000-000000000001',
+                    motivo: 'Favorece la forma del rostro.',
+                  },
+                ],
+              }),
+            },
+          ],
+        },
+      },
+    ],
+  });
+}
+
+function respuestaExitoEstilos(): Response {
+  return respuestaJson(200, {
+    candidates: [
+      {
+        content: {
+          role: 'model',
+          parts: [
+            {
+              text: JSON.stringify({
+                imagenUtil: true,
+                rasgos: {
+                  formaRostro: 'ovalado',
+                  tipoCabello: 'liso',
+                  largoCabello: 'corto',
+                  notas: 'Buen volumen superior',
+                },
+                recomendaciones: [
+                  {
+                    codigoEstilo: ESTILOS_CORTE[0].codigo,
+                    motivo: 'Acompaña bien las líneas del rostro.',
+                  },
+                ],
+              }),
+            },
+          ],
+        },
+      },
+    ],
+  });
+}
+
+function modeloDeUrl(url: string): string {
+  const coincidencia = /\/models\/([^:/?]+)/.exec(url);
+  return coincidencia?.[1] ?? '';
+}
+
+const tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
+
+afterEach(() => {
+  configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
+  restaurarProveedorAsesorEstilo();
+  vi.restoreAllMocks();
+});
+
+describe('ProveedorGemini: resiliencia, respaldo unico y logs sin datos sensibles', () => {
+  it('ante 503 UNAVAILABLE en el principal registra HTTP/estado/modelo y reintenta UNA sola vez con GEMINI_MODELO_RESPALDO', async () => {
+    const modelosLlamados: string[] = [];
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (entrada) => {
+      const url = typeof entrada === 'string' ? entrada : entrada.toString();
+      modelosLlamados.push(modeloDeUrl(url));
+      if (modelosLlamados.length === 1) {
+        return respuestaJson(503, {
+          error: {
+            code: 503,
+            status: 'UNAVAILABLE',
+            message: `Modelo sobrecargado. Clave ${CLAVE_PRUEBA} imagen ${IMAGEN_BASE64} ${PROMPT_DISTINTIVO}`,
+          },
+        });
+      }
+      return respuestaExitoCatalogo();
+    });
+
+    const spyWarn = vi.spyOn(registro, 'warn');
+    const spyError = vi.spyOn(registro, 'error');
+
+    const proveedor = new ProveedorGemini(
+      CLAVE_PRUEBA,
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-image',
+      { modeloRespaldo: 'gemini-2.5-flash', fetch: fetchSimulado },
+    );
+
+    const salida = await proveedor.analizar(ENTRADA_CATALOGO);
+
+    expect(salida.imagenUtil).toBe(true);
+    expect(modelosLlamados).toEqual(['gemini-3.8-flash', 'gemini-2.5-flash']);
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+
+    expect(spyWarn).toHaveBeenCalledTimes(1);
+    expect(spyWarn).toHaveBeenCalledWith(
+      {
+        modulo: 'asesor',
+        proveedor: 'gemini',
+        operacion: 'analizar',
+        modelo: 'gemini-3.8-flash',
+        esRespaldo: false,
+        codigoHttp: 503,
+        estadoGoogle: 'UNAVAILABLE',
+      },
+      'Error al consultar Gemini',
+    );
+    expect(spyError).not.toHaveBeenCalled();
+
+    const textoLogs = JSON.stringify(spyWarn.mock.calls);
+    expect(textoLogs).not.toContain(CLAVE_PRUEBA);
+    expect(textoLogs).not.toContain(IMAGEN_BASE64);
+    expect(textoLogs).not.toContain(PROMPT_DISTINTIVO);
+  });
+
+  it('ante 429 RESOURCE_EXHAUSTED reintenta UNA sola vez con el respaldo; si el respaldo tambien falla no hace reintentos extra del SDK', async () => {
+    const modelosLlamados: string[] = [];
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (entrada) => {
+      const url = typeof entrada === 'string' ? entrada : entrada.toString();
+      modelosLlamados.push(modeloDeUrl(url));
+      if (modelosLlamados.length === 1) {
+        return respuestaJson(429, {
+          error: {
+            code: 429,
+            status: 'RESOURCE_EXHAUSTED',
+            message: `Quota exceeded for ${CLAVE_PRUEBA} ${IMAGEN_BASE64}`,
+          },
+        });
+      }
+      return respuestaJson(503, {
+        error: {
+          code: 503,
+          status: 'UNAVAILABLE',
+          message: 'Respaldo tambien no disponible',
+        },
+      });
+    });
+
+    const spyWarn = vi.spyOn(registro, 'warn');
+
+    const proveedor = new ProveedorGemini(
+      CLAVE_PRUEBA,
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-image',
+      { modeloRespaldo: 'gemini-2.5-flash', fetch: fetchSimulado },
+    );
+
+    await expect(proveedor.analizarEstilos(ENTRADA_ESTILOS)).rejects.toThrow('Gemini no respondio');
+
+    // Exactamente 2 llamadas: principal + 1 respaldo (attempts: 1 impide los 5 reintentos del SDK).
+    expect(modelosLlamados).toEqual(['gemini-3.8-flash', 'gemini-2.5-flash']);
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(spyWarn).toHaveBeenCalledTimes(2);
+    expect(spyWarn).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        operacion: 'analizarEstilos',
+        modelo: 'gemini-3.8-flash',
+        esRespaldo: false,
+        codigoHttp: 429,
+        estadoGoogle: 'RESOURCE_EXHAUSTED',
+      }),
+      'Error al consultar Gemini',
+    );
+    expect(spyWarn).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        operacion: 'analizarEstilos',
+        modelo: 'gemini-2.5-flash',
+        esRespaldo: true,
+        codigoHttp: 503,
+        estadoGoogle: 'UNAVAILABLE',
+      }),
+      'Error al consultar Gemini',
+    );
+
+    // Tambien comprueba que ante 429 seguido de 200 en respaldo, devuelve exito.
+    modelosLlamados.length = 0;
+    fetchSimulado.mockImplementation(async (entrada) => {
+      const url = typeof entrada === 'string' ? entrada : entrada.toString();
+      modelosLlamados.push(modeloDeUrl(url));
+      if (modelosLlamados.length === 1) {
+        return respuestaJson(429, {
+          error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Too many requests' },
+        });
+      }
+      return respuestaExitoEstilos();
+    });
+    const exito = await proveedor.analizarEstilos(ENTRADA_ESTILOS);
+    expect(exito.imagenUtil).toBe(true);
+    expect(modelosLlamados).toEqual(['gemini-3.8-flash', 'gemini-2.5-flash']);
+  });
+
+  it('ante 402 (prepago agotado) no reintenta con respaldo, registra "Saldo de Gemini agotado" sin datos sensibles y el asesor devuelve IA_NO_DISPONIBLE', async () => {
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async () =>
+      respuestaJson(402, {
+        error: {
+          code: 402,
+          status: 'PAYMENT_REQUIRED',
+          message: `Prepaid balance exhausted key=${CLAVE_PRUEBA} prompt=${PROMPT_DISTINTIVO} img=${IMAGEN_BASE64}`,
+        },
+      }),
+    );
+
+    const spyError = vi.spyOn(registro, 'error');
+    const spyWarn = vi.spyOn(registro, 'warn');
+
+    const proveedor = new ProveedorGemini(
+      CLAVE_PRUEBA,
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-image',
+      { modeloRespaldo: 'gemini-2.5-flash', fetch: fetchSimulado },
+    );
+
+    await expect(proveedor.analizar(ENTRADA_CATALOGO)).rejects.toThrow('Gemini no respondio');
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    expect(spyError).toHaveBeenCalledTimes(1);
+    expect(spyError).toHaveBeenCalledWith(
+      {
+        modulo: 'asesor',
+        proveedor: 'gemini',
+        operacion: 'analizar',
+        modelo: 'gemini-3.8-flash',
+        esRespaldo: false,
+        codigoHttp: 402,
+        estadoGoogle: 'PAYMENT_REQUIRED',
+      },
+      'Saldo de Gemini agotado',
+    );
+    expect(spyWarn).not.toHaveBeenCalled();
+
+    const logs = JSON.stringify(spyError.mock.calls);
+    expect(logs).not.toContain(CLAVE_PRUEBA);
+    expect(logs).not.toContain(IMAGEN_BASE64);
+    expect(logs).not.toContain(PROMPT_DISTINTIVO);
+
+    // Tambien en generarPruebatelo (modelo de imagen) ante 402 registra saldo agotado y no usa respaldo.
+    spyError.mockClear();
+    fetchSimulado.mockClear();
+    await expect(
+      proveedor.generarPruebatelo({
+        imagen: IMAGEN_PRUEBA,
+        tipoMime: 'image/jpeg',
+        estilo: ESTILOS_CORTE[0],
+      }),
+    ).rejects.toThrow('Gemini no respondio');
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    expect(spyError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operacion: 'generarPruebatelo',
+        modelo: 'gemini-3.1-flash-image',
+        codigoHttp: 402,
+      }),
+      'Saldo de Gemini agotado',
+    );
+
+    // Verifica que el servicio del asesor traduce el 402 al mismo error amable IA_NO_DISPONIBLE.
+    spyError.mockClear();
+    fetchSimulado.mockClear();
+    fijarProveedorAsesorEstilo(proveedor);
+    const { recomendarEstiloApp } = await import('../../modulos/asesor/servicio');
+    await expect(
+      recomendarEstiloApp(
+        {
+          usuarioId: '00000000-0000-4000-8000-000000000099',
+          barberiaId: null,
+          limite: 5,
+          usadasHoy: 0,
+          inicioDia: new Date('2026-12-06T05:00:00.000Z'),
+          renuevaEn: new Date('2026-12-07T05:00:00.000Z'),
+        },
+        {
+          imagen: IMAGEN_PRUEBA,
+          tipoMime: 'image/jpeg',
+        },
+      ),
+    ).rejects.toMatchObject({
+      codigo: 'IA_NO_DISPONIBLE',
+      http: 503,
+      message: 'El asesor de estilo no está disponible. Intenta de nuevo en un momento.',
+    });
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    expect(spyError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operacion: 'analizarEstilos',
+        modelo: 'gemini-3.8-flash',
+        codigoHttp: 402,
+      }),
+      'Saldo de Gemini agotado',
+    );
+  });
+
+  it('si el principal agota IA_TIEMPO_MAXIMO_MS no intenta el respaldo y registra TIMEOUT', async () => {
+    configuracion.IA_TIEMPO_MAXIMO_MS = 60;
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(
+      (_entrada, init) =>
+        new Promise((_resolver, rechazar) => {
+          init?.signal?.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted due to timeout');
+            error.name = 'TimeoutError';
+            rechazar(error);
+          });
+        }),
+    );
+    const spyWarn = vi.spyOn(registro, 'warn');
+
+    const proveedor = new ProveedorGemini(
+      CLAVE_PRUEBA,
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-image',
+      { modeloRespaldo: 'gemini-2.5-flash', fetch: fetchSimulado },
+    );
+
+    await expect(proveedor.analizar(ENTRADA_CATALOGO)).rejects.toThrow('Gemini no respondio');
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    expect(spyWarn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelo: 'gemini-3.8-flash',
+        codigoHttp: null,
+        estadoGoogle: 'TIMEOUT',
+        esRespaldo: false,
+      }),
+      'Error al consultar Gemini',
+    );
+  });
+});
