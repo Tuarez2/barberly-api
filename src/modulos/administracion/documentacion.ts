@@ -12,10 +12,12 @@ import {
   esquemaConsultaPersonal,
   esquemaConsultaCitasBarberia,
   esquemaConsultaClientes,
+  esquemaConsultaClientesInactivos,
   esquemaRegistrarCitaDoc,
   esquemaReasignarCitaDoc,
   esquemaRespuestaCitasBarberiaDoc,
   esquemaRespuestaClientesDoc,
+  esquemaRespuestaClientesInactivosDoc,
   esquemaEdicionBarberiaDoc,
   esquemaEdicionPersonalDoc,
   esquemaInvitacionPersonalDoc,
@@ -579,6 +581,30 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       422: respuestaError(
         'DATOS_INVALIDOS: cuerpo vacío, campo extra o fuera de sus reglas, UUID inválido o repetido en `serviciosIds`, ACTIVO sin venir de INACTIVO con PerfilBarbero, o `serviciosIds`/`puedeEditarHorario`/`nombreVisible` para un propietario o alguien sin PerfilBarbero',
       ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/clientes/inactivos',
+    tags: ['administracion'],
+    summary: 'Listar clientes que no vuelven (ADM-11, PNL-02, D-69)',
+    description:
+      'Solo el propietario. Devuelve paginados los clientes (con cuenta activa o sin cuenta agrupados por teléfono) de esta barbería sin cita COMPLETADA desde hace al menos max(30, round(1.5 × intervalo)) días y sin cita futura activa. `orden=recientes` (defecto) muestra primero los recién vencidos (menor exceso sobre su umbral); `orden=mas_dias` ordena por más días sin venir. Nunca mezcla datos de otras barberías ni registra teléfonos en logs o auditoría.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      query: esquemaConsultaClientesInactivos,
+    },
+    responses: {
+      200: {
+        description: 'Clientes inactivos paginados',
+        content: { 'application/json': { schema: esquemaRespuestaClientesInactivosDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: página, límite, orden o parámetro extra inválido'),
     },
   });
 };
