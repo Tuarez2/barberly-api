@@ -42,6 +42,7 @@ export interface OpcionesSemillaDemo {
   ahora?: Date;
   correosPropietarios?: readonly string[];
   correosBarberos?: readonly string[];
+  correosClientes?: readonly string[];
   silencioso?: boolean;
 }
 
@@ -348,19 +349,32 @@ export async function sembrarDemo(
     propietarios.push(usuario);
   }
 
-  // 2. Clientes demo (25) con consentimiento de términos y asesor IA
+  // 2. Clientes demo (25) con consentimiento de términos y asesor IA.
+  // SEMILLA_CORREOS_CLIENTES reemplaza, en orden, el correo de los primeros clientes con historial
+  // completo (citas pasadas, próximas, reseñas y favoritos) sin clave propia para enlazar con Firebase.
+  const correosCli = opciones.correosClientes ?? leerListaCorreos('SEMILLA_CORREOS_CLIENTES');
   const clientes = [];
   for (let i = 0; i < CLIENTES_DEMO.length; i += 1) {
     const cli = CLIENTES_DEMO[i]!;
+    const correoReal = correosCli[i]?.trim().toLowerCase();
+    const esVinculado = Boolean(correoReal);
     const usuario = await crearUsuarioDePrueba({
       nombre: cli.nombre,
-      correo: cli.correo,
+      correo: correoReal ?? cli.correo,
       telefono: cli.telefono,
+      conClave: !esVinculado,
     });
     if (i < 20) {
       await baseDatos.usuario.update({
         where: { id: usuario.id },
         data: { consentimientoIaEn: new Date(instanteAhora.getTime() - 15 * 24 * HORA_MS) },
+      });
+    }
+    if (esVinculado && correoReal) {
+      cuentasVinculadas.push({
+        correo: correoReal,
+        rol: 'CLIENTE',
+        barberia: 'Cliente con historial (citas, reseñas y favoritos)',
       });
     }
     clientes.push(usuario);
@@ -573,12 +587,13 @@ export async function sembrarDemo(
     });
   }
 
-  // Agregamos 3 clientes representativos a la tabla de cuentas demo
-  for (let i = 0; i < 3; i += 1) {
+  // Agregamos 3 clientes demo (@barberly.test) representativos a la tabla de cuentas demo
+  const clientesDemoRestantes = clientes.filter((c) => c.correo.endsWith('@barberly.test'));
+  for (const clienteDemo of clientesDemoRestantes.slice(0, 3)) {
     cuentasDemo.push({
-      correo: clientes[i]!.correo,
+      correo: clienteDemo.correo,
       rol: 'CLIENTE',
-      barberia: '(cliente — 25 cuentas: cliente1..cliente25@barberly.test)',
+      barberia: `(cliente — ${clientesDemoRestantes.length} cuentas @barberly.test)`,
     });
   }
 
@@ -963,7 +978,10 @@ export async function sembrarDemo(
     }
   }
 
-  // 4e. Próximos 7 días: PENDIENTE y CONFIRMADA, algunas sin cuenta y con notas
+  // 4e. Próximos 7 días: PENDIENTE y CONFIRMADA, algunas sin cuenta y con notas.
+  // Usamos cursor desde el primer cliente para que los correos de SEMILLA_CORREOS_CLIENTES
+  // reciban citas próximas garantizadas además de sus citas pasadas, reseñas y favoritos.
+  let cursorProximas = 0;
   for (let idxBarb = 0; idxBarb < publicadas.length; idxBarb += 1) {
     const barberia = publicadas[idxBarb]!;
     const activos = barberia.barberos.filter((b) => b.estado === 'ACTIVO');
@@ -980,13 +998,16 @@ export async function sembrarDemo(
       );
       if (hueco === null) continue;
       const sinCuenta = paso === 2;
+      const clienteProximo = sinCuenta
+        ? null
+        : clientesActivos[cursorProximas++ % clientesActivos.length]!;
       await crearCitaConPago({
         barbero,
         servicioIndice: paso,
         diasDesdeHoy: dia,
         inicioMin: hueco,
         estado: paso % 2 === 0 ? 'PENDIENTE' : 'CONFIRMADA',
-        clienteId: sinCuenta ? null : siguienteCliente().id,
+        clienteId: clienteProximo?.id ?? null,
         nombreCliente: sinCuenta ? `Walk-in ${barberia.ciudad} ${paso}` : undefined,
         telefonoCliente: sinCuenta ? `+593996660${idxBarb}${paso}0` : undefined,
         notas: paso % 2 === 1 ? NOTAS_CITAS[(idxBarb + paso) % NOTAS_CITAS.length] : null,
@@ -1367,14 +1388,21 @@ function imprimirResumen(resultado: ResultadoSemillaDemo): void {
   const { conteos } = resultado;
   console.log('\n=== Semilla de demostración Barberly lista ===\n');
 
-  console.log(`Cuentas demo (contraseña común: ${CLAVE_PRUEBA}):`);
+  console.log(`Cuentas demo @barberly.test (contraseña común: ${CLAVE_PRUEBA}):`);
   console.table(resultado.cuentasDemo);
+  console.log(
+    '\nImportante (acceso solo por Firebase, D-40):\n' +
+      '  Las cuentas @barberly.test solo pueden iniciar sesión después de ejecutar `npm run semilla:firebase`.\n' +
+      '  Solo hace falta correr `npm run semilla:firebase` UNA vez: si después vuelves a ejecutar\n' +
+      '  `npm run semilla:demo`, las cuentas siguen en Firebase con el mismo uid y el primer inicio\n' +
+      '  de sesión las vuelve a enlazar por correo. Solo repítelo si usaste `--borrar` o si cambia CLAVE_PRUEBA.',
+  );
 
   console.log(
-    '\nVinculación con tus cuentas de Firebase:\n' +
-      '  Define SEMILLA_CORREOS_PROPIETARIOS y/o SEMILLA_CORREOS_BARBEROS (separados por comas)\n' +
-      '  ANTES de ejecutar `npm run semilla:demo`. Al iniciar sesión con Firebase usando ese correo\n' +
-      '  verificado, tu cuenta quedará enlazada automáticamente a su barbería.',
+    '\nVinculación con tus cuentas reales de Firebase:\n' +
+      '  Define SEMILLA_CORREOS_PROPIETARIOS, SEMILLA_CORREOS_BARBEROS y/o SEMILLA_CORREOS_CLIENTES\n' +
+      '  (separados por comas) ANTES de ejecutar `npm run semilla:demo`. Al iniciar sesión con\n' +
+      '  Firebase usando ese correo verificado, tu cuenta quedará enlazada automáticamente.',
   );
   if (resultado.cuentasVinculadas.length > 0) {
     console.log('\nCuentas vinculadas en esta ejecución:');

@@ -37,7 +37,7 @@ Todas las variables (obligatorias y opcionales) están documentadas en `.env.exa
 - **Base y seguridad:** `DATABASE_URL`, `JWT_SECRETO` (mínimo 32 caracteres), `ORIGENES_CORS` (incluye `http://localhost:5173` para el panel web), `ALMACEN_TIPO` (`local`, `memoria` o `s3`).
 - **Asesor de estilo con IA:** `IA_PROVEEDOR` (`simulado` sin red o `gemini` real) y `GEMINI_*` (`GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_RESPALDO` opcional y `GEMINI_MODELO_IMAGEN` para «Pruébatelo»).
 - **Banderas de funcionalidad:** `BANDERAS_ACTIVAS=pruebatelo` para habilitar «Pruébatelo» en desarrollo sin PostHog.
-- **Avisos push y semillas:** `ENVIO_PUSH`, `EXPO_ACCESS_TOKEN`, `SEMILLA_CORREO_PROPIETARIO`, `SEMILLA_CORREO_BARBERO`, `SEMILLA_CORREOS_PROPIETARIOS` y `SEMILLA_CORREOS_BARBEROS`.
+- **Avisos push y semillas:** `ENVIO_PUSH`, `EXPO_ACCESS_TOKEN`, `SEMILLA_CORREO_PROPIETARIO`, `SEMILLA_CORREO_BARBERO`, `SEMILLA_CORREOS_PROPIETARIOS`, `SEMILLA_CORREOS_BARBEROS`, `SEMILLA_CORREOS_CLIENTES` y `GOOGLE_APPLICATION_CREDENTIALS` (solo para `semilla:firebase`, fuera de `Barberly/`).
 
 ## Migración, semilla y arranque
 
@@ -63,8 +63,28 @@ npm run semilla:demo
 ```
 
 - **Fechas relativas:** todas las citas, bloqueos, reseñas y fechas de lista de espera se calculan de forma relativa al momento en que ejecutas `npm run semilla:demo` (zona `America/Guayaquil`). Conviene ejecutarla el mismo día de la presentación.
-- **Vincular tus cuentas de Firebase:** pon tus correos (separados por comas) en `SEMILLA_CORREOS_PROPIETARIOS` y/o `SEMILLA_CORREOS_BARBEROS` **antes** de correr `npm run semilla:demo`. Al iniciar sesión con Firebase con ese correo verificado, tu cuenta quedará enlazada automáticamente a su barbería.
+- **Vincular tus cuentas reales de Firebase:** pon tus correos (separados por comas) en `SEMILLA_CORREOS_PROPIETARIOS`, `SEMILLA_CORREOS_BARBEROS` y/o `SEMILLA_CORREOS_CLIENTES` **antes** de correr `npm run semilla:demo`. `SEMILLA_CORREOS_CLIENTES` reemplaza en orden el correo de los primeros clientes demo que tienen historial completo (citas pasadas, próximas, reseñas y favoritos). Al iniciar sesión con Firebase usando ese correo verificado, tu cuenta quedará enlazada automáticamente.
 - **Imágenes:** genera JPEG de 1024 px con `sharp` sin internet y limpia primero el almacén local para no acumular huérfanas. Si prefieres fotos reales con licencia libre, sigue `prisma/semilla-imagenes/README.md`.
+
+### Cuentas demo en Firebase (`semilla:firebase`)
+
+Como el acceso es solo por Firebase con correo verificado (D-40), **las cuentas `@barberly.test` sembradas por `semilla:demo` solo pueden iniciar sesión después de ejecutar `npm run semilla:firebase`**:
+
+1. Descarga una clave privada JSON de cuenta de servicio desde **Firebase Console → Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada**.
+2. Guarda ese archivo **fuera** de la carpeta `Barberly/` y fuera de cualquier repositorio git (por ejemplo `~/.config/barberly/firebase-sa.json`). Nunca lo pegues ni lo subas a git: el script se niega a correr si el archivo está dentro de `Barberly/` o de cualquier repo.
+3. Exporta la ruta y sincroniza solo las cuentas `@barberly.test`:
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/barberly/firebase-sa.json"
+npm run semilla:firebase
+```
+
+- **Solo hace falta correrlo UNA vez:** si después vuelves a ejecutar `npm run semilla:demo`, las cuentas `@barberly.test` siguen en Firebase con el mismo `uid` y el primer inicio de sesión las vuelve a enlazar automáticamente por correo. Solo necesitas repetir `npm run semilla:firebase` si usaste `--borrar` o si cambia `CLAVE_PRUEBA`.
+- **Limpieza después de la presentación:** para eliminar de Firebase exclusivamente las cuentas `@barberly.test` (pide escribir `BORRAR` para confirmar, salvo que pases también `--si`):
+
+```bash
+npm run semilla:firebase -- --borrar
+```
 
 Documentación OpenAPI en `GET /api/v1/documentacion` y colección Bruno en `bruno/`.
 

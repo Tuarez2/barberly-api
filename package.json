@@ -17,6 +17,7 @@
     "test": "vitest run",
     "seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "semilla:demo": "tsx --env-file-if-exists=.env prisma/semilla-demo.ts",
+    "semilla:firebase": "tsx --env-file-if-exists=.env prisma/semilla-firebase.ts",
     "formato": "prettier --write ."
   },
   "dependencies": {
