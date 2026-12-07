@@ -5,6 +5,7 @@ import { ErrorNegocio } from '../../compartido/errores';
 import type {
   BarberiaRegistrada,
   ConsultaBarberias,
+  ConsultaBarberosBarberia,
   EntradaRegistroBarberia,
   RespuestaBarberosBarberia,
   RespuestaDetalleBarberia,
@@ -61,7 +62,11 @@ export async function listarBarberos(
   res: Response<RespuestaBarberosBarberia>,
 ): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
-  const { datos, meta } = await servicio.listarBarberos(idRuta(req), req.usuario.id);
+  const { datos, meta } = await servicio.listarBarberos(
+    idRuta(req),
+    req.usuario.id,
+    req.validado as ConsultaBarberosBarberia,
+  );
   res.status(200).json({ datos, meta });
 }
 

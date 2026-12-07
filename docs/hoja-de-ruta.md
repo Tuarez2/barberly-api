@@ -232,6 +232,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.C | `funcionalidad/fase-1c` | T10.9, T10.10 | Reprogramar cita desde la app y el panel |
 | E4D.D | `funcionalidad/pruebatelo-guardar` | T10.11, T10.12, T10.13 | Guardar imagen de Pruébatelo en galería y usarla como foto de referencia en la reserva (D-72) |
 | E4D.E | `funcionalidad/sin-conexion` | T10.14, T10.15, T10.16, T10.17, T10.18, T10.19 | Modo sin conexión de solo lectura en la app móvil (D-73) |
+| E4D.F | `funcionalidad/portafolio-barbero` | T10.20, T10.21, T10.22, T10.23, T10.24, T10.25, T10.26 | Portafolio de trabajos por barbero en API, app (barbero y cliente) y panel (D-74) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -254,6 +255,13 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.17 | App barbero: precargar agenda de mañana (`prefetchQuery`) cuando Hoy carga con conexión | AGE-01, D-73 | `feat/sin-conexion-precarga-manana` | T10.16 | hecha |
 | T10.18 | App: `expo-image` con `cachePolicy="disk"` en imágenes públicas y sin caché en disco (`memory`/`none`) en imágenes privadas | RN-27, RN-31, SEG-13, D-73 | `feat/sin-conexion-imagenes` | T10.17 | hecha |
 | T10.19 | App: pruebas de modo sin conexión (lista exacta, sanitización, borrado por cuenta/sesión, arranque sin red, recuperación con `/salud`, banda y acciones deshabilitadas) | D-73 | `test/sin-conexion` | T10.18 | hecha |
+| T10.20 | API (`docs/`): decisión D-74, especificación `portafolio.md`, error `LIMITE_PORTAFOLIO` (409), párrafo de portafolio de terceros en `legal-lopdp.md` y hoja de ruta `E4D.F` | BUS-07, IA-04, RNF-22, D-74 | `docs/portafolio-barbero` | E4D.E | hecha |
+| T10.21 | API: modelo `FotoPortafolio` con migración e índice `(barberiaId, estilo, creadaEn)`, endpoints POST/GET/DELETE de portafolio (consentimiento `"true"`, bloqueo `FOR UPDATE` límite 30, `sharp` sin EXIF/XMP, auditoría y borrado de archivo), limpieza en `DELETE /usuarios/yo`, OpenAPI, Bruno y README | SEG-04, SEG-13, SEG-14, D-56, D-74 | `feat/portafolio-api` | T10.20 | hecha |
+| T10.22 | API: hasta 3 fotos del estilo en `GET /asesor-estilo/barberias`, `?estilo=` con `cantidadTrabajosEstilo`, `totalTrabajos`, miniaturas y orden estable en `GET /barberias/:id/barberos`, contrato común y copia a `frontend/` y `web/` | BUS-07, RES-02, IA-04, D-48, D-49, D-74 | `feat/portafolio-integracion-api` | T10.21 | hecha |
+| T10.23 | API: pruebas de portafolio (permisos, consentimiento exacto, límite de 30 con concurrencia, visibilidad publicada/membresía inactiva, borrado de archivo y fallo en almacén, eliminar cuenta, "Dónde hacértelo" y orden con/sin `?estilo=`) | SEG-04, SEG-13, D-56, D-74 | `test/portafolio-api` | T10.22 | hecha |
+| T10.24 | App barbero: Perfil → "Mis trabajos" (cuadrícula, contador "N de 30", cámara/galería con `expo-image-picker`, chips de estilo, descripción opcional, casilla de consentimiento con recomendación sin rostro, borrado con confirmación, `cachePolicy="disk"`, deshabilitado sin red y fuera de caché D-73) | D-73, D-74 | `feat/portafolio-barbero-app` | T10.22 | hecha |
+| T10.25 | App cliente: "Trabajos (N)" y galería con filtro por estilo en detalle de barbería, miniaturas y "N trabajos de <estilo>" en elegir barbero, hasta 3 fotos en "Dónde hacértelo", pruebas completas y verificación de exclusión en caché D-73 | BUS-07, RES-02, IA-04, D-73, D-74 | `feat/portafolio-cliente-app` | T10.24 | hecha |
+| T10.26 | Panel: pestaña "Trabajos" en detalle del barbero (`/equipo/:membresiaId`) con cuadrícula, filtro por estilo, fecha de subida y respaldo "Consentimiento confirmado por <barbero> el <fecha>", borrado con confirmación y pruebas | ADM-04, D-74 | `feat/portafolio-panel` | T10.22 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

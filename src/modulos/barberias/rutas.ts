@@ -5,6 +5,7 @@ import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaConsultaBarberias,
+  esquemaConsultaBarberosBarberia,
   esquemaParametroBarberia,
   esquemaConsultaSinParametros,
   esquemaRegistroBarberia,
@@ -44,7 +45,12 @@ rutasBarberias.get(
   sinParametros,
   controlador.listarServicios,
 );
-rutasBarberias.get('/:id/barberos', autenticar, sinParametros, controlador.listarBarberos);
+rutasBarberias.get(
+  '/:id/barberos',
+  autenticar,
+  validar(esquemaConsultaBarberosBarberia, 'query'),
+  controlador.listarBarberos,
+);
 
 // BUS-09, D-58: favoritas del usuario autenticado. autenticar (401) → :id UUID (422) y sin consulta →
 // visibilidad en el servicio (404). Sin contextoBarberia: es un dato del usuario, no de la barberia.

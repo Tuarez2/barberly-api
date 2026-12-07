@@ -5,6 +5,7 @@ import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
   esquemaConsultaBarberias,
+  esquemaConsultaBarberosBarberia,
   esquemaRegistroBarberia,
   esquemaRespuestaBarberiaRegistrada,
   esquemaRespuestaBarberosBarberiaDoc,
@@ -140,13 +141,13 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/barberias/{id}/barberos',
     tags: ['barberias'],
-    summary: 'Barberos de una barbería con sus servicios (BUS-07)',
-    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio; \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`) del barbero. Por \`nombreVisible\`, sin paginar, sin correo ni teléfono.`,
+    summary: 'Barberos de una barbería con sus servicios y muestras de portafolio (BUS-07, D-74)',
+    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio; \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`) del barbero; \`totalTrabajos\` y hasta 3 \`miniaturasPortafolio\` muestran su portafolio. Con \`?estilo=\` incluye \`cantidadTrabajosEstilo\`, filtra las miniaturas por ese estilo y ordena primero los barberos con trabajos de ese estilo (de mayor a menor, conservando \`nombreVisible\` en empates). Sin \`?estilo=\`, el orden es por \`nombreVisible\`. Sin paginar, sin correo ni teléfono.`,
     security: SEGURIDAD_BEARER,
-    request: { params: parametrosBarberia },
+    request: { params: parametrosBarberia, query: esquemaConsultaBarberosBarberia },
     responses: {
       200: {
-        description: 'Barberos con sus servicios',
+        description: 'Barberos con sus servicios y muestras de portafolio',
         content: { 'application/json': { schema: esquemaRespuestaBarberosBarberiaDoc } },
       },
       401: ERROR_SESION,

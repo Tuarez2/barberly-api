@@ -1,0 +1,23 @@
+meta {
+  name: Eliminar foto del portafolio
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{urlBase}}/barberias/{{barberiaId}}/portafolio/{{fotoId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  D-74. Barbero dueño o propietario ACTIVO de esa barbería. Audita y elimina el archivo del almacén tras el commit.
+}
