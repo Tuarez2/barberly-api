@@ -750,6 +750,8 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
           servicios: expect.any(Array),
           calificacionPromedio: '0.00',
           totalResenas: 0,
+          totalTrabajos: 0,
+          miniaturasPortafolio: [],
         },
       ],
       meta: { total: 1 },
@@ -915,6 +917,8 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
           servicios: [IDS_PRUEBA.servicioCorte],
           calificacionPromedio: '0.00',
           totalResenas: 0,
+          totalTrabajos: 0,
+          miniaturasPortafolio: [],
         },
       ],
       meta: { total: 1 },
@@ -965,9 +969,11 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
       expect(Object.keys(barbero).sort()).toEqual([
         'calificacionPromedio',
         'id',
+        'miniaturasPortafolio',
         'nombreVisible',
         'servicios',
         'totalResenas',
+        'totalTrabajos',
         'urlFoto',
       ]);
     }
@@ -989,6 +995,8 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
         servicios: [IDS_PRUEBA.servicioOtra],
         calificacionPromedio: '0.00',
         totalResenas: 0,
+        totalTrabajos: 0,
+        miniaturasPortafolio: [],
       },
     ]);
   });

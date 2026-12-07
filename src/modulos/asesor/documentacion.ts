@@ -91,7 +91,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Dónde hacértelo: barberías publicadas que ofrecen un estilo (D-48, D-49)',
     description:
-      'Lista paginada de barberías publicadas y activas que tienen al menos un servicio activo con el estilo pedido ofrecido por al menos un barbero activo (D-33). Devuelve una fila por barbería con su servicio elegible más económico (precioDesde y duracionMinutos), ordenada por precioDesde ascendente y luego nombre de la barbería ascendente.',
+      'Lista paginada de barberías publicadas y activas que tienen al menos un servicio activo con el estilo pedido ofrecido por al menos un barbero activo (D-33). Devuelve una fila por barbería con su servicio elegible más económico (precioDesde y duracionMinutos) y hasta 3 fotos recientes del portafolio de ese estilo (D-74), ordenada por precioDesde ascendente y luego nombre de la barbería ascendente.',
     security: SEGURIDAD_BEARER,
     request: {
       query: esquemaConsultaBarberiasPorEstilo,

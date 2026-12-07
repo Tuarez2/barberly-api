@@ -1,6 +1,10 @@
 // Logica de barberias (AUT-10, HU-AUT-03, BUS-01 a BUS-08, HU-BUS-01 a HU-BUS-03, D-07, D-13, D-31, D-32).
 import { baseDatos } from '../../compartido/base-datos';
-import { esquemaUuid } from '../../compartido/contrato';
+import {
+  esCodigoEstiloCorte,
+  esquemaUuid,
+  type MiniaturaPortafolio,
+} from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
@@ -12,6 +16,7 @@ import type {
   BarberiaRegistrada,
   BarberoBarberia,
   ConsultaBarberias,
+  ConsultaBarberosBarberia,
   DetalleBarberia,
   EntradaRegistroBarberia,
   RespuestaBarberosBarberia,
@@ -520,12 +525,14 @@ export async function listarServicios(
   return { datos, meta: { total: datos.length } };
 }
 
-// BUS-07, RN-21, D-33: barberos con membresia ACTIVO, Usuario activo y al menos un servicio activo, por nombreVisible y
-// sin paginar. id es el PerfilBarbero; servicios son los ids activos ordenados por nombre del
-// servicio. Sin correo, telefono, usuario ni membresia (RNF-17).
+// BUS-07, RN-21, D-33, D-74: barberos con membresia ACTIVO, Usuario activo y al menos un servicio
+// activo, por nombreVisible y sin paginar. Con ?estilo= ordena primero los que tienen trabajos de
+// ese estilo (cantidadTrabajosEstilo DESC) preservando el orden original en empates; sin ?estilo=
+// el orden no cambia. id es el PerfilBarbero; sin correo, telefono, usuario ni membresia (RNF-17).
 export async function listarBarberos(
   id: string,
   usuarioId: string,
+  consulta: ConsultaBarberosBarberia = {},
 ): Promise<RespuestaBarberosBarberia> {
   const barberiaId = await barberiaVisible(id, usuarioId);
   const servicioActivo = { barberiaId, servicio: { barberiaId, activo: true } } as const;
@@ -547,19 +554,65 @@ export async function listarBarberos(
       },
     },
   });
-  const promedios =
-    perfiles.length === 0
-      ? []
-      : await baseDatos.resena.groupBy({
-          by: ['perfilBarberoId'],
-          where: {
-            barberiaId,
-            oculta: false,
-            perfilBarberoId: { in: perfiles.map((perfil) => perfil.id) },
-          },
-          _avg: { calificacion: true },
-          _count: { _all: true },
-        });
+  const perfilIds = perfiles.map((perfil) => perfil.id);
+  const estilo = consulta.estilo;
+
+  const [promedios, totalesTrabajos, conteosEstilo, filasMiniaturas] =
+    perfilIds.length === 0
+      ? [[], [], [], []]
+      : await Promise.all([
+          baseDatos.resena.groupBy({
+            by: ['perfilBarberoId'],
+            where: {
+              barberiaId,
+              oculta: false,
+              perfilBarberoId: { in: perfilIds },
+            },
+            _avg: { calificacion: true },
+            _count: { _all: true },
+          }),
+          baseDatos.fotoPortafolio.groupBy({
+            by: ['perfilBarberoId'],
+            where: {
+              barberiaId,
+              perfilBarberoId: { in: perfilIds },
+            },
+            _count: { _all: true },
+          }),
+          estilo !== undefined
+            ? baseDatos.fotoPortafolio.groupBy({
+                by: ['perfilBarberoId'],
+                where: {
+                  barberiaId,
+                  perfilBarberoId: { in: perfilIds },
+                  estilo,
+                },
+                _count: { _all: true },
+              })
+            : Promise.resolve([]),
+          baseDatos.$queryRaw<
+            { perfilBarberoId: string; id: string; clave: string; estilo: string }[]
+          >`
+            SELECT "perfilBarberoId", "id", "clave", "estilo"
+            FROM (
+              SELECT
+                fp."perfilBarberoId",
+                fp."id",
+                fp."clave",
+                fp."estilo",
+                ROW_NUMBER() OVER (
+                  PARTITION BY fp."perfilBarberoId"
+                  ORDER BY fp."creadaEn" DESC, fp."id" DESC
+                ) AS fila
+              FROM "fotos_portafolio" fp
+              WHERE fp."barberiaId" = ${barberiaId}::uuid
+                AND fp."perfilBarberoId" IN (${Prisma.join(perfilIds.map((pid) => Prisma.sql`${pid}::uuid`))})
+                ${estilo !== undefined ? Prisma.sql`AND fp."estilo" = ${estilo}` : Prisma.empty}
+            ) ranked
+            WHERE fila <= 3
+            ORDER BY "perfilBarberoId", fila ASC`,
+        ]);
+
   const resumenPorBarbero = new Map(
     promedios.map((fila) => [
       fila.perfilBarberoId,
@@ -569,6 +622,22 @@ export async function listarBarberos(
       },
     ]),
   );
+  const totalTrabajosPorBarbero = new Map(
+    totalesTrabajos.map((fila) => [fila.perfilBarberoId, fila._count._all]),
+  );
+  const cantidadEstiloPorBarbero = new Map(
+    conteosEstilo.map((fila) => [fila.perfilBarberoId, fila._count._all]),
+  );
+  const miniaturasPorBarbero = new Map<string, MiniaturaPortafolio[]>();
+  for (const fila of filasMiniaturas) {
+    if (!esCodigoEstiloCorte(fila.estilo)) continue;
+    const url = urlPublicaArchivo(fila.clave);
+    if (!url) continue;
+    const lista = miniaturasPorBarbero.get(fila.perfilBarberoId) ?? [];
+    lista.push({ id: fila.id, url, estilo: fila.estilo });
+    miniaturasPorBarbero.set(fila.perfilBarberoId, lista);
+  }
+
   const datos: BarberoBarberia[] = perfiles.map((perfil) => {
     const resenas = resumenPorBarbero.get(perfil.id);
     return {
@@ -578,8 +647,20 @@ export async function listarBarberos(
       servicios: perfil.servicios.map((asignacion) => asignacion.servicioId),
       calificacionPromedio: resenas?.calificacionPromedio ?? '0.00',
       totalResenas: resenas?.totalResenas ?? 0,
+      totalTrabajos: totalTrabajosPorBarbero.get(perfil.id) ?? 0,
+      miniaturasPortafolio: miniaturasPorBarbero.get(perfil.id) ?? [],
+      ...(estilo !== undefined
+        ? { cantidadTrabajosEstilo: cantidadEstiloPorBarbero.get(perfil.id) ?? 0 }
+        : {}),
     };
   });
+
+  // D-74: con ?estilo=, los barberos con trabajos de ese estilo van primero ordenados por
+  // cantidadTrabajosEstilo DESC; dentro de cada grupo se conserva el orden original (sort estable).
+  if (estilo !== undefined) {
+    datos.sort((a, b) => (b.cantidadTrabajosEstilo ?? 0) - (a.cantidadTrabajosEstilo ?? 0));
+  }
+
   return { datos, meta: { total: datos.length } };
 }
 

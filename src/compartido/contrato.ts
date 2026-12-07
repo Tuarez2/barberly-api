@@ -707,27 +707,6 @@ export const esquemaRespuestaServiciosBarberia = z.object({
 
 export type RespuestaServiciosBarberia = z.infer<typeof esquemaRespuestaServiciosBarberia>;
 
-// Barberos, GET /barberias/:id/barberos (BUS-07, E4D.A/T10.2). id es el PerfilBarbero; servicios
-// son ids de servicios activos; calificacionPromedio y totalResenas se calculan con resenas
-// visibles (oculta = false). Sin datos de contacto. Sin paginar.
-export const esquemaBarberoBarberia = z.object({
-  id: z.uuid(),
-  nombreVisible: z.string(),
-  urlFoto: z.string().nullable(),
-  servicios: z.array(z.uuid()),
-  calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
-  totalResenas: z.number().int().min(0),
-});
-
-export type BarberoBarberia = z.infer<typeof esquemaBarberoBarberia>;
-
-export const esquemaRespuestaBarberosBarberia = z.object({
-  datos: z.array(esquemaBarberoBarberia),
-  meta: esquemaMetaTotal,
-});
-
-export type RespuestaBarberosBarberia = z.infer<typeof esquemaRespuestaBarberosBarberia>;
-
 // Estilos de corte (D-49): lista fija para `etiquetasEstilo` de los servicios. `codigo` en
 // minusculas con guiones y sin tildes; `nombre` y `descripcion` en español, como se muestran.
 export interface EstiloCorte {
@@ -803,6 +782,56 @@ export function esCodigoEstiloCorte(codigo: string): codigo is CodigoEstiloCorte
 export const esquemaCodigoEstiloCorte = z.enum(CODIGOS_ESTILOS_CORTE, {
   error: 'Usa un código de la lista de estilos',
 });
+
+// Miniatura publica de portafolio (E4D.F, D-74): usada en barberos y en "Donde hacertelo".
+export const esquemaMiniaturaPortafolio = z.object({
+  id: z.uuid(),
+  url: z.string(),
+  estilo: esquemaCodigoEstiloCorte,
+});
+
+export type MiniaturaPortafolio = z.infer<typeof esquemaMiniaturaPortafolio>;
+
+// Consulta de GET /barberias/:id/barberos (BUS-07, D-74): ?estilo= opcional para priorizar
+// barberos con trabajos de ese estilo y devolver cantidadTrabajosEstilo y miniaturas de ese estilo.
+export const esquemaConsultaBarberosBarberia = z.strictObject(
+  {
+    estilo: esquemaCodigoEstiloCorte.optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros enviados',
+  },
+);
+
+export type ConsultaBarberosBarberia = z.infer<typeof esquemaConsultaBarberosBarberia>;
+
+// Barberos, GET /barberias/:id/barberos (BUS-07, E4D.A/T10.2, E4D.F/D-74). id es el PerfilBarbero;
+// servicios son ids de servicios activos; calificacionPromedio y totalResenas se calculan con resenas
+// visibles (oculta = false). totalTrabajos y hasta 3 miniaturasPortafolio (del estilo si vino ?estilo=).
+// cantidadTrabajosEstilo solo se incluye cuando vino ?estilo=. Sin datos de contacto. Sin paginar.
+export const esquemaBarberoBarberia = z.object({
+  id: z.uuid(),
+  nombreVisible: z.string(),
+  urlFoto: z.string().nullable(),
+  servicios: z.array(z.uuid()),
+  calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
+  totalResenas: z.number().int().min(0),
+  totalTrabajos: z.number().int().min(0),
+  miniaturasPortafolio: z.array(esquemaMiniaturaPortafolio),
+  cantidadTrabajosEstilo: z.number().int().min(0).optional(),
+});
+
+export type BarberoBarberia = z.infer<typeof esquemaBarberoBarberia>;
+
+export const esquemaRespuestaBarberosBarberia = z.object({
+  datos: z.array(esquemaBarberoBarberia),
+  meta: esquemaMetaTotal,
+});
+
+export type RespuestaBarberosBarberia = z.infer<typeof esquemaRespuestaBarberosBarberia>;
 
 // Servicios de la barberia en Gestion (ADM-02, ADM-14, RN-21, RN-22, D-49): rol P.
 // - POST /barberias/:id/servicios: nombre 1 a 80 (unico en la barberia; lo revisa la API),
@@ -1914,6 +1943,8 @@ export const esquemaBarberiaPorEstilo = z.object({
   servicio: esquemaServicioBarberia,
   precioDesde: z.string().regex(/^\d+\.\d{2}$/),
   duracionMinutos: z.number().int(),
+  // D-74: hasta 3 fotos recientes de portafolio de ese estilo (barberos activos de la barberia).
+  fotosPortafolio: z.array(esquemaMiniaturaPortafolio),
 });
 
 export type BarberiaPorEstilo = z.infer<typeof esquemaBarberiaPorEstilo>;
@@ -2712,14 +2743,6 @@ export type RespuestaResumen = z.infer<typeof esquemaRespuestaResumen>;
 export const MAXIMO_FOTOS_PORTAFOLIO = 30;
 export const LIMITE_PORTAFOLIO_DEFECTO = 20;
 export const LIMITE_PORTAFOLIO_MAXIMO = 50;
-
-export const esquemaMiniaturaPortafolio = z.object({
-  id: z.uuid(),
-  url: z.string(),
-  estilo: esquemaCodigoEstiloCorte,
-});
-
-export type MiniaturaPortafolio = z.infer<typeof esquemaMiniaturaPortafolio>;
 
 // Respaldo de consentimiento: solo incluido para el propietario ACTIVO o el barbero dueno (D-74).
 export const esquemaConsentimientoPortafolio = z.object({

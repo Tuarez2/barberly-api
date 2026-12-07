@@ -26,6 +26,7 @@ import {
   esquemaUuid,
   type EstiloCorte,
   ESTILOS_CORTE,
+  type MiniaturaPortafolio,
   type RecomendacionEstilo,
   type RecomendacionEstiloApp,
   type RespuestaBarberiasPorEstilo,
@@ -473,10 +474,47 @@ export async function listarBarberiasPorEstilo(
   ]);
 
   // E4B.G, D-58: la barberia sale del mismo constructor de filas que GET /barberias.
-  const listadas = await listadasPorIds(
-    filas.map((fila) => fila.barberiaId),
-    usuarioId,
-  );
+  // E4D.F, D-74: hasta 3 fotos recientes del estilo por barberia (solo barberos activos).
+  const barberiaIds = filas.map((fila) => fila.barberiaId);
+  const [listadas, filasFotos] = await Promise.all([
+    listadasPorIds(barberiaIds, usuarioId),
+    barberiaIds.length === 0
+      ? Promise.resolve([])
+      : baseDatos.$queryRaw<{ barberiaId: string; id: string; clave: string; estilo: string }[]>`
+          SELECT "barberiaId", "id", "clave", "estilo"
+          FROM (
+            SELECT
+              fp."barberiaId",
+              fp."id",
+              fp."clave",
+              fp."estilo",
+              ROW_NUMBER() OVER (
+                PARTITION BY fp."barberiaId"
+                ORDER BY fp."creadaEn" DESC, fp."id" DESC
+              ) AS fila
+            FROM "fotos_portafolio" fp
+            JOIN "perfiles_barbero" pb
+              ON pb."id" = fp."perfilBarberoId" AND pb."barberiaId" = fp."barberiaId"
+            JOIN "membresias" m ON m."id" = pb."membresiaId"
+            JOIN "usuarios" u ON u."id" = m."usuarioId"
+            WHERE fp."barberiaId" IN (${Prisma.join(barberiaIds.map((bid) => Prisma.sql`${bid}::uuid`))})
+              AND fp."estilo" = ${consulta.estilo}
+              AND m."estado" = 'ACTIVO'
+              AND u."activo"
+          ) ranked
+          WHERE fila <= 3
+          ORDER BY "barberiaId", fila ASC`,
+  ]);
+  const fotosPorBarberia = new Map<string, MiniaturaPortafolio[]>();
+  for (const fila of filasFotos) {
+    if (!esCodigoEstiloCorte(fila.estilo)) continue;
+    const url = urlPublicaArchivo(fila.clave);
+    if (!url) continue;
+    const lista = fotosPorBarberia.get(fila.barberiaId) ?? [];
+    lista.push({ id: fila.id, url, estilo: fila.estilo });
+    fotosPorBarberia.set(fila.barberiaId, lista);
+  }
+
   const datos: BarberiaPorEstilo[] = filas.flatMap((fila) => {
     const barberia = listadas.get(fila.barberiaId);
     if (!barberia) return []; // dejo de ser visible entre las dos consultas
@@ -492,6 +530,7 @@ export async function listarBarberiasPorEstilo(
       },
       precioDesde: precio,
       duracionMinutos: fila.servicioDuracionMinutos,
+      fotosPortafolio: fotosPorBarberia.get(fila.barberiaId) ?? [],
     };
   });
 
