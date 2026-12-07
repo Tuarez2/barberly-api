@@ -55,6 +55,7 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
       ahora: LUNES_EN_JORNADA,
       correosPropietarios: ['dueno.real@correo.com', 'dueno2.real@correo.com'],
       correosBarberos: ['dueno.real@correo.com', 'barbero.real@correo.com'],
+      correosClientes: ['cliente.real@correo.com', 'cliente2.real@correo.com'],
       silencioso: true,
     });
 
@@ -142,8 +143,9 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
         resultado.conteos.fotosPortafolio,
     );
 
-    // Vinculación Firebase: dueno.real quedó como PROPIETARIO en Guayaquil y BARBERO en Manta (distinta barbería)
-    expect(resultado.cuentasVinculadas).toHaveLength(4);
+    // Vinculación Firebase: 2 clientes + 2 propietarios + 2 barberos = 6 entradas.
+    // dueno.real quedó como PROPIETARIO en Guayaquil y BARBERO en Manta (distinta barbería).
+    expect(resultado.cuentasVinculadas).toHaveLength(6);
     const duenoReal = await baseDatos.usuario.findUniqueOrThrow({
       where: { correo: 'dueno.real@correo.com' },
       include: { membresias: true },
@@ -152,6 +154,24 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
     expect(duenoReal.claveHash).toBeNull();
     expect(duenoReal.membresias).toHaveLength(2);
     expect(new Set(duenoReal.membresias.map((m) => m.barberiaId)).size).toBe(2);
+
+    // SEMILLA_CORREOS_CLIENTES: el primer cliente real reemplaza a cliente1 y hereda citas pasadas,
+    // citas próximas, reseñas y favoritos, sin clave propia ni firebaseUid.
+    const clienteReal = await baseDatos.usuario.findUniqueOrThrow({
+      where: { correo: 'cliente.real@correo.com' },
+      include: { citas: true, resenas: true, favoritos: true },
+    });
+    expect(clienteReal.firebaseUid).toBeNull();
+    expect(clienteReal.claveHash).toBeNull();
+    expect(clienteReal.citas.some((c) => c.estado === 'COMPLETADA')).toBe(true);
+    expect(
+      clienteReal.citas.some(
+        (c) =>
+          (c.estado === 'PENDIENTE' || c.estado === 'CONFIRMADA') && c.iniciaEn > LUNES_EN_JORNADA,
+      ),
+    ).toBe(true);
+    expect(clienteReal.resenas.length).toBeGreaterThanOrEqual(1);
+    expect(clienteReal.favoritos.length).toBeGreaterThanOrEqual(1);
 
     // Clientes que no vuelven (D-69) detectados por el endpoint real en Guayaquil
     const guayaquil = barberias.find((b) => b.nombre === 'Fades del Malecón')!;
