@@ -693,3 +693,85 @@ describe('T8.12 (concurrencia): POST /citas y DELETE /usuarios/yo simultaneos so
     }
   });
 });
+
+describe('D-74 (T10.23): eliminar cuenta de barbero borra su portafolio en todas sus barberias', () => {
+  it('borra filas y archivos de portafolio del barbero en barberias activas e inactivas sin tocar otros barberos', async () => {
+    const tokenBarbero = tokenDePrueba(IDS_PRUEBA.barbero);
+    fijarFirebase('uid-barbero');
+
+    // Segunda membresia del mismo barbero en Norte (en estado INACTIVO) con su propio PerfilBarbero.
+    const membresiaNorte = await baseDatos.membresia.create({
+      data: {
+        usuarioId: IDS_PRUEBA.barbero,
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        rol: 'BARBERO',
+        estado: 'INACTIVO',
+      },
+    });
+    const perfilNorte = await baseDatos.perfilBarbero.create({
+      data: {
+        membresiaId: membresiaNorte.id,
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        nombreVisible: 'Carlos Norte',
+      },
+    });
+
+    const claveCentro = `barberos/${IDS_PRUEBA.perfilBarbero}/portafolio-${randomUUID()}.jpg`;
+    const claveNorte = `barberos/${perfilNorte.id}/portafolio-${randomUUID()}.jpg`;
+    const claveAjena = `barberos/${IDS_PRUEBA.perfilBarberoOtra}/portafolio-${randomUUID()}.jpg`;
+    const contenido = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    await almacen.guardar(claveCentro, contenido, 'image/jpeg');
+    await almacen.guardar(claveNorte, contenido, 'image/jpeg');
+    await almacen.guardar(claveAjena, contenido, 'image/jpeg');
+
+    const fotoCentro = await baseDatos.fotoPortafolio.create({
+      data: {
+        perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+        barberiaId: IDS_PRUEBA.barberia,
+        clave: claveCentro,
+        estilo: 'fade',
+        consentimientoPor: IDS_PRUEBA.barbero,
+        consentimientoEn: AHORA,
+        creadaEn: AHORA,
+      },
+    });
+    const fotoNorte = await baseDatos.fotoPortafolio.create({
+      data: {
+        perfilBarberoId: perfilNorte.id,
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        clave: claveNorte,
+        estilo: 'taper',
+        consentimientoPor: IDS_PRUEBA.barbero,
+        consentimientoEn: AHORA,
+        creadaEn: AHORA,
+      },
+    });
+    const fotoAjena = await baseDatos.fotoPortafolio.create({
+      data: {
+        perfilBarberoId: IDS_PRUEBA.perfilBarberoOtra,
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        clave: claveAjena,
+        estilo: 'fade',
+        consentimientoPor: IDS_PRUEBA.barberoOtra,
+        consentimientoEn: AHORA,
+        creadaEn: AHORA,
+      },
+    });
+
+    const respuesta = await request(app)
+      .delete('/api/v1/usuarios/yo')
+      .set('Authorization', `Bearer ${tokenBarbero}`)
+      .send({ idToken: 'tok-barbero', confirmacion: 'ELIMINAR' });
+
+    expect(respuesta.status).toBe(204);
+    expect(await baseDatos.fotoPortafolio.findUnique({ where: { id: fotoCentro.id } })).toBeNull();
+    expect(await baseDatos.fotoPortafolio.findUnique({ where: { id: fotoNorte.id } })).toBeNull();
+    expect(
+      await baseDatos.fotoPortafolio.findUnique({ where: { id: fotoAjena.id } }),
+    ).not.toBeNull();
+    const clavesRestantes = await almacen.listar('');
+    expect(clavesRestantes).not.toContain(claveCentro);
+    expect(clavesRestantes).not.toContain(claveNorte);
+    expect(clavesRestantes).toContain(claveAjena);
+  });
+});
