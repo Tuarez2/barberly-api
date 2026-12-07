@@ -1,0 +1,24 @@
+meta {
+  name: Listar portafolio del barbero
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/{{barberoId}}/portafolio?limite=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+}
+
+docs {
+  D-74. Paginado por cursor (opcionales: estilo, cursor, limite). Público si la barbería está publicada y la membresía activa; propietario y dueño ven también en barbería sin publicar.
+}

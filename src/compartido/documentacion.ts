@@ -10,6 +10,7 @@ import { registrarAsesor } from '../modulos/asesor/documentacion';
 import { registrarAutenticacion } from '../modulos/autenticacion/documentacion';
 import { registrarBarberias } from '../modulos/barberias/documentacion';
 import { registrarNotificaciones } from '../modulos/notificaciones/documentacion';
+import { registrarPortafolio } from '../modulos/portafolio/documentacion';
 import { registrarResenas } from '../modulos/resenas/documentacion';
 import { registrarReservas } from '../modulos/reservas/documentacion';
 
@@ -84,6 +85,7 @@ const MODULOS: RegistrarDocumentacion[] = [
   registrarAsesor,
   registrarAgenda,
   registrarAdministracion,
+  registrarPortafolio,
 ];
 
 export function generarDocumentacion() {

@@ -1,0 +1,36 @@
+import { Router } from 'express';
+
+import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
+import * as controlador from './controlador';
+import { esquemaConsultaPortafolio } from './esquemas';
+
+// Montado en /barberias junto a rutasBarberias y rutasAdministracion (sin solapar rutas).
+// Aplica el limitador global de app.ts (mismo que portada, foto de barbero y foto de referencia).
+export const rutasPortafolio = Router();
+
+// D-74: solo el barbero dueno ACTIVO sube fotos a su portafolio (propietario → 403; ajeno → 404).
+rutasPortafolio.post(
+  '/:id/barberos/:perfilId/portafolio',
+  autenticar,
+  contextoBarberia,
+  exigirRol('BARBERO'),
+  controlador.subirFoto,
+);
+
+// D-74: listado paginado por cursor (publico si barberia publicada + membresia ACTIVO;
+// propietario ACTIVO y barbero dueno ACTIVO ven su barberia aunque no este publicada).
+rutasPortafolio.get(
+  '/:id/barberos/:perfilId/portafolio',
+  autenticar,
+  validar(esquemaConsultaPortafolio, 'query'),
+  controlador.listarPortafolio,
+);
+
+// D-74: barbero dueno o propietario ACTIVO elimina una foto de su barberia (foto de otra → 404).
+rutasPortafolio.delete(
+  '/:id/portafolio/:fotoId',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  controlador.eliminarFoto,
+);

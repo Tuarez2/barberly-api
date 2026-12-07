@@ -2705,3 +2705,81 @@ export const esquemaRespuestaResumen = z.object({ datos: esquemaResumenDia });
 export type AvisoResumen = z.infer<typeof esquemaAvisoResumen>;
 export type ResumenDia = z.infer<typeof esquemaResumenDia>;
 export type RespuestaResumen = z.infer<typeof esquemaRespuestaResumen>;
+
+// ---------------------------------------------------------------------------------------------
+// Portafolio por barbero (E4D.F, D-74).
+
+export const MAXIMO_FOTOS_PORTAFOLIO = 30;
+export const LIMITE_PORTAFOLIO_DEFECTO = 20;
+export const LIMITE_PORTAFOLIO_MAXIMO = 50;
+
+export const esquemaMiniaturaPortafolio = z.object({
+  id: z.uuid(),
+  url: z.string(),
+  estilo: esquemaCodigoEstiloCorte,
+});
+
+export type MiniaturaPortafolio = z.infer<typeof esquemaMiniaturaPortafolio>;
+
+// Respaldo de consentimiento: solo incluido para el propietario ACTIVO o el barbero dueno (D-74).
+export const esquemaConsentimientoPortafolio = z.object({
+  confirmadoPorNombre: z.string(),
+  confirmadoEn: z.iso.datetime(),
+});
+
+export type ConsentimientoPortafolio = z.infer<typeof esquemaConsentimientoPortafolio>;
+
+export const esquemaFotoPortafolio = z.object({
+  id: z.uuid(),
+  perfilBarberoId: z.uuid(),
+  barberiaId: z.uuid(),
+  url: z.string(),
+  estilo: esquemaCodigoEstiloCorte,
+  descripcion: z.string().nullable(),
+  creadaEn: z.iso.datetime(),
+  consentimiento: esquemaConsentimientoPortafolio.optional(),
+});
+
+export type FotoPortafolio = z.infer<typeof esquemaFotoPortafolio>;
+
+export const esquemaRespuestaFotoPortafolio = z.object({
+  datos: esquemaFotoPortafolio,
+});
+
+export type RespuestaFotoPortafolio = z.infer<typeof esquemaRespuestaFotoPortafolio>;
+
+export const esquemaConsultaPortafolio = z.strictObject(
+  {
+    estilo: esquemaCodigoEstiloCorte.optional(),
+    cursor: z
+      .string({ error: 'El cursor no es válido' })
+      .trim()
+      .min(1, 'El cursor no es válido')
+      .max(120, 'El cursor no es válido')
+      .optional(),
+    limite: z.coerce
+      .number({ error: 'El límite debe ser un entero entre 1 y 50' })
+      .int('El límite debe ser un entero entre 1 y 50')
+      .min(1, 'El límite debe ser al menos 1')
+      .max(LIMITE_PORTAFOLIO_MAXIMO, 'El límite máximo es 50')
+      .default(LIMITE_PORTAFOLIO_DEFECTO),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los filtros del portafolio',
+  },
+);
+
+export type ConsultaPortafolio = z.infer<typeof esquemaConsultaPortafolio>;
+
+export const esquemaRespuestaPortafolio = z.object({
+  datos: z.array(esquemaFotoPortafolio),
+  meta: z.object({
+    total: z.number().int().min(0),
+    siguienteCursor: z.string().nullable(),
+  }),
+});
+
+export type RespuestaPortafolio = z.infer<typeof esquemaRespuestaPortafolio>;
