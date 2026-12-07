@@ -548,6 +548,7 @@ export async function eliminarArchivosSilencioso(claves: readonly string[]): Pro
         registro.warn(
           {
             modulo: 'autenticacion',
+            ...(clave.startsWith('barberos/') ? { clave } : {}),
             error: error instanceof Error ? error.message : 'desconocido',
           },
           'No se pudo eliminar archivo de usuario del almacen',
@@ -751,7 +752,19 @@ async function eliminarCuentaEnTx(
     where: { usuarioId, estado: { not: 'INACTIVO' } },
     data: { estado: 'INACTIVO' },
   });
+  let clavesPortafolio: string[] = [];
   if (perfilBarberoIds.length > 0) {
+    // D-74: al eliminar cuenta de un barbero se eliminan sus fotos de portafolio en todas sus barberias.
+    const fotosPortafolio = await tx.fotoPortafolio.findMany({
+      where: { perfilBarberoId: { in: perfilBarberoIds } },
+      select: { clave: true },
+    });
+    clavesPortafolio = fotosPortafolio.map((foto) => foto.clave);
+    if (clavesPortafolio.length > 0) {
+      await tx.fotoPortafolio.deleteMany({
+        where: { perfilBarberoId: { in: perfilBarberoIds } },
+      });
+    }
     await tx.perfilBarbero.updateMany({
       where: { id: { in: perfilBarberoIds } },
       data: {
@@ -800,6 +813,7 @@ async function eliminarCuentaEnTx(
   const archivosAEliminar = [
     ...(usuario.archivoFoto ? [usuario.archivoFoto] : []),
     ...fotosPerfilBarbero,
+    ...clavesPortafolio,
     ...citasCanceladas.fotosReferencia,
   ];
   return { citaIdsCanceladas: citasCanceladas.citaIds, archivosAEliminar };

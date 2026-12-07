@@ -92,6 +92,7 @@ model Usuario {
   resenas                 Resena[]
   reportesResena          ReporteResena[]
   favoritos               Favorito[]
+  fotosPortafolioConsentidas FotoPortafolio[]
 
   @@map("usuarios")
 }
@@ -139,6 +140,7 @@ model Barberia {
   resenas             Resena[]
   reportesResena     ReporteResena[]
   favoritos          Favorito[]
+  fotosPortafolio    FotoPortafolio[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -181,6 +183,7 @@ model PerfilBarbero {
   citas            Cita[]
   listasEspera     ListaEspera[]
   resenas          Resena[]
+  fotosPortafolio  FotoPortafolio[]
 
   @@unique([membresiaId, barberiaId])
   @@unique([id, barberiaId])
@@ -577,6 +580,29 @@ model Favorito {
   @@id([usuarioId, barberiaId])
   @@index([usuarioId, creadoEn(sort: Desc)])
   @@map("favoritos")
+}
+
+// Portafolio de trabajos por perfil de barbero (E4D.F, D-74).
+// Hasta 30 fotos por PerfilBarbero; clave publica barberos/<perfilId>/portafolio-<uuid>.jpg.
+model FotoPortafolio {
+  id                String   @id @default(uuid()) @db.Uuid
+  perfilBarberoId   String   @db.Uuid
+  barberiaId        String   @db.Uuid
+  clave             String   @unique @db.VarChar(255)
+  estilo            String   @db.VarChar(40)
+  descripcion       String?  @db.VarChar(120)
+  consentimientoPor String   @db.Uuid
+  consentimientoEn  DateTime @db.Timestamptz(3)
+  creadaEn          DateTime @default(now()) @db.Timestamptz(3)
+
+  perfilBarbero         PerfilBarbero @relation(fields: [perfilBarberoId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
+  barberia              Barberia      @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuarioConsentimiento Usuario       @relation(fields: [consentimientoPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([barberiaId, estilo, creadaEn(sort: Desc)], map: "idx_fotos_portafolio_barberia_estilo_creada")
+  @@index([perfilBarberoId, creadaEn(sort: Desc), id(sort: Desc)], map: "idx_fotos_portafolio_perfil_creada_id")
+  @@index([consentimientoPor])
+  @@map("fotos_portafolio")
 }
 
 enum TipoAnticipo {
