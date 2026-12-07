@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   ESTADOS_MEMBRESIA,
   esquemaConsultaBarberias,
+  esquemaConsultaBarberosBarberia,
   esquemaRegistroBarberia,
   esquemaRespuestaBarberosBarberia,
   esquemaRespuestaDetalleBarberia,
@@ -13,13 +14,14 @@ import {
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
-export { esquemaConsultaBarberias, esquemaRegistroBarberia };
+export { esquemaConsultaBarberias, esquemaConsultaBarberosBarberia, esquemaRegistroBarberia };
 export type {
   BarberiaListada,
   BarberiaRegistrada,
   BarberoBarberia,
   CierreBarberia,
   ConsultaBarberias,
+  ConsultaBarberosBarberia,
   DetalleBarberia,
   EntradaRegistroBarberia,
   HorarioBarberia,
