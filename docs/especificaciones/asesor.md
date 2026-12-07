@@ -53,7 +53,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
    - La foto nunca toca disco, `AlmacenArchivos`, base de datos, auditoría ni logs (tampoco en errores).
    - Si cualquier comprobación rechaza antes del proveedor, el `Buffer` nunca se envía a la IA.
    - En el bloque `finally` del controlador —tanto en éxito como ante cualquier error— el `Buffer` se pone a ceros (`buffer.fill(0)`) y se sueltan las referencias (`req.file = undefined`, `req.body = undefined`).
-   - En la app, los archivos temporales de cámara/galería/compresión se borran en `finally`, y la foto en memoria para «Pruébatelo» (`data:` URI) junto con las imágenes simuladas nunca van a caché ni a disco y se descartan al salir de resultados o al ir a reservar.
+   - En la app, los archivos temporales de cámara/galería/compresión se borran en `finally`, y la foto en memoria para «Pruébatelo» (`data:` URI) nunca va a caché ni a disco y se descarta al salir de resultados. Por **D-72**, el cliente puede explícitamente guardar la simulación en su galería (`expo-media-library`, permiso de solo escritura) o llevarla en memoria como foto de referencia preseleccionada al reservar (subida vía `PUT /citas/:id/foto-referencia` con sus reglas de privacidad y borrado a los 7 días de `terminaEn`), borrándose de memoria y de la caché temporal al terminar la reserva o al salir del flujo.
 
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)
 

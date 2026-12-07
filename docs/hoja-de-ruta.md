@@ -230,6 +230,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.A | `funcionalidad/fase-1a` | T10.1, T10.2, T10.3, T10.4, T10.5, T10.6 | Ganancias del barbero en agenda, pausa rápida en Hoy, promedio de reseñas por barbero y cuenta regresiva precisa |
 | E4D.B | `funcionalidad/fase-1b` | T10.7, T10.8 | Recordatorio "Ya te toca cortarte" y reporte de clientes que no vuelven |
 | E4D.C | `funcionalidad/fase-1c` | T10.9, T10.10 | Reprogramar cita desde la app y el panel |
+| E4D.D | `funcionalidad/pruebatelo-guardar` | T10.11, T10.12, T10.13 | Guardar imagen de Pruébatelo en galería y usarla como foto de referencia en la reserva (D-72) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -243,6 +244,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.8 | API y panel: listado de clientes que no vuelven (`GET /barberias/:id/clientes/inactivos` con orden `recientes`/`mas_dias`), aviso en Resumen y seguimiento por WhatsApp | ADM-11, PNL-02, D-69 | `feat/fase-1b-clientes-inactivos` | T10.7 | hecha |
 | T10.9 | API: reprogramar cita (`PATCH /citas/:id/reprogramar`), `excluirCitaId` en disponibilidad, concurrencia, auditoría `CITA_REPROGRAMADA`, avisos y copia del contrato | RES-11, RN-04, RN-13, RN-26, D-71 | `feat/fase-1c-reprogramar-api` | E4D.A | hecha |
 | T10.10 | App cliente: «Cambiar hora» en el detalle de cita, Fecha y hora en modo reprogramar con cambio de barbero y confirmación «antes → después» (con aviso si la hora nueva ya no es cancelable) | RES-11, D-71 | `feat/fase-1c-reprogramar-app` | T10.9 | hecha |
+| T10.11 | App cliente: botón «Guardar en mi galería» en el resultado de Pruébatelo con `expo-media-library` (permiso solo escritura pedido al tocar, aviso corto si lo niega y borrado del temporal) | IA-10, RN-27, D-36, D-72 | `feat/pruebatelo-galeria` | T5.13 | hecha |
+| T10.12 | App cliente: preseleccionar la simulación de Pruébatelo como foto de referencia en el resumen de reserva mediante almacén en memoria (con Cambiar, Quitar y limpieza al terminar o salir del flujo) | IA-10, RES-14, RN-27, RN-31, D-72 | `feat/pruebatelo-foto-referencia` | T10.11 | hecha |
+| T10.13 | App cliente: pruebas de guardar en galería (permiso concedido/denegado), preselección en resumen, cambiar, quitar y limpieza al salir del flujo | IA-10, RES-14, RN-27, D-72 | `test/pruebatelo-guardar` | T10.12 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
