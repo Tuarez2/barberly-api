@@ -17,6 +17,10 @@ build/
 # Archivos subidos en desarrollo
 almacen/
 
+# Fotos locales opcionales para la semilla de demostracion (solo se versiona su README)
+prisma/semilla-imagenes/*
+!prisma/semilla-imagenes/README.md
+
 # Cliente de Prisma generado
 src/generado/
 
