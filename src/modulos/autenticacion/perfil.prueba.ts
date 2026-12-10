@@ -213,11 +213,13 @@ describe('AUT-05: PATCH /api/v1/usuarios/yo', () => {
   });
 });
 
-describe('§11.4, D-14: validaciones de PATCH /usuarios/yo', () => {
-  describe('nombre: 2 a 80 caracteres, sin caracteres de control', () => {
+describe('§11.4, D-14, D-75: validaciones de PATCH /usuarios/yo', () => {
+  describe('nombre: D-75 (2 a 50, letras/espacio/apostrofo/guion, palabra <= 20, espacios colapsados)', () => {
     it.each([
       ['2 caracteres', 'Al'],
-      ['80 caracteres', 'A'.repeat(80)],
+      ['tildes, ñ, apostrofo y guion', "María José O'Connor-Núñez"],
+      ['palabra de 20 caracteres', 'A'.repeat(20)],
+      ['50 caracteres con palabras <= 20', `${'a'.repeat(16)} ${'b'.repeat(16)} ${'c'.repeat(16)}`],
     ])('acepta %s', async (_caso, nombre) => {
       const respuesta = await editarPerfil({ nombre });
 
@@ -226,20 +228,46 @@ describe('§11.4, D-14: validaciones de PATCH /usuarios/yo', () => {
       expect((await usuario(IDS_PRUEBA.cliente)).nombre).toBe(nombre);
     });
 
-    it('quita los espacios de los extremos', async () => {
-      const respuesta = await editarPerfil({ nombre: '  Ana Pérez  ' });
+    it('quita los espacios de los extremos y reduce espacios repetidos a uno', async () => {
+      const respuesta = await editarPerfil({ nombre: '  Ana    María   Pérez  ' });
 
       expect(respuesta.status).toBe(200);
-      expect(respuesta.body.datos.nombre).toBe('Ana Pérez');
-      expect((await usuario(IDS_PRUEBA.cliente)).nombre).toBe('Ana Pérez');
+      expect(respuesta.body.datos.nombre).toBe('Ana María Pérez');
+      expect((await usuario(IDS_PRUEBA.cliente)).nombre).toBe('Ana María Pérez');
+    });
+
+    it('D-75: un nombre ya guardado que no cumple la regla no se revalida al editar solo telefono ni al leer perfil', async () => {
+      await baseDatos.usuario.update({
+        where: { id: IDS_PRUEBA.cliente },
+        data: { nombre: 'cristhian.tuarez99' },
+      });
+
+      const lectura = await request(app)
+        .get(RUTA_YO)
+        .set(cabeceraDePrueba(tokenDePrueba(IDS_PRUEBA.cliente)));
+      expect(lectura.status).toBe(200);
+      expect(lectura.body.datos.nombre).toBe('cristhian.tuarez99');
+
+      const respuesta = await editarPerfil({ telefono: '0987654321' });
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.datos.nombre).toBe('cristhian.tuarez99');
+      expect(respuesta.body.datos.telefono).toBe('+593987654321');
     });
 
     it.each([
       ['vacio', ''],
       ['1 caracter', 'A'],
       ['1 caracter con espacios', '  A  '],
-      ['81 caracteres', 'A'.repeat(81)],
+      ['51 caracteres', `${'a'.repeat(16)} ${'b'.repeat(16)} ${'c'.repeat(17)}`],
+      ['palabra de 21 caracteres', 'A'.repeat(21)],
+      ['segunda palabra de 21 caracteres', `Ana ${'b'.repeat(21)}`],
+      ['con numeros', 'Ana 99'],
+      ['con punto', 'Ana P.'],
+      ['con emoji', 'Ana 😊'],
+      ['solo guiones', '---'],
+      ['solo apostrofos', "'''"],
       ['salto de linea', 'Ana\nPérez'],
+      ['tabulacion', 'Ana\tPérez'],
       ['caracter nulo', 'Ana\u0000'],
       ['caracter de formato (U+202E)', 'Ana‮Pérez'],
       ['caracter de ancho cero', 'Ana​Pérez'],
