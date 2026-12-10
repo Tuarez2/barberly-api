@@ -9,7 +9,12 @@ import sharp from 'sharp';
 import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
-import { VERSION_TERMINOS_VIGENTE } from '../../compartido/contrato';
+import {
+  esquemaNombre,
+  NOMBRE_MAXIMO,
+  PALABRA_NOMBRE_MAXIMO,
+  VERSION_TERMINOS_VIGENTE,
+} from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { recalcularPublicada } from '../../compartido/publicacion';
@@ -121,18 +126,32 @@ const correoDemasiadoLargo = () =>
     { campo: 'idToken', mensaje: 'El correo de la cuenta debe tener como máximo 120 caracteres' },
   ]);
 
-const NOMBRE_MAXIMO = 80;
-const NOMBRE_MINIMO = 2;
-const NOMBRE_POR_DEFECTO = 'Usuario';
+const NOMBRE_POR_DEFECTO = 'Cliente';
 
-// D-40 y §11.4: nombre del token o la parte local del correo, sin caracteres de control ni de
-// formato, recortado a 80 caracteres (puntos de codigo, como cuenta PostgreSQL); con menos de 2,
-// "Usuario".
+// D-40, D-75: el canje con Firebase nunca falla por el nombre. Limpia el nombre del token o la
+// parte local del correo (quita caracteres no permitidos, reduce espacios repetidos, recorta
+// palabras a 20 y total a 50); si no queda valido, usa "Cliente" para que Completa tu perfil lo pida.
+function limpiarCandidatoNombre(texto: string): string | null {
+  const limpio = texto
+    .replace(/[^\p{L}' -]/gu, '')
+    .trim()
+    .replace(/ {2,}/g, ' ');
+  if (!limpio) return null;
+  const conPalabrasCortas = limpio
+    .split(' ')
+    .map((palabra) => Array.from(palabra).slice(0, PALABRA_NOMBRE_MAXIMO).join(''))
+    .join(' ');
+  const recortado = Array.from(conPalabrasCortas).slice(0, NOMBRE_MAXIMO).join('').trim();
+  const validado = esquemaNombre.safeParse(recortado);
+  return validado.success ? validado.data : null;
+}
+
 function nombreInicial(identidad: IdentidadFirebase, correo: string): string {
-  const limpiar = (texto: string) => texto.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
-  const candidato = limpiar(identidad.nombre ?? '') || limpiar(correo.split('@')[0] ?? '');
-  const nombre = Array.from(candidato).slice(0, NOMBRE_MAXIMO).join('').trim();
-  return Array.from(nombre).length >= NOMBRE_MINIMO ? nombre : NOMBRE_POR_DEFECTO;
+  return (
+    limpiarCandidatoNombre(identidad.nombre ?? '') ??
+    limpiarCandidatoNombre(correo.split('@')[0] ?? '') ??
+    NOMBRE_POR_DEFECTO
+  );
 }
 
 // D-40: busca por firebaseUid; si no, vincula por correo con un usuario sin firebaseUid; si ese

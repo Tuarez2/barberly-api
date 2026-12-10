@@ -27,12 +27,32 @@ export function normalizarTelefono(telefono: string): string {
   return /^09\d{8}$/.test(telefono) ? `+593${telefono.slice(1)}` : telefono;
 }
 
+// D-75: validacion compartida de nombre de persona (registro, Completa tu perfil, Editar perfil
+// y cliente sin cuenta D-66). Espacios repetidos se reducen a uno; 2 a 50 caracteres; cada
+// palabra de hasta 20; solo letras (con tildes y ñ), espacios, apostrofo y guion.
+export const NOMBRE_MINIMO = 2;
+export const NOMBRE_MAXIMO = 50;
+export const PALABRA_NOMBRE_MAXIMO = 20;
+const CARACTERES_NOMBRE = /^[\p{L}' -]+$/u;
+
 export const esquemaNombre = z
   .string({ error: 'El nombre es obligatorio' })
-  .trim()
-  .min(2, 'El nombre debe tener al menos 2 caracteres')
-  .max(80, 'El nombre debe tener como máximo 80 caracteres')
-  .regex(/^[^\p{Cc}\p{Cf}]*$/u, 'El nombre no puede tener caracteres de control');
+  .transform((valor) => valor.trim().replace(/ {2,}/g, ' '))
+  .pipe(
+    z
+      .string()
+      .refine((valor) => {
+        const largo = Array.from(valor).length;
+        return largo >= NOMBRE_MINIMO && largo <= NOMBRE_MAXIMO;
+      }, 'Usa entre 2 y 50 caracteres')
+      .regex(CARACTERES_NOMBRE, 'Solo letras, espacios, apóstrofo o guion')
+      .regex(/\p{L}/u, 'Solo letras, espacios, apóstrofo o guion')
+      .refine(
+        (valor) =>
+          valor.split(' ').every((palabra) => Array.from(palabra).length <= PALABRA_NOMBRE_MAXIMO),
+        'Cada palabra puede tener hasta 20 caracteres',
+      ),
+  );
 
 export const esquemaCorreo = z
   .string({ error: 'El correo es obligatorio' })
