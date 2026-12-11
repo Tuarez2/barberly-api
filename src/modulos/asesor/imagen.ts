@@ -43,6 +43,7 @@ export async function leerFormularioPruebatelo(
     subirFormularioPruebatelo,
     req,
     res,
+    { plazoMs: PLAZO_LECTURA_ASESOR_MS },
   );
   const campos: Record<string, unknown> = { ...(req.body as Record<string, unknown> | undefined) };
   return {
@@ -68,6 +69,9 @@ export const ROLES_FOTO_ASESOR = [
   'nuca',
 ] as const satisfies readonly RolFotoAsesor[];
 export const LIMITE_DRENAJE_FOTOS_ASESOR = 20 * 1024 * 1024;
+// D-76: plazo para recibir el multipart del asesor (análisis y Pruébatelo). 15 MB a 2 Mbit/s tardan
+// ~60 s; las fotos de la app (~200 KB cada una) llegan en uno o dos segundos.
+export const PLAZO_LECTURA_ASESOR_MS = 60_000;
 
 const FORMATO_FOTOS: FormatoFormulario = {
   campo: 'fotos',
@@ -97,7 +101,7 @@ export async function leerFotosAsesor(req: Request, res: Response): Promise<Lect
     subirFotosAsesor,
     req,
     res,
-    { tope: LIMITE_DRENAJE_FOTOS_ASESOR, formato: FORMATO_FOTOS },
+    { tope: LIMITE_DRENAJE_FOTOS_ASESOR, formato: FORMATO_FOTOS, plazoMs: PLAZO_LECTURA_ASESOR_MS },
   );
   return {
     conexionCortada,

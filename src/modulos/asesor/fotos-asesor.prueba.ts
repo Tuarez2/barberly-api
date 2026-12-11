@@ -4,7 +4,7 @@
 // 3 fotos, y ninguna foto se guarda ni se registra: al terminar, todos los buffers quedan a ceros.
 import { PassThrough } from 'node:stream';
 
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,6 +30,7 @@ import {
   desinstalarAlmacenDePrueba,
   instalarAlmacenDePrueba,
 } from '../../pruebas/almacen-archivos';
+import { leerFotosAsesor, PLAZO_LECTURA_ASESOR_MS } from './imagen';
 import {
   desinstalarProveedorAsesorDePrueba,
   CINCO_MB,
@@ -340,6 +341,44 @@ describe('RN-27: las fotos ya recibidas se ponen a ceros aunque la subida falle 
     await new Promise((resolver) => setImmediate(resolver));
     limpiarImagenEnMemoria(req);
     expect(trozoCortado.every((byte) => byte === 0)).toBe(true);
+  });
+});
+
+describe('D-76: plazo para recibir las fotos', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it(`una subida lenta se corta a los ${PLAZO_LECTURA_ASESOR_MS / 1000} s y libera la lectura sin guardar nada`, async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const LIMITE = 'limite-plazo';
+    const req = Object.assign(new PassThrough(), {
+      headers: {
+        'content-type': `multipart/form-data; boundary=${LIMITE}`,
+        'transfer-encoding': 'chunked',
+      },
+      method: 'POST',
+      path: '/asesor-estilo',
+    }) as unknown as Request;
+    const res = { destroyed: false, destroy: vi.fn() } as unknown as Response;
+
+    let terminado = false;
+    const lectura = leerFotosAsesor(req, res).then((resultado) => {
+      terminado = true;
+      return resultado;
+    });
+    // Llega el comienzo de la foto de frente y el cliente deja de enviar.
+    (req as unknown as PassThrough).write(
+      `--${LIMITE}\r\nContent-Disposition: form-data; name="frente"; filename="f.jpg"\r\n` +
+        `Content-Type: image/jpeg\r\n\r\n${MARCA_ROSTRO}`,
+    );
+
+    await vi.advanceTimersByTimeAsync(PLAZO_LECTURA_ASESOR_MS - 1);
+    expect(terminado).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    const resultado = await lectura;
+    expect(resultado.conexionCortada).toBe(true);
+    expect(res.destroy).toHaveBeenCalled();
+    expect(req.files).toBeUndefined();
   });
 });
 
