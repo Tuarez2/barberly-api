@@ -13,14 +13,14 @@
 //   src/compartido/proveedores-ia/proveedor-simulado.ts
 //     class ProveedorSimulado implements ProveedorAsesorEstilo (determinista: imagenUtil true y los
 //     primeros servicios del catalogo, hasta 3)
-//   src/compartido/configuracion.ts: IA_LIMITE_DIARIO (5) e IA_TIEMPO_MAXIMO_MS (15000), leidos en
+//   src/compartido/configuracion.ts: IA_LIMITE_ANALISIS_MENSUAL (5) e IA_TIEMPO_MAXIMO_MS (15000), leidos en
 //   cada consulta para que las pruebas puedan cambiarlos en caliente.
 //
 // Pruebatelo (T5.7, IA-10, D-36), ademas:
 //   ProveedorAsesorEstilo.generarPruebatelo({ imagen: Buffer, tipoMime, servicio: ServicioCatalogoAsesor })
 //     → Promise<{ imagen: Buffer; tipoMime: 'image/jpeg' | 'image/png' }>
 //   ProveedorSimulado.generarPruebatelo: imagen fija determinista (no la foto recibida).
-//   configuracion.IA_LIMITE_PRUEBATELO_DIARIO (2), leido en cada solicitud.
+//   configuracion.IA_LIMITE_PRUEBATELO_MENSUAL (2), leido en cada solicitud.
 //   Modelo Prisma UsoPruebatelo (baseDatos.usoPruebatelo): id, usuarioId, barberiaId, servicioId,
 //   creadoEn, actualizadoEn.
 import { crc32, deflateSync } from 'node:zlib';

@@ -53,8 +53,9 @@ const local = (fecha: string, hora: string) => new Date(`${fecha}T${hora}-05:00`
 const LUNES = '2026-11-30';
 const MARTES = '2026-12-01';
 const AHORA = local(MARTES, '10:00:00'); // 15:00 UTC
-const MEDIANOCHE_MARTES = '2026-12-01T05:00:00.000Z';
-const MEDIANOCHE_MIERCOLES = '2026-12-02T05:00:00.000Z';
+const INICIO_DICIEMBRE = '2026-12-01T05:00:00.000Z';
+// D-76: el limite es mensual; renuevaEn es el dia 1 del mes siguiente a las 00:00 locales.
+const INICIO_ENERO = '2027-01-01T05:00:00.000Z';
 
 const OPCIONES_LENTAS = 30_000;
 const CONSENTIMIENTO_EN = new Date('2026-11-01T15:00:00.000Z');
@@ -70,9 +71,9 @@ let ip = '10.7.0.1';
 
 type Configurable = Record<string, unknown>;
 const limitePruebatelo = () =>
-  (configuracion as unknown as Configurable).IA_LIMITE_PRUEBATELO_DIARIO;
+  (configuracion as unknown as Configurable).IA_LIMITE_PRUEBATELO_MENSUAL;
 const fijarLimitePruebatelo = (valor: unknown) => {
-  (configuracion as unknown as Configurable).IA_LIMITE_PRUEBATELO_DIARIO = valor;
+  (configuracion as unknown as Configurable).IA_LIMITE_PRUEBATELO_MENSUAL = valor;
 };
 
 interface OpcionesPrueba {
@@ -153,7 +154,7 @@ async function esperarSinEfectos() {
 
 beforeAll(() => {
   configuracion.PROXIES_CONFIABLES = 1;
-  limiteConsultasOriginal = configuracion.IA_LIMITE_DIARIO;
+  limiteConsultasOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
   limitePruebasOriginal = limitePruebatelo() as number;
   tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
 });
@@ -178,7 +179,7 @@ afterEach(async () => {
   restaurarAhora();
   desinstalarProveedorAsesorDePrueba();
   desinstalarBanderasDePrueba();
-  configuracion.IA_LIMITE_DIARIO = limiteConsultasOriginal;
+  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteConsultasOriginal;
   fijarLimitePruebatelo(limitePruebasOriginal);
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
@@ -218,7 +219,7 @@ describe('IA-10 (D-36, D-50): POST /api/v1/asesor-estilo/pruebatelo', () => {
     expect(Buffer.from(datos.imagen, 'base64').equals(GENERADA)).toBe(true);
     expect(datos.tipoMime).toBe('image/png');
     expect(datos.pruebasRestantes).toBe(1);
-    expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(datos.renuevaEn).toBe(INICIO_ENERO);
   });
 
   it('IA-10: inserta un UsoPruebatelo con usuario, estilo y creadoEn del reloj (barberiaId y servicioId nulos), sin imagen', async () => {
@@ -378,7 +379,7 @@ describe('IA-10 (D-36, D-34): limite propio de 2 pruebas al dia', () => {
     ...cambios,
   });
 
-  it('D-36: el valor por defecto de IA_LIMITE_PRUEBATELO_DIARIO es 2', () => {
+  it('D-36: el valor por defecto de IA_LIMITE_PRUEBATELO_MENSUAL es 2', () => {
     expect(limitePruebasOriginal).toBe(2);
   });
 
@@ -388,7 +389,7 @@ describe('IA-10 (D-36, D-34): limite propio de 2 pruebas al dia', () => {
     const respuesta = await probar();
 
     esperarError(respuesta, 429, 'LIMITE_IA_ALCANZADO');
-    expect(respuesta.body.error.detalles).toMatchObject({ renuevaEn: MEDIANOCHE_MIERCOLES });
+    expect(respuesta.body.error.detalles).toMatchObject({ renuevaEn: INICIO_ENERO });
     expect(proveedor.llamadasPruebatelo).toHaveLength(0);
     expect(await totalUsos()).toBe(2);
   });
@@ -421,12 +422,12 @@ describe('IA-10 (D-36, D-34): limite propio de 2 pruebas al dia', () => {
 
     const bloqueada = await probar();
     esperarError(bloqueada, 429, 'LIMITE_IA_ALCANZADO');
-    expect(bloqueada.body.error.detalles).toMatchObject({ renuevaEn: MEDIANOCHE_MARTES });
+    expect(bloqueada.body.error.detalles).toMatchObject({ renuevaEn: INICIO_DICIEMBRE });
 
     fijarAhora(local(MARTES, '00:00:00'));
     const ok = await probarConExito();
     expect(ok.pruebasRestantes).toBe(1);
-    expect(ok.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(ok.renuevaEn).toBe(INICIO_ENERO);
   });
 
   it('Orden: el limite se revisa antes que el archivo (limite alcanzado y un GIF: 429)', async () => {

@@ -54,7 +54,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Analizar una foto y recomendar estilos de la lista fija (IA-03, IA-04, D-48, D-49)',
     description:
-      'Asesor de la app sin barbería (D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB; cualquier otro campo o archivo es 422. Si el cuerpo excede, drena hasta 20 MB antes de responder 422 y corta la conexión más allá. Las fotos se envían juntas al proveedor y la consulta descuenta 1. Solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Recomienda hasta 3 estilos de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo. Comparte el límite diario con POST /barberias/:id/asesor-estilo.',
+      'Asesor de la app sin barbería (D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB; cualquier otro campo o archivo es 422. Si el cuerpo excede, drena hasta 20 MB antes de responder 422 y corta la conexión más allá. Las fotos se envían juntas al proveedor y la consulta descuenta 1. Solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Recomienda hasta 3 estilos de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo. Comparte el límite mensual de análisis (IA_LIMITE_ANALISIS_MENSUAL, mes de America/Guayaquil, D-76) con POST /barberias/:id/asesor-estilo.',
     security: SEGURIDAD_BEARER,
     request: {
       body: {
@@ -121,7 +121,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Pruébatelo: simular un estilo de ESTILOS_CORTE sobre la foto (IA-10, D-36, D-50)',
     description:
-      'Único endpoint de Pruébatelo (D-50), detrás de la bandera `pruebatelo`: apagada para ese usuario, 404 como si la ruta no existiera. Multipart con el campo `estilo` (código de ESTILOS_CORTE) y un solo archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; drena hasta 10 MB si excede y corta la conexión más allá). Devuelve la imagen simulada en base64 (la app muestra el aviso "simulación"). Límite propio de IA_LIMITE_PRUEBATELO_DIARIO (2) al día en America/Guayaquil. Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).',
+      'Único endpoint de Pruébatelo (D-50), detrás de la bandera `pruebatelo`: apagada para ese usuario, 404 como si la ruta no existiera. Multipart con el campo `estilo` (código de ESTILOS_CORTE) y un solo archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; drena hasta 10 MB si excede y corta la conexión más allá). Devuelve la imagen simulada en base64 (la app muestra el aviso "simulación"). Límite propio de IA_LIMITE_PRUEBATELO_MENSUAL (2) al mes en America/Guayaquil (D-76). Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).',
     security: SEGURIDAD_BEARER,
     request: {
       body: {
@@ -131,7 +131,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     },
     responses: {
       200: {
-        description: 'Imagen simulada y pruebas restantes del día',
+        description: 'Imagen simulada y pruebas restantes del mes',
         content: {
           'application/json': {
             schema: esquemaRespuestaPruebatelo.meta({ id: 'RespuestaPruebatelo' }),
@@ -147,7 +147,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
         'DATOS_INVALIDOS: estilo ausente o fuera de ESTILOS_CORTE, o archivo inválido',
       ),
       429: respuestaError(
-        'LIMITE_IA_ALCANZADO: ya usó las pruebas del día (con detalles.renuevaEn, D-36)',
+        'LIMITE_IA_ALCANZADO: ya usó las pruebas del mes (con detalles.renuevaEn, D-36, D-76)',
       ),
       503: respuestaError(
         'IA_NO_DISPONIBLE: el proveedor falló, devolvió una imagen inválida o no respondió a tiempo; no descuenta',

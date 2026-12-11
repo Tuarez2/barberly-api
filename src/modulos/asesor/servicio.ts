@@ -9,7 +9,7 @@
 //   los rasgos y las recomendaciones (con etiquetasEstilo para Pruebatelo en la app).
 // - Pruebatelo (IA-10, D-36, D-50, RN-IA-B): POST /asesor-estilo/pruebatelo. Detras de la bandera
 //   pruebatelo; la foto y la imagen generada solo pasan por memoria. Se guarda solo UsoPruebatelo
-//   con el codigo de estilo (sin imagen), que cuenta su propio limite diario.
+//   con el codigo de estilo (sin imagen), que cuenta su propio limite mensual.
 import { DateTime } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
@@ -107,7 +107,8 @@ export async function cambiarConsentimientoIa(
 // ---------------------------------------------------------------------------------------------
 // Consulta de estilo
 
-// D-34: el dia de la regla es el dia calendario de America/Guayaquil, sin importar la barberia.
+// D-34, D-76: el periodo del limite es el mes calendario de America/Guayaquil, sin importar la
+// barberia.
 const ZONA_LIMITE = 'America/Guayaquil';
 // RN-30, T5.13
 const MAXIMO_RECOMENDACIONES = 3;
@@ -136,8 +137,8 @@ export interface ContextoConsultaEstilo {
   usuarioId: string;
   barberiaId: string;
   limite: number;
-  usadasHoy: number;
-  inicioDia: Date;
+  usadasMes: number;
+  inicioMes: Date;
   renuevaEn: Date;
 }
 
@@ -145,21 +146,22 @@ export interface ContextoConsultaEstiloApp {
   usuarioId: string;
   barberiaId: null;
   limite: number;
-  usadasHoy: number;
-  inicioDia: Date;
+  usadasMes: number;
+  inicioMes: Date;
   renuevaEn: Date;
 }
 
 type ContextoConsultaBase = ContextoConsultaEstilo | ContextoConsultaEstiloApp;
 
-// Dia local en curso como [inicio, renuevaEn), en UTC.
-export function diaLimite(instante: Date): { inicio: Date; renuevaEn: Date } {
-  const inicio = DateTime.fromJSDate(instante, { zone: ZONA_LIMITE }).startOf('day');
-  return { inicio: inicio.toJSDate(), renuevaEn: inicio.plus({ days: 1 }).toJSDate() };
+// Mes local en curso como [inicio, renuevaEn), en UTC: del dia 1 a las 00:00 al dia 1 del mes
+// siguiente a las 00:00 de America/Guayaquil (D-76).
+export function mesLimite(instante: Date): { inicio: Date; renuevaEn: Date } {
+  const inicio = DateTime.fromJSDate(instante, { zone: ZONA_LIMITE }).startOf('month');
+  return { inicio: inicio.toJSDate(), renuevaEn: inicio.plus({ months: 1 }).toJSDate() };
 }
 
-// RN-29: consultas guardadas del usuario en el dia, sumando todas las barberias y las de la app.
-export function contarConsultasDelDia(
+// RN-29: consultas guardadas del usuario en el mes, sumando todas las barberias y las de la app.
+export function contarConsultasDelMes(
   usuarioId: string,
   inicio: Date,
   renuevaEn: Date,
@@ -170,9 +172,14 @@ export function contarConsultasDelDia(
 }
 
 const limiteAlcanzado = (renuevaEn: Date) =>
-  new ErrorNegocio('LIMITE_IA_ALCANZADO', 429, 'Ya usaste todas tus consultas al asesor de hoy', {
-    renuevaEn: renuevaEn.toISOString(),
-  });
+  new ErrorNegocio(
+    'LIMITE_IA_ALCANZADO',
+    429,
+    'Ya usaste todas tus consultas al asesor de este mes',
+    {
+      renuevaEn: renuevaEn.toISOString(),
+    },
+  );
 
 const consentimientoRequerido = () =>
   new ErrorNegocio(
@@ -181,27 +188,27 @@ const consentimientoRequerido = () =>
     'Acepta el uso del asesor de estilo antes de enviar tu foto',
   );
 
-// Asesor de la app (sin barberia, D-48): consentimiento (403) y limite diario compartido (429).
+// Asesor de la app (sin barberia, D-48): consentimiento (403) y limite mensual compartido (429).
 export async function prepararConsultaEstiloApp(
   usuarioId: string,
 ): Promise<ContextoConsultaEstiloApp> {
-  const { inicio, renuevaEn } = diaLimite(ahora());
-  const limite = configuracion.IA_LIMITE_DIARIO;
+  const { inicio, renuevaEn } = mesLimite(ahora());
+  const limite = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
 
-  const [usuario, usadasHoy] = await Promise.all([
+  const [usuario, usadasMes] = await Promise.all([
     baseDatos.usuario.findUnique({
       where: { id: usuarioId },
       select: { consentimientoIaEn: true },
     }),
-    contarConsultasDelDia(usuarioId, inicio, renuevaEn),
+    contarConsultasDelMes(usuarioId, inicio, renuevaEn),
   ]);
   if (!usuario?.consentimientoIaEn) throw consentimientoRequerido();
-  if (usadasHoy >= limite) throw limiteAlcanzado(renuevaEn);
-  return { usuarioId, barberiaId: null, limite, usadasHoy, inicioDia: inicio, renuevaEn };
+  if (usadasMes >= limite) throw limiteAlcanzado(renuevaEn);
+  return { usuarioId, barberiaId: null, limite, usadasMes, inicioMes: inicio, renuevaEn };
 }
 
 // Flujo desde barberia (asesor.md): barberia publicada y activa (404), consentimiento (403) y
-// limite diario (429 con detalles.renuevaEn). Lo comun a todas las barberias y por usuario (RN-29).
+// limite mensual (429 con detalles.renuevaEn). Lo comun a todas las barberias y por usuario (RN-29).
 export async function prepararConsultaEstilo(
   usuarioId: string,
   id: string,
@@ -209,10 +216,10 @@ export async function prepararConsultaEstilo(
   const uuid = esquemaUuid.safeParse(id);
   if (!uuid.success) throw noEncontrada();
   const barberiaId = uuid.data.toLowerCase();
-  const { inicio, renuevaEn } = diaLimite(ahora());
-  const limite = configuracion.IA_LIMITE_DIARIO;
+  const { inicio, renuevaEn } = mesLimite(ahora());
+  const limite = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
 
-  const [barberia, usuario, usadasHoy] = await Promise.all([
+  const [barberia, usuario, usadasMes] = await Promise.all([
     baseDatos.barberia.findFirst({
       where: { id: barberiaId, activo: true, publicada: true },
       select: { id: true },
@@ -221,26 +228,26 @@ export async function prepararConsultaEstilo(
       where: { id: usuarioId },
       select: { consentimientoIaEn: true },
     }),
-    contarConsultasDelDia(usuarioId, inicio, renuevaEn),
+    contarConsultasDelMes(usuarioId, inicio, renuevaEn),
   ]);
   if (!barberia) throw noEncontrada();
   if (!usuario?.consentimientoIaEn) throw consentimientoRequerido();
-  if (usadasHoy >= limite) throw limiteAlcanzado(renuevaEn);
-  return { usuarioId, barberiaId, limite, usadasHoy, inicioDia: inicio, renuevaEn };
+  if (usadasMes >= limite) throw limiteAlcanzado(renuevaEn);
+  return { usuarioId, barberiaId, limite, usadasMes, inicioMes: inicio, renuevaEn };
 }
 
 // RN-29 con RN-IA-C: ya con la consulta en curso reservada, se cuenta de nuevo. Otra consulta del
 // mismo usuario pudo terminar entre el primer conteo y la reserva; sin esto pasaria del limite.
-export async function confirmarLimiteDiario<T extends ContextoConsultaBase>(
+export async function confirmarLimiteMensual<T extends ContextoConsultaBase>(
   contexto: T,
 ): Promise<T> {
-  const usadasHoy = await contarConsultasDelDia(
+  const usadasMes = await contarConsultasDelMes(
     contexto.usuarioId,
-    contexto.inicioDia,
+    contexto.inicioMes,
     contexto.renuevaEn,
   );
-  if (usadasHoy >= contexto.limite) throw limiteAlcanzado(contexto.renuevaEn);
-  return { ...contexto, usadasHoy };
+  if (usadasMes >= contexto.limite) throw limiteAlcanzado(contexto.renuevaEn);
+  return { ...contexto, usadasMes };
 }
 
 // RN-IA-C: una consulta en curso por usuario. En memoria: solo vale con una instancia de la API
@@ -404,7 +411,7 @@ export async function recomendarEstiloApp(
     rasgos,
     sinCoincidencias: recomendaciones.length === 0,
     recomendaciones,
-    consultasRestantes: Math.max(0, contexto.limite - contexto.usadasHoy - 1),
+    consultasRestantes: Math.max(0, contexto.limite - contexto.usadasMes - 1),
     renuevaEn: contexto.renuevaEn.toISOString(),
     pruebateloDisponible,
   };
@@ -595,7 +602,7 @@ async function barberosPorServicio(
   return porServicio;
 }
 
-// Tras prepararConsultaEstilo, reservarConsultaEnCurso, confirmarLimiteDiario y leerImagen. Se guarda y descuenta solo si
+// Tras prepararConsultaEstilo, reservarConsultaEnCurso, confirmarLimiteMensual y leerImagen. Se guarda y descuenta solo si
 // el analisis termina, tambien sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no (RN-IA-A).
 export async function recomendarEstilo(
   contexto: ContextoConsultaEstilo,
@@ -691,7 +698,7 @@ export async function recomendarEstilo(
     rasgos,
     sinCoincidencias: recomendaciones.length === 0,
     recomendaciones,
-    consultasRestantes: Math.max(0, contexto.limite - contexto.usadasHoy - 1),
+    consultasRestantes: Math.max(0, contexto.limite - contexto.usadasMes - 1),
     renuevaEn: contexto.renuevaEn.toISOString(),
     pruebateloDisponible,
   };
@@ -747,8 +754,8 @@ export async function prepararPruebatelo(
   return { usuarioId, estilo };
 }
 
-// D-36, D-34: usos terminados del usuario en el dia de America/Guayaquil.
-function contarUsosPruebatelo(
+// D-36, D-76: usos terminados del usuario en el mes de America/Guayaquil.
+export function contarUsosPruebatelo(
   cliente: Pick<typeof baseDatos, 'usoPruebatelo'>,
   usuarioId: string,
   inicio: Date,
@@ -765,17 +772,17 @@ const pruebasEnCurso = new Map<string, number>();
 
 export interface ReservaPruebatelo {
   limite: number;
-  inicioDia: Date;
+  inicioMes: Date;
   renuevaEn: Date;
   liberar: () => void;
 }
 
-// Limite propio (IA_LIMITE_PRUEBATELO_DIARIO, leido en cada solicitud): LIMITE_IA_ALCANZADO 429
+// Limite propio (IA_LIMITE_PRUEBATELO_MENSUAL, leido en cada solicitud): LIMITE_IA_ALCANZADO 429
 // con detalles.renuevaEn. No toca el limite de consultas (RN-29). Entre el conteo y la reserva no
 // hay await. Devuelve la reserva, que se libera siempre, tambien ante error.
 export async function reservarPruebatelo(usuarioId: string): Promise<ReservaPruebatelo> {
-  const { inicio, renuevaEn } = diaLimite(ahora());
-  const limite = configuracion.IA_LIMITE_PRUEBATELO_DIARIO;
+  const { inicio, renuevaEn } = mesLimite(ahora());
+  const limite = configuracion.IA_LIMITE_PRUEBATELO_MENSUAL;
   const usadas = await contarUsosPruebatelo(baseDatos, usuarioId, inicio, renuevaEn);
   const enCurso = pruebasEnCurso.get(usuarioId) ?? 0;
   if (usadas + enCurso >= limite) throw limiteAlcanzado(renuevaEn);
@@ -783,7 +790,7 @@ export async function reservarPruebatelo(usuarioId: string): Promise<ReservaPrue
   let liberada = false;
   return {
     limite,
-    inicioDia: inicio,
+    inicioMes: inicio,
     renuevaEn,
     liberar: () => {
       if (liberada) return;
@@ -826,7 +833,7 @@ export async function generarPruebatelo(
       const previas = await contarUsosPruebatelo(
         tx,
         contexto.usuarioId,
-        reserva.inicioDia,
+        reserva.inicioMes,
         reserva.renuevaEn,
       );
       if (previas >= reserva.limite) throw limiteAlcanzado(reserva.renuevaEn);

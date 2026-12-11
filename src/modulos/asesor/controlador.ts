@@ -36,7 +36,7 @@ export async function recomendarEstiloApp(req: Request, res: Response): Promise<
     const contexto = await servicio.prepararConsultaEstiloApp(usuarioId);
     const liberar = servicio.reservarConsultaEnCurso(usuarioId);
     try {
-      const vigente = await servicio.confirmarLimiteDiario(contexto);
+      const vigente = await servicio.confirmarLimiteMensual(contexto);
       const fotos = lectura.fotos();
       const datos = await servicio.recomendarEstiloApp(vigente, fotos);
       res.status(200).json({ datos });
@@ -77,7 +77,7 @@ export async function recomendarEstilo(req: Request, res: Response): Promise<voi
     const contexto = await servicio.prepararConsultaEstilo(usuarioId, barberiaId);
     const liberar = servicio.reservarConsultaEnCurso(usuarioId);
     try {
-      const vigente = await servicio.confirmarLimiteDiario(contexto);
+      const vigente = await servicio.confirmarLimiteMensual(contexto);
       const fotos = lectura.fotos();
       const datos = await servicio.recomendarEstilo(vigente, fotos);
       res.status(200).json({ datos });

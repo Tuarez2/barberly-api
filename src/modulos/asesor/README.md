@@ -23,8 +23,8 @@ Orden de las comprobaciones (la imagen se lee al final):
 1. `autenticar`: AUTENTICACION_REQUERIDA 401.
 2. Barbería activa y publicada, `:id` UUID: NO_ENCONTRADO 404.
 3. Consentimiento (RN-28): CONSENTIMIENTO_IA_REQUERIDO 403.
-4. Límite diario (RN-29, D-34): consultas guardadas del usuario en el día de America/Guayaquil, sumando todas las barberías. Si llegan a `IA_LIMITE_DIARIO`: LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn` (la próxima medianoche local, en UTC).
-5. Una consulta en curso por usuario (RN-IA-C): DEMASIADAS_SOLICITUDES 429. El candado vive en memoria, así que solo vale con una instancia de la API (como los límites de tasa). Con la consulta ya reservada se cuentan de nuevo las consultas del día: si otra del mismo usuario terminó entre medio y llegó al límite, LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`, sin leer la imagen ni llamar al proveedor. `consultasRestantes` sale de este segundo conteo.
+4. Límite mensual (RN-29, D-76): consultas guardadas del usuario en el mes calendario de America/Guayaquil, sumando todas las barberías; una consulta con 1 a 3 fotos cuenta 1. Si llegan a `IA_LIMITE_ANALISIS_MENSUAL`: LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn` (día 1 del mes siguiente a las 00:00 local, en UTC).
+5. Una consulta en curso por usuario (RN-IA-C): DEMASIADAS_SOLICITUDES 429. El candado vive en memoria, así que solo vale con una instancia de la API (como los límites de tasa). Con la consulta ya reservada se cuentan de nuevo las consultas del mes: si otra del mismo usuario terminó entre medio y llegó al límite, LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`, sin leer la imagen ni llamar al proveedor. `consultasRestantes` sale de este segundo conteo.
 6. Archivos (SEG-14, D-76, `imagen.ts`): multer con `memoryStorage`, 5 MB por foto, hasta 3 archivos (`frente`, `perfil`, `nuca`), ningún campo extra; el cuerpo se drena hasta 20 MB. Falta `frente`: DATOS_INVALIDOS 422. El tipo sale de los bytes mágicos (JPEG `FF D8 FF`, PNG con su firma de 8 bytes), no de la extensión. Si no: DATOS_INVALIDOS 422.
 7. Proveedor (`ProveedorAsesorEstilo`, en `src/compartido/proveedores-ia/`) con el catálogo activo de la barbería. Un error (también síncrono), una salida que no cumple el esquema Zod estricto (`salida.ts`) o una respuesta que tarda más de `IA_TIEMPO_MAXIMO_MS` dan IA_NO_DISPONIBLE 503. Una respuesta tardía se ignora.
 8. `imagenUtil` falso: IMAGEN_NO_VALIDA 422.
@@ -46,7 +46,7 @@ Orden de las comprobaciones:
 3. Barbería activa y publicada, `:id` UUID: NO_ENCONTRADO 404.
 4. Se lee el multipart en memoria (`memoryStorage`, 5 MB, un archivo y un solo campo de texto), porque `servicioId` viaja en el cuerpo. `servicioId` ausente, que no es UUID o con campos extra: DATOS_INVALIDOS 422. Servicio que no es activo de esa barbería: NO_ENCONTRADO 404.
 5. Consentimiento (RN-28): CONSENTIMIENTO_IA_REQUERIDO 403.
-6. Límite propio (D-36): usos de `UsoPruebatelo` del usuario en el día de America/Guayaquil, sumando todas las barberías (D-34). Si llegan a `IA_LIMITE_PRUEBATELO_DIARIO` (2): LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`. Es aparte del límite de consultas. Las pruebas en curso del mismo usuario cuentan para el límite (en memoria, una instancia).
+6. Límite propio (D-36, D-76): usos de `UsoPruebatelo` del usuario en el mes calendario de America/Guayaquil, sumando todas las barberías. Si llegan a `IA_LIMITE_PRUEBATELO_MENSUAL` (2): LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`. Es aparte del límite de consultas. Las pruebas en curso del mismo usuario cuentan para el límite (en memoria, una instancia).
 7. Archivo: los mismos errores del multipart (tamaño, archivos o campos de más) y el tipo por bytes mágicos (JPEG o PNG): DATOS_INVALIDOS 422.
 8. Proveedor (`generarPruebatelo`): error, más de `IA_TIEMPO_MAXIMO_MS`, salida que no cumple `esquemaSalidaPruebatelo` (Buffer no vacío de hasta 10 MB, `image/jpeg` o `image/png`, sin claves extra) o bytes que no coinciden con `tipoMime`: IA_NO_DISPONIBLE 503. Una respuesta tardía se ignora.
 
@@ -56,18 +56,18 @@ RN-27 y RN-IA-B: la foto y la imagen generada solo viven en memoria durante la p
 
 ### Variables de entorno (asesor)
 
-| Variable                      | Por defecto              | Qué es                                                                                                                                                |
-| ----------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IA_PROVEEDOR`                | `simulado`               | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
-| `IA_LIMITE_DIARIO`            | `5`                      | Consultas terminadas por usuario y día de America/Guayaquil (RN-29)                                                                                   |
-| `IA_TIEMPO_MAXIMO_MS`         | `15000`                  | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
-| `GEMINI_API_KEY`              | (sin valor)              | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
-| `GEMINI_MODELO`               | `gemini-3.8-flash`       | Modelo estable de Gemini Flash                                                                                                                        |
-| `IA_LIMITE_PRUEBATELO_DIARIO` | `2`                      | Generaciones de "Pruébatelo" terminadas por usuario y día de America/Guayaquil (D-36)                                                                 |
-| `GEMINI_MODELO_IMAGEN`        | `gemini-3.1-flash-image` | Modelo de edición de imágenes de Google para "Pruébatelo"                                                                                             |
-| `POSTHOG_API_KEY`             | (sin valor)              | Con `NODE_ENV=production`, las banderas se consultan en PostHog                                                                                       |
-| `POSTHOG_HOST`                | (sin valor)              | Servidor de PostHog, si no es el predeterminado                                                                                                       |
-| `BANDERAS_ACTIVAS`            | (vacía)                  | Sin PostHog: banderas encendidas para todos, separadas por comas (ej. `pruebatelo`)                                                                   |
+| Variable                       | Por defecto              | Qué es                                                                                                                                                |
+| ------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IA_PROVEEDOR`                 | `simulado`               | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
+| `IA_LIMITE_ANALISIS_MENSUAL`   | `5`                      | Consultas terminadas por usuario y mes de America/Guayaquil (RN-29, D-76)                                                                             |
+| `IA_TIEMPO_MAXIMO_MS`          | `15000`                  | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
+| `GEMINI_API_KEY`               | (sin valor)              | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
+| `GEMINI_MODELO`                | `gemini-3.8-flash`       | Modelo estable de Gemini Flash                                                                                                                        |
+| `IA_LIMITE_PRUEBATELO_MENSUAL` | `2`                      | Generaciones de "Pruébatelo" terminadas por usuario y mes de America/Guayaquil (D-36, D-76)                                                           |
+| `GEMINI_MODELO_IMAGEN`         | `gemini-3.1-flash-image` | Modelo de edición de imágenes de Google para "Pruébatelo"                                                                                             |
+| `POSTHOG_API_KEY`              | (sin valor)              | Con `NODE_ENV=production`, las banderas se consultan en PostHog                                                                                       |
+| `POSTHOG_HOST`                 | (sin valor)              | Servidor de PostHog, si no es el predeterminado                                                                                                       |
+| `BANDERAS_ACTIVAS`             | (vacía)                  | Sin PostHog: banderas encendidas para todos, separadas por comas (ej. `pruebatelo`)                                                                   |
 
 ### PUT /usuarios/yo/consentimiento-ia (IA-01, RN-28)
 
