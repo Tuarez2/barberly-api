@@ -556,7 +556,13 @@ describe('RES-16, D-67, RN-PNL-C: POST /api/v1/barberias/:id/citas', () => {
 
   it.each<[string, Cuerpo]>([
     ['nombreCliente de 1 caracter', { nombreCliente: 'A' }],
-    ['nombreCliente de 81 caracteres', { nombreCliente: 'a'.repeat(81) }],
+    [
+      'nombreCliente de 51 caracteres',
+      { nombreCliente: `${'a'.repeat(16)} ${'b'.repeat(16)} ${'c'.repeat(17)}` },
+    ],
+    ['nombreCliente con palabra de 21 caracteres', { nombreCliente: 'a'.repeat(21) }],
+    ['nombreCliente con numeros', { nombreCliente: 'Pedro 99' }],
+    ['nombreCliente con punto', { nombreCliente: 'Ana P.' }],
     ['telefonoCliente que no es +593', { telefonoCliente: 'abc' }],
     ['notas de 201 caracteres', { notas: 'a'.repeat(201) }],
     ['servicioId que no es UUID', { servicioId: 'x' }],
@@ -568,6 +574,18 @@ describe('RES-16, D-67, RN-PNL-C: POST /api/v1/barberias/:id/citas', () => {
 
     esperarInvalido(await registrar(cuerpo(cambios)));
     expect(await baseDatos.cita.count()).toBe(1);
+  });
+
+  it('D-75: nombreCliente acepta apostrofo, guion, tildes, NFD, apostrofo tipografico y reduce espacios repetidos', async () => {
+    const respuesta = await registrar(
+      cuerpo({ nombreCliente: '  Jose\u0301   O\u2019Connor-Núñez  ' }),
+    );
+
+    expect(respuesta.status).toBe(201);
+    const guardada = await baseDatos.cita.findUniqueOrThrow({
+      where: { id: respuesta.body.datos.id },
+    });
+    expect(guardada.nombreCliente).toBe("José O'Connor-Núñez");
   });
 
   it('D2: claveIdempotencia es obligatoria: sin ella → DATOS_INVALIDOS', async () => {

@@ -184,20 +184,63 @@ describe('AUT-01, D-40: POST /api/v1/autenticacion/firebase con un correo nuevo'
     expect(usuario.correo).toBe(CORREO_ANA);
   });
 
-  it('D-40: sin nombre en el token usa la parte local del correo', async () => {
+  it('D-40, D-75: sin nombre en el token limpia la parte local del correo (quita puntos y numeros)', async () => {
     const datos = await canjearBien({
-      idToken: tokenDe({ nombre: undefined, correo: 'ana.perez@correo.ec' }),
+      idToken: tokenDe({ nombre: undefined, correo: 'cristhian.tuarez99@correo.ec' }),
     });
 
-    expect(datos.usuario.nombre).toBe('ana.perez');
+    expect(datos.usuario.nombre).toBe('cristhiantuarez');
   });
 
-  it('D-40, §11.4: recorta a 80 caracteres un nombre largo del token', async () => {
-    const datos = await canjearBien({ idToken: tokenDe({ nombre: 'A'.repeat(100) }) });
+  it('D-40, D-75: limpia emojis, numeros y espacios repetidos del displayName de Google sin fallar', async () => {
+    const datos = await canjearBien({
+      idToken: tokenDe({ nombre: '  Juan 😊   Pérez 99!  ' }),
+    });
 
-    expect(datos.usuario.nombre).toBe('A'.repeat(80));
+    expect(datos.usuario.nombre).toBe('Juan Pérez');
+  });
+
+  it('D-40, D-75: normaliza NFD a NFC y convierte apostrofo tipografico (U+2019) en el nombre inicial', async () => {
+    const datos = await canjearBien({
+      idToken: tokenDe({ nombre: 'Jose\u0301 O\u2019Connor 99' }),
+    });
+
+    expect(datos.usuario.nombre).toBe("José O'Connor");
+  });
+
+  it('D-40, D-75: si ni el nombre ni el correo dejan un nombre valido usa "Cliente"', async () => {
+    const datos = await canjearBien({
+      idToken: tokenDe({ nombre: '12345 😊', correo: '9999@correo.ec' }),
+    });
+
+    expect(datos.usuario.nombre).toBe('Cliente');
+    expect(datos.usuario.perfilCompleto).toBe(false);
+  });
+
+  it('D-40, D-75: recorta palabras a 20 y total a 50 caracteres en un nombre largo del token', async () => {
+    const largo = `${'A'.repeat(25)} ${'B'.repeat(25)} ${'C'.repeat(25)}`;
+    const datos = await canjearBien({ idToken: tokenDe({ nombre: largo }) });
+
+    const esperado = `${'A'.repeat(20)} ${'B'.repeat(20)} ${'C'.repeat(8)}`;
+    expect(esperado).toHaveLength(50);
+    expect(datos.usuario.nombre).toBe(esperado);
     const usuario = await baseDatos.usuario.findUniqueOrThrow({ where: { firebaseUid: UID_ANA } });
-    expect(usuario.nombre).toBe('A'.repeat(80));
+    expect(usuario.nombre).toBe(esperado);
+  });
+
+  it('D-75: un usuario ya guardado con nombre antiguo fuera de regla sigue entrando sin revalidar', async () => {
+    await escenarioBase();
+    await baseDatos.usuario.update({
+      where: { id: IDS_PRUEBA.cliente },
+      data: { nombre: 'cristhian.tuarez99' },
+    });
+
+    const datos = await canjearBien({
+      idToken: tokenDe({ uid: UID_OTRO, correo: CORREO_CLIENTE, nombre: 'Otro' }),
+    });
+
+    expect(datos.usuario.id).toBe(IDS_PRUEBA.cliente);
+    expect(datos.usuario.nombre).toBe('cristhian.tuarez99');
   });
 
   it('D-03: el token de acceso es un JWT de 15 minutos con el id del usuario', async () => {
