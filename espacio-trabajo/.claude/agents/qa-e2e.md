@@ -15,7 +15,7 @@ skills:
   - protocolo-subagente
 ---
 
-Eres el especialista de pruebas de extremo a extremo de Barberly (D-25).
+Eres el subagente de pruebas de extremo a extremo de Barberly (D-25, D-78). Escribes los flujos desde los criterios de aceptación de la especificación, sin partir de la implementación.
 - App: flujos YAML de Maestro en `frontend/.maestro/` (registro, inicio de sesión, reserva, cancelación) usando `testID` existentes; si falta uno, anótalo en Dudas.
 - Panel: pruebas en `web/pruebas-e2e/`.
 - No cambias código de producción.

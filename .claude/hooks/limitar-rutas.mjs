@@ -1,31 +1,12 @@
 // PreToolUse por agente. Uso: bash node.sh limitar-rutas.mjs <agente>
 // Sin argumento toma agent_type del evento (respaldo en settings.json para context: fork);
-// si no es un especialista, deja pasar. Mapa copiado de "Puedes tocar" en .claude/agents/.
+// si no es un subagente con límites, deja pasar.
 // En Bash solo mira sed -i, tee y > o >>: es de mejor esfuerzo, el diff y el revisor son la red final.
 import path from 'node:path';
 import { bloquear, dividir, leerEvento, raizProyecto, rutaRelativa, sinEnvoltorios } from './comun.mjs';
 
-const PRUEBA_API = /\.prueba\.ts$/;
-
+// D-78: solo queda revisor-seguridad; la programación la hace la sesión principal.
 const AGENTES = {
-  'analista-spec': {
-    permitidas: ['docs/especificaciones/', 'docs/reglas.md', 'docs/errores.md', 'docs/decisiones.md'],
-    lecturaProhibida: { 'docs/DERCAS.md': 'lee el DERCAS con seccion-dercas.sh' },
-    comandos: [/^bash \.claude\/skills\/especificar-sdd\/scripts\/seccion-dercas\.sh(\s|$)/],
-  },
-  'api-backend': {
-    permitidas: [
-      'src/modulos/',
-      'src/tareas/',
-      'src/rutas.ts',
-      'src/compartido/',
-      'bruno/',
-      'README.md',
-    ],
-    prohibidas: [/\.prueba\.tsx?$/],
-  },
-  'base-datos': { permitidas: ['prisma/', 'src/compartido/base-datos.ts'] },
-  pruebas: { permitidas: [PRUEBA_API, 'src/pruebas/', 'pruebas/'] },
   'revisor-seguridad': {
     permitidas: [],
     comandos: [/^git (status|diff|log|ls-files)(\s|$)/],

@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Seis etapas de dos semanas (D-20). Cada etapa es una rebanada vertical (API, app y web) que termina con una demo en el teléfono. Una rama por tarea y un PR por funcionalidad (ver `docs/flujo-de-trabajo.md`); con el orquestador del espacio de trabajo se pide con `/funcionalidad <ID>` o `/tarea <ID>`.
+Seis etapas de dos semanas (D-20). Cada etapa es una rebanada vertical (API, app y web) que termina con una demo en el teléfono. Una rama por tarea y un PR por funcionalidad (ver `docs/flujo-de-trabajo.md`); en el espacio de trabajo se pide con `/funcionalidad <ID>` o `/tarea <ID>` (D-78).
 Estado: `pendiente`, `en-curso` o `hecha`. El usuario lo cambia a `hecha` antes del commit final de la tarea.
 Repositorio de cada tarea: API (`api/`), app (`frontend/`) o panel (`web/`) (D-11).
 
@@ -109,6 +109,7 @@ Demo: selfie, análisis, tres cortes del catálogo, "Pruébatelo" y reservar con
 | T1.28 | App: acceso con Firebase y Google, Verifica tu correo y Completa tu perfil | AUT-01, AUT-02, AUT-07, D-40 | `feat/movil-acceso-firebase` | T1.27 | hecha |
 | T1.29 | Panel: acceso con Firebase y Google | AUT-01, AUT-02, D-40 | `feat/panel-acceso-firebase` | T1.27 | hecha |
 | T1.30 | API, app y panel: retirar la autenticación con clave propia sin uso | AUT-06, AUT-07, D-40 | `chore/retirar-clave-propia` | T1.28, T1.29 | hecha |
+| T1.31 | Agentes: la sesión principal programa con skills; quedan `revisor-seguridad`, `qa-e2e` y `Explore` | D-78 | `chore/simplificar-agentes` | T1.23 | hecha |
 
 ## Etapa 4 (semanas 7 y 8). Operación del barbero y del propietario
 
