@@ -137,7 +137,8 @@ export function limpiarImagenEnMemoria(req: Request): void {
   req.body = undefined;
 }
 
-type MotivoCorteMultipart = 'content_length_excedido' | 'cuerpo_excede_limite_drenaje';
+type MotivoCorteMultipart =
+  'content_length_excedido' | 'cuerpo_excede_limite_drenaje' | 'plazo_lectura_vencido';
 
 function cortarConexion(
   req: Request,
@@ -229,7 +230,11 @@ export async function recibirImagenConDrenaje(
   subir: SubirImagen,
   req: Request,
   res: Response,
-  { tope = LIMITE_DRENAJE_MULTIPART, formato = FORMATO_IMAGEN } = {},
+  {
+    tope = LIMITE_DRENAJE_MULTIPART,
+    formato = FORMATO_IMAGEN,
+    plazoMs,
+  }: { tope?: number; formato?: FormatoFormulario; plazoMs?: number } = {},
 ): Promise<ResultadoRecepcionMultipart> {
   const largoDeclarado = Number(req.headers['content-length']);
   if (Number.isFinite(largoDeclarado) && largoDeclarado > tope) {
@@ -240,56 +245,78 @@ export async function recibirImagenConDrenaje(
   let bytesCuerpo = 0;
   let conexionCortada = false;
   let resuelto = false;
+  let finalizarMulter:
+    ((resultado: { error: ErrorNegocio | null; cortada: boolean }) => void) | null = null;
 
-  const resultadoMulter = await new Promise<{ error: ErrorNegocio | null; cortada: boolean }>(
-    (resolver) => {
-      const finalizar = (resultado: { error: ErrorNegocio | null; cortada: boolean }) => {
-        if (resuelto) return;
-        resuelto = true;
-        req.off('data', contarBytes);
-        resolver(resultado);
-      };
-
-      const contarBytes = (trozo: Buffer | string) => {
-        bytesCuerpo += typeof trozo === 'string' ? Buffer.byteLength(trozo) : trozo.length;
-        if (bytesCuerpo > tope && !conexionCortada) {
-          conexionCortada = true;
-          cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', bytesCuerpo, tope);
-          finalizar({ error: null, cortada: true });
-        }
-      };
-
-      subir(req, res, (error?: unknown) => {
+  // D-76: plazo para recibir todo el cuerpo. Un cliente lento no retiene su cupo de lectura (ni la
+  // memoria ya recibida) hasta el requestTimeout de Node: al vencer se corta y el cupo se libera.
+  const temporizador = plazoMs
+    ? setTimeout(() => {
         if (conexionCortada) return;
-        finalizar({
-          error: error ? imagenInvalida(mensajeDeMulter(error, formato), formato.campo) : null,
-          cortada: false,
+        conexionCortada = true;
+        cortarConexion(req, res, 'plazo_lectura_vencido', bytesCuerpo, tope);
+        finalizarMulter?.({ error: null, cortada: true });
+      }, plazoMs)
+    : null;
+  try {
+    return await recibirDentroDelPlazo();
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
+  }
+
+  async function recibirDentroDelPlazo(): Promise<ResultadoRecepcionMultipart> {
+    const resultadoMulter = await new Promise<{ error: ErrorNegocio | null; cortada: boolean }>(
+      (resolver) => {
+        const finalizar = (resultado: { error: ErrorNegocio | null; cortada: boolean }) => {
+          if (resuelto) return;
+          resuelto = true;
+          req.off('data', contarBytes);
+          resolver(resultado);
+        };
+        finalizarMulter = finalizar;
+
+        const contarBytes = (trozo: Buffer | string) => {
+          bytesCuerpo += typeof trozo === 'string' ? Buffer.byteLength(trozo) : trozo.length;
+          if (bytesCuerpo > tope && !conexionCortada) {
+            conexionCortada = true;
+            cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', bytesCuerpo, tope);
+            finalizar({ error: null, cortada: true });
+          }
+        };
+
+        subir(req, res, (error?: unknown) => {
+          if (conexionCortada) return;
+          finalizar({
+            error: error ? imagenInvalida(mensajeDeMulter(error, formato), formato.campo) : null,
+            cortada: false,
+          });
         });
-      });
 
-      // pipe(busboy) dentro de multer difiere la lectura a nextTick: adjuntar aqui recibe todos
-      // los trozos del cuerpo de esta solicitud sin perder los ya presentes en el buffer de req.
-      if (!resuelto) req.on('data', contarBytes);
-    },
-  );
+        // pipe(busboy) dentro de multer difiere la lectura a nextTick: adjuntar aqui recibe todos
+        // los trozos del cuerpo de esta solicitud sin perder los ya presentes en el buffer de req.
+        if (!resuelto) req.on('data', contarBytes);
+      },
+    );
 
-  if (resultadoMulter.cortada) {
-    return { errorFormulario: null, conexionCortada: true };
+    if (resultadoMulter.cortada) {
+      return { errorFormulario: null, conexionCortada: true };
+    }
+
+    if (resultadoMulter.error) {
+      ponerArchivosACeros(req);
+      req.file = undefined;
+      req.files = undefined;
+    }
+
+    // Si quedo algun tramo final (p. ej. cierre chunked 0\r\n\r\n), se drena hasta el tope.
+    const drenaje = await drenarHastaTope(req, bytesCuerpo, tope);
+    if (conexionCortada) return { errorFormulario: null, conexionCortada: true };
+    if (drenaje.excedioTope) {
+      cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', drenaje.bytesTotales, tope);
+      return { errorFormulario: null, conexionCortada: true };
+    }
+    return { errorFormulario: resultadoMulter.error, conexionCortada: false };
   }
-
-  if (resultadoMulter.error) {
-    ponerArchivosACeros(req);
-    req.file = undefined;
-    req.files = undefined;
-  }
-
-  // Si quedo algun tramo final (p. ej. cierre chunked 0\r\n\r\n), se drena hasta el tope.
-  const drenaje = await drenarHastaTope(req, bytesCuerpo, tope);
-  if (drenaje.excedioTope) {
-    cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', drenaje.bytesTotales, tope);
-    return { errorFormulario: null, conexionCortada: true };
-  }
-  return { errorFormulario: resultadoMulter.error, conexionCortada: false };
 }
 
 // El archivo ya recibido en req.file: presente, no vacio y JPEG o PNG por contenido.
@@ -338,9 +365,11 @@ export async function leerImagen(req: Request, res: Response): Promise<ImagenRec
 // memoria antes de revisar consentimiento, limite o consulta en curso. Se limitan por usuario y en
 // total; la que sobra se drena sin guardar nada y responde DEMASIADAS_SOLICITUDES 429 (asi Android
 // recibe el error real y no un corte de conexion). En memoria: vale para una instancia, como
-// RN-IA-C y los limites de tasa.
+// RN-IA-C y los limites de tasa. Cada lectura puede ocupar ~45 MB en el peor caso (15 MB de fotos,
+// su copia en base64 y la solicitud a Gemini) hasta que termina la consulta: 10 en total acotan el
+// pico a ~450 MB. La app envía fotos de ~768 px (~200 KB), así que el uso normal queda muy lejos.
 export const LECTURAS_POR_USUARIO = 2;
-export const LECTURAS_EN_TOTAL = 20;
+export const LECTURAS_EN_TOTAL = 10;
 
 const lecturasPorUsuario = new Map<string, number>();
 let lecturasEnTotal = 0;
