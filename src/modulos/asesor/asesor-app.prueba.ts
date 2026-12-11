@@ -64,7 +64,8 @@ const CLIENTE = IDS_PRUEBA.cliente;
 const local = (fecha: string, hora: string) => new Date(`${fecha}T${hora}-05:00`);
 const MARTES = '2026-12-01';
 const AHORA = local(MARTES, '10:00:00');
-const MEDIANOCHE_MIERCOLES = '2026-12-02T05:00:00.000Z';
+// D-76: el limite es mensual; renuevaEn es el dia 1 del mes siguiente a las 00:00 locales.
+const INICIO_ENERO = '2027-01-01T05:00:00.000Z';
 const OPCIONES_LENTAS = 30_000;
 
 const proxiesOriginales = configuracion.PROXIES_CONFIABLES;
@@ -195,7 +196,7 @@ async function subirCrudo(opciones: {
 
 beforeAll(() => {
   configuracion.PROXIES_CONFIABLES = 1;
-  limiteOriginal = configuracion.IA_LIMITE_DIARIO;
+  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
   tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
 });
 
@@ -219,7 +220,7 @@ afterEach(() => {
   desinstalarProveedorAsesorDePrueba();
   desinstalarBanderasDePrueba();
   desinstalarAlmacenDePrueba();
-  configuracion.IA_LIMITE_DIARIO = limiteOriginal;
+  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteOriginal;
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
 
@@ -239,7 +240,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     const { datos } = respuesta.body;
     expect(datos.sinCoincidencias).toBe(false);
     expect(datos.consultasRestantes).toBe(4);
-    expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(datos.renuevaEn).toBe(INICIO_ENERO);
     expect(datos.pruebateloDisponible).toBe(true);
     expect(datos.recomendaciones).toHaveLength(3);
     expect(datos.recomendaciones[0]).toEqual({
@@ -317,7 +318,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     const sinBarberia = await consultarApp();
     expect(sinBarberia.status).toBe(429);
     expect(sinBarberia.body.error.codigo).toBe('LIMITE_IA_ALCANZADO');
-    expect(sinBarberia.body.error.detalles).toMatchObject({ renuevaEn: MEDIANOCHE_MIERCOLES });
+    expect(sinBarberia.body.error.detalles).toMatchObject({ renuevaEn: INICIO_ENERO });
 
     const conBarberia = await request(app)
       .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
