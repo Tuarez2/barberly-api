@@ -194,11 +194,11 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.24 | App: retomar "¿Cómo usarás Barberly?" al reabrir la app si el primer registro (correo o Google) se cerró sin elegir, en vez de entrar como cliente | AUT-01, D-53 | `fix/retomar-como-usaras` | T8.8 | hecha |
 | T8.25 | API: trabajo `limpiarArchivos` en `pg-boss` cada hora: borra la foto de referencia de citas no finales 7 días después de `terminaEn` (sin cambiar el estado) y reintenta las eliminaciones fallidas de citas finales recorriendo `citas/`; pruebas con reloj fijo (con `/directa`) | RN-20, RN-27, RN-31, §8.7, D-22, D-60 | `fix/limpiar-archivos` | T4.11, T4.9 | hecha |
 | T8.26 | App: cerrar la reserva con X en los 4 pasos, hoja inferior "¿Salir de la reserva?" y `useCerrarReserva` (vuelve con `goBack` del navegador padre para conservar la foto de Pruébatelo en memoria) | RES-01 a RES-05, RN-27, D-26 | `tarea/cliente-reserva-t1` | T8.22 | hecha |
-| T8.27 | App: lista de espera en Fecha y hora con `GET /lista-espera/mias` ("Ya estás en la lista de espera" si ya hay inscripción para esa barbería, servicio, barbero y fecha) y botón deshabilitado sin conexión | NOT-04, D-52, D-73 | `tarea/cliente-reserva-t2` | T4.13, T8.26 | pendiente |
-| T8.28 | App: "Agregar al calendario" como `BotonCircular` con icono junto a "Cómo llegar" y "Llamar" en el detalle de cita | RES-09, D-59 | `tarea/cliente-reserva-t3` | T8.22 | pendiente |
-| T8.29 | App: aviso de fuera de plazo (cancelar y reprogramar) con botones "Llamar" y "WhatsApp" (`wa.me` con el teléfono de la barbería) en vez del número en texto | RES-10, RES-11, RN-13, D-71 | `tarea/cliente-reserva-t4` | T8.22, T10.10 | pendiente |
-| T8.30 | App: degradado en el borde derecho de los chips de filtros de Explorar para indicar que hay más | BUS-03, D-58 | `tarea/cliente-reserva-t5` | T8.20 | pendiente |
-| T8.31 | App y panel: en Completa tu perfil, si el nombre guardado es "Cliente" o "Usuario", el campo aparece vacío y es obligatorio | AUT-05, D-40 | `tarea/cliente-reserva-t6` | T8.8 | pendiente |
+| T8.27 | App: lista de espera en Fecha y hora con `GET /lista-espera/mias` ("Ya estás en la lista de espera" si ya hay inscripción para esa barbería, servicio, barbero y fecha) y botón deshabilitado sin conexión | NOT-04, D-52, D-73 | `tarea/cliente-reserva-t2` | T4.13, T8.26 | hecha |
+| T8.28 | App: "Agregar al calendario" como `BotonCircular` con icono junto a "Cómo llegar" y "Llamar" en el detalle de cita | RES-09, D-59 | `tarea/cliente-reserva-t3` | T8.22 | hecha |
+| T8.29 | App: aviso de fuera de plazo (cancelar y reprogramar) con botones "Llamar" y "WhatsApp" (`wa.me` con el teléfono de la barbería) en vez del número en texto | RES-10, RES-11, RN-13, D-71 | `tarea/cliente-reserva-t4` | T8.22, T10.10 | hecha |
+| T8.30 | App: degradado en el borde derecho de los chips de filtros de Explorar para indicar que hay más | BUS-03, D-58 | `tarea/cliente-reserva-t5` | T8.20 | hecha |
+| T8.31 | App y panel: en Completa tu perfil, si el nombre guardado es "Cliente" o "Usuario", el campo aparece vacío y es obligatorio | AUT-05, D-40 | `tarea/cliente-reserva-t6` | T8.8 | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 
