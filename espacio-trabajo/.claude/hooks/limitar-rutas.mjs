@@ -1,49 +1,16 @@
 // PreToolUse por agente del espacio de trabajo (D-27). Uso: bash node.sh limitar-rutas.mjs <agente>
 // Sin argumento toma agent_type del evento (respaldo en settings.json para context: fork);
-// si no es un especialista, deja pasar. Mapa copiado de "Puedes tocar" en .claude/agents/.
+// si no es un subagente con límites, deja pasar. Mapa copiado de "Puedes tocar" en .claude/agents/.
 // En Bash solo mira sed -i, tee y > o >>: es de mejor esfuerzo, el diff y el revisor son la red final.
 import path from 'node:path';
 import { bloquear, dividir, leerEvento, raizProyecto, rutaRelativa, sinEnvoltorios } from './comun.mjs';
 
 // Espacio de trabajo Barberly/ (D-27): las rutas empiezan por el repositorio (api/, frontend/, web/).
-const PRUEBA_API = /^api\/.*\.prueba\.ts$/;
 const PRUEBA_APP = /^(frontend|web)\/.*\.prueba\.tsx?$/;
 const SOLO_GIT = [/^git -C (api|frontend|web) (status|diff|log|ls-files)(\s|$)/, /^git (status|diff|log|ls-files)(\s|$)/];
 
+// D-78: solo quedan dos subagentes; la programación la hace la sesión principal.
 const AGENTES = {
-  'analista-spec': {
-    permitidas: [
-      'api/docs/especificaciones/',
-      'api/docs/reglas.md',
-      'api/docs/errores.md',
-      'api/docs/decisiones.md',
-    ],
-    lecturaProhibida: { 'api/docs/DERCAS.md': 'lee el DERCAS con .claude/scripts/seccion-dercas.sh' },
-    comandos: [/^bash \.claude\/scripts\/seccion-dercas\.sh(\s|$)/],
-  },
-  'base-datos': { permitidas: ['api/prisma/', 'api/src/compartido/base-datos.ts', 'api/src/compartido/errores-base-datos.ts'] },
-  pruebas: { permitidas: [PRUEBA_API, 'api/src/pruebas/', 'api/pruebas/'] },
-  'api-backend': {
-    permitidas: ['api/src/modulos/', 'api/src/tareas/', 'api/src/rutas.ts', 'api/src/compartido/', 'api/bruno/', 'api/README.md'],
-    prohibidas: [/\.prueba\.tsx?$/],
-  },
-  'asesor-ia': {
-    permitidas: ['api/src/modulos/asesor/', 'api/src/compartido/proveedores-ia/', 'api/bruno/asesor/'],
-    prohibidas: [/\.prueba\.tsx?$/],
-  },
-  pagos: {
-    permitidas: ['api/src/modulos/pagos/', 'api/src/compartido/pasarelas/', 'api/bruno/pagos/'],
-    prohibidas: [/\.prueba\.tsx?$/],
-  },
-  'app-movil': {
-    permitidas: [/^frontend\/(?!\.claude\/|\.github\/)/],
-  },
-  'panel-web': {
-    permitidas: [/^web\/(?!\.claude\/|\.github\/)/],
-  },
-  'disenador-ui': {
-    permitidas: ['frontend/src/componentes/', 'frontend/src/tema/', 'web/src/componentes/', 'web/src/tema/', PRUEBA_APP],
-  },
   'qa-e2e': {
     permitidas: ['frontend/.maestro/', 'web/pruebas-e2e/', PRUEBA_APP],
   },

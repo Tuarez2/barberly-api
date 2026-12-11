@@ -8,4 +8,4 @@ bash espacio-trabajo/instalar.sh
 cd .. && claude          # Claude Code en Barberly/
 ```
 
-Contenido: `CLAUDE.md` (mapa de repositorios y reglas), el orquestador multi-repositorio, 11 especialistas (`analista-spec`, `base-datos`, `pruebas`, `api-backend`, `asesor-ia`, `pagos`, `app-movil`, `panel-web`, `disenador-ui`, `qa-e2e`, `revisor-seguridad`), los comandos `/funcionalidad`, `/tarea`, `/verificar`, `/revisar`, `/especificar` y `/decidir`, y los mismos hooks de los repositorios con las rutas vistas desde la raíz. Las skills técnicas se enlazan desde cada repositorio, así no se duplican.
+Contenido (D-78): `CLAUDE.md` (mapa de repositorios y reglas), dos subagentes (`revisor-seguridad` y `qa-e2e`), los comandos `/funcionalidad`, `/tarea`, `/directa`, `/verificar`, `/revisar`, `/especificar` y `/decidir`, y los mismos hooks de los repositorios con las rutas vistas desde la raíz. La sesión principal programa con las skills técnicas, que se enlazan desde cada repositorio para no duplicarlas. Al reinstalar, `instalar.sh` borra de la raíz los agentes retirados por D-78.

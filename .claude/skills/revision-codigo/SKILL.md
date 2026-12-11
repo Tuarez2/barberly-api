@@ -38,5 +38,5 @@ Revisa con `git status --porcelain` + `git diff HEAD` (cambios en archivos con s
 - [ ] Duplicacion, nombres poco claros, funciones largas.
 
 ## Hallazgos
-Formato: variante de `revisor-seguridad` en `protocolo-subagente`.
+Formato: el informe de `protocolo-subagente`.
 Bloqueante es seguridad, fuga entre barberias, regla RN rota o concurrencia.

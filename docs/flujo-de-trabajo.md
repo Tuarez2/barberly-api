@@ -1,14 +1,14 @@
 # Flujo de trabajo
 
-Cómo avanza Barberly: una rama por tarea y un PR por funcionalidad (AGENTS.md), en rebanadas verticales de API, app y panel (D-20, D-27). Claude crea las ramas, hace los commits, une cada tarea a su funcionalidad, publica la rama y abre el PR (D-29); el usuario aprueba el plan, prueba, revisa el PR y lo fusiona en GitHub. Lo siguen el usuario y los agentes. Tareas y funcionalidades están en `docs/hoja-de-ruta.md`; lo que pasa dentro de una tarea, en `.claude/agents/orquestador.md`.
+Cómo avanza Barberly: una rama por tarea y un PR por funcionalidad (AGENTS.md), en rebanadas verticales de API, app y panel (D-20, D-27, D-78). Claude crea las ramas, hace los commits, une cada tarea a su funcionalidad, publica la rama y abre el PR (D-29); el usuario aprueba el plan, prueba, revisa el PR y lo fusiona en GitHub. Lo siguen el usuario y los agentes. Tareas y funcionalidades están en `docs/hoja-de-ruta.md`; lo que pasa dentro de una tarea, en la skill `/funcionalidad` del espacio de trabajo (`espacio-trabajo/.claude/skills/funcionalidad/SKILL.md`).
 
 ## Roles
 
 | Quién | Hace | No hace |
 | --- | --- | --- |
 | Usuario (líder y revisor) | Elige la funcionalidad, aprueba el plan, prueba en el teléfono, revisa el PR y lo fusiona en GitHub | Commits o ramas a mano (salvo que quiera) |
-| Orquestador (`/funcionalidad`, `/tarea`) | Lee la tarea, propone el plan, delega, verifica, crea las ramas, hace el commit de cada tarea, la une a su funcionalidad, publica la rama y abre el PR | Empezar sin OK, commit o merge en `main`, push a `main` o con `--force`, fusionar el PR |
-| Especialistas | Su parte, según `protocolo-subagente` | Delegar, crear ramas, commits, push |
+| Claude, sesión principal (`/funcionalidad`, `/tarea`) | Lee la tarea, propone el plan, programa el código y sus pruebas con las skills, verifica, crea las ramas, hace el commit de cada tarea, la une a su funcionalidad, publica la rama y abre el PR | Empezar sin OK, commit o merge en `main`, push a `main` o con `--force`, fusionar el PR |
+| Subagentes (`revisor-seguridad`, `qa-e2e`, `Explore`) | Revisar, verificar de punta a punta o buscar con contexto limpio, según `protocolo-subagente` (D-78) | Programar la tarea, crear ramas, commits, push |
 | CI (GitHub Actions) | Formato, `lint`, `typecheck` y `test` en cada PR | — |
 
 ## Conceptos
@@ -55,7 +55,7 @@ Claude muestra un plan de 5 a 8 líneas para toda la funcionalidad. Respondes OK
 1. En cada repositorio que toca: `git switch main && git pull --ff-only` y crea la rama de la funcionalidad.
 2. Por cada tarea, en el orden de la hoja de ruta:
    - Crea la rama de la tarea desde la funcionalidad.
-   - Delega a los especialistas, corre `verificar.sh` tras cada uno y `revisor-seguridad` al final.
+   - Programa el código y sus pruebas, corre `verificar.sh` y pide la revisión de `revisor-seguridad` (en cada tarea sensible y siempre al final de la funcionalidad).
    - Con todo en verde: marca la tarea `hecha` en `docs/hoja-de-ruta.md`, hace el commit (`tipo(modulo): descripcion (CODIGOS, Tn.n)`), la une a la funcionalidad con `git merge --no-ff` y borra la rama de la tarea.
    - Si algo queda en rojo o hay una duda que cambia reglas de negocio, para y te pregunta.
 3. Al terminar todas las tareas: `git push -u origin <funcionalidad>` y `gh pr create` con la plantilla llena (qué entrega, tareas, cómo probarlo, dudas menores decididas y resultado de la revisión).
@@ -90,8 +90,8 @@ Por tarea (paso 7) y otra vez en el PR:
 | Situación | Qué hacer |
 | --- | --- |
 | CI en rojo en el PR | No se fusiona. Claude hace una rama `fix/...` desde la funcionalidad, con el mismo ciclo de tarea, y publica de nuevo |
-| Especialista BLOQUEADO o CON DUDAS | `/decidir <modulo>` y se retoma la tarea |
-| La tarea crece más de ~5 archivos | El orquestador la divide; se actualiza la hoja de ruta |
+| Duda que cambia reglas de negocio | `/decidir <modulo>` y se retoma la tarea |
+| La tarea crece más de ~5 archivos | Claude la divide; se actualiza la hoja de ruta |
 | Error encontrado en `main` | Funcionalidad de una sola tarea `fix/...` desde `main` |
 | Cambia un requisito | Primero la especificación (`/especificar`) y luego el código |
 | `main` avanzó durante la funcionalidad | Claude, en la rama de la funcionalidad: `git merge origin/main` y `git push` |
