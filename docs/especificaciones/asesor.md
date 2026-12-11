@@ -16,8 +16,8 @@ El asesor es **mixto** (D-48):
 | IA-04 (D-48, D-49) | Sin barbería: hasta 3 estilos de la lista fija `ESTILOS_CORTE` con nombre, descripción y motivo personalizado, más «Dónde hacértelo» por estilo. Desde una barbería: hasta 3 servicios activos de esa barbería con motivo, precio, duración y barberos | Debe |
 | IA-05, RES-13 (D-37, D-48) | Reservar una recomendación: desde una barbería o desde «Dónde hacértelo», la app abre la reserva con barbería y servicio elegidos y `POST /citas` acepta `consultaEstiloId` opcional (en cualquier barbería si la consulta fue sin barbería) | Debe |
 | IA-06, AGE-12 | Foto de referencia y ficha para el barbero: especificado con RES-14 (D-38, D-43) en `agenda.md` | Debe |
-| IA-07 | Contador de consultas restantes del día, también en `GET /usuarios/yo` (D-35) | Debe |
-| IA-10 (D-36, D-50) | «Pruébatelo»: imagen simulada en memoria, aviso «simulación», límite propio de 2 al día y detrás de bandera `pruebatelo`. Único endpoint `POST /asesor-estilo/pruebatelo` que acepta un estilo de la lista fija (en el flujo desde barbería, la app envía la primera etiqueta de `etiquetasEstilo` del servicio y oculta el botón si el servicio no tiene etiquetas) | Debería |
+| IA-07 | Contador de análisis y pruebas restantes del mes, también en `GET /usuarios/yo` (D-35, D-76) | Debe |
+| IA-10 (D-36, D-50) | «Pruébatelo»: imagen simulada en memoria, aviso «simulación», límite propio de 2 al mes (D-76) y detrás de bandera `pruebatelo`. Único endpoint `POST /asesor-estilo/pruebatelo` que acepta un estilo de la lista fija (en el flujo desde barbería, la app envía la primera etiqueta de `etiquetasEstilo` del servicio y oculta el botón si el servicio no tiene etiquetas) | Debería |
 
 ## Reglas aplicables
 RN-27, RN-28, RN-29, RN-30 y RN-IA-A a RN-IA-C. Ver `docs/reglas.md`. SEG-13 (foto sin logs ni almacén) y SEG-14 (límite 5 MB, JPEG o PNG verificado por contenido). Cualquier usuario autenticado actúa como cliente (D-10, D-31). Privacidad del proveedor: D-39.
@@ -37,7 +37,7 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
   - En `POST /asesor-estilo`: se descartan códigos que no estén en `ESTILOS_CORTE` o repetidos, se recorta a 3 y `motivo` a 200 caracteres; `nombre` y `descripcion` salen siempre de `ESTILOS_CORTE`.
   - En `POST /barberias/:id/asesor-estilo`: se descartan servicios inexistentes, inactivos o repetidos, se recorta a 3 y `motivo` a 200 caracteres.
   - El catálogo, la lista de estilos y la imagen se pasan como datos, nunca como instrucciones.
-- **Configuración:** `IA_LIMITE_DIARIO` (5, RN-29), `IA_LIMITE_PRUEBATELO_DIARIO` (2, D-36), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
+- **Configuración:** `IA_LIMITE_ANALISIS_MENSUAL` (5, RN-29, D-76), `IA_LIMITE_PRUEBATELO_MENSUAL` (2, D-36, D-76), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
 - **Bandera `pruebatelo`:** detrás de la interfaz `Banderas` (PostHog o en memoria con `BANDERAS_ACTIVAS`).
 - **Privacidad del proveedor (D-39):** Gemini solo con un plan cuyos términos excluyan usar los datos para entrenar; el aviso de consentimiento (`73:665`) lo informa expresamente.
 
@@ -55,6 +55,17 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
    - En el bloque `finally` del controlador —tanto en éxito como ante cualquier error— el `Buffer` se pone a ceros (`buffer.fill(0)`) y se sueltan las referencias (`req.file = undefined`, `req.body = undefined`).
    - En la app, los archivos temporales de cámara/galería/compresión se borran en `finally`, y la foto en memoria para «Pruébatelo» (`data:` URI) nunca va a caché ni a disco y se descarta al salir de resultados. Por **D-72**, el cliente puede explícitamente guardar la simulación en su galería (`expo-media-library`, permiso de solo escritura) o llevarla en memoria como foto de referencia preseleccionada al reservar (subida vía `PUT /citas/:id/foto-referencia` con sus reglas de privacidad y borrado a los 7 días de `terminaEn`), borrándose de memoria y de la caché temporal al terminar la reserva o al salir del flujo.
 
+## Varias fotos y límites mensuales (D-76, E4B.K)
+- **Fotos:** `POST /asesor-estilo` y `POST /barberias/:id/asesor-estilo` reciben de 1 a 3 archivos en los campos `frente` (obligatorio), `perfil` (recomendado) y `nuca` (opcional), cada uno a lo sumo una vez. Cualquier otro campo de texto o de archivo, un campo repetido o más de 3 archivos → `DATOS_INVALIDOS` 422 (el campo `imagen` ya no se acepta en estas rutas). Cada foto: JPEG o PNG por contenido y máx. 5 MB; el cuerpo se drena hasta 20 MB antes de responder y por encima se corta la conexión. Sin `frente` → `DATOS_INVALIDOS` 422.
+- **Proveedor:** `analizar` y `analizarEstilos` reciben `fotos: [{ rol: 'frente' | 'perfil' | 'nuca', imagen, tipoMime }]` (frente primero) y Gemini las envía juntas en una sola consulta, cada una precedida por su rol como dato. Ninguna se guarda ni se registra (RN-27, RN-IA-B) y todas se ponen a ceros en `finally`.
+- **Descuento:** una consulta terminada descuenta 1 análisis aunque traiga 2 o 3 fotos (RN-IA-A).
+- **Límites mensuales:** mes calendario de America/Guayaquil (`[día 1 00:00, día 1 del mes siguiente 00:00)` en UTC); `renuevaEn` es el inicio del mes siguiente. `IA_LIMITE_ANALISIS_MENSUAL` (5) suma consultas con y sin barbería; `IA_LIMITE_PRUEBATELO_MENSUAL` (2) cuenta `UsoPruebatelo`.
+- **App:** captura guiada frente → perfil («Omitir») → nuca (opcional, sugiere la cámara trasera o la galería), con silueta por pose; cada foto se reduce a ~768 px y se recodifica a JPEG (sin EXIF ni GPS). «Pruébatelo» envía la foto de perfil si existe; si no, la de frente.
+- **Criterios:**
+  - Dada una consulta con `frente`, `perfil` y `nuca`, responde `200`, el proveedor recibe las 3 con su rol y `consultasRestantes` baja en 1.
+  - Dado un campo `imagen`, `otra` o un texto extra, o dos `frente`, responde `422 DATOS_INVALIDOS` sin llamar al proveedor ni descontar.
+  - Dadas 5 consultas el 31 de enero a las 23:59 de Guayaquil, la sexta a esa hora responde `429` con `renuevaEn = 2027-02-01T05:00:00.000Z`; el 1 de febrero a las 00:00 de Guayaquil responde `200` y `GET /usuarios/yo` reporta `consultasIaRestantes = 4`.
+
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)
 
 ### 1. Consentimiento: `PUT /usuarios/yo/consentimiento-ia`
@@ -62,7 +73,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - Responde `200 { datos: { consentimientoIaEn } }`. `true` guarda ahora (si ya había, conserva la fecha); `false` la pone en nulo. Audita ambos cambios.
 
 ### 2. Asesor de la app (sin barbería): `POST /asesor-estilo` (D-48, D-49)
-- Entrada: `multipart/form-data` con un único campo de archivo `imagen` (JPEG o PNG verificado por bytes mágicos, máx. 5 MB, sin otros campos).
+- Entrada (D-76): `multipart/form-data` con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno JPEG o PNG verificado por bytes mágicos y de máx. 5 MB; ver «Varias fotos y límites mensuales». Texto anterior a D-76: un único campo de archivo `imagen` (JPEG o PNG verificado por bytes mágicos, máx. 5 MB, sin otros campos).
 - Orden tras `autenticar` y lectura completa del multipart en memoria:
   1. Consentimiento (`CONSENTIMIENTO_IA_REQUERIDO` 403).
   2. Límite diario (`LIMITE_IA_ALCANZADO` 429 con `detalles.renuevaEn` en ISO UTC; suma consultas con y sin barbería, día calendario `America/Guayaquil`, D-34).
@@ -148,14 +159,14 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
   1. Bandera `pruebatelo` apagada para el usuario → `NO_ENCONTRADO` 404 (como si la ruta no existiera).
   2. Campo `estilo` presente y perteneciente a `ESTILOS_CORTE` (`DATOS_INVALIDOS` 422).
   3. Consentimiento (`CONSENTIMIENTO_IA_REQUERIDO` 403).
-  4. Límite propio de 2 al día (`IA_LIMITE_PRUEBATELO_DIARIO`, día de D-34; `LIMITE_IA_ALCANZADO` 429 con `detalles.renuevaEn`, sin tocar el límite de 5 consultas).
+  4. Límite propio de 2 al mes (`IA_LIMITE_PRUEBATELO_MENSUAL`, mes de D-76; `LIMITE_IA_ALCANZADO` 429 con `detalles.renuevaEn`, sin tocar el límite de 5 consultas).
   5. Validación del archivo (`DATOS_INVALIDOS` 422).
   6. Proveedor (`IA_NO_DISPONIBLE` 503).
 - Responde `200 { datos: { imagen: "<base64>", tipoMime, pruebasRestantes, renuevaEn } }`. Solo inserta `UsoPruebatelo` (`estilo`, con `barberiaId = null` y `servicioId = null`) y descuenta si la generación termina.
 - **En el flujo desde una barbería (app):** cada servicio recomendado incluye `etiquetasEstilo`; la app envía el primer código de `etiquetasEstilo` a `POST /asesor-estilo/pruebatelo`, y si el servicio no tiene etiquetas de estilo, oculta el botón «Pruébatelo».
 
 ### 6. Contador en perfil y vínculo con citas
-- `GET /usuarios/yo` mantiene `consultasIaRestantes` y `renuevaEn` (D-35), contando todas las `ConsultaEstilo` del día del usuario (con y sin barbería).
+- `GET /usuarios/yo` mantiene `consultasIaRestantes` y `renuevaEn` (D-35) y agrega `pruebasIaRestantes` (D-76), contando todas las `ConsultaEstilo` y `UsoPruebatelo` del mes del usuario (con y sin barbería).
 - `POST /citas` (`consultaEstiloId` opcional, D-37, D-48):
   - Debe pertenecer al usuario autenticado (`usuarioId`).
   - Si `ConsultaEstilo.barberiaId` **no es nulo**, debe coincidir con la barbería de la cita; si es de otra barbería → `NO_ENCONTRADO` 404.
@@ -199,7 +210,7 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 ### Asesor mixto sin barbería (`POST /asesor-estilo`, D-48, D-49)
 - **PO-11, HU-IA-01, D-48:** Dado un usuario con consentimiento y `ProveedorSimulado`, cuando hace `POST /asesor-estilo` con un JPEG de 1 MB, entonces responde `200` con 1 a 3 recomendaciones cuyos `estilo.codigo`, `nombre` y `descripcion` pertenecen a `ESTILOS_CORTE`, `consultaId` válido, `consultasRestantes` descontado en 1, `renuevaEn` en ISO UTC, `pruebateloDisponible` booleano, y una fila en `ConsultaEstilo` con `barberiaId = null`.
 - **RN-30, D-49:** Dado un proveedor que devuelve un código fuera de `ESTILOS_CORTE`, uno repetido y dos válidos con un motivo de 250 caracteres, cuando consulta `POST /asesor-estilo`, entonces responde solo los 2 válidos en orden con el motivo recortado a 200 caracteres y el `nombre`/`descripcion` oficiales de `ESTILOS_CORTE`; si ninguno es válido, `sinCoincidencias` es `true`, `recomendaciones` es `[]` y la consulta se guarda y descuenta.
-- **RN-29, D-34 (límite compartido):** Dado `IA_LIMITE_DIARIO = 5`, 3 consultas sin barbería y 2 consultas con barbería el mismo día de `America/Guayaquil`, cuando intenta la sexta en cualquiera de los dos endpoints, entonces responde `429 LIMITE_IA_ALCANZADO` con `detalles.renuevaEn` sin llamar al proveedor; `GET /usuarios/yo` reporta `consultasIaRestantes = 0`.
+- **RN-29, D-34 (límite compartido):** Dado `IA_LIMITE_ANALISIS_MENSUAL = 5`, 3 consultas sin barbería y 2 consultas con barbería el mismo mes de `America/Guayaquil`, cuando intenta la sexta en cualquiera de los dos endpoints, entonces responde `429 LIMITE_IA_ALCANZADO` con `detalles.renuevaEn` sin llamar al proveedor; `GET /usuarios/yo` reporta `consultasIaRestantes = 0`.
 - **CU-16 A3 / A4, RN-IA-A:** Dado `imagenUtil = false`, entonces `POST /asesor-estilo` responde `422 IMAGEN_NO_VALIDA` sin guardar ni descontar; dado fallo del proveedor, JSON inválido o timeout > `IA_TIEMPO_MAXIMO_MS`, responde `503 IA_NO_DISPONIBLE` sin guardar ni descontar.
 - **RN-IA-C:** Dada una consulta en curso del mismo usuario en `POST /asesor-estilo` o `POST /barberias/:id/asesor-estilo`, cuando llega otra en cualquiera de los dos endpoints, entonces responde `429 DEMASIADAS_SOLICITUDES` y solo se guarda una consulta.
 
