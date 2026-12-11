@@ -24,6 +24,53 @@ export interface ImagenRecibida {
 // Manejador de multer con `.single('imagen')`.
 export type SubirImagen = ReturnType<ReturnType<typeof multer>['single']>;
 
+// RN-27: trozos de archivos a medio recibir, por peticion, para ponerlos a ceros al limpiar.
+const TROZOS_EN_CURSO = Symbol('trozosEnCurso');
+type PeticionConTrozos = Request & { [TROZOS_EN_CURSO]?: Buffer[][] };
+
+function ponerTrozosACeros(trozos: Buffer[]): void {
+  for (const trozo of trozos) trozo.fill(0);
+  trozos.length = 0;
+}
+
+// Almacenamiento en memoria para fotos del rostro (RN-27, RN-IA-B). Igual que memoryStorage, pero
+// pone a ceros: los trozos al unirlos, los de un archivo que no termino (error, corte o tope) y el
+// buffer que multer descarta al abortar (memoryStorage solo hace `delete file.buffer`).
+export function almacenamientoMemoriaSeguro(): multer.StorageEngine {
+  return {
+    _handleFile(req, archivo, cb) {
+      const trozos: Buffer[] = [];
+      const peticion = req as PeticionConTrozos;
+      (peticion[TROZOS_EN_CURSO] ??= []).push(trozos);
+      let terminado = false;
+      // Como memoryStorage, ante un error del flujo no se llama a cb: multer ya maneja ese error
+      // (y la peticion pudo limpiarse antes). Solo se ponen a ceros los trozos recibidos.
+      const descartar = () => {
+        if (terminado) return;
+        terminado = true;
+        ponerTrozosACeros(trozos);
+      };
+      archivo.stream.on('data', (trozo: Buffer) => {
+        if (!terminado) trozos.push(trozo);
+      });
+      archivo.stream.once('error', descartar);
+      archivo.stream.once('close', descartar);
+      archivo.stream.once('end', () => {
+        if (terminado) return;
+        terminado = true;
+        const buffer = Buffer.concat(trozos);
+        ponerTrozosACeros(trozos);
+        cb(null, { buffer, size: buffer.length });
+      });
+    },
+    _removeFile(_req, archivo, cb) {
+      archivo.buffer?.fill(0);
+      delete (archivo as { buffer?: Buffer }).buffer;
+      cb(null);
+    },
+  };
+}
+
 const subirImagen: SubirImagen = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: TAMANO_MAXIMO_IMAGEN, files: 1, fields: 0, parts: 1 },
@@ -39,14 +86,25 @@ export function tipoPorContenido(imagen: Buffer): TipoImagen | null {
   return null;
 }
 
-function imagenInvalida(mensaje: string): ErrorNegocio {
-  return new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa la foto enviada', [
-    { campo: 'imagen', mensaje },
-  ]);
+export function imagenInvalida(mensaje: string, campo = 'imagen'): ErrorNegocio {
+  return new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa la foto enviada', [{ campo, mensaje }]);
 }
 
+// Como se describe el formulario en los mensajes de error (D-76: el asesor recibe varias fotos).
+export interface FormatoFormulario {
+  campo: string;
+  soloCampos: string;
+  archivos: string;
+}
+
+const FORMATO_IMAGEN: FormatoFormulario = {
+  campo: 'imagen',
+  soloCampos: 'Solo se acepta el archivo imagen, sin otros campos',
+  archivos: 'Envía un solo archivo en el campo imagen',
+};
+
 // Mensajes fijos por codigo de multer: nunca se copia el error original.
-function mensajeDeMulter(error: unknown): string {
+function mensajeDeMulter(error: unknown, formato: FormatoFormulario): string {
   if (!(error instanceof multer.MulterError)) return 'No pudimos leer el archivo';
   switch (error.code) {
     case 'LIMIT_FILE_SIZE':
@@ -54,16 +112,28 @@ function mensajeDeMulter(error: unknown): string {
     case 'LIMIT_FIELD_COUNT':
     case 'LIMIT_FIELD_KEY':
     case 'LIMIT_FIELD_VALUE':
-      return 'Solo se acepta el archivo imagen, sin otros campos';
+      return formato.soloCampos;
     default:
-      return 'Envía un solo archivo en el campo imagen';
+      return formato.archivos;
   }
 }
 
-// RN-27: limpia el buffer en memoria y suelta referencias (siempre en finally).
-export function limpiarImagenEnMemoria(req: Request): void {
+// RN-27: pone a ceros los buffers recibidos (req.file y req.files) sin soltar las referencias.
+function ponerArchivosACeros(req: Request): void {
+  const peticion = req as PeticionConTrozos;
+  for (const trozos of peticion[TROZOS_EN_CURSO] ?? []) ponerTrozosACeros(trozos);
+  peticion[TROZOS_EN_CURSO] = undefined;
   if (req.file?.buffer) req.file.buffer.fill(0);
+  const archivos = req.files;
+  const lista = Array.isArray(archivos) ? archivos : Object.values(archivos ?? {}).flat();
+  for (const archivo of lista) archivo.buffer?.fill(0);
+}
+
+// RN-27: limpia los buffers en memoria y suelta referencias (siempre en finally).
+export function limpiarImagenEnMemoria(req: Request): void {
+  ponerArchivosACeros(req);
   req.file = undefined;
+  req.files = undefined;
   req.body = undefined;
 }
 
@@ -74,6 +144,7 @@ function cortarConexion(
   res: Response,
   motivo: MotivoCorteMultipart,
   bytesCuerpo: number,
+  limiteDrenaje: number,
 ): void {
   // RN-27: registra solo metadatos de tamano y motivo, nunca la imagen ni el nombre del archivo.
   registro.warn(
@@ -82,7 +153,7 @@ function cortarConexion(
       ruta: req.path,
       motivo,
       bytesCuerpo,
-      limiteDrenaje: LIMITE_DRENAJE_MULTIPART,
+      limiteDrenaje,
     },
     'Conexion multipart cortada',
   );
@@ -140,7 +211,7 @@ export function recibirImagen(
 ): Promise<ErrorNegocio | null> {
   return new Promise((resolver) => {
     subir(req, res, (error?: unknown) => {
-      resolver(error ? imagenInvalida(mensajeDeMulter(error)) : null);
+      resolver(error ? imagenInvalida(mensajeDeMulter(error, FORMATO_IMAGEN)) : null);
     });
   });
 }
@@ -158,10 +229,11 @@ export async function recibirImagenConDrenaje(
   subir: SubirImagen,
   req: Request,
   res: Response,
+  { tope = LIMITE_DRENAJE_MULTIPART, formato = FORMATO_IMAGEN } = {},
 ): Promise<ResultadoRecepcionMultipart> {
   const largoDeclarado = Number(req.headers['content-length']);
-  if (Number.isFinite(largoDeclarado) && largoDeclarado > LIMITE_DRENAJE_MULTIPART) {
-    cortarConexion(req, res, 'content_length_excedido', largoDeclarado);
+  if (Number.isFinite(largoDeclarado) && largoDeclarado > tope) {
+    cortarConexion(req, res, 'content_length_excedido', largoDeclarado, tope);
     return { errorFormulario: null, conexionCortada: true };
   }
 
@@ -180,9 +252,9 @@ export async function recibirImagenConDrenaje(
 
       const contarBytes = (trozo: Buffer | string) => {
         bytesCuerpo += typeof trozo === 'string' ? Buffer.byteLength(trozo) : trozo.length;
-        if (bytesCuerpo > LIMITE_DRENAJE_MULTIPART && !conexionCortada) {
+        if (bytesCuerpo > tope && !conexionCortada) {
           conexionCortada = true;
-          cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', bytesCuerpo);
+          cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', bytesCuerpo, tope);
           finalizar({ error: null, cortada: true });
         }
       };
@@ -190,7 +262,7 @@ export async function recibirImagenConDrenaje(
       subir(req, res, (error?: unknown) => {
         if (conexionCortada) return;
         finalizar({
-          error: error ? imagenInvalida(mensajeDeMulter(error)) : null,
+          error: error ? imagenInvalida(mensajeDeMulter(error, formato), formato.campo) : null,
           cortada: false,
         });
       });
@@ -205,15 +277,16 @@ export async function recibirImagenConDrenaje(
     return { errorFormulario: null, conexionCortada: true };
   }
 
-  if (resultadoMulter.error && req.file?.buffer) {
-    req.file.buffer.fill(0);
+  if (resultadoMulter.error) {
+    ponerArchivosACeros(req);
     req.file = undefined;
+    req.files = undefined;
   }
 
   // Si quedo algun tramo final (p. ej. cierre chunked 0\r\n\r\n), se drena hasta el tope.
-  const drenaje = await drenarHastaTope(req, bytesCuerpo, LIMITE_DRENAJE_MULTIPART);
+  const drenaje = await drenarHastaTope(req, bytesCuerpo, tope);
   if (drenaje.excedioTope) {
-    cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', drenaje.bytesTotales);
+    cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', drenaje.bytesTotales, tope);
     return { errorFormulario: null, conexionCortada: true };
   }
   return { errorFormulario: resultadoMulter.error, conexionCortada: false };
@@ -258,4 +331,60 @@ export async function leerImagen(req: Request, res: Response): Promise<ImagenRec
   const error = await recibirImagen(subirImagen, req, res);
   if (error) throw error;
   return imagenDelArchivo(req);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lecturas multipart simultaneas (D-76): cada lectura del asesor puede guardar hasta 15 MB en
+// memoria antes de revisar consentimiento, limite o consulta en curso. Se limitan por usuario y en
+// total; la que sobra se drena sin guardar nada y responde DEMASIADAS_SOLICITUDES 429 (asi Android
+// recibe el error real y no un corte de conexion). En memoria: vale para una instancia, como
+// RN-IA-C y los limites de tasa.
+export const LECTURAS_POR_USUARIO = 2;
+export const LECTURAS_EN_TOTAL = 20;
+
+const lecturasPorUsuario = new Map<string, number>();
+let lecturasEnTotal = 0;
+
+// Devuelve la funcion que libera el cupo, o null si no hay cupo para ese usuario o en total.
+export function reservarLecturaMultipart(usuarioId: string): (() => void) | null {
+  const delUsuario = lecturasPorUsuario.get(usuarioId) ?? 0;
+  if (delUsuario >= LECTURAS_POR_USUARIO || lecturasEnTotal >= LECTURAS_EN_TOTAL) return null;
+  lecturasPorUsuario.set(usuarioId, delUsuario + 1);
+  lecturasEnTotal += 1;
+  let liberada = false;
+  return () => {
+    if (liberada) return;
+    liberada = true;
+    lecturasEnTotal -= 1;
+    const restantes = (lecturasPorUsuario.get(usuarioId) ?? 1) - 1;
+    if (restantes > 0) lecturasPorUsuario.set(usuarioId, restantes);
+    else lecturasPorUsuario.delete(usuarioId);
+  };
+}
+
+// Toma un cupo de lectura. Sin cupo: drena el cuerpo sin guardarlo (hasta `tope`) y lanza 429; si
+// el cuerpo pasa del tope, corta la conexion y devuelve null.
+export async function ocuparLecturaMultipart(
+  req: Request,
+  res: Response,
+  usuarioId: string,
+  tope: number,
+): Promise<(() => void) | null> {
+  const liberar = reservarLecturaMultipart(usuarioId);
+  if (liberar) return liberar;
+  const largoDeclarado = Number(req.headers['content-length']);
+  if (Number.isFinite(largoDeclarado) && largoDeclarado > tope) {
+    cortarConexion(req, res, 'content_length_excedido', largoDeclarado, tope);
+    return null;
+  }
+  const drenaje = await drenarHastaTope(req, 0, tope);
+  if (drenaje.excedioTope) {
+    cortarConexion(req, res, 'cuerpo_excede_limite_drenaje', drenaje.bytesTotales, tope);
+    return null;
+  }
+  throw new ErrorNegocio(
+    'DEMASIADAS_SOLICITUDES',
+    429,
+    'Ya tienes fotos subiéndose al asesor. Espera a que termine.',
+  );
 }

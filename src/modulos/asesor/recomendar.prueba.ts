@@ -93,7 +93,7 @@ function consultar(opciones: OpcionesConsulta = {}) {
   return peticion(
     opciones.barberiaId,
     opciones.usuarioId === undefined ? CLIENTE : opciones.usuarioId,
-  ).attach('imagen', opciones.imagen ?? jpegDePrueba(), {
+  ).attach('frente', opciones.imagen ?? jpegDePrueba(), {
     filename: opciones.nombre ?? 'rostro.jpg',
     contentType: opciones.tipo ?? 'image/jpeg',
   });
@@ -876,7 +876,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'un PNG de 5 MB + 1 byte',
       (prueba) =>
-        prueba.attach('imagen', pngDePrueba(CINCO_MB + 1), {
+        prueba.attach('frente', pngDePrueba(CINCO_MB + 1), {
           filename: 'rostro.png',
           contentType: 'image/png',
         }),
@@ -884,7 +884,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'un GIF',
       (prueba) =>
-        prueba.attach('imagen', gifDePrueba(), {
+        prueba.attach('frente', gifDePrueba(), {
           filename: 'rostro.gif',
           contentType: 'image/gif',
         }),
@@ -892,7 +892,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'un PDF con extension .jpg y tipo image/jpeg',
       (prueba) =>
-        prueba.attach('imagen', pdfDePrueba(), {
+        prueba.attach('frente', pdfDePrueba(), {
           filename: 'rostro.jpg',
           contentType: 'image/jpeg',
         }),
@@ -900,7 +900,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'texto plano declarado como PNG',
       (prueba) =>
-        prueba.attach('imagen', Buffer.from('hola, no soy una imagen'), {
+        prueba.attach('frente', Buffer.from('hola, no soy una imagen'), {
           filename: 'rostro.png',
           contentType: 'image/png',
         }),
@@ -910,14 +910,14 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
       (prueba) =>
         prueba
           .field('servicioId', CORTE)
-          .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' }),
+          .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' }),
     ],
     [
       'dos archivos en imagen',
       (prueba) =>
         prueba
-          .attach('imagen', jpegDePrueba(), { filename: 'uno.jpg', contentType: 'image/jpeg' })
-          .attach('imagen', jpegDePrueba(), { filename: 'dos.jpg', contentType: 'image/jpeg' }),
+          .attach('frente', jpegDePrueba(), { filename: 'uno.jpg', contentType: 'image/jpeg' })
+          .attach('frente', jpegDePrueba(), { filename: 'dos.jpg', contentType: 'image/jpeg' }),
     ],
     [
       'el archivo en otro campo',
@@ -1067,7 +1067,7 @@ describe('SEG-02: autenticacion y barberia publicada y activa', () => {
       .post(ruta())
       .set('X-Forwarded-For', ip)
       .set(cabeceraDePrueba('no-es-un-jwt'))
-      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+      .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 
     esperarError(respuesta, 401, 'AUTENTICACION_REQUERIDA');
     expect(proveedor.llamadas).toHaveLength(0);

@@ -110,7 +110,7 @@ function consultarAsesorApp(usuarioId: string = CLIENTE) {
     .post('/api/v1/asesor-estilo')
     .set('X-Forwarded-For', ip)
     .set(cabeceraDePrueba(tokenDePrueba(usuarioId)))
-    .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+    .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 }
 
 async function consultarAsesorConExito(usuarioId: string = CLIENTE) {

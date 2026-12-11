@@ -1,4 +1,4 @@
-// ProveedorSimulado (§8.7): determinista y sin red, para pruebas y desarrollo. No mira la imagen:
+// ProveedorSimulado (§8.7): determinista y sin red, para pruebas y desarrollo. No mira las fotos:
 // siempre la da por util y recomienda los primeros servicios del catalogo, hasta 3 (PO-11). En
 // "Pruebatelo" (IA-10, D-36) devuelve siempre la misma imagen fija, nunca la foto recibida.
 import type {

@@ -36,6 +36,7 @@ import { type ImagenRecibida, tipoPorContenido } from '../../compartido/imagen-s
 import {
   type EntradaAsesorEstilo,
   type EntradaAsesorEstilos,
+  type FotoAsesorEstilo,
   proveedorAsesorEstilo,
   type ServicioCatalogoAsesor,
 } from '../../compartido/proveedores-ia/proveedor';
@@ -337,13 +338,13 @@ function filtrarEstilosRecomendados(
   return elegidas;
 }
 
-// POST /asesor-estilo (D-48, D-49): analiza la foto contra ESTILOS_CORTE y guarda ConsultaEstilo
-// con barberiaId = null. Descuenta solo si el analisis termina (RN-IA-A).
+// POST /asesor-estilo (D-48, D-49, D-76): analiza de 1 a 3 fotos contra ESTILOS_CORTE y guarda ConsultaEstilo
+// con barberiaId = null. Descuenta 1 solo si el analisis termina, con 1, 2 o 3 fotos (RN-IA-A).
 export async function recomendarEstiloApp(
   contexto: ContextoConsultaEstiloApp,
-  { imagen, tipoMime }: ImagenRecibida,
+  fotos: readonly FotoAsesorEstilo[],
 ): Promise<DatosConsultaEstiloApp> {
-  const salida = await analizarEstilos({ imagen, tipoMime, estilos: ESTILOS_CORTE });
+  const salida = await analizarEstilos({ fotos, estilos: ESTILOS_CORTE });
   if (!salida.imagenUtil) {
     throw new ErrorNegocio(
       'IMAGEN_NO_VALIDA',
@@ -598,7 +599,7 @@ async function barberosPorServicio(
 // el analisis termina, tambien sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no (RN-IA-A).
 export async function recomendarEstilo(
   contexto: ContextoConsultaEstilo,
-  { imagen, tipoMime }: ImagenRecibida,
+  fotos: readonly FotoAsesorEstilo[],
 ): Promise<DatosConsultaEstilo> {
   const servicios = await baseDatos.servicio.findMany({
     where: { barberiaId: contexto.barberiaId, activo: true },
@@ -621,7 +622,7 @@ export async function recomendarEstilo(
       : {}),
   }));
 
-  const salida = await analizar({ imagen, tipoMime, catalogo });
+  const salida = await analizar({ fotos, catalogo });
   if (!salida.imagenUtil) {
     throw new ErrorNegocio(
       'IMAGEN_NO_VALIDA',
