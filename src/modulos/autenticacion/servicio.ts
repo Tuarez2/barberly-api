@@ -129,10 +129,13 @@ const correoDemasiadoLargo = () =>
 const NOMBRE_POR_DEFECTO = 'Cliente';
 
 // D-40, D-75: el canje con Firebase nunca falla por el nombre. Limpia el nombre del token o la
-// parte local del correo (quita caracteres no permitidos, reduce espacios repetidos, recorta
-// palabras a 20 y total a 50); si no queda valido, usa "Cliente" para que Completa tu perfil lo pida.
+// parte local del correo (normaliza NFC, convierte ’ a ', quita caracteres no permitidos, reduce
+// espacios repetidos, recorta palabras a 20 y total a 50); si no queda valido, usa "Cliente" para
+// que Completa tu perfil lo pida.
 function limpiarCandidatoNombre(texto: string): string | null {
   const limpio = texto
+    .normalize('NFC')
+    .replace(/\u2019/g, "'")
     .replace(/[^\p{L}' -]/gu, '')
     .trim()
     .replace(/ {2,}/g, ' ');

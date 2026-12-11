@@ -200,6 +200,14 @@ describe('AUT-01, D-40: POST /api/v1/autenticacion/firebase con un correo nuevo'
     expect(datos.usuario.nombre).toBe('Juan Pérez');
   });
 
+  it('D-40, D-75: normaliza NFD a NFC y convierte apostrofo tipografico (U+2019) en el nombre inicial', async () => {
+    const datos = await canjearBien({
+      idToken: tokenDe({ nombre: 'Jose\u0301 O\u2019Connor 99' }),
+    });
+
+    expect(datos.usuario.nombre).toBe("José O'Connor");
+  });
+
   it('D-40, D-75: si ni el nombre ni el correo dejan un nombre valido usa "Cliente"', async () => {
     const datos = await canjearBien({
       idToken: tokenDe({ nombre: '12345 😊', correo: '9999@correo.ec' }),
