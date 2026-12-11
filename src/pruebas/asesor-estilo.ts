@@ -168,15 +168,24 @@ export function salidaEstilosDePrueba(
 // ---------------------------------------------------------------------------------------------
 // Doble
 
+// imagen y tipoMime son los de la foto de frente; fotos trae todas con su rol (D-76).
+export interface LlamadaFoto {
+  rol: string;
+  imagen: Buffer;
+  tipoMime: string;
+}
+
 export interface LlamadaAsesor {
   imagen: Buffer;
   tipoMime: string;
+  fotos: LlamadaFoto[];
   catalogo: EntradaAsesorEstilo['catalogo'];
 }
 
 export interface LlamadaAsesorEstilos {
   imagen: Buffer;
   tipoMime: string;
+  fotos: LlamadaFoto[];
   estilos: EstiloCorte[];
 }
 
@@ -184,6 +193,21 @@ export interface LlamadaPruebatelo {
   imagen: Buffer;
   tipoMime: string;
   estilo: EstiloCorte;
+}
+
+// Copias: el servicio pone a ceros los buffers originales al terminar (RN-27).
+function copiarFotos(fotos: EntradaAsesorEstilo['fotos']) {
+  const copias = fotos.map((foto) => ({
+    rol: foto.rol,
+    imagen: Buffer.from(foto.imagen),
+    tipoMime: foto.tipoMime,
+  }));
+  const frente = copias[0];
+  return {
+    imagen: frente?.imagen ?? Buffer.alloc(0),
+    tipoMime: frente?.tipoMime ?? '',
+    fotos: copias,
+  };
 }
 
 type Comportamiento =
@@ -210,8 +234,7 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
   // No es async: 'excepcion' lanza antes de devolver la promesa.
   analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo> {
     this.llamadas.push({
-      imagen: Buffer.from(entrada.imagen),
-      tipoMime: entrada.tipoMime,
+      ...copiarFotos(entrada.fotos),
       catalogo: structuredClone(entrada.catalogo),
     });
     const comportamiento = this.comportamiento;
@@ -233,8 +256,7 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
 
   analizarEstilos(entrada: EntradaAsesorEstilos): Promise<SalidaAsesorEstilos> {
     this.llamadasEstilos.push({
-      imagen: Buffer.from(entrada.imagen),
-      tipoMime: entrada.tipoMime,
+      ...copiarFotos(entrada.fotos),
       estilos: entrada.estilos.map((estilo) => ({ ...estilo })),
     });
     const comportamiento = this.comportamiento;

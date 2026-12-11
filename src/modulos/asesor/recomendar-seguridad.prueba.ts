@@ -167,7 +167,7 @@ function consultar(imagen: Buffer = IMAGEN, tipo = 'image/jpeg', nombre = 'rostr
     .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
     .set('X-Forwarded-For', ip)
     .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-    .attach('imagen', imagen, { filename: nombre, contentType: tipo });
+    .attach('frente', imagen, { filename: nombre, contentType: tipo });
 }
 
 let captura: Captura;

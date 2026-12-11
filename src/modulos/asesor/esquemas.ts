@@ -42,11 +42,21 @@ export const esquemaRespuestaConsentimientoIa = z
   .meta({ id: 'RespuestaConsentimientoIa' });
 
 // Solo para la documentacion OpenAPI.
+// D-76: de 1 a 3 fotos en una sola consulta; solo estos tres archivos, cada uno una vez.
 export const esquemaEntradaConsultaEstilo = z
   .strictObject({
-    imagen: z.string().meta({
+    frente: z.string().meta({
       format: 'binary',
-      description: 'Foto del rostro, JPEG o PNG por contenido, hasta 5 MB. No se guarda (RN-27).',
+      description:
+        'Foto de frente (obligatoria), JPEG o PNG por contenido, hasta 5 MB. No se guarda (RN-27).',
+    }),
+    perfil: z.string().optional().meta({
+      format: 'binary',
+      description: 'Foto de perfil (recomendada), mismas reglas. No se guarda (RN-27).',
+    }),
+    nuca: z.string().optional().meta({
+      format: 'binary',
+      description: 'Foto de la nuca (opcional), mismas reglas. No se guarda (RN-27).',
     }),
   })
   .meta({ id: 'EntradaConsultaEstilo' });

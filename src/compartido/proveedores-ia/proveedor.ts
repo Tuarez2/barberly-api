@@ -1,4 +1,4 @@
-// ProveedorAsesorEstilo (DERCAS §8.7, D-23): analiza la foto del rostro en memoria y propone
+// ProveedorAsesorEstilo (DERCAS §8.7, D-23, D-76): analiza de 1 a 3 fotos del rostro en memoria y propone
 // servicios del catalogo de la barberia; con generarPruebatelo simula el servicio sobre la foto
 // (IA-10, D-36). Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).
 // Implementaciones: ProveedorGemini (IA_PROVEEDOR=gemini, D-39) y ProveedorSimulado (pruebas y
@@ -17,15 +17,22 @@ export interface ServicioCatalogoAsesor {
   etiquetasEstilo?: string;
 }
 
-export interface EntradaAsesorEstilo {
+// D-76: de 1 a 3 fotos de la misma persona en una sola consulta; frente siempre va primero.
+export type RolFotoAsesor = 'frente' | 'perfil' | 'nuca';
+
+export interface FotoAsesorEstilo {
+  rol: RolFotoAsesor;
   imagen: Buffer;
   tipoMime: TipoImagenAsesor;
+}
+
+export interface EntradaAsesorEstilo {
+  fotos: readonly FotoAsesorEstilo[];
   catalogo: ServicioCatalogoAsesor[];
 }
 
 export interface EntradaAsesorEstilos {
-  imagen: Buffer;
-  tipoMime: TipoImagenAsesor;
+  fotos: readonly FotoAsesorEstilo[];
   estilos: readonly EstiloCorte[];
 }
 

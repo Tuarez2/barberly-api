@@ -54,7 +54,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Analizar una foto y recomendar estilos de la lista fija (IA-03, IA-04, D-48, D-49)',
     description:
-      'Asesor de la app sin barbería. Multipart con un solo campo de archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; si excede, drena hasta 10 MB antes de responder 422 y corta la conexión más allá). La foto solo vive en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Recomienda hasta 3 estilos de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo. Comparte el límite diario con POST /barberias/:id/asesor-estilo.',
+      'Asesor de la app sin barbería (D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB; cualquier otro campo o archivo es 422. Si el cuerpo excede, drena hasta 20 MB antes de responder 422 y corta la conexión más allá. Las fotos se envían juntas al proveedor y la consulta descuenta 1. Solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Recomienda hasta 3 estilos de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo. Comparte el límite diario con POST /barberias/:id/asesor-estilo.',
     security: SEGURIDAD_BEARER,
     request: {
       body: {
@@ -161,7 +161,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Analizar una foto y recomendar servicios de la barbería (IA-03, IA-04, IA-07)',
     description:
-      'Flujo desde una barbería (D-48). Multipart con un solo campo de archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; drena hasta 10 MB si excede). La foto solo vive en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Cada servicio recomendado incluye etiquetasEstilo para habilitar Pruébatelo en la app.',
+      'Flujo desde una barbería (D-48, D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB (drena hasta 20 MB si excede); una consulta descuenta 1. Las fotos solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Cada servicio recomendado incluye etiquetasEstilo para habilitar Pruébatelo en la app.',
     security: SEGURIDAD_BEARER,
     request: {
       params: z.object({ id: z.uuid() }),

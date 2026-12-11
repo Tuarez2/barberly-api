@@ -15,7 +15,9 @@ auth:bearer {
 }
 
 body:multipart-form {
-  imagen: @file(rostro.jpg)
+  frente: @file(rostro.jpg)
+  perfil: @file(perfil.jpg)
+  nuca: @file(nuca.jpg)
 }
 
 assert {
@@ -28,5 +30,5 @@ script:post-response {
 }
 
 docs {
-  IA-03, IA-04, IA-07, RN-27, RN-30, D-31. Ejecuta antes autenticacion/Canjear ID token de Firebase y asesor/Cambiar consentimiento IA. Elige en imagen una foto JPEG o PNG de hasta 5 MB (no se versiona ninguna foto). La foto se procesa en memoria y se descarta. Con IA_PROVEEDOR=simulado recomienda los primeros servicios del catálogo. La sexta consulta del día (America/Guayaquil) responde 429 LIMITE_IA_ALCANZADO con detalles.renuevaEn.
+  IA-03, IA-04, IA-07, RN-27, RN-30, D-31. Ejecuta antes autenticacion/Canjear ID token de Firebase y asesor/Cambiar consentimiento IA. Elige en frente (obligatoria), perfil y nuca (opcionales, D-76) fotos JPEG o PNG de hasta 5 MB (no se versiona ninguna foto). La foto se procesa en memoria y se descarta. Con IA_PROVEEDOR=simulado recomienda los primeros servicios del catálogo. La sexta consulta del día (America/Guayaquil) responde 429 LIMITE_IA_ALCANZADO con detalles.renuevaEn.
 }
