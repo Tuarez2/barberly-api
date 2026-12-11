@@ -236,6 +236,14 @@ describe('§11.4, D-14, D-75: validaciones de PATCH /usuarios/yo', () => {
       expect((await usuario(IDS_PRUEBA.cliente)).nombre).toBe('Ana María Pérez');
     });
 
+    it('D-75: normaliza tildes en NFD a NFC y convierte apostrofo tipografico (U+2019) en apostrofo simple', async () => {
+      const respuesta = await editarPerfil({ nombre: 'Jose\u0301 O\u2019Connor' });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.datos.nombre).toBe("José O'Connor");
+      expect((await usuario(IDS_PRUEBA.cliente)).nombre).toBe("José O'Connor");
+    });
+
     it('D-75: un nombre ya guardado que no cumple la regla no se revalida al editar solo telefono ni al leer perfil', async () => {
       await baseDatos.usuario.update({
         where: { id: IDS_PRUEBA.cliente },

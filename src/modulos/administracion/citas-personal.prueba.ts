@@ -576,8 +576,10 @@ describe('RES-16, D-67, RN-PNL-C: POST /api/v1/barberias/:id/citas', () => {
     expect(await baseDatos.cita.count()).toBe(1);
   });
 
-  it('D-75: nombreCliente acepta apostrofo, guion, tildes y reduce espacios repetidos', async () => {
-    const respuesta = await registrar(cuerpo({ nombreCliente: "  José   O'Connor-Núñez  " }));
+  it('D-75: nombreCliente acepta apostrofo, guion, tildes, NFD, apostrofo tipografico y reduce espacios repetidos', async () => {
+    const respuesta = await registrar(
+      cuerpo({ nombreCliente: '  Jose\u0301   O\u2019Connor-Núñez  ' }),
+    );
 
     expect(respuesta.status).toBe(201);
     const guardada = await baseDatos.cita.findUniqueOrThrow({

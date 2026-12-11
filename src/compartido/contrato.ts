@@ -28,8 +28,9 @@ export function normalizarTelefono(telefono: string): string {
 }
 
 // D-75: validacion compartida de nombre de persona (registro, Completa tu perfil, Editar perfil
-// y cliente sin cuenta D-66). Espacios repetidos se reducen a uno; 2 a 50 caracteres; cada
-// palabra de hasta 20; solo letras (con tildes y ñ), espacios, apostrofo y guion.
+// y cliente sin cuenta D-66). Normaliza a NFC, convierte el apostrofo tipografico (U+2019) a ',
+// reduce espacios repetidos a uno; 2 a 50 caracteres; cada palabra de hasta 20; solo letras
+// (con tildes y ñ), espacios, apostrofo y guion.
 export const NOMBRE_MINIMO = 2;
 export const NOMBRE_MAXIMO = 50;
 export const PALABRA_NOMBRE_MAXIMO = 20;
@@ -37,7 +38,13 @@ const CARACTERES_NOMBRE = /^[\p{L}' -]+$/u;
 
 export const esquemaNombre = z
   .string({ error: 'El nombre es obligatorio' })
-  .transform((valor) => valor.trim().replace(/ {2,}/g, ' '))
+  .transform((valor) =>
+    valor
+      .normalize('NFC')
+      .replace(/\u2019/g, "'")
+      .trim()
+      .replace(/ {2,}/g, ' '),
+  )
   .pipe(
     z
       .string()
