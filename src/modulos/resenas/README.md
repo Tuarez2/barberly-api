@@ -7,7 +7,7 @@ Reseñas de citas completadas, recálculo transaccional del promedio en `Barberi
 - `POST /citas/:id/resena` (cliente dueño): crea una reseña (1 a 5 estrellas, comentario opcional de hasta 500 caracteres sin enlaces) para una cita `COMPLETADA` dentro de los 30 días desde `completadaEn`. Bloquea la barbería (`FOR UPDATE`), inserta `Resena` (`P2002` → `RESENA_YA_EXISTE`), recalcula `calificacionPromedio` y `totalResenas` sobre `oculta = false`, y audita `CREAR_RESENA`.
 - `PATCH /resenas/:id` (autor): edita calificación y/o comentario dentro de los 7 días desde `creadoEn` (`PLAZO_EDICION_RESENA_VENCIDO` 409). Bloquea la barbería (`FOR UPDATE`), actualiza, recalcula promedio y audita `EDITAR_RESENA`.
 - `DELETE /resenas/:id` (autor): borra físicamente la reseña (y sus reportes en cascada) sin límite de días, bloqueando la barbería (`FOR UPDATE`), recalculando promedio (`"0.00"` y `0` si queda sin reseñas) y auditando `ELIMINAR_RESENA`.
-- `GET /barberias/:id/resenas` (autenticado, visibilidad `D-32`): lista paginada (`limite` defecto 10, máx 50) ordenada por `creadoEn DESC, id DESC`, solo `oculta = false`. El autor se formatea como `"Nombre A."` o `"Cliente de Barberly"` si la cuenta fue eliminada.
+- `GET /barberias/:id/resenas` (autenticado, visibilidad `D-32`): lista paginada (`limite` defecto 10, máx 50) ordenada por `creadoEn DESC, id DESC`, solo `oculta = false`. El autor se formatea como `"Nombre A."` o `"Cliente de Barlis"` si la cuenta fue eliminada.
 - `POST /barberias/:id/resenas/:resenaId/reportar` (solo `PROPIETARIO` activo): crea un `ReporteResena` en estado `PENDIENTE` sin cambiar `Resena.oculta` (`RESENA_YA_REPORTADA` 409 si repite) y audita `REPORTAR_RESENA`.
 
 ## Trabajo periódico
@@ -16,5 +16,5 @@ Reseñas de citas completadas, recálculo transaccional del promedio en `Barberi
 
 ## Pruebas
 
-- `src/modulos/resenas/resenas.prueba.ts`: validaciones, detector de enlaces, concurrencia del promedio y unicidad, edición/borrado, reportes, aislamiento `PO-06`/`PO-07` y conservación con `"Cliente de Barberly"` tras eliminar cuenta.
+- `src/modulos/resenas/resenas.prueba.ts`: validaciones, detector de enlaces, concurrencia del promedio y unicidad, edición/borrado, reportes, aislamiento `PO-06`/`PO-07` y conservación con `"Cliente de Barlis"` tras eliminar cuenta.
 - `src/tareas/solicitar-resenas.prueba.ts`: función pura `solicitarResenas()` con `fijarAhora` (ventana 2 h–48 h, concurrencia, preferencia apagada y cuenta eliminada).
