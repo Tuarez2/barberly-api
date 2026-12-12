@@ -62,6 +62,19 @@ export async function eliminarBloqueo(req: Request, res: Response): Promise<void
   res.status(204).end();
 }
 
+// D-80 (O1): el propietario aprueba (200 con el bloqueo) o rechaza (204) un bloqueo PENDIENTE.
+export async function aprobarBloqueo(req: Request, res: Response<RespuestaBloqueo>): Promise<void> {
+  const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
+  const datos = await servicio.aprobarBloqueo(contextoDe(req), bloqueoId);
+  res.status(200).json({ datos });
+}
+
+export async function rechazarBloqueo(req: Request, res: Response): Promise<void> {
+  const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
+  await servicio.rechazarBloqueo(contextoDe(req), bloqueoId);
+  res.status(204).end();
+}
+
 // AGE-05, AGE-13, PAG-01: completar (con el Pago FINAL) o marcar ausencia. Se monta en /citas desde
 // reservas/rutas.ts; la barberia sale de la cita, no de la ruta.
 export async function cambiarEstadoCita(

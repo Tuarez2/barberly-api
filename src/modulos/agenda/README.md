@@ -4,12 +4,14 @@ Agenda del personal (rebanadas T4.2 y T4.4, bloqueos). Especificación: `docs/es
 
 ## Endpoints
 
-| Método | Ruta                                      | Rol           | Éxito | Errores                                                                                                   | Tarea |
-| ------ | ----------------------------------------- | ------------- | ----- | --------------------------------------------------------------------------------------------------------- | ----- |
-| GET    | /api/v1/barberias/:id/agenda              | B, P          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T4.2  |
-| POST   | /api/v1/barberias/:id/bloqueos            | B, P          | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, HORARIO_OCUPADO 409, DATOS_INVALIDOS 422, HORARIO_PASADO 422, 401 | T4.4  |
-| GET    | /api/v1/barberias/:id/bloqueos            | B, P          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                               | T4.4  |
-| DELETE | /api/v1/barberias/:id/bloqueos/:bloqueoId | B (propio), P | 204   | NO_ENCONTRADO 404, 401                                                                                    | T4.4  |
+| Método | Ruta                                               | Rol           | Éxito | Errores                                                                                                   | Tarea |
+| ------ | -------------------------------------------------- | ------------- | ----- | --------------------------------------------------------------------------------------------------------- | ----- |
+| GET    | /api/v1/barberias/:id/agenda                       | B, P          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T4.2  |
+| POST   | /api/v1/barberias/:id/bloqueos                     | B, P          | 201   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, HORARIO_OCUPADO 409, DATOS_INVALIDOS 422, HORARIO_PASADO 422, 401 | T4.4  |
+| GET    | /api/v1/barberias/:id/bloqueos                     | B, P          | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, 401                                                               | T4.4  |
+| DELETE | /api/v1/barberias/:id/bloqueos/:bloqueoId          | B (propio), P | 204   | NO_ENCONTRADO 404, 401                                                                                    | T4.4  |
+| POST   | /api/v1/barberias/:id/bloqueos/:bloqueoId/aprobar  | P             | 200   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, TRANSICION_INVALIDA 409, 401                                      | T8.40 |
+| POST   | /api/v1/barberias/:id/bloqueos/:bloqueoId/rechazar | P             | 204   | ACCESO_DENEGADO 403, NO_ENCONTRADO 404, TRANSICION_INVALIDA 409, 401                                      | T8.40 |
 
 `rutasAgenda` se monta en `/barberias` junto a `rutasBarberias`, `rutasDisponibilidad` y `rutasAsesorEstilo` (no se pisan). Orden por solicitud: `autenticar` (401) → `contextoBarberia`: membresía ACTIVO en `:id` (404, D-18) → `exigirRol('PROPIETARIO', 'BARBERO')` (403) → consulta (422) → barbero consultado en el servicio (404, D-41).
 
@@ -64,6 +66,13 @@ Misma cadena que la agenda; el cuerpo usa `esquemaCrearBloqueo` y la consulta `e
 - DELETE: borra la fila y audita BLOQUEO_ELIMINADO; 204 sin cuerpo. Barbero: solo el suyo (de un compañero, un cierre de toda la barbería, de otra barbería, inexistente o id que no es UUID: NO_ENCONTRADO). Propietario: cualquiera de su barbería.
 - Los bloqueos solapados entre sí se permiten; fuera del horario de atención también.
 
+### Aprobación de bloqueos (O1, D-80, T8.40)
+
+- `Barberia.modoBloqueos` (AVISAR por defecto o APROBAR) se cambia en PATCH /barberias/:id/reglas (módulo administracion). `Bloqueo.estado`: APROBADO por defecto o PENDIENTE; un PENDIENTE ocupa el horario igual que uno APROBADO, así que la disponibilidad, la agenda y POST /citas no cambian.
+- POST de un barbero: con APROBAR nace PENDIENTE y avisa BLOQUEO_POR_APROBAR a los propietarios ACTIVO; con AVISAR nace APROBADO y avisa BLOQUEO_CREADO. El del propietario nace APROBADO y no avisa. Los avisos van tras el commit, sin esperar (`avisarBloqueo` en notificaciones), con datos `{ tipo, barberiaId, bloqueoId }`; no se apagan en NOT-07.
+- aprobar: UPDATE condicionado a PENDIENTE (si no, TRANSICION_INVALIDA), audita BLOQUEO_APROBADO, no avisa. rechazar: DELETE condicionado a PENDIENTE, audita BLOQUEO_RECHAZADO con la fila en `antes` y avisa BLOQUEO_RECHAZADO al barbero. Barbero: ACCESO_DENEGADO; bloqueo ajeno o inexistente: NO_ENCONTRADO.
+- Volver de APROBAR a AVISAR aprueba todos los PENDIENTE en la misma transacción de las reglas, con una auditoría BLOQUEO_APROBADO por cada uno.
+
 ## Ficha de estilo (AGE-12, IA-06, HU-IA-03, D-38, D-43)
 
 GET /citas/:id/ficha-estilo, montada en `reservas/rutas.ts`; la barbería sale de la cita. Acceso con `accesoPersonal` y el mismo orden que PATCH /estado: inexistente, ajena, id que no es UUID o membresía INACTIVO: NO_ENCONTRADO; cliente dueño: ACCESO_DENEGADO (PO-07); barbero no asignado: NO_ENCONTRADO (D-41).
@@ -74,4 +83,4 @@ GET /citas/:id/ficha-estilo, montada en `reservas/rutas.ts`; la barbería sale d
 
 ## Pruebas
 
-`agenda.prueba.ts`: HU-AGE-01 (forma exacta, huecos con citas, bloqueo y pausa), día sin citas, todos los estados y `totalCitas`, cita manual, bloqueos que tocan el día, zona horaria (20:00 locales y Europe/Madrid), AGE-02 (semana, 31 días, validación), huecos por rol, RN-20 en el límite, D-41, D-18, SEG-05 y sesión. `bloqueos.prueba.ts`: AGE-08, AGE-09, HU-AGE-03, D-42, RN-10, HORARIO_PASADO, cierre, aislamiento, GET y DELETE. `bloqueos-concurrencia.prueba.ts`: RN-26 y RN-11 con POST /citas simultáneo. `ficha-estilo.prueba.ts`: AGE-12, D-38, RN-31, D-43, PO-06, PO-07, D-41, D-18 y SEG-05. Bruno: `bruno/agenda/` (sesión del barbero o el propietario de la Barbería Centro).
+`agenda.prueba.ts`: HU-AGE-01 (forma exacta, huecos con citas, bloqueo y pausa), día sin citas, todos los estados y `totalCitas`, cita manual, bloqueos que tocan el día, zona horaria (20:00 locales y Europe/Madrid), AGE-02 (semana, 31 días, validación), huecos por rol, RN-20 en el límite, D-41, D-18, SEG-05 y sesión. `bloqueos.prueba.ts`: AGE-08, AGE-09, HU-AGE-03, D-42, RN-10, HORARIO_PASADO, cierre, aislamiento, GET y DELETE. `bloqueos-concurrencia.prueba.ts`: RN-26 y RN-11 con POST /citas simultáneo. `bloqueos-aprobacion.prueba.ts`: D-80 (modo, estados, aprobar, rechazar, avisos, aprobación automática, aislamiento). `ficha-estilo.prueba.ts`: AGE-12, D-38, RN-31, D-43, PO-06, PO-07, D-41, D-18 y SEG-05. Bruno: `bruno/agenda/` (sesión del barbero o el propietario de la Barbería Centro).

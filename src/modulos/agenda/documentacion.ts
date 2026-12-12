@@ -1,5 +1,6 @@
 // Rutas de agenda para OpenAPI (§10.7). T4.2: GET /barberias/{id}/agenda (AGE-01 a AGE-03, AGE-11).
 // T4.4: POST, GET y DELETE /barberias/{id}/bloqueos (AGE-08, AGE-09, RN-26, D-41, D-42).
+// E4B.L (D-80, O1): POST /barberias/{id}/bloqueos/{bloqueoId}/aprobar y /rechazar.
 // T4.3: PATCH /citas/{id}/estado (AGE-05, AGE-13, PAG-01, D-46).
 // GET /citas/{id}/ficha-estilo (AGE-12, IA-06, D-38, D-43).
 import { z } from 'zod';
@@ -68,7 +69,7 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
     tags: ['agenda'],
     summary: 'Bloquear un rango, días completos o toda la barbería (AGE-08, AGE-09, ADM-07)',
     description:
-      'Barbero: `barberoId` omitido o el suyo. Propietario: un barbero de su barbería, u omitido = cierre de toda la barbería (`barberoId` nulo). Extremos ISO 8601 con zona en bloques de 15 min (RN-10), `terminaEn` posterior a `iniciaEn`, `motivo` de hasta 200. Día libre (D-42) = ambos extremos en medianoche local de la barbería; el barbero necesita `puedeEditarHorario`. Una sola transacción: `FOR UPDATE` sobre el PerfilBarbero (cierre: todos los de la barbería por `id`), luego citas activas e inserción; POST /citas revalida RN-26 tras su propio `FOR UPDATE`, así que una cita y un bloqueo simultáneos nunca coexisten. Audita BLOQUEO_CREADO.',
+      'Barbero: `barberoId` omitido o el suyo. Propietario: un barbero de su barbería, u omitido = cierre de toda la barbería (`barberoId` nulo). Extremos ISO 8601 con zona en bloques de 15 min (RN-10), `terminaEn` posterior a `iniciaEn`, `motivo` de hasta 200. Día libre (D-42) = ambos extremos en medianoche local de la barbería; el barbero necesita `puedeEditarHorario`. Una sola transacción: `FOR UPDATE` sobre el PerfilBarbero (cierre: todos los de la barbería por `id`), luego citas activas e inserción; POST /citas revalida RN-26 tras su propio `FOR UPDATE`, así que una cita y un bloqueo simultáneos nunca coexisten. Audita BLOQUEO_CREADO. D-80: si la barbería tiene `modoBloqueos` APROBAR, el bloqueo del barbero nace `estado` PENDIENTE (ocupa el horario igual) y los propietarios ACTIVO reciben BLOQUEO_POR_APROBAR; con AVISAR nace APROBADO y reciben BLOQUEO_CREADO. El del propietario nace APROBADO y no avisa.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
@@ -101,7 +102,7 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
     tags: ['agenda'],
     summary: 'Listar bloqueos (AGE-08)',
     description:
-      '`desde` y `hasta` opcionales (fechas locales AAAA-MM-DD inclusivas): bloqueos que tocan ese rango. Por `iniciaEn` ascendente, paginados (`limite` máximo 50). Barbero: los suyos y los de toda la barbería. Propietario: todos, o con `barberoId` los de ese barbero más los de toda la barbería.',
+      '`desde` y `hasta` opcionales (fechas locales AAAA-MM-DD inclusivas): bloqueos que tocan ese rango. Por `iniciaEn` ascendente, paginados (`limite` máximo 50). Barbero: los suyos y los de toda la barbería. Propietario: todos, o con `barberoId` los de ese barbero más los de toda la barbería. `estado` (APROBADO o PENDIENTE, D-80) filtra; el panel cuenta los pendientes con `meta.total`.',
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia, query: esquemaConsultaBloqueos },
     responses: {
@@ -134,6 +135,46 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
       404: respuestaError(
         `${ERROR_404_BARBERIA}; bloqueo inexistente o de otra barbería; para el barbero, el de un compañero o un cierre de toda la barbería (D-41)`,
       ),
+    },
+  });
+
+  const erroresDecisionBloqueo = {
+    401: respuestaError(ERROR_401),
+    403: respuestaError('ACCESO_DENEGADO: solo el propietario decide'),
+    404: respuestaError(`${ERROR_404_BARBERIA}; bloqueo inexistente o de otra barbería (D-41)`),
+    409: respuestaError('TRANSICION_INVALIDA: el bloqueo ya no está PENDIENTE'),
+  };
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/bloqueos/{bloqueoId}/aprobar',
+    tags: ['agenda'],
+    summary: 'Aprobar un bloqueo pendiente (D-80)',
+    description:
+      'Solo propietario. Pasa un bloqueo PENDIENTE a APROBADO (condicionado al estado, así dos decisiones simultáneas no pasan las dos) y audita BLOQUEO_APROBADO. No avisa al barbero. Sin cuerpo.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBloqueo },
+    responses: {
+      200: {
+        description: 'Bloqueo aprobado',
+        content: { 'application/json': { schema: esquemaRespuestaBloqueoDoc } },
+      },
+      ...erroresDecisionBloqueo,
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/bloqueos/{bloqueoId}/rechazar',
+    tags: ['agenda'],
+    summary: 'Rechazar un bloqueo pendiente (D-80)',
+    description:
+      'Solo propietario. Borra un bloqueo PENDIENTE (el horario vuelve a estar disponible), audita BLOQUEO_RECHAZADO con la fila en `antes` y, tras el commit, avisa BLOQUEO_RECHAZADO al barbero. Sin cuerpo.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametrosBloqueo },
+    responses: {
+      204: { description: 'Bloqueo rechazado y borrado, sin cuerpo' },
+      ...erroresDecisionBloqueo,
     },
   });
 

@@ -105,7 +105,7 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 
 ## Reglas y anticipo (T9.11, ADM-10, ADM-15, D-61 a D-65)
 
-- `PATCH /barberias/:id/reglas` (P): cuerpo estricto con al menos un campo (4 reglas públicas, `anticipoActivo`, `tipoAnticipo`, `montoAnticipo` 1.00 a 999.99, `porcentajeAnticipo`, `minutosPagoAnticipo`, `alcanceAnticipo`, `serviciosSinAnticipo`). Valida de forma cruzada sobre el estado resultante; `anticipoActivo: true` da ANTICIPO_NO_DISPONIBLE 409 sin cambiar nada (RN-PNL-A). Reemplaza `serviciosSinAnticipo` en la misma transacción y audita `REGLAS_ACTUALIZADAS` con antes y después. No toca citas.
+- `PATCH /barberias/:id/reglas` (P): cuerpo estricto con al menos un campo (4 reglas públicas, `anticipoActivo`, `tipoAnticipo`, `montoAnticipo` 1.00 a 999.99, `porcentajeAnticipo`, `minutosPagoAnticipo`, `alcanceAnticipo`, `serviciosSinAnticipo`, `modoBloqueos` AVISAR o APROBAR de D-80). Valida de forma cruzada sobre el estado resultante; `anticipoActivo: true` da ANTICIPO_NO_DISPONIBLE 409 sin cambiar nada (RN-PNL-A). Reemplaza `serviciosSinAnticipo` en la misma transacción y audita `REGLAS_ACTUALIZADAS` con antes y después. No toca citas. D-80: pasar `modoBloqueos` de APROBAR a AVISAR aprueba en la misma transacción los bloqueos PENDIENTE de la barbería, con una auditoría BLOQUEO_APROBADO por cada uno.
 - `anticipoDisponible` sale solo de `anticipoDisponible()` en `reglas.ts` (hoy falso; en la E5.B, "pasarela en modo de prueba").
 - `GET /barberias/:id`: `reglas` con las 4 públicas para cualquiera; el miembro ACTIVO recibe el `<reglas>` completo.
 - `PATCH /servicios/:servicioId` acepta `sinAnticipo` (D-62); `calcularMontoAnticipo` vive en `contrato.ts` (RN-PAG-A).

@@ -10,7 +10,7 @@ import { baseDatos } from '../compartido/base-datos';
 import { configuracion } from '../compartido/configuracion';
 import { VERSION_TERMINOS_VIGENTE } from '../compartido/contrato';
 import { ahora } from '../compartido/reloj';
-import type { EstadoCita, PlataformaPush } from '../generado/prisma/client';
+import type { EstadoBloqueo, EstadoCita, PlataformaPush } from '../generado/prisma/client';
 
 export function idPrueba(numero: number): string {
   return `00000000-0000-4000-8000-${numero.toString().padStart(12, '0')}`;
@@ -378,6 +378,8 @@ interface DatosBloqueo {
   iniciaEn: Date;
   terminaEn: Date;
   motivo?: string;
+  // D-80: APROBADO por defecto.
+  estado?: EstadoBloqueo;
 }
 
 export async function crearBloqueoDePrueba(datos: DatosBloqueo) {
@@ -389,6 +391,7 @@ export async function crearBloqueoDePrueba(datos: DatosBloqueo) {
       iniciaEn: datos.iniciaEn,
       terminaEn: datos.terminaEn,
       motivo: datos.motivo,
+      estado: datos.estado,
     },
   });
 }

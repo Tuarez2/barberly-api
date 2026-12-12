@@ -105,6 +105,7 @@ const REGLAS_MIEMBRO = {
   minutosPagoAnticipo: 30,
   alcanceAnticipo: 'TODOS',
   serviciosSinAnticipo: [],
+  modoBloqueos: 'AVISAR',
 };
 
 const CLAVES_DETALLE = [

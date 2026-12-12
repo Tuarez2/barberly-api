@@ -547,6 +547,10 @@ export type CierreBarberia = z.infer<typeof esquemaCierreBarberia>;
 export const TIPOS_ANTICIPO = ['FIJO', 'PORCENTAJE'] as const;
 export const ALCANCES_ANTICIPO = ['TODOS', 'CON_AUSENCIAS'] as const;
 export const MINUTOS_PAGO_ANTICIPO = [15, 30, 60] as const;
+// D-80 (O1): AVISAR = el bloqueo del barbero se aplica y avisa; APROBAR = espera al propietario.
+export const MODOS_BLOQUEOS = ['AVISAR', 'APROBAR'] as const;
+
+export type ModoBloqueos = (typeof MODOS_BLOQUEOS)[number];
 
 export type TipoAnticipo = (typeof TIPOS_ANTICIPO)[number];
 
@@ -573,6 +577,7 @@ export const esquemaReglasBarberia = esquemaReglasPublicas.extend({
   alcanceAnticipo: z.enum(ALCANCES_ANTICIPO),
   serviciosSinAnticipo: z.array(z.uuid()),
   anticipoDisponible: z.boolean(),
+  modoBloqueos: z.enum(MODOS_BLOQUEOS),
 });
 
 export type ReglasBarberia = z.infer<typeof esquemaReglasBarberia>;
@@ -618,6 +623,9 @@ export const esquemaEdicionReglas = z
         ),
       alcanceAnticipo: z.enum(ALCANCES_ANTICIPO, {
         error: 'alcanceAnticipo debe ser TODOS o CON_AUSENCIAS',
+      }),
+      modoBloqueos: z.enum(MODOS_BLOQUEOS, {
+        error: 'modoBloqueos debe ser AVISAR o APROBAR',
       }),
       serviciosSinAnticipo: z
         .array(z.uuid('Cada servicio debe ser un identificador válido'), {
@@ -2306,6 +2314,11 @@ export const esquemaReasignarCita = z.strictObject(
 
 export type EntradaReasignarCita = z.infer<typeof esquemaReasignarCita>;
 
+// D-80: un PENDIENTE ocupa el horario igual que uno APROBADO; el rechazado se borra.
+export const ESTADOS_BLOQUEO = ['APROBADO', 'PENDIENTE'] as const;
+
+export type EstadoBloqueo = (typeof ESTADOS_BLOQUEO)[number];
+
 // <bloqueo>: barberoId nulo = toda la barberia (cierre, ADM-07).
 export const esquemaBloqueo = z.object({
   id: z.uuid(),
@@ -2313,6 +2326,7 @@ export const esquemaBloqueo = z.object({
   iniciaEn: z.iso.datetime(),
   terminaEn: z.iso.datetime(),
   motivo: z.string().nullable(),
+  estado: z.enum(ESTADOS_BLOQUEO),
 });
 
 export type Bloqueo = z.infer<typeof esquemaBloqueo>;
@@ -2373,12 +2387,14 @@ export type RespuestaBloqueo = z.infer<typeof esquemaRespuestaBloqueo>;
 
 // GET /barberias/:id/bloqueos: desde y hasta opcionales (fechas locales AAAA-MM-DD de la barberia,
 // inclusivas, como la agenda): bloqueos que tocan ese rango. barberoId: id del PerfilBarbero.
+// estado (D-80): el panel cuenta los PENDIENTE con meta.total.
 export const esquemaConsultaBloqueos = z
   .strictObject(
     {
       desde: esquemaFechaLocal('La fecha desde').optional(),
       hasta: esquemaFechaLocal('La fecha hasta').optional(),
       barberoId: esquemaIdConsulta('barberoId').optional(),
+      estado: z.enum(ESTADOS_BLOQUEO, { error: 'estado debe ser APROBADO o PENDIENTE' }).optional(),
       ...esquemaPaginacion.shape,
     },
     {
