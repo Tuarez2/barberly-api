@@ -20,6 +20,7 @@ import {
 import {
   type AvisoPush,
   envioNotificaciones,
+  type TipoAvisoBloqueo,
   type TipoAvisoPush,
 } from '../../compartido/envio-notificaciones';
 import { ErrorNegocio } from '../../compartido/errores';
@@ -335,6 +336,100 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
 // RN-NOT-A: llamar tras el commit. No espera el resultado ni lanza: el fallo solo va al log.
 export function avisarCita(tipo: TipoAvisoCambioCita, citaId: string): void {
   void avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Avisos de bloqueos (O1, D-80): BLOQUEO_CREADO y BLOQUEO_POR_APROBAR a los propietarios ACTIVO de
+// la barberia; BLOQUEO_RECHAZADO al barbero del bloqueo. Se llaman tras el commit y sin esperar:
+// un fallo solo va al log. El rechazado ya no existe en la base, asi que llegan los datos.
+
+export interface BloqueoAvisado {
+  id: string;
+  barberiaId: string;
+  perfilBarberoId: string | null;
+  iniciaEn: Date;
+  terminaEn: Date;
+}
+
+const TITULOS_BLOQUEO: Record<TipoAvisoBloqueo, string> = {
+  BLOQUEO_CREADO: 'Nuevo bloqueo en la agenda',
+  BLOQUEO_POR_APROBAR: 'Bloqueo por aprobar',
+  BLOQUEO_RECHAZADO: 'Bloqueo rechazado',
+};
+
+// "mié 2 dic, 14:00 a 15:00"; si termina otro dia, "mié 2 dic, 00:00 a jue 3 dic, 00:00".
+function rangoLocal(inicio: Date, fin: Date, zonaHoraria: string): string {
+  const desde = fechaLocal(inicio, zonaHoraria);
+  const mismoDia =
+    DateTime.fromJSDate(inicio, { zone: zonaHoraria }).toISODate() ===
+    DateTime.fromJSDate(fin, { zone: zonaHoraria }).toISODate();
+  const hasta = mismoDia
+    ? DateTime.fromJSDate(fin, { zone: zonaHoraria }).toFormat('HH:mm')
+    : fechaLocal(fin, zonaHoraria);
+  return `${desde} a ${hasta}`;
+}
+
+async function avisarBloqueoAhora(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisado): Promise<void> {
+  const [barberia, perfil] = await Promise.all([
+    baseDatos.barberia.findUnique({
+      where: { id: bloqueo.barberiaId },
+      select: { zonaHoraria: true },
+    }),
+    bloqueo.perfilBarberoId
+      ? baseDatos.perfilBarbero.findUnique({
+          where: { id: bloqueo.perfilBarberoId },
+          select: {
+            nombreVisible: true,
+            membresia: { select: { usuarioId: true, estado: true } },
+          },
+        })
+      : Promise.resolve(null),
+  ]);
+  if (!barberia || !perfil) return;
+  const rango = rangoLocal(bloqueo.iniciaEn, bloqueo.terminaEn, barberia.zonaHoraria);
+
+  let destinos: string[];
+  let cuerpo: string;
+  if (tipo === 'BLOQUEO_RECHAZADO') {
+    // Solo si sigue siendo personal ACTIVO de la barberia.
+    destinos = perfil.membresia.estado === 'ACTIVO' ? [perfil.membresia.usuarioId] : [];
+    cuerpo = `Tu bloqueo del ${rango} no fue aprobado. Ese horario vuelve a estar disponible.`;
+  } else {
+    const propietarios = await baseDatos.membresia.findMany({
+      where: { barberiaId: bloqueo.barberiaId, rol: 'PROPIETARIO', estado: 'ACTIVO' },
+      select: { usuarioId: true },
+    });
+    destinos = propietarios.map((membresia) => membresia.usuarioId);
+    cuerpo =
+      tipo === 'BLOQUEO_POR_APROBAR'
+        ? `${perfil.nombreVisible} pide bloquear ${rango}. Apruébalo o recházalo en el panel.`
+        : `${perfil.nombreVisible} bloqueó ${rango}.`;
+  }
+  const aviso: AvisoPush = {
+    titulo: TITULOS_BLOQUEO[tipo],
+    cuerpo,
+    datos: { tipo, barberiaId: bloqueo.barberiaId, bloqueoId: bloqueo.id },
+  };
+  await Promise.all(
+    destinos.map((usuarioId) =>
+      enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
+        registrarFalloBloqueo(tipo, bloqueo.id, error),
+      ),
+    ),
+  );
+}
+
+function registrarFalloBloqueo(tipo: TipoAvisoBloqueo, bloqueoId: string, error: unknown): void {
+  registro.error(
+    { tipo, bloqueoId, error: error instanceof Error ? error.message : 'desconocido' },
+    'No se pudo enviar el aviso del bloqueo',
+  );
+}
+
+export function avisarBloqueo(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisado): void {
+  void avisarBloqueoAhora(tipo, bloqueo).catch((error: unknown) =>
+    registrarFalloBloqueo(tipo, bloqueo.id, error),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------

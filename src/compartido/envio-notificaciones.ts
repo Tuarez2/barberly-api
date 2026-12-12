@@ -14,7 +14,11 @@ export type TipoAvisoPush =
   | 'RECORDATORIO_CITA'
   | 'HORARIO_LIBERADO'
   | 'RESENA_SOLICITADA'
-  | 'TOCA_VOLVER';
+  | 'TOCA_VOLVER'
+  | TipoAvisoBloqueo;
+
+// D-80 (O1): avisos de bloqueos para el propietario (creado o por aprobar) y el barbero (rechazado).
+export type TipoAvisoBloqueo = 'BLOQUEO_CREADO' | 'BLOQUEO_POR_APROBAR' | 'BLOQUEO_RECHAZADO';
 
 // Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57, D-70).
 export type DatosAvisoPush =
@@ -39,6 +43,11 @@ export type DatosAvisoPush =
       barberiaId: string;
       barberoId: string;
       servicioId: string;
+    }
+  | {
+      tipo: TipoAvisoBloqueo;
+      barberiaId: string;
+      bloqueoId: string;
     };
 
 export interface AvisoPush {

@@ -293,6 +293,7 @@ describe('HU-AGE-01, AGE-01: GET /api/v1/barberias/:id/agenda?fecha (agenda diar
               iniciaEn: '2026-12-01T18:00:00.000Z',
               terminaEn: '2026-12-01T19:00:00.000Z',
               motivo: 'Almuerzo',
+              estado: 'APROBADO',
             },
           ],
           huecos: [
@@ -342,6 +343,7 @@ describe('HU-AGE-01, AGE-01: GET /api/v1/barberias/:id/agenda?fecha (agenda diar
       iniciaEn: iso(HOY, '18:00'),
       terminaEn: iso(HOY, '19:00'),
       motivo: 'Inventario',
+      estado: 'APROBADO',
     });
   });
 

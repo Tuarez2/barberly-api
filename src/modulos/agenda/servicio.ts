@@ -24,6 +24,7 @@ import {
   pendienteDeCierre,
   SELECCION_DETALLE,
 } from '../reservas/servicio';
+import { avisarBloqueo, type BloqueoAvisado } from '../notificaciones/servicio';
 import type {
   Agenda,
   Bloqueo,
@@ -87,6 +88,7 @@ const SELECCION_BLOQUEO = {
   iniciaEn: true,
   terminaEn: true,
   motivo: true,
+  estado: true,
 } satisfies Prisma.BloqueoSelect;
 
 type FilaBloqueo = Prisma.BloqueoGetPayload<{ select: typeof SELECCION_BLOQUEO }>;
@@ -98,6 +100,7 @@ function aBloqueo(fila: FilaBloqueo): Bloqueo {
     iniciaEn: fila.iniciaEn.toISOString(),
     terminaEn: fila.terminaEn.toISOString(),
     motivo: fila.motivo,
+    estado: fila.estado,
   };
 }
 
@@ -297,94 +300,120 @@ export async function crearBloqueo(
   }
   const motivo = entrada.motivo ? entrada.motivo : null;
 
-  for (let intento = 0; ; intento += 1) {
-    try {
-      return await baseDatos.$transaction(
-        async (tx) => {
-          // 1. Bloquear: primera instruccion. Cierre: todos los perfiles de la barberia por id.
-          const bloqueados =
-            perfilId === null
-              ? (
-                  await tx.perfilBarbero.findMany({
-                    where: { barberiaId: barberia.id },
-                    orderBy: { id: 'asc' },
-                    select: { id: true },
-                  })
-                ).map((perfil) => perfil.id)
-              : [perfilId];
-          for (const id of bloqueados) {
-            await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${id}::uuid FOR UPDATE`;
-          }
-          // La hora se toma tras esperar el bloqueo.
-          const instante = ahora();
-          if (inicio.getTime() < instante.getTime()) {
-            throw new ErrorNegocio('HORARIO_PASADO', 422, 'Ese horario ya pasó');
-          }
-          // 2. RN-AGE-B, D-42: citas activas en [inicio, fin) (RN-04: tocarse no choca). Una
-          // PENDIENTE con el anticipo vencido no ocupa (RN-34).
-          const enConflicto = await tx.cita.findMany({
-            where: {
-              barberiaId: barberia.id,
-              ...(perfilId === null ? {} : { perfilBarberoId: perfilId }),
-              estado: { in: [...ESTADOS_ACTIVOS] },
-              NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
-              iniciaEn: { lt: fin },
-              terminaEn: { gt: inicio },
-            },
-            orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
-            select: { id: true, iniciaEn: true, terminaEn: true },
-          });
-          if (enConflicto.length > 0) {
-            throw new ErrorNegocio(
-              'HORARIO_OCUPADO',
-              409,
-              'Hay citas activas en ese rango',
-              enConflicto.map((cita) => ({
-                id: cita.id,
-                iniciaEn: cita.iniciaEn.toISOString(),
-                terminaEn: cita.terminaEn.toISOString(),
-              })),
-            );
-          }
-          // 3. Insertar y auditar.
-          const fila = await tx.bloqueo.create({
-            data: {
-              barberiaId: barberia.id,
-              perfilBarberoId: perfilId,
-              iniciaEn: inicio,
-              terminaEn: fin,
-              motivo,
-            },
-            select: SELECCION_BLOQUEO,
-          });
-          const bloqueo = aBloqueo(fila);
-          await tx.registroAuditoria.create({
-            data: {
-              barberiaId: barberia.id,
-              actorId: contexto.usuarioId,
-              accion: 'BLOQUEO_CREADO',
-              tipoEntidad: 'Bloqueo',
-              entidadId: fila.id,
-              despues: {
-                perfilBarberoId: perfilId,
-                iniciaEn: bloqueo.iniciaEn,
-                terminaEn: bloqueo.terminaEn,
-                motivo,
+  const idBarberia = barberia.id;
+  const bloqueo = await insertarBloqueo();
+  if (contexto.rol === 'BARBERO') {
+    avisarBloqueo(bloqueo.estado === 'PENDIENTE' ? 'BLOQUEO_POR_APROBAR' : 'BLOQUEO_CREADO', {
+      id: bloqueo.id,
+      barberiaId: barberia.id,
+      perfilBarberoId: perfilId,
+      iniciaEn: inicio,
+      terminaEn: fin,
+    });
+  }
+  return bloqueo;
+
+  async function insertarBloqueo(): Promise<Bloqueo> {
+    for (let intento = 0; ; intento += 1) {
+      try {
+        return await baseDatos.$transaction(
+          async (tx) => {
+            // 0. D-80 (O1): el modo se lee con FOR SHARE (orden barberia → perfiles), asi un cambio
+            // de reglas simultaneo (FOR NO KEY UPDATE) espera o se espera: nunca queda un PENDIENTE
+            // creado en modo AVISAR. El del barbero espera aprobacion si la barberia lo pide.
+            const [modo] = await tx.$queryRaw<{ modoBloqueos: string }[]>`
+              SELECT "modoBloqueos" FROM barberias WHERE id = ${idBarberia}::uuid FOR SHARE`;
+            const estado =
+              contexto.rol === 'BARBERO' && modo?.modoBloqueos === 'APROBAR'
+                ? 'PENDIENTE'
+                : 'APROBADO';
+            // 1. Bloquear perfiles. Cierre: todos los perfiles de la barberia por id.
+            const bloqueados =
+              perfilId === null
+                ? (
+                    await tx.perfilBarbero.findMany({
+                      where: { barberiaId: idBarberia },
+                      orderBy: { id: 'asc' },
+                      select: { id: true },
+                    })
+                  ).map((perfil) => perfil.id)
+                : [perfilId];
+            for (const id of bloqueados) {
+              await tx.$queryRaw`SELECT id FROM perfiles_barbero WHERE id = ${id}::uuid FOR UPDATE`;
+            }
+            // La hora se toma tras esperar el bloqueo.
+            const instante = ahora();
+            if (inicio.getTime() < instante.getTime()) {
+              throw new ErrorNegocio('HORARIO_PASADO', 422, 'Ese horario ya pasó');
+            }
+            // 2. RN-AGE-B, D-42: citas activas en [inicio, fin) (RN-04: tocarse no choca). Una
+            // PENDIENTE con el anticipo vencido no ocupa (RN-34).
+            const enConflicto = await tx.cita.findMany({
+              where: {
+                barberiaId: idBarberia,
+                ...(perfilId === null ? {} : { perfilBarberoId: perfilId }),
+                estado: { in: [...ESTADOS_ACTIVOS] },
+                NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+                iniciaEn: { lt: fin },
+                terminaEn: { gt: inicio },
               },
-            },
-          });
-          return bloqueo;
-        },
-        {
-          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-          maxWait: 10_000,
-          timeout: 10_000,
-        },
-      );
-    } catch (error) {
-      // Tiempo agotado, conflicto o interbloqueo: se repite completa y vera lo ya creado.
-      if (esReintentable(error) && intento < MAXIMO_REINTENTOS) continue;
-      throw error;
+              orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+              select: { id: true, iniciaEn: true, terminaEn: true },
+            });
+            if (enConflicto.length > 0) {
+              throw new ErrorNegocio(
+                'HORARIO_OCUPADO',
+                409,
+                'Hay citas activas en ese rango',
+                enConflicto.map((cita) => ({
+                  id: cita.id,
+                  iniciaEn: cita.iniciaEn.toISOString(),
+                  terminaEn: cita.terminaEn.toISOString(),
+                })),
+              );
+            }
+            // 3. Insertar y auditar.
+            const fila = await tx.bloqueo.create({
+              data: {
+                barberiaId: idBarberia,
+                perfilBarberoId: perfilId,
+                iniciaEn: inicio,
+                terminaEn: fin,
+                motivo,
+                estado,
+              },
+              select: SELECCION_BLOQUEO,
+            });
+            const bloqueo = aBloqueo(fila);
+            await tx.registroAuditoria.create({
+              data: {
+                barberiaId: idBarberia,
+                actorId: contexto.usuarioId,
+                accion: 'BLOQUEO_CREADO',
+                tipoEntidad: 'Bloqueo',
+                entidadId: fila.id,
+                despues: {
+                  perfilBarberoId: perfilId,
+                  iniciaEn: bloqueo.iniciaEn,
+                  terminaEn: bloqueo.terminaEn,
+                  motivo,
+                  estado,
+                },
+              },
+            });
+            return bloqueo;
+          },
+          {
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+            maxWait: 10_000,
+            timeout: 10_000,
+          },
+        );
+      } catch (error) {
+        // Tiempo agotado, conflicto o interbloqueo: se repite completa y vera lo ya creado.
+        if (esReintentable(error) && intento < MAXIMO_REINTENTOS) continue;
+        throw error;
+      }
     }
   }
 }
@@ -428,6 +457,7 @@ export async function listarBloqueos(
       ? {}
       : { OR: [{ perfilBarberoId: null }, { perfilBarberoId: perfilId }] }),
     ...rango,
+    ...(consulta.estado === undefined ? {} : { estado: consulta.estado }),
   };
   const { pagina, limite } = consulta;
   const [total, filas] = await Promise.all([
@@ -476,6 +506,91 @@ export async function eliminarBloqueo(contexto: ContextoAgenda, bloqueoId: strin
       },
     });
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Aprobar y rechazar bloqueos (O1, D-80). Solo el propietario (exigirRol en la ruta). Ajeno o
+// inexistente: NO_ENCONTRADO (D-41); que no esta PENDIENTE: TRANSICION_INVALIDA. La condicion de
+// estado va en el UPDATE/DELETE, asi dos decisiones simultaneas no pasan las dos.
+
+const bloqueoNoPendiente = () =>
+  new ErrorNegocio('TRANSICION_INVALIDA', 409, 'Ese bloqueo ya no espera aprobación');
+
+function idBloqueo(bloqueoId: string): string {
+  const id = esquemaUuid.safeParse(bloqueoId);
+  if (!id.success) throw noEncontrado();
+  return id.data.toLowerCase();
+}
+
+export async function aprobarBloqueo(
+  contexto: ContextoAgenda,
+  bloqueoId: string,
+): Promise<Bloqueo> {
+  const id = idBloqueo(bloqueoId);
+  return baseDatos.$transaction(async (tx) => {
+    const existe = await tx.bloqueo.findFirst({
+      where: { id, barberiaId: contexto.barberiaId },
+      select: { id: true },
+    });
+    if (!existe) throw noEncontrado();
+    const cambiadas = await tx.bloqueo.updateMany({
+      where: { id, estado: 'PENDIENTE' },
+      data: { estado: 'APROBADO' },
+    });
+    if (cambiadas.count === 0) throw bloqueoNoPendiente();
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion: 'BLOQUEO_APROBADO',
+        tipoEntidad: 'Bloqueo',
+        entidadId: id,
+        antes: { estado: 'PENDIENTE' },
+        despues: { estado: 'APROBADO' },
+      },
+    });
+    const fila = await tx.bloqueo.findUniqueOrThrow({ where: { id }, select: SELECCION_BLOQUEO });
+    return aBloqueo(fila);
+  });
+}
+
+export async function rechazarBloqueo(contexto: ContextoAgenda, bloqueoId: string): Promise<void> {
+  const id = idBloqueo(bloqueoId);
+  const rechazado = await baseDatos.$transaction(async (tx) => {
+    const fila = await tx.bloqueo.findFirst({
+      where: { id, barberiaId: contexto.barberiaId },
+      select: SELECCION_BLOQUEO,
+    });
+    if (!fila) throw noEncontrado();
+    const borradas = await tx.bloqueo.deleteMany({ where: { id, estado: 'PENDIENTE' } });
+    if (borradas.count === 0) throw bloqueoNoPendiente();
+    const bloqueo = aBloqueo(fila);
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion: 'BLOQUEO_RECHAZADO',
+        tipoEntidad: 'Bloqueo',
+        entidadId: id,
+        antes: {
+          perfilBarberoId: fila.perfilBarberoId,
+          iniciaEn: bloqueo.iniciaEn,
+          terminaEn: bloqueo.terminaEn,
+          motivo: fila.motivo,
+          estado: fila.estado,
+        },
+      },
+    });
+    return fila;
+  });
+  const avisado: BloqueoAvisado = {
+    id: rechazado.id,
+    barberiaId: contexto.barberiaId,
+    perfilBarberoId: rechazado.perfilBarberoId,
+    iniciaEn: rechazado.iniciaEn,
+    terminaEn: rechazado.terminaEn,
+  };
+  avisarBloqueo('BLOQUEO_RECHAZADO', avisado);
 }
 
 // ---------------------------------------------------------------------------------------------

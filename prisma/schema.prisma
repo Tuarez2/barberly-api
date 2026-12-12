@@ -77,21 +77,21 @@ model Usuario {
   creadoEn            DateTime  @default(now()) @db.Timestamptz(3)
   actualizadoEn       DateTime  @updatedAt @db.Timestamptz(3)
 
-  membresias              Membresia[]
-  citas                   Cita[]                   @relation("CitaCliente")
-  citasCanceladas         Cita[]                   @relation("CitaCanceladaPor")
-  consultasEstilo         ConsultaEstilo[]
-  usosPruebatelo          UsoPruebatelo[]
-  tokensRenovacion        TokenRenovacion[]
-  registrosAuditoria      RegistroAuditoria[]
-  dispositivosPush        DispositivoPush[]
-  listasEspera            ListaEspera[]
-  notificaciones          Notificacion[]
-  preferenciaNotificacion PreferenciaNotificacion?
-  recordatoriosVolver     RecordatorioVolver[]
-  resenas                 Resena[]
-  reportesResena          ReporteResena[]
-  favoritos               Favorito[]
+  membresias                 Membresia[]
+  citas                      Cita[]                   @relation("CitaCliente")
+  citasCanceladas            Cita[]                   @relation("CitaCanceladaPor")
+  consultasEstilo            ConsultaEstilo[]
+  usosPruebatelo             UsoPruebatelo[]
+  tokensRenovacion           TokenRenovacion[]
+  registrosAuditoria         RegistroAuditoria[]
+  dispositivosPush           DispositivoPush[]
+  listasEspera               ListaEspera[]
+  notificaciones             Notificacion[]
+  preferenciaNotificacion    PreferenciaNotificacion?
+  recordatoriosVolver        RecordatorioVolver[]
+  resenas                    Resena[]
+  reportesResena             ReporteResena[]
+  favoritos                  Favorito[]
   fotosPortafolioConsentidas FotoPortafolio[]
 
   @@map("usuarios")
@@ -119,28 +119,30 @@ model Barberia {
   porcentajeAnticipo     Int?
   minutosPagoAnticipo    Int             @default(30)
   alcanceAnticipo        AlcanceAnticipo @default(TODOS)
+  // D-80 (O1): AVISAR = el bloqueo del barbero se aplica y avisa; APROBAR = queda PENDIENTE.
+  modoBloqueos           ModoBloqueos    @default(AVISAR)
   calificacionPromedio   Decimal         @default(0) @db.Decimal(3, 2)
   totalResenas           Int             @default(0)
   creadoEn               DateTime        @default(now()) @db.Timestamptz(3)
   actualizadoEn          DateTime        @updatedAt @db.Timestamptz(3)
 
-  membresias         Membresia[]
-  perfilesBarbero    PerfilBarbero[]
-  servicios          Servicio[]
-  serviciosBarbero   ServicioBarbero[]
-  horariosAtencion   HorarioAtencion[]
-  bloqueos           Bloqueo[]
-  citas              Cita[]
-  consultasEstilo    ConsultaEstilo[]
-  usosPruebatelo     UsoPruebatelo[]
-  pagos              Pago[]
-  registrosAuditoria RegistroAuditoria[]
+  membresias          Membresia[]
+  perfilesBarbero     PerfilBarbero[]
+  servicios           Servicio[]
+  serviciosBarbero    ServicioBarbero[]
+  horariosAtencion    HorarioAtencion[]
+  bloqueos            Bloqueo[]
+  citas               Cita[]
+  consultasEstilo     ConsultaEstilo[]
+  usosPruebatelo      UsoPruebatelo[]
+  pagos               Pago[]
+  registrosAuditoria  RegistroAuditoria[]
   listasEspera        ListaEspera[]
   recordatoriosVolver RecordatorioVolver[]
   resenas             Resena[]
-  reportesResena     ReporteResena[]
-  favoritos          Favorito[]
-  fotosPortafolio    FotoPortafolio[]
+  reportesResena      ReporteResena[]
+  favoritos           Favorito[]
+  fotosPortafolio     FotoPortafolio[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -254,14 +256,16 @@ model HorarioAtencion {
 }
 
 model Bloqueo {
-  id              String   @id @default(uuid()) @db.Uuid
-  barberiaId      String   @db.Uuid
-  perfilBarberoId String?  @db.Uuid
-  iniciaEn        DateTime @db.Timestamptz(3)
-  terminaEn       DateTime @db.Timestamptz(3)
-  motivo          String?  @db.VarChar(200)
-  creadoEn        DateTime @default(now()) @db.Timestamptz(3)
-  actualizadoEn   DateTime @updatedAt @db.Timestamptz(3)
+  id              String        @id @default(uuid()) @db.Uuid
+  barberiaId      String        @db.Uuid
+  perfilBarberoId String?       @db.Uuid
+  iniciaEn        DateTime      @db.Timestamptz(3)
+  terminaEn       DateTime      @db.Timestamptz(3)
+  motivo          String?       @db.VarChar(200)
+  // D-80: un PENDIENTE ocupa el horario igual que uno APROBADO; rechazar borra la fila.
+  estado          EstadoBloqueo @default(APROBADO)
+  creadoEn        DateTime      @default(now()) @db.Timestamptz(3)
+  actualizadoEn   DateTime      @updatedAt @db.Timestamptz(3)
 
   barberia      Barberia       @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   perfilBarbero PerfilBarbero? @relation(fields: [perfilBarberoId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -613,4 +617,16 @@ enum TipoAnticipo {
 enum AlcanceAnticipo {
   TODOS
   CON_AUSENCIAS
+}
+
+// D-80 (O1): como se aplican los bloqueos que crea un barbero.
+enum ModoBloqueos {
+  AVISAR
+  APROBAR
+}
+
+// D-80: estado del bloqueo; el rechazado se borra.
+enum EstadoBloqueo {
+  APROBADO
+  PENDIENTE
 }

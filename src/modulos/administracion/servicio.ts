@@ -2400,6 +2400,7 @@ const CAMPOS_REGLAS = [
   'porcentajeAnticipo',
   'minutosPagoAnticipo',
   'alcanceAnticipo',
+  'modoBloqueos',
 ] as const;
 
 const datosInvalidosReglas = (campo: string, mensaje: string) =>
@@ -2484,6 +2485,31 @@ export async function actualizarReglas(
         })
       : filaAntes;
     const idsDespues = await idsSinAnticipo(tx, contexto.barberiaId);
+
+    // D-80: al volver a "Avisarme" los bloqueos que esperaban aprobacion se aprueban solos, con
+    // una auditoria por cada uno, para que no queden colgados.
+    if (filaAntes.modoBloqueos === 'APROBAR' && filaDespues.modoBloqueos === 'AVISAR') {
+      // Solo se auditan los que este UPDATE paso de PENDIENTE a APROBADO: un aprobar o rechazar
+      // simultaneo (condicionados al estado) no deja auditorias duplicadas ni de filas borradas.
+      const pendientes = await tx.bloqueo.updateManyAndReturn({
+        where: { barberiaId: contexto.barberiaId, estado: 'PENDIENTE' },
+        data: { estado: 'APROBADO' },
+        select: { id: true },
+      });
+      if (pendientes.length > 0) {
+        await tx.registroAuditoria.createMany({
+          data: pendientes.map((bloqueo) => ({
+            barberiaId: contexto.barberiaId,
+            actorId: contexto.usuarioId,
+            accion: 'BLOQUEO_APROBADO',
+            tipoEntidad: 'Bloqueo',
+            entidadId: bloqueo.id,
+            antes: { estado: 'PENDIENTE' },
+            despues: { estado: 'APROBADO', motivo: 'Cambio a modo Avisarme' },
+          })),
+        });
+      }
+    }
 
     await tx.registroAuditoria.create({
       data: {

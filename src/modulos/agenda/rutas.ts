@@ -46,3 +46,21 @@ rutasAgenda.delete(
   exigirRol('PROPIETARIO', 'BARBERO'),
   controlador.eliminarBloqueo,
 );
+
+// D-80 (O1), solo P: autenticar (401) → contextoBarberia (404, D-18) → rol (403) → bloqueo de la
+// barberia (404, D-41) y estado PENDIENTE (409) en el servicio. Sin cuerpo.
+rutasAgenda.post(
+  '/:id/bloqueos/:bloqueoId/aprobar',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  controlador.aprobarBloqueo,
+);
+
+rutasAgenda.post(
+  '/:id/bloqueos/:bloqueoId/rechazar',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  controlador.rechazarBloqueo,
+);

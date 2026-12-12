@@ -20,6 +20,7 @@ export const SELECCION_REGLAS = {
   porcentajeAnticipo: true,
   minutosPagoAnticipo: true,
   alcanceAnticipo: true,
+  modoBloqueos: true,
 } satisfies Prisma.BarberiaSelect;
 
 export type FilaReglas = Prisma.BarberiaGetPayload<{ select: typeof SELECCION_REGLAS }>;
@@ -47,6 +48,7 @@ export function reglasGuardadas(
     minutosPagoAnticipo: fila.minutosPagoAnticipo,
     alcanceAnticipo: fila.alcanceAnticipo,
     serviciosSinAnticipo,
+    modoBloqueos: fila.modoBloqueos,
   };
 }
 
