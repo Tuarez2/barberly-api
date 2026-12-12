@@ -130,8 +130,9 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Invitar barbero | 18:1347 | `/equipo/invitar` | `POST /barberias/:id/personal/invitaciones` |
 | Horarios (grilla semanal; pestañas Barbería y cada barbero, Hueco 9) | 18:1365, 23:2025 | `/horarios` (`?barbero=<id>`) | `GET` y `PUT /barberias/:id/horarios` con `barberoId` opcional (D-44) |
 | Horario con citas afectadas (diálogo) | 18:1424 | `/horarios` | `PUT /barberias/:id/horarios` |
-| Feriados y cierres | 23:2063 | `/horarios/cierres` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId` |
+| Feriados y cierres (con Por aprobar, D-80) | 23:2063 | `/horarios/cierres` | `GET /barberias/:id/bloqueos` (`?estado=PENDIENTE` para Por aprobar, el contador del menú y la tarjeta del Resumen), `DELETE /barberias/:id/bloqueos/:bloqueoId`, `POST /barberias/:id/bloqueos/:bloqueoId/aprobar` y `/rechazar` |
 | Agregar cierre (o bloqueo de un barbero, Hueco 7) | 23:2085 | `/horarios/cierres/nuevo` (`?barbero=<id>`) | `POST /barberias/:id/bloqueos` |
+| Editar cierre (D-80) | 23:2085 | `/horarios/cierres/:bloqueoId/editar` (el bloqueo llega desde la lista) | `PATCH /barberias/:id/bloqueos/:bloqueoId` |
 | Reglas de reserva y Anticipo (una pantalla) | 18:1450, 19:1459 | `/reglas` | `GET /barberias/:id`, `PATCH /barberias/:id/reglas` (D-61 a D-65) |
 | Pagos | 19:1366 | `/pagos` | `GET /barberias/:id/pagos?desde&hasta&barberoId&metodo` |
 | Corregir pago | 19:1426 | `/pagos/:id` | `PATCH /pagos/:id` (D-47); los datos salen de la lista |
