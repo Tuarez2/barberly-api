@@ -12,16 +12,16 @@
 **BORRADOR: requiere revisión legal — Versión 2026-12**
 
 ### 1.1 Identificación del servicio
-Barberly es una plataforma tecnológica operada por `[Nombre o razón social del titular]`, con RUC `[RUC]` y domicilio en `[Ciudad, provincia, Ecuador]`, correo de contacto `[correo@dominio.ec]` ("Barberly"). Permite a clientes descubrir barberías, agendar y gestionar citas, recibir avisos y utilizar un asesor de estilo con inteligencia artificial, y a barberías administrar su agenda, servicios y personal.
+Barlis es una plataforma tecnológica operada por `[Nombre o razón social del titular]`, con RUC `[RUC]` y domicilio en `[Ciudad, provincia, Ecuador]`, correo de contacto `[correo@dominio.ec]` ("Barlis"). Permite a clientes descubrir barberías, agendar y gestionar citas, recibir avisos y utilizar un asesor de estilo con inteligencia artificial, y a barberías administrar su agenda, servicios y personal.
 
 ### 1.2 Aceptación y cambios de versión
 Al marcar la casilla de aceptación al crear una cuenta o completar tu perfil aceptas estos Términos y la Política de privacidad. Guardamos la fecha y la versión aceptada (`versionTerminos`). Si actualizamos los Términos de forma sustancial, incrementaremos la versión y te pediremos aceptarlos nuevamente antes de continuar usando la aplicación o el panel web.
 
 ### 1.3 Cuenta y veracidad de datos
-Debes ser mayor de 18 años (o contar con autorización de tu representante legal) y proporcionar información veraz (nombre, correo verificado y teléfono). Eres responsable de la seguridad de tu cuenta y de la actividad realizada con ella. Barberly puede suspender o desactivar cuentas que incumplan estos Términos o realicen un uso fraudulento o abusivo.
+Debes ser mayor de 18 años (o contar con autorización de tu representante legal) y proporcionar información veraz (nombre, correo verificado y teléfono). Eres responsable de la seguridad de tu cuenta y de la actividad realizada con ella. Barlis puede suspender o desactivar cuentas que incumplan estos Términos o realicen un uso fraudulento o abusivo.
 
 ### 1.4 Reservas, cancelaciones y reseñas
-- Las barberías son responsables directas de los servicios prestados, precios, horarios y atención en el local; Barberly actúa como intermediario tecnológico.
+- Las barberías son responsables directas de los servicios prestados, precios, horarios y atención en el local; Barlis actúa como intermediario tecnológico.
 - Cada barbería fija su plazo mínimo de cancelación y, cuando aplique, las condiciones de anticipo mostradas antes de confirmar la cita.
 - Las reseñas solo pueden publicarse tras completar una cita real, deben reflejar una experiencia genuina, no pueden incluir enlaces, lenguaje ofensivo ni datos personales de terceros, y pueden ser reportadas por la barbería para revisión manual.
 
@@ -29,7 +29,7 @@ Debes ser mayor de 18 años (o contar con autorización de tu representante lega
 Las recomendaciones de corte y las imágenes generadas por "Pruébatelo" son orientativas y constituyen una simulación. No garantizan un resultado idéntico al corte físico, que depende del criterio del barbero y de las características reales del cabello.
 
 ### 1.6 Limitación de responsabilidad y ley aplicable
-Barberly se ofrece "tal cual" y no garantiza disponibilidad ininterrumpida por fallas de red o de terceros. Estos Términos se rigen por las leyes de la República del Ecuador; cualquier controversia se someterá a los jueces competentes de `[Ciudad, Ecuador]`.
+Barlis se ofrece "tal cual" y no garantiza disponibilidad ininterrumpida por fallas de red o de terceros. Estos Términos se rigen por las leyes de la República del Ecuador; cualquier controversia se someterá a los jueces competentes de `[Ciudad, Ecuador]`.
 
 ---
 
@@ -55,8 +55,8 @@ Esta Política explica cómo `[Nombre o razón social del titular]` trata tus da
 5. **Notificaciones push:** token del dispositivo (Expo Push Service) y plataforma (Android/iOS), más el historial de notificaciones de tu bandeja en la app.
 6. **Ubicación (opcional y bajo demanda):** solo se solicita cuando tocas **"Cerca de ti"** en Explorar. Tus coordenadas (`lat`, `lng`) se usan únicamente en memoria para ordenar las barberías por distancia y calcular los kilómetros en esa consulta; **nunca las almacenamos** en base de datos, caché ni registros técnicos.
 
-7. **Clientes sin cuenta registrados por una barbería (Pendiente de revisión legal):** la barbería puede registrar el nombre y el teléfono de una persona que no tiene cuenta en Barberly, solo para gestionar su cita (agendar, atender y contactarla por esa cita). En este caso la barbería es la responsable del tratamiento y Barberly lo trata por su cuenta, como encargado del tratamiento. Conservación: mientras la cita exista en el historial de la barbería, según los plazos de la sección 2.5; no se usan para otros fines ni se envían avisos a esa persona. Para pedir su eliminación, la persona puede escribir a la barbería o al contacto de Barberly de la sección 2.1 (`[privacidad@dominio.ec]`).
-8. **Fotos de trabajos en el portafolio de barberos (imágenes de terceros, Pendiente de revisión legal):** los barberos pueden publicar fotografías de cortes realizados en su portafolio público dentro de Barberly. Antes de subir cada imagen, el barbero debe confirmar expresamente que cuenta con el permiso de la persona fotografiada (se recomienda tomar la foto de lado o de espalda, sin mostrar el rostro) y Barberly registra quién confirmó dicho permiso y en qué fecha; además se eliminan los metadatos EXIF/XMP al procesar la imagen. Cualquier persona que aparezca en una foto de portafolio (o su representante) puede solicitar su retiro inmediato directamente a la barbería o escribiendo a `[soporte@dominio.ec]` indicando la barbería o el barbero y la foto a retirar; el propietario de la barbería y el propio barbero también pueden eliminarla en cualquier momento desde la plataforma.
+7. **Clientes sin cuenta registrados por una barbería (Pendiente de revisión legal):** la barbería puede registrar el nombre y el teléfono de una persona que no tiene cuenta en Barlis, solo para gestionar su cita (agendar, atender y contactarla por esa cita). En este caso la barbería es la responsable del tratamiento y Barlis lo trata por su cuenta, como encargado del tratamiento. Conservación: mientras la cita exista en el historial de la barbería, según los plazos de la sección 2.5; no se usan para otros fines ni se envían avisos a esa persona. Para pedir su eliminación, la persona puede escribir a la barbería o al contacto de Barlis de la sección 2.1 (`[privacidad@dominio.ec]`).
+8. **Fotos de trabajos en el portafolio de barberos (imágenes de terceros, Pendiente de revisión legal):** los barberos pueden publicar fotografías de cortes realizados en su portafolio público dentro de Barlis. Antes de subir cada imagen, el barbero debe confirmar expresamente que cuenta con el permiso de la persona fotografiada (se recomienda tomar la foto de lado o de espalda, sin mostrar el rostro) y Barlis registra quién confirmó dicho permiso y en qué fecha; además se eliminan los metadatos EXIF/XMP al procesar la imagen. Cualquier persona que aparezca en una foto de portafolio (o su representante) puede solicitar su retiro inmediato directamente a la barbería o escribiendo a `[soporte@dominio.ec]` indicando la barbería o el barbero y la foto a retirar; el propietario de la barbería y el propio barbero también pueden eliminarla en cualquier momento desde la plataforma.
 
 ### 2.3 Finalidades y bases de legitimación (art. 7 LOPDP)
 - **Ejecución de la relación contractual:** crear tu cuenta, gestionar reservas, avisos esenciales de cita creada o cancelada, y permitir la operación de las barberías.
@@ -90,8 +90,8 @@ Puedes ejercer tus derechos de **acceso, rectificación y actualización, elimin
 
 **BORRADOR: requiere revisión legal — Página pública requerida por Google Play (RNF-22, D-56)**
 
-### 3.1 Cómo eliminar tu cuenta desde la app Barberly
-1. Abre Barberly e inicia sesión con tu cuenta.
+### 3.1 Cómo eliminar tu cuenta desde la app Barlis
+1. Abre Barlis e inicia sesión con tu cuenta.
 2. Ve a la pestaña **Perfil** y desplázate hasta el final.
 3. Toca **Eliminar mi cuenta**.
 4. Escribe la palabra **ELIMINAR** y confirma tu identidad volviendo a autenticarte (contraseña o Google).
@@ -104,4 +104,4 @@ Si ya desinstalaste la app o no puedes acceder, puedes solicitar la eliminación
 
 ### 3.3 Qué datos se eliminan y cuáles se conservan anonimizados
 - **Se eliminan de inmediato:** tus inscripciones en lista de espera, tus tokens de notificaciones push, tu bandeja de notificaciones, tus preferencias de aviso, tus barberías favoritas, tu foto de perfil, fotos de referencia activas, tus sesiones activas y tu cuenta de acceso en Firebase Authentication. Además, se cancelan automáticamente tus citas futuras como cliente y se avisa a los barberos afectados.
-- **Se conservan de forma anonimizada (sin tu nombre, correo ni teléfono):** el registro histórico de citas pasadas, pagos registrados, reseñas (mostradas como *"Cliente de Barberly"*) y registros técnicos de auditoría, para preservar la integridad contable de las barberías y obligaciones legales. Tu registro interno de usuario queda anonimizado (`"Usuario eliminado"`, correo y teléfono irreconocibles) e inactivo de forma irreversible.
+- **Se conservan de forma anonimizada (sin tu nombre, correo ni teléfono):** el registro histórico de citas pasadas, pagos registrados, reseñas (mostradas como *"Cliente de Barlis"*) y registros técnicos de auditoría, para preservar la integridad contable de las barberías y obligaciones legales. Tu registro interno de usuario queda anonimizado (`"Usuario eliminado"`, correo y teléfono irreconocibles) e inactivo de forma irreversible.

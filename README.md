@@ -1,8 +1,10 @@
-# Barberly — API
+# Barlis — API
 
-API de Barberly (citas para barberías con asesor de estilo por IA), hecha con Express, Prisma y PostgreSQL (D-19). La documentación del proyecto vive en `docs/` (DERCAS, decisiones, reglas, errores, especificaciones, pantallas y hoja de ruta).
+> Nombre comercial: **Barlis** (D-79). Los nombres internos (repositorios `barberly-*`, carpeta `Barberly/`, paquetes, claves de almacenamiento y variables) no cambian.
 
-Los tres repositorios de Barberly (D-11) se clonan en la misma carpeta `Barberly/`:
+API de Barlis (citas para barberías con asesor de estilo por IA), hecha con Express, Prisma y PostgreSQL (D-19). La documentación del proyecto vive en `docs/` (DERCAS, decisiones, reglas, errores, especificaciones, pantallas y hoja de ruta).
+
+Los tres repositorios de Barlis (D-11) se clonan en la misma carpeta `Barberly/`:
 
 - `api/` (`barberly-api`): este repositorio.
 - `frontend/` (`barberly-movil`): app Expo para clientes y barberos.

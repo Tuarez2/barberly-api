@@ -297,7 +297,7 @@ async function crearPortafolioBarbero(
     const contenido = await imagenes.obtener({
       subcarpeta: `portafolio/${estilo}`,
       titulo: nombreEstilo,
-      subtitulo: 'Portafolio Barberly',
+      subtitulo: 'Portafolio Barlis',
       semillaColor: `${estilo}-${perfilBarberoId}-${i}`,
     });
     await almacen.guardar(clave, contenido, 'image/jpeg');

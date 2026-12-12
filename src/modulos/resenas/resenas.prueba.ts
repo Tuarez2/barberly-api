@@ -1,5 +1,5 @@
 // T8.15 (E4B.F, D-57, RN-RES-A a RN-RES-C): resenas de citas completadas, promedio concurrente,
-// detector de enlaces, reportes, aislamiento PO-06/PO-07 y cuenta eliminada "Cliente de Barberly".
+// detector de enlaces, reportes, aislamiento PO-06/PO-07 y cuenta eliminada "Cliente de Barlis".
 import { randomUUID } from 'node:crypto';
 
 import request from 'supertest';
@@ -412,7 +412,7 @@ describe('T8.15 (RN-RES-B): editar dentro de 7 dias, borrar siempre y re-resenar
 });
 
 describe('T8.15 (RN-RES-C): listado paginado, cuenta eliminada, reportes y aislamiento', () => {
-  it('lista 12 visibles sin la oculta, formatea autores y muestra "Cliente de Barberly" tras eliminar cuenta', async () => {
+  it('lista 12 visibles sin la oculta, formatea autores y muestra "Cliente de Barlis" tras eliminar cuenta', async () => {
     const clienteEliminado = await crearClienteDePrueba({
       nombre: 'Pedro Salas',
       correo: 'pedro@barberly.test',
@@ -505,7 +505,7 @@ describe('T8.15 (RN-RES-C): listado paginado, cuenta eliminada, reportes y aisla
     expect(pagina1.body.datos).toHaveLength(10);
     expect(pagina1.body.meta.total).toBe(12);
     expect(pagina1.body.datos[0].id).toBe(resenaEliminado.body.datos.id);
-    expect(pagina1.body.datos[0].autor).toBe('Cliente de Barberly');
+    expect(pagina1.body.datos[0].autor).toBe('Cliente de Barlis');
     expect(pagina1.body.datos[0].esPropia).toBe(false);
     expect(pagina1.body.datos[0].editableHastaEn).toBeNull();
     expect(pagina1.body.datos[1].autor).toBe('Cliente');

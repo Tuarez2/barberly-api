@@ -97,7 +97,7 @@ export function generarDocumentacion() {
   return new OpenApiGeneratorV31(registro.definitions).generateDocument({
     openapi: '3.1.0',
     info: {
-      title: 'API de Barberly',
+      title: 'API de Barlis',
       version: '1.0.0',
       description:
         'Citas para barberias con asesor de estilo. Respuestas { datos, meta? } o { error } (§10.1).',

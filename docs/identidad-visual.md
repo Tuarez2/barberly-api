@@ -1,4 +1,4 @@
-# Identidad visual de Barberly
+# Identidad visual de Barlis
 
 Documento de referencia para diseño e interfaz. Los tokens van en camelCase, igual que las variables de Figma.
 
@@ -113,6 +113,8 @@ Archivos en `assets/marca/`:
 Al crear la app (Fase 0, hoy en `barberly-movil`) se exportan desde aquí los PNG del ícono y del splash.
 
 El texto está convertido a trazos, así que no depende de tener Fraunces instalada.
+
+**Wordmark Barlis (D-79):** Fraunces 700 a 160 px, sin kerning, con los colores de arriba. El corte de 9° va entre "Bar" y "lis", y "lis" sube 7 px, como hacía "ly" en el wordmark anterior. Los archivos conservan su nombre (`logo-barberly-*.svg`) porque los nombres internos no cambian. En la app: `logo-claro|oscuro(@2x,@3x).png` (106 × 43 a 1x, recortado desde la B) y `splash-claro|oscuro.png` (800 × 216, centrado). El ícono de la B no cambia.
 
 **Uso**
 - Área libre alrededor: igual a la altura de la "B".
