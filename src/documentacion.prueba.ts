@@ -17,7 +17,7 @@ describe('T1.4: GET /api/v1/documentacion', () => {
 
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.openapi).toBe('3.1.0');
-    expect(respuesta.body.info.title).toBe('API de Barberly');
+    expect(respuesta.body.info.title).toBe('API de Barlis');
     expect(respuesta.body.servers).toEqual([{ url: '/api/v1' }]);
   });
 

@@ -32,12 +32,12 @@ const noEncontradaBarberia = () =>
 const resenaYaExiste = () =>
   new ErrorNegocio('RESENA_YA_EXISTE', 409, 'Esta cita ya tiene una reseña registrada');
 
-// RN-RES-C: "Mateo Vera" -> "Mateo V.", "Ana" -> "Ana", cuenta eliminada -> "Cliente de Barberly".
+// RN-RES-C: "Mateo Vera" -> "Mateo V.", "Ana" -> "Ana", cuenta eliminada -> "Cliente de Barlis".
 export function formatearAutorResena(cliente: { nombre: string; activo: boolean }): string {
-  if (!cliente.activo) return 'Cliente de Barberly';
+  if (!cliente.activo) return 'Cliente de Barlis';
   const partes = cliente.nombre.trim().split(/\s+/).filter(Boolean);
   const primero = partes[0];
-  if (!primero) return 'Cliente de Barberly';
+  if (!primero) return 'Cliente de Barlis';
   const segundo = partes[1];
   if (!segundo) return primero;
   return `${primero} ${segundo.charAt(0).toUpperCase()}.`;
