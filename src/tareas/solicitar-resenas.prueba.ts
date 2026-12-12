@@ -104,6 +104,7 @@ describe('T8.15 (D-57): trabajo periodico solicitarResenas()', () => {
       titulo: '¿Cómo te fue?',
       cuerpo: 'Cuéntanos qué tal estuvo tu visita en Barberia Centro',
       datos: {
+        notificacionId: expect.any(String),
         tipo: 'RESENA_SOLICITADA',
         citaId: elegible.id,
         barberiaId: IDS_PRUEBA.barberia,

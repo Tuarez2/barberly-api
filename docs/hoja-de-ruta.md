@@ -213,10 +213,10 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.40 | API: `modoBloqueos` en las reglas, `estado` del bloqueo, aprobar y rechazar con sus avisos, y aprobación automática al pasar a "Avisarme" | AGE-08, AGE-09, RN-26, D-80 | `tarea/barbero-avisos-panel-t1` | E4B.K | hecha |
 | T8.41 | API: editar un bloqueo (solo propietario) con las mismas validaciones que crear, incluida RN-AGE-B | AGE-08, RN-AGE-B, D-42, D-80 | `tarea/barbero-avisos-panel-t2` | T8.40 | hecha |
 | T8.42 | App y panel: bloqueo pendiente en la app del barbero; en el panel, modo en Ajustes, "Por aprobar" con aprobar, rechazar, editar y borrar, contador en el menú y tarjeta en el Resumen | AGE-08, ADM-07, D-80 | `tarea/barbero-avisos-panel-t3` | T8.41 | hecha |
-| T8.43 | API y app: el push lleva `notificacionId` y tocarlo lo marca leído; cada aviso abre su destino (cita del barbero, panel para bloqueos) y, si ya no existe, un aviso corto | NOT-02, D-54, D-80 | `tarea/barbero-avisos-panel-t4` | T8.42 | pendiente |
+| T8.43 | API y app: el push lleva `notificacionId` y tocarlo lo marca leído; cada aviso abre su destino (cita del barbero, panel para bloqueos) y, si ya no existe, un aviso corto | NOT-02, D-54, D-80 | `tarea/barbero-avisos-panel-t4` | T8.42 | hecha |
 | T8.44 | API y app: cancelación de la barbería a menos de 2 horas con aviso claro al cliente, `cancelacionTardia` en `<cita>` y "Elegir otra hora" | RES-09, NOT-02, D-80 | `tarea/barbero-avisos-panel-t5` | T8.43 | pendiente |
 | T8.45 | App: Bloquear, Disponibilidad, Citas sin cerrar y Pago usan la `zonaHoraria` de la barbería; sin zona por defecto en `src/agenda/bloqueos.ts` | AGE-01, AGE-08, D-42 | `tarea/barbero-avisos-panel-t6` | T8.42 | pendiente |
-| T8.46 | Panel: el aviso "Tu barbería es visible" del Resumen se cierra con "Entendido" | PNL-02 | `tarea/barbero-avisos-panel-t7` | — | pendiente |
+| T8.46 | Panel: el aviso "Tu barbería es visible" del Resumen se cierra con "Entendido" | PNL-02 | `tarea/barbero-avisos-panel-t7` | — | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 

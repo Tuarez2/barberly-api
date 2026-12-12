@@ -53,7 +53,9 @@ export type DatosAvisoPush =
 export interface AvisoPush {
   titulo: string;
   cuerpo: string;
-  datos: DatosAvisoPush;
+  // E4B.L: el push suma notificacionId (su fila en la bandeja) para marcarla leida al tocarlo; la
+  // fila guardada no lo repite.
+  datos: DatosAvisoPush & { notificacionId?: string };
 }
 
 export interface ResultadoEnvioPush {

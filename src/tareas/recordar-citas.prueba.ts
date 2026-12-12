@@ -106,7 +106,8 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     expect(destinos()).toEqual([T_CLIENTE_1, T_CLIENTE_2].sort());
 
     for (const { aviso } of envio.enviados) {
-      expect(Object.keys(aviso.datos).sort()).toEqual(['citaId', 'tipo']);
+      // E4B.L: el push suma notificacionId (su fila en la bandeja).
+      expect(Object.keys(aviso.datos).sort()).toEqual(['citaId', 'notificacionId', 'tipo']);
       const texto = JSON.stringify(aviso);
       expect(texto).not.toContain('0991234567');
       expect(texto).not.toContain('@barberly.test');
@@ -344,7 +345,13 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
       const resultado = await recordarCitas();
       expect(resultado).toEqual({ enviados24h: 1, enviados1h: 0 });
       expect(exitosos).toEqual([
-        expect.objectContaining({ datos: { tipo: 'RECORDATORIO_CITA', citaId: citaOk.id } }),
+        expect.objectContaining({
+          datos: {
+            tipo: 'RECORDATORIO_CITA',
+            citaId: citaOk.id,
+            notificacionId: expect.any(String),
+          },
+        }),
       ]);
 
       // La cita cuyo envio fallo sigue CONFIRMADA y con la marca puesta (no se reintenta).
