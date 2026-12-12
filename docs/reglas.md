@@ -176,7 +176,7 @@ Reglas añadidas al especificar reseñas (`docs/especificaciones/resenas.md`).
 | --- | --- | --- |
 | RN-RES-A | Solo el cliente dueño de una cita `COMPLETADA` puede crear una única reseña (1 a 5 estrellas, comentario opcional de hasta 500 caracteres sin enlaces) dentro de los 30 días siguientes a `completadaEn` (D-57). | ACCESO_DENEGADO, TRANSICION_INVALIDA, RESENA_YA_EXISTE, PLAZO_RESENA_VENCIDO, DATOS_INVALIDOS |
 | RN-RES-B | El autor puede editar su reseña durante 7 días desde su creación y borrarla en cualquier momento (pudiendo volver a reseñar dentro de los 30 días desde `completadaEn`); crear, editar o borrar recalcula promedio y conteo en `Barberia` dentro de la misma transacción (D-57). | PLAZO_EDICION_RESENA_VENCIDO |
-| RN-RES-C | La reseña pública solo muestra el nombre de pila y la inicial del apellido del autor (o `"Cliente de Barberly"` si la cuenta fue eliminada); reportar una reseña guarda el reporte sin ocultarla automáticamente hasta revisión manual (D-57). | RESENA_YA_REPORTADA |
+| RN-RES-C | La reseña pública solo muestra el nombre de pila y la inicial del apellido del autor (o `"Cliente de Barlis"` si la cuenta fue eliminada); reportar una reseña guarda el reporte sin ocultarla automáticamente hasta revisión manual (D-57). | RESENA_YA_REPORTADA |
 
 ## Búsqueda y ubicación (E4B.G; D-58)
 

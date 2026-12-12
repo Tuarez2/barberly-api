@@ -15,7 +15,7 @@ Identificar a los usuarios con Firebase Authentication y canjear su ID token por
 | AUT-08 | Consultar las membresías tras iniciar sesión y mostrar la interfaz del rol | Debe |
 | AUT-09 | Elegir la barbería activa si el usuario pertenece a varias | Debería |
 | AUT-10 | Registrar una barbería nueva y quedar como su propietario | Debe |
-| E4B.C-01 | Términos y Política de privacidad LOPDP obligatorios con versionado (`terminosAceptadosEn`, `versionTerminos`), mejoras de Registro / Completa tu perfil y pantalla inicial "¿Cómo usarás Barberly?" (D-53) | Debe |
+| E4B.C-01 | Términos y Política de privacidad LOPDP obligatorios con versionado (`terminosAceptadosEn`, `versionTerminos`), mejoras de Registro / Completa tu perfil y pantalla inicial "¿Cómo usarás Barlis?" (D-53) | Debe |
 | E4B.E-01 | Foto de perfil del cliente (`Usuario.archivoFoto`), Perfil 2.0 ampliado y accesibilidad transversal (D-56) | Debe |
 | E4B.E-02 | Eliminación de cuenta exigida por Google Play con confirmación, reautenticación Firebase, bloqueos y anonimización (D-56) | Debe |
 
@@ -101,7 +101,7 @@ Términos, registro mejorado y pantalla inicial de uso (E4B.C, D-53):
 - `GET /usuarios/yo` y `POST /autenticacion/firebase` incluyen `urlFoto` (`string | null`), `terminosVigentes` (`boolean`, `versionTerminos === VERSION_TERMINOS_VIGENTE`), `versionTerminosVigente` (`string`) y `notificacionesNoLeidas` (`number`, D-54).
 - Cumplimiento en backend (`autenticar`, RN-CTA-A): si el usuario autenticado no aceptó `VERSION_TERMINOS_VIGENTE`, `autenticar` rechaza **todas** las rutas con `TERMINOS_PENDIENTES` 403, salvo `GET /usuarios/yo`, `POST /usuarios/yo/aceptar-terminos`, `POST /autenticacion/cerrar-sesion`, `DELETE /usuarios/yo/token-push` y `DELETE /usuarios/yo`. La app y el panel además muestran la pantalla de aceptación antes de dejar entrar cuando `terminosVigentes` es falso.
 - Mejoras en app (Registro `67:286`, Registro con errores `67:324` y Completa tu perfil): flecha atrás redonda arriba a la izquierda (nunca texto "Volver" centrado), iconos dentro de los campos, botón ojo en contraseña, teléfono con prefijo fijo `"+593"` + 9 dígitos que empiezan por `9` (si se escribe un `0` inicial, se quita automáticamente; la API mantiene la normalización de D-14), teclado adecuado, límite de caracteres y filtro por campo (nombre: solo letras, espacios, tildes y `ñ`), y casilla obligatoria de Términos y privacidad (también en el registro del panel).
-- Pantalla `"¿Cómo usarás Barberly?"` (`(autenticacion)/como-usaras`): se muestra una sola vez en la app tras el primer registro (bandera local por `usuarioId`, **no** guarda ningún rol en el servidor). La elección empieza al enviar Completa tu perfil (bandera local de elección pendiente por `usuarioId`) y termina solo cuando el usuario elige una opción: si cierra la app antes, al reabrirla Inicio vuelve a esta pantalla en lugar de entrar como cliente (T8.24). Una cuenta con alguna membresía, o que ya existía sin registro a medias en ese teléfono, entra directo:
+- Pantalla `"¿Cómo usarás Barlis?"` (`(autenticacion)/como-usaras`): se muestra una sola vez en la app tras el primer registro (bandera local por `usuarioId`, **no** guarda ningún rol en el servidor). La elección empieza al enviar Completa tu perfil (bandera local de elección pendiente por `usuarioId`) y termina solo cuando el usuario elige una opción: si cierra la app antes, al reabrirla Inicio vuelve a esta pantalla en lugar de entrar como cliente (T8.24). Una cuenta con alguna membresía, o que ya existía sin registro a medias en ese teléfono, entra directo:
   - `"Quiero reservar"` → Explorar.
   - `"Soy barbero"` → pantalla Invitaciones (`GET /invitaciones/mias`); si no tiene ninguna, muestra `"Pide a tu barbería que te invite con este correo"` y su correo con botón para copiar.
   - `"Tengo una barbería"` → explica que la administración es en el panel web con su enlace y permite también reservar como cliente.
@@ -124,7 +124,7 @@ Eliminar mi cuenta (E4B.E, D-56, RNF-22):
   3. Elimina sus filas de `ListaEspera`, `DispositivoPush`, `Notificacion`, `Favorito` y `PreferenciaNotificacion`.
   4. Pasa a `INACTIVO` todas sus `Membresia`.
   5. Anonimiza `Usuario`: `nombre = "Usuario eliminado"`, `correo = "eliminado-<usuarioId>@barberly.invalid"`, `telefono = null`, `firebaseUid = null`, `claveHash = null`, `archivoFoto = null`, `consentimientoIaEn = null`, `activo = false`.
-  6. Conserva `Cita`, `Pago`, `Resena` (mostrando autor `"Cliente de Barberly"`) y `RegistroAuditoria` por integridad referencial, y registra auditoría `ELIMINAR_CUENTA`.
+  6. Conserva `Cita`, `Pago`, `Resena` (mostrando autor `"Cliente de Barlis"`) y `RegistroAuditoria` por integridad referencial, y registra auditoría `ELIMINAR_CUENTA`.
 - Tras el commit: elimina del almacén la foto de perfil y las fotos de referencia liberadas (RN-AGE-A) y envía aviso `CITA_CANCELADA` a cada barbero afectado por las citas canceladas (RN-NOT-A, RN-NOT-B). Responde `204`.
 - Cuenta en Firebase: la API **no** necesita cuenta de servicio (mantiene D-40 con solo `FIREBASE_PROYECTO_ID`). Al recibir el `204` de `DELETE /usuarios/yo`, la app llama a `user.delete()` en Firebase (aprovechando la reautenticación recién hecha); si `user.delete()` falla, se registra el error y se cierra la sesión local igual.
 - El panel web publica `/eliminar-cuenta` (sin sesión) con el contenido de `docs/especificaciones/legal-lopdp.md` §3 para Google Play.
@@ -156,7 +156,7 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta. Toda p
 | Bienvenida (con "Continuar con Google", D-40) | 54:18 | (autenticacion)/bienvenida |
 | Inicio de sesión (credenciales inválidas 67:201, demasiados intentos 67:251) | 67:172 | (autenticacion)/iniciar-sesion |
 | Registro (con errores 67:324; mejoras E4B.C) | 67:286 | (autenticacion)/registro |
-| Recuperar clave, Verifica tu correo, Completa tu perfil, Aceptar términos y ¿Cómo usarás Barberly? | sin nodo (base 67:286 / App 2.0) | (autenticacion)/recuperar-clave, .../verificar-correo, .../completar-perfil, .../aceptar-terminos, .../como-usaras |
+| Recuperar clave, Verifica tu correo, Completa tu perfil, Aceptar términos y ¿Cómo usarás Barlis? | sin nodo (base 67:286 / App 2.0) | (autenticacion)/recuperar-clave, .../verificar-correo, .../completar-perfil, .../aceptar-terminos, .../como-usaras |
 | Perfil del cliente (2.0 ampliado E4B.E) | 75:745 | (cliente)/(pestanas)/perfil |
 | Perfil del barbero | 79:1454 | (barbero)/agenda/(pestanas)/perfil |
 | Perfil del propietario (panel web, D-10) | 19:1482 | /perfil |
