@@ -171,6 +171,27 @@ afterAll(async () => {
   await limpiarBase();
 });
 
+describe('E4B.L: el push lleva el id de su fila en la bandeja', () => {
+  it('cada push suma notificacionId (la fila del destinatario); la fila guardada no lo repite', async () => {
+    const cita = await crear();
+    await envio.esperar(
+      () => avisosA(T_CARLOS).length > 0 && avisosA(T_CLIENTE).length > 0,
+      'CITA_CREADA para Carlos y el cliente',
+    );
+    for (const [usuarioId, token] of [
+      [CLIENTE, T_CLIENTE],
+      [IDS_PRUEBA.barbero, T_CARLOS],
+    ] as const) {
+      const [fila] = await baseDatos.notificacion.findMany({ where: { usuarioId } });
+      expect(fila?.datos).toEqual({ tipo: 'CITA_CREADA', citaId: cita.id });
+      const capturados = envio.enviados.filter((capturado) => capturado.tokens.includes(token));
+      expect(capturados.map((capturado) => capturado.aviso.datos)).toEqual([
+        { tipo: 'CITA_CREADA', citaId: cita.id, notificacionId: fila?.id },
+      ]);
+    }
+  });
+});
+
 describe('NOT-02: aviso CITA_CREADA con POST /citas', () => {
   it('NOT-02: avisa CITA_CREADA a los dispositivos activos del barbero y a los del cliente, con citaId', async () => {
     const cita = await crear();
@@ -207,8 +228,13 @@ describe('NOT-02: aviso CITA_CREADA con POST /citas', () => {
     await envio.esperar(() => envio.enviados.length >= 2, 'los dos avisos CITA_CREADA');
     for (const { aviso } of envio.enviados) {
       expect(Object.keys(aviso).sort()).toEqual(['cuerpo', 'datos', 'titulo']);
-      expect(Object.keys(aviso.datos).sort()).toEqual(['citaId', 'tipo']);
-      expect(aviso.datos).toEqual({ tipo: 'CITA_CREADA', citaId: cita.id });
+      // E4B.L: el push suma notificacionId (su fila en la bandeja).
+      expect(Object.keys(aviso.datos).sort()).toEqual(['citaId', 'notificacionId', 'tipo']);
+      expect(aviso.datos).toEqual({
+        tipo: 'CITA_CREADA',
+        citaId: cita.id,
+        notificacionId: expect.any(String),
+      });
       const texto = JSON.stringify(aviso);
       expect(texto).not.toContain('0991234567');
       expect(texto).not.toContain('@barberly.test');

@@ -251,8 +251,10 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
   const activa = await categoriaNotificacionActiva(usuarioId, aviso.datos.tipo);
   if (!activa) return;
 
+  // E4B.L: si la fila se guardo, el push lleva su id; si no, sale sin el.
+  let notificacionId: string | undefined;
   try {
-    await baseDatos.notificacion.create({
+    const fila = await baseDatos.notificacion.create({
       data: {
         usuarioId,
         tipo: aviso.datos.tipo,
@@ -261,7 +263,9 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
         datos: aviso.datos as unknown as Prisma.InputJsonValue,
         creadoEn: ahora(),
       },
+      select: { id: true },
     });
+    notificacionId = fila.id;
   } catch (error) {
     registro.error(
       {
@@ -280,7 +284,7 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
   if (dispositivos.length === 0) return;
   const { tokensInvalidos } = await envioNotificaciones().enviar(
     dispositivos.map((dispositivo) => dispositivo.token),
-    aviso,
+    notificacionId ? { ...aviso, datos: { ...aviso.datos, notificacionId } } : aviso,
   );
   // D-30: Expo respondio DeviceNotRegistered.
   if (tokensInvalidos.length > 0) {

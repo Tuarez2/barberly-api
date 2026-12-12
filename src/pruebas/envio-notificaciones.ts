@@ -68,10 +68,16 @@ class EnvioNotificacionesDePrueba implements EnvioNotificaciones {
   }
 
   // Avisos que incluyeron ese token entre sus destinos.
+  // Sin notificacionId (E4B.L): las pruebas comparan los datos minimos del aviso; el id se prueba
+  // aparte con los envios capturados.
   avisosA(token: string): AvisoPush[] {
     return this.enviados
       .filter((envio) => envio.tokens.includes(token))
-      .map((envio) => envio.aviso);
+      .map((envio) => {
+        const datos = { ...envio.aviso.datos };
+        delete datos.notificacionId;
+        return { ...envio.aviso, datos };
+      });
   }
 
   // Espera a que se cumpla la condicion (el servicio envia sin esperar) y deja un margen para que

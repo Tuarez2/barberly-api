@@ -190,6 +190,7 @@ describe('T10.7 (D-68, D-70): recordarVolver()', () => {
 
     expect(envioNotificacionesDePrueba.enviados).toHaveLength(1);
     expect(envioNotificacionesDePrueba.enviados[0]?.aviso.datos).toEqual({
+      notificacionId: expect.any(String),
       tipo: 'TOCA_VOLVER',
       barberiaId: IDS_PRUEBA.barberia,
       barberoId: IDS_PRUEBA.perfilBarbero,
@@ -310,6 +311,7 @@ describe('T10.7 (D-68, D-70): recordarVolver()', () => {
     expect(await recordarVolver()).toEqual({ enviadas: 1 });
     expect(envioNotificacionesDePrueba.enviados).toHaveLength(1);
     expect(envioNotificacionesDePrueba.enviados[0]?.aviso.datos).toEqual({
+      notificacionId: expect.any(String),
       tipo: 'TOCA_VOLVER',
       barberiaId: barberia2.id,
       barberoId: barbero2.perfil.id,
