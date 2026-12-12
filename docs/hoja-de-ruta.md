@@ -166,6 +166,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.I | `fix/limpiar-archivos` | T8.25 | Limpieza horaria de fotos de referencia: citas sin cerrar a los 7 días y reintento de borrados fallidos (RN-27, RN-31, D-60) |
 | E4B.J | `funcionalidad/cliente-reserva` | T8.26, T8.27, T8.28, T8.29, T8.30, T8.31 | Cliente: reserva y detalle (cerrar la reserva, lista de espera desde la API, acciones del detalle de cita, fuera de plazo con Llamar y WhatsApp, chips de Explorar y nombre por defecto en Completa tu perfil) |
 | E4B.K | `funcionalidad/asesor-fotos` | T8.32, T8.33, T8.34, T8.35, T8.36 | Asesor y cámara (D-76): análisis con 1 a 3 fotos (frente, perfil y nuca), límites mensuales, captura guiada con siluetas, flash y cámara montada solo con foco, y Pruébatelo con la foto de perfil |
+| E4B.O | `chore/nombre-barlis` | T8.37, T8.38, T8.39 | Nombre comercial Barlis (D-79): textos visibles y wordmark en app, panel y API; paquete de Android `app.barlis` y esquema `barlis://`; documentación |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -205,6 +206,9 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.34 | App: captura guiada frente → perfil (con "Omitir") → nuca (opcional) con silueta guía por pose, fotos reducidas a 768 px sin metadatos y "Te quedan N este mes" | IA-02, IA-07, RN-27, D-76 | `tarea/asesor-fotos-t3` | T8.33 | hecha |
 | T8.35 | App: flash (apagado, encendido, automático) solo si la cámara activa lo soporta y cámara montada solo con la pantalla enfocada (sin pantalla negra al volver) | IA-02, D-76 | `tarea/asesor-fotos-t4` | T8.34 | hecha |
 | T8.36 | App: "Pruébatelo" usa la foto de perfil si existe; si no, la de frente | IA-10, RN-27, D-76 | `tarea/asesor-fotos-t5` | T8.34 | hecha |
+| T8.37 | API, app y panel: textos visibles dicen Barlis (nombre de la app, permisos, términos, avisos, soporte, consulta a Gemini, "Cliente de Barlis", título y páginas legales del panel) y wordmark Barlis en SVG y PNG | D-79 | `tarea/nombre-barlis-t1` | E4B.K | pendiente |
+| T8.38 | App: paquete de Android `app.barlis`, esquema `barlis://` y `google-services.json` nuevo de Firebase | D-79 | `tarea/nombre-barlis-t2` | T8.37 | pendiente |
+| T8.39 | Docs: README de los tres repositorios, `CONTEXTO-IA.md`, `identidad-visual.md`, `pantallas.md` y textos citados en especificaciones hablan de Barlis | D-79 | `tarea/nombre-barlis-t3` | T8.37 | pendiente |
 
 ## Etapa 4C. Panel del propietario 2.0
 
