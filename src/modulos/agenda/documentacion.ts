@@ -1,6 +1,7 @@
 // Rutas de agenda para OpenAPI (§10.7). T4.2: GET /barberias/{id}/agenda (AGE-01 a AGE-03, AGE-11).
 // T4.4: POST, GET y DELETE /barberias/{id}/bloqueos (AGE-08, AGE-09, RN-26, D-41, D-42).
-// E4B.L (D-80, O1): POST /barberias/{id}/bloqueos/{bloqueoId}/aprobar y /rechazar.
+// E4B.L (D-80, O1): POST /barberias/{id}/bloqueos/{bloqueoId}/aprobar y /rechazar, y PATCH
+// /barberias/{id}/bloqueos/{bloqueoId}.
 // T4.3: PATCH /citas/{id}/estado (AGE-05, AGE-13, PAG-01, D-46).
 // GET /citas/{id}/ficha-estilo (AGE-12, IA-06, D-38, D-43).
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import {
   esquemaConsultaAgenda,
   esquemaConsultaBloqueos,
   esquemaCrearBloqueo,
+  esquemaEditarBloqueo,
   esquemaRespuestaAgendaDoc,
   esquemaRespuestaBloqueoDoc,
   esquemaRespuestaBloqueosDoc,
@@ -144,6 +146,35 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
     404: respuestaError(`${ERROR_404_BARBERIA}; bloqueo inexistente o de otra barbería (D-41)`),
     409: respuestaError('TRANSICION_INVALIDA: el bloqueo ya no está PENDIENTE'),
   };
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/bloqueos/{bloqueoId}',
+    tags: ['agenda'],
+    summary: 'Editar un bloqueo (D-80)',
+    description:
+      'Solo propietario, cualquier bloqueo de su barbería. Al menos uno de `iniciaEn`, `terminaEn` y `motivo` (null o vacío lo borra); el extremo que falta se toma del guardado. Mismas validaciones que crear: bloques de 15 min (RN-10), fin posterior al inicio, HORARIO_PASADO si cambia el inicio y ya pasó o si el fin nuevo ya pasó, y con `FOR UPDATE` de la fila y de los perfiles, citas activas en el rango nuevo: HORARIO_OCUPADO con `detalles` (RN-AGE-B, D-42); no cuentan las que el rango anterior ya tapaba. Conserva barbero y `estado`. Audita BLOQUEO_EDITADO con antes y después.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBloqueo,
+      body: { content: { 'application/json': { schema: esquemaEditarBloqueo } } },
+    },
+    responses: {
+      200: {
+        description: 'Bloqueo editado',
+        content: { 'application/json': { schema: esquemaRespuestaBloqueoDoc } },
+      },
+      401: respuestaError(ERROR_401),
+      403: respuestaError('ACCESO_DENEGADO: solo el propietario edita'),
+      404: respuestaError(`${ERROR_404_BARBERIA}; bloqueo inexistente o de otra barbería (D-41)`),
+      409: respuestaError(
+        'HORARIO_OCUPADO: hay citas activas en el rango nuevo; `detalles` las lista',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS: cuerpo vacío, campo extra, fuera de bloques de 15 min o fin no posterior al inicio; HORARIO_PASADO: el inicio nuevo ya pasó',
+      ),
+    },
+  });
 
   registro.registerPath({
     method: 'post',
