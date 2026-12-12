@@ -124,5 +124,11 @@ Ninguna abierta. Decidido (para el PR):
 - N3 (menor): con `barberoId` explícito: membresía INVITADO de la misma barbería, Usuario inactivo (D-33) o barbero ajeno: NO_ENCONTRADO (el INVITADO no es público); membresía INACTIVO: RECURSO_INACTIVO. Orden: NO_ENCONTRADO, RECURSO_INACTIVO, SERVICIO_NO_OFRECIDO.
 - N4 (menor): una PENDIENTE ocupa el horario hasta su `anticipoVenceEn` inclusive; POST /citas usa el mismo límite que la disponibilidad.
 
+## E4B.L: cancelación tardía de la barbería (D-80)
+- Tardía = la cancela el personal (`canceladaPorId` ni nulo ni el cliente) con menos de 2 horas (120 min, fijo) entre `canceladaEn` e `iniciaEn`.
+- Aviso al cliente: título "La barbería canceló tu cita", cuerpo "Te avisamos con poco tiempo: <servicio>, <fecha local>. Elige otra hora." y `datos` `{ tipo: "CITA_CANCELADA", citaId, tardia: true }`. Al barbero (si canceló el propietario) le llega el aviso de siempre.
+- `<cita>` suma `cancelacionTardia` (booleano; falso si no está cancelada). El detalle de la cita del cliente muestra que la barbería canceló con poco aviso y el botón principal "Elegir otra hora", que reserva de nuevo el mismo servicio y barbero (una cita cancelada no se reprograma, D-71).
+- Criterios: cancela el barbero a 1 h 59 min del inicio → aviso tardío y `cancelacionTardia` verdadero; a 2 h exactas → aviso de siempre y falso; cancela el cliente a 30 min → falso; vence el anticipo (sistema) → falso.
+
 ## Referencias
 DERCAS §3.3, §4.1, §4.2, §4.7, §4.8, §8.5, §8.6, §9.2, §10.1, §10.2, §12.2, CU-07, CU-09; decisiones D-09, D-19, D-31, D-33.
