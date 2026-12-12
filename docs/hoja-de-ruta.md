@@ -165,6 +165,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.H | `funcionalidad/mis-citas-2` | T8.21, T8.22 | Mis citas 2.0, calendario nativo, "Cómo llegar", repetir reserva y calificar visita |
 | E4B.I | `fix/limpiar-archivos` | T8.25 | Limpieza horaria de fotos de referencia: citas sin cerrar a los 7 días y reintento de borrados fallidos (RN-27, RN-31, D-60) |
 | E4B.J | `funcionalidad/cliente-reserva` | T8.26, T8.27, T8.28, T8.29, T8.30, T8.31 | Cliente: reserva y detalle (cerrar la reserva, lista de espera desde la API, acciones del detalle de cita, fuera de plazo con Llamar y WhatsApp, chips de Explorar y nombre por defecto en Completa tu perfil) |
+| E4B.K | `funcionalidad/asesor-fotos` | T8.32, T8.33, T8.34, T8.35, T8.36 | Asesor y cámara (D-76): análisis con 1 a 3 fotos (frente, perfil y nuca), límites mensuales, captura guiada con siluetas, flash y cámara montada solo con foco, y Pruébatelo con la foto de perfil |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -199,6 +200,11 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.29 | App: aviso de fuera de plazo (cancelar y reprogramar) con botones "Llamar" y "WhatsApp" (`wa.me` con el teléfono de la barbería) en vez del número en texto | RES-10, RES-11, RN-13, D-71 | `tarea/cliente-reserva-t4` | T8.22, T10.10 | hecha |
 | T8.30 | App: degradado en el borde derecho de los chips de filtros de Explorar para indicar que hay más | BUS-03, D-58 | `tarea/cliente-reserva-t5` | T8.20 | hecha |
 | T8.31 | App y panel: en Completa tu perfil, si el nombre guardado es "Cliente" o "Usuario", el campo aparece vacío y es obligatorio | AUT-05, D-40 | `tarea/cliente-reserva-t6` | T8.8 | hecha |
+| T8.32 | API: `POST /asesor-estilo` y `POST /barberias/:id/asesor-estilo` reciben `frente`, `perfil` y `nuca` (1 a 3 fotos, solo esos campos), validan cada una y las envían juntas al proveedor; una consulta descuenta 1 | IA-02, IA-03, RN-27, RN-IA-B, D-76 | `tarea/asesor-fotos-t1` | T5.11 | hecha |
+| T8.33 | API: límites mensuales de análisis y de Pruébatelo (`IA_LIMITE_ANALISIS_MENSUAL`, `IA_LIMITE_PRUEBATELO_MENSUAL`, mes de America/Guayaquil) con lo que queda y `renuevaEn` en `GET /usuarios/yo` y en el asesor | IA-07, RN-29, RN-IA-A, D-76 | `tarea/asesor-fotos-t2` | T8.32 | hecha |
+| T8.34 | App: captura guiada frente → perfil (con "Omitir") → nuca (opcional) con silueta guía por pose, fotos reducidas a 768 px sin metadatos y "Te quedan N este mes" | IA-02, IA-07, RN-27, D-76 | `tarea/asesor-fotos-t3` | T8.33 | hecha |
+| T8.35 | App: flash (apagado, encendido, automático) solo si la cámara activa lo soporta y cámara montada solo con la pantalla enfocada (sin pantalla negra al volver) | IA-02, D-76 | `tarea/asesor-fotos-t4` | T8.34 | hecha |
+| T8.36 | App: "Pruébatelo" usa la foto de perfil si existe; si no, la de frente | IA-10, RN-27, D-76 | `tarea/asesor-fotos-t5` | T8.34 | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 

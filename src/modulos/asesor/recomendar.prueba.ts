@@ -59,8 +59,9 @@ const local = (fecha: string, hora: string) => new Date(`${fecha}T${hora}${GUAYA
 const LUNES = '2026-11-30';
 const MARTES = '2026-12-01';
 const AHORA = local(MARTES, '10:00:00'); // 15:00 UTC
-const MEDIANOCHE_MIERCOLES = '2026-12-02T05:00:00.000Z';
-const MEDIANOCHE_MARTES = '2026-12-01T05:00:00.000Z';
+// D-76: el limite es mensual; renuevaEn es el dia 1 del mes siguiente a las 00:00 locales.
+const INICIO_ENERO = '2027-01-01T05:00:00.000Z';
+const INICIO_DICIEMBRE = '2026-12-01T05:00:00.000Z';
 
 const OPCIONES_LENTAS = 30_000; // ms por caso: archivos de 5 MB y esperas del tiempo maximo
 
@@ -93,7 +94,7 @@ function consultar(opciones: OpcionesConsulta = {}) {
   return peticion(
     opciones.barberiaId,
     opciones.usuarioId === undefined ? CLIENTE : opciones.usuarioId,
-  ).attach('imagen', opciones.imagen ?? jpegDePrueba(), {
+  ).attach('frente', opciones.imagen ?? jpegDePrueba(), {
     filename: opciones.nombre ?? 'rostro.jpg',
     contentType: opciones.tipo ?? 'image/jpeg',
   });
@@ -149,7 +150,7 @@ async function completarCatalogoCentro() {
 
 beforeAll(() => {
   configuracion.PROXIES_CONFIABLES = 1;
-  limiteOriginal = configuracion.IA_LIMITE_DIARIO;
+  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
   tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
 });
 
@@ -169,7 +170,7 @@ afterEach(() => {
   restaurarAhora();
   desinstalarProveedorAsesorDePrueba();
   desinstalarBanderasDePrueba();
-  configuracion.IA_LIMITE_DIARIO = limiteOriginal;
+  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteOriginal;
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
 
@@ -245,7 +246,7 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
           },
         ],
         consultasRestantes: 4,
-        renuevaEn: MEDIANOCHE_MIERCOLES,
+        renuevaEn: INICIO_ENERO,
         pruebateloDisponible: false,
       },
     });
@@ -590,7 +591,7 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
     const respuesta = await consultar();
 
     esperarError(respuesta, 429, 'LIMITE_IA_ALCANZADO');
-    expect(respuesta.body.error.detalles).toEqual({ renuevaEn: MEDIANOCHE_MIERCOLES });
+    expect(respuesta.body.error.detalles).toEqual({ renuevaEn: INICIO_ENERO });
     expect(proveedor.llamadas).toHaveLength(0);
     expect(await totalConsultas()).toBe(5);
   });
@@ -601,11 +602,11 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
     const datos = await consultarConExito();
 
     expect(datos.consultasRestantes).toBe(0);
-    expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(datos.renuevaEn).toBe(INICIO_ENERO);
   });
 
-  it('RN-29: con IA_LIMITE_DIARIO 2 y 2 consultas hoy, la tercera es LIMITE_IA_ALCANZADO', async () => {
-    configuracion.IA_LIMITE_DIARIO = 2;
+  it('RN-29: con IA_LIMITE_ANALISIS_MENSUAL 2 y 2 consultas hoy, la tercera es LIMITE_IA_ALCANZADO', async () => {
+    configuracion.IA_LIMITE_ANALISIS_MENSUAL = 2;
     await crearConsultasEstiloDePrueba(2, hoy());
 
     esperarError(await consultar(), 429, 'LIMITE_IA_ALCANZADO');
@@ -635,11 +636,11 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
     const datos = await consultarConExito();
 
     expect(datos.consultasRestantes).toBe(2);
-    expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(datos.renuevaEn).toBe(INICIO_ENERO);
   });
 
   it('RN-29, RN-IA-A: con limite 2 por la API, IMAGEN_NO_VALIDA no descuenta y la tercera consulta terminada se rechaza', async () => {
-    configuracion.IA_LIMITE_DIARIO = 2;
+    configuracion.IA_LIMITE_ANALISIS_MENSUAL = 2;
 
     const primera = await consultarConExito();
     proveedor.responder(salidaDePrueba([CORTE], { imagenUtil: false }));
@@ -651,7 +652,7 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
     expect(primera.consultasRestantes).toBe(1);
     expect(segunda.consultasRestantes).toBe(0);
     esperarError(tercera, 429, 'LIMITE_IA_ALCANZADO');
-    expect(tercera.body.error.detalles.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(tercera.body.error.detalles.renuevaEn).toBe(INICIO_ENERO);
     expect(await totalConsultas()).toBe(2);
     expect(proveedor.llamadas).toHaveLength(3);
   });
@@ -716,7 +717,7 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
       ).toContain(respuesta.body.error?.codigo);
       expect(respuesta.status).toBe(429);
       if (respuesta.body.error.codigo === 'LIMITE_IA_ALCANZADO') {
-        expect(respuesta.body.error.detalles).toEqual({ renuevaEn: MEDIANOCHE_MIERCOLES });
+        expect(respuesta.body.error.detalles).toEqual({ renuevaEn: INICIO_ENERO });
       }
       expect(proveedor.llamadas).toHaveLength(1);
       expect(await totalConsultas()).toBe(5);
@@ -743,10 +744,10 @@ describe('RN-29 (D-34): el dia es el de America/Guayaquil', () => {
     const renovada = await consultar();
 
     esperarError(bloqueada, 429, 'LIMITE_IA_ALCANZADO');
-    expect(bloqueada.body.error.detalles).toEqual({ renuevaEn: MEDIANOCHE_MARTES });
+    expect(bloqueada.body.error.detalles).toEqual({ renuevaEn: INICIO_DICIEMBRE });
     expect(renovada.status, JSON.stringify(renovada.body)).toBe(200);
     expect(renovada.body.datos.consultasRestantes).toBe(4);
-    expect(renovada.body.datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(renovada.body.datos.renuevaEn).toBe(INICIO_ENERO);
   });
 
   it('D-34: 5 consultas el lunes a las 08:00 locales (13:00 UTC) bloquean a las 23:59 locales, ya martes en UTC', async () => {
@@ -876,7 +877,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'un PNG de 5 MB + 1 byte',
       (prueba) =>
-        prueba.attach('imagen', pngDePrueba(CINCO_MB + 1), {
+        prueba.attach('frente', pngDePrueba(CINCO_MB + 1), {
           filename: 'rostro.png',
           contentType: 'image/png',
         }),
@@ -884,7 +885,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'un GIF',
       (prueba) =>
-        prueba.attach('imagen', gifDePrueba(), {
+        prueba.attach('frente', gifDePrueba(), {
           filename: 'rostro.gif',
           contentType: 'image/gif',
         }),
@@ -892,7 +893,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'un PDF con extension .jpg y tipo image/jpeg',
       (prueba) =>
-        prueba.attach('imagen', pdfDePrueba(), {
+        prueba.attach('frente', pdfDePrueba(), {
           filename: 'rostro.jpg',
           contentType: 'image/jpeg',
         }),
@@ -900,7 +901,7 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
     [
       'texto plano declarado como PNG',
       (prueba) =>
-        prueba.attach('imagen', Buffer.from('hola, no soy una imagen'), {
+        prueba.attach('frente', Buffer.from('hola, no soy una imagen'), {
           filename: 'rostro.png',
           contentType: 'image/png',
         }),
@@ -910,14 +911,14 @@ describe('SEG-14: un solo archivo imagen, JPEG o PNG, hasta 5 MB', () => {
       (prueba) =>
         prueba
           .field('servicioId', CORTE)
-          .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' }),
+          .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' }),
     ],
     [
       'dos archivos en imagen',
       (prueba) =>
         prueba
-          .attach('imagen', jpegDePrueba(), { filename: 'uno.jpg', contentType: 'image/jpeg' })
-          .attach('imagen', jpegDePrueba(), { filename: 'dos.jpg', contentType: 'image/jpeg' }),
+          .attach('frente', jpegDePrueba(), { filename: 'uno.jpg', contentType: 'image/jpeg' })
+          .attach('frente', jpegDePrueba(), { filename: 'dos.jpg', contentType: 'image/jpeg' }),
     ],
     [
       'el archivo en otro campo',
@@ -1067,7 +1068,7 @@ describe('SEG-02: autenticacion y barberia publicada y activa', () => {
       .post(ruta())
       .set('X-Forwarded-For', ip)
       .set(cabeceraDePrueba('no-es-un-jwt'))
-      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+      .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 
     esperarError(respuesta, 401, 'AUTENTICACION_REQUERIDA');
     expect(proveedor.llamadas).toHaveLength(0);

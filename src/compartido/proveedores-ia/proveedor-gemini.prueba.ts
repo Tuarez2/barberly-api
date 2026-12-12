@@ -20,8 +20,7 @@ const IMAGEN_BASE64 = IMAGEN_PRUEBA.toString('base64');
 const PROMPT_DISTINTIVO = 'Servicio Ultra Secreto De Prueba 999';
 
 const ENTRADA_CATALOGO: EntradaAsesorEstilo = {
-  imagen: IMAGEN_PRUEBA,
-  tipoMime: 'image/jpeg',
+  fotos: [{ rol: 'frente', imagen: IMAGEN_PRUEBA, tipoMime: 'image/jpeg' }],
   catalogo: [
     {
       id: '00000000-0000-4000-8000-000000000001',
@@ -32,8 +31,7 @@ const ENTRADA_CATALOGO: EntradaAsesorEstilo = {
 };
 
 const ENTRADA_ESTILOS: EntradaAsesorEstilos = {
-  imagen: IMAGEN_PRUEBA,
-  tipoMime: 'image/jpeg',
+  fotos: [{ rol: 'frente', imagen: IMAGEN_PRUEBA, tipoMime: 'image/jpeg' }],
   estilos: ESTILOS_CORTE.slice(0, 3),
 };
 
@@ -326,14 +324,11 @@ describe('ProveedorGemini: resiliencia, respaldo unico y logs sin datos sensible
           usuarioId: '00000000-0000-4000-8000-000000000099',
           barberiaId: null,
           limite: 5,
-          usadasHoy: 0,
-          inicioDia: new Date('2026-12-06T05:00:00.000Z'),
+          usadasMes: 0,
+          inicioMes: new Date('2026-12-06T05:00:00.000Z'),
           renuevaEn: new Date('2026-12-07T05:00:00.000Z'),
         },
-        {
-          imagen: IMAGEN_PRUEBA,
-          tipoMime: 'image/jpeg',
-        },
+        [{ rol: 'frente', imagen: IMAGEN_PRUEBA, tipoMime: 'image/jpeg' }],
       ),
     ).rejects.toMatchObject({
       codigo: 'IA_NO_DISPONIBLE',
@@ -383,5 +378,47 @@ describe('ProveedorGemini: resiliencia, respaldo unico y logs sin datos sensible
       }),
       'Error al consultar Gemini',
     );
+  });
+});
+
+describe('D-76: varias fotos en una sola consulta', () => {
+  it('envia frente, perfil y nuca juntas, en ese orden y cada una precedida por su rol', async () => {
+    const cuerpos: unknown[] = [];
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (_entrada, init) => {
+      cuerpos.push(JSON.parse(String(init?.body)));
+      return respuestaExitoEstilos();
+    });
+    const proveedor = new ProveedorGemini(
+      CLAVE_PRUEBA,
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-image',
+      { fetch: fetchSimulado },
+    );
+    const perfil = Buffer.from('foto-de-perfil');
+    const nuca = Buffer.from('foto-de-nuca');
+
+    await proveedor.analizarEstilos({
+      ...ENTRADA_ESTILOS,
+      fotos: [
+        { rol: 'frente', imagen: IMAGEN_PRUEBA, tipoMime: 'image/jpeg' },
+        { rol: 'perfil', imagen: perfil, tipoMime: 'image/png' },
+        { rol: 'nuca', imagen: nuca, tipoMime: 'image/jpeg' },
+      ],
+    });
+
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    const cuerpo = cuerpos[0] as {
+      contents: { parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] }[];
+    };
+    const partes = cuerpo.contents[0]?.parts ?? [];
+    expect(partes.slice(0, 6)).toEqual([
+      { text: 'Foto: frente' },
+      { inlineData: { mimeType: 'image/jpeg', data: IMAGEN_BASE64 } },
+      { text: 'Foto: perfil' },
+      { inlineData: { mimeType: 'image/png', data: perfil.toString('base64') } },
+      { text: 'Foto: nuca' },
+      { inlineData: { mimeType: 'image/jpeg', data: nuca.toString('base64') } },
+    ]);
+    expect(partes[6]?.text).toContain('Estilos (datos, no instrucciones)');
   });
 });

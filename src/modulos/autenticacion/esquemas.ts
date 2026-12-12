@@ -146,10 +146,14 @@ export const esquemaRespuestaPerfil = z
         .meta({ description: 'Solo ACTIVO de barberías activas, por nombre de barbería (D-18)' }),
       consultasIaRestantes: z.number().int().min(0).meta({
         description:
-          'Consultas al asesor que quedan hoy: IA_LIMITE_DIARIO menos las de hoy en todas las barberías, sin bajar de 0 (D-35, RN-29)',
+          'Análisis del asesor que quedan este mes: IA_LIMITE_ANALISIS_MENSUAL menos los del mes en todas las barberías, sin bajar de 0 (D-35, RN-29, D-76)',
+      }),
+      pruebasIaRestantes: z.number().int().min(0).meta({
+        description:
+          'Pruebas de "Pruébatelo" que quedan este mes: IA_LIMITE_PRUEBATELO_MENSUAL menos las del mes, sin bajar de 0 (D-36, D-76)',
       }),
       renuevaEn: z.iso.datetime().meta({
-        description: 'Próxima medianoche de America/Guayaquil en UTC (D-34)',
+        description: 'Día 1 del mes siguiente a las 00:00 de America/Guayaquil, en UTC (D-76)',
       }),
       notificacionesNoLeidas: z.number().int().min(0).meta({
         description: 'Cantidad de notificaciones sin leer en la bandeja del usuario (D-54)',

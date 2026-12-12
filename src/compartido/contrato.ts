@@ -281,9 +281,10 @@ export type RespuestaInvitacionRespondida = z.infer<typeof esquemaRespuestaInvit
 export interface PerfilUsuario extends UsuarioFirebase {
   consentimientoIaEn: string | null;
   membresias: MembresiaUsuario[];
-  // D-35, IA-07: consultas al asesor que le quedan hoy (sin bajar de 0) y la proxima medianoche
-  // de America/Guayaquil en ISO UTC (D-34).
+  // D-35, IA-07, D-76: analisis y pruebas de "Pruebatelo" que le quedan este mes (sin bajar de 0)
+  // y el inicio del mes siguiente en America/Guayaquil, en ISO UTC.
   consultasIaRestantes: number;
+  pruebasIaRestantes: number;
   renuevaEn: string;
   // D-54, RN-NOT-C: cantidad de notificaciones propias con leidaEn nulo.
   notificacionesNoLeidas: number;
@@ -1866,7 +1867,7 @@ export const esquemaRespuestaMisCitas = z.object({
 export type RespuestaMisCitas = z.infer<typeof esquemaRespuestaMisCitas>;
 
 // Asesor de estilo, POST /barberias/:id/asesor-estilo (IA-03, IA-04, IA-07, IA-10). Precio en
-// texto con 2 decimales; renuevaEn = proxima medianoche de America/Guayaquil en ISO UTC (D-34).
+// texto con 2 decimales; renuevaEn = inicio del mes siguiente en America/Guayaquil en ISO UTC (D-76).
 // pruebateloDisponible: valor de la bandera pruebatelo para ese usuario (D-36).
 export const TIPOS_MIME_IMAGEN_ASESOR = ['image/jpeg', 'image/png'] as const;
 export type TipoMimeImagenAsesor = (typeof TIPOS_MIME_IMAGEN_ASESOR)[number];

@@ -1,5 +1,5 @@
 // Asesor de la app sin barberia (POST /api/v1/asesor-estilo), "Donde hacertelo"
-// (GET /api/v1/asesor-estilo/barberias), lectura completa del multipart + tope de drenaje (10 MB),
+// (GET /api/v1/asesor-estilo/barberias), lectura completa del multipart + tope de drenaje (20 MB, D-76),
 // privacidad RN-27 / PO-14 y etiquetasEstilo en POST /barberias/:id/asesor-estilo (T5.11, D-48,
 // D-49, D-50). Solo con ProveedorSimulado y el doble de src/pruebas/asesor-estilo.ts.
 import http from 'node:http';
@@ -12,7 +12,6 @@ import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { ESTILOS_CORTE } from '../../compartido/contrato';
-import { LIMITE_DRENAJE_MULTIPART } from '../../compartido/imagen-subida';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   desinstalarAlmacenDePrueba,
@@ -65,7 +64,8 @@ const CLIENTE = IDS_PRUEBA.cliente;
 const local = (fecha: string, hora: string) => new Date(`${fecha}T${hora}-05:00`);
 const MARTES = '2026-12-01';
 const AHORA = local(MARTES, '10:00:00');
-const MEDIANOCHE_MIERCOLES = '2026-12-02T05:00:00.000Z';
+// D-76: el limite es mensual; renuevaEn es el dia 1 del mes siguiente a las 00:00 locales.
+const INICIO_ENERO = '2027-01-01T05:00:00.000Z';
 const OPCIONES_LENTAS = 30_000;
 
 const proxiesOriginales = configuracion.PROXIES_CONFIABLES;
@@ -77,7 +77,7 @@ let ip = '10.12.0.1';
 function consultarApp(usuarioId: string | null = CLIENTE, imagen: Buffer = jpegDePrueba()) {
   let req = request(app).post(RUTA_ASESOR).set('X-Forwarded-For', ip);
   if (usuarioId) req = req.set(cabeceraDePrueba(tokenDePrueba(usuarioId)));
-  return req.attach('imagen', imagen, { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+  return req.attach('frente', imagen, { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 }
 
 function consultarBarberias(
@@ -89,7 +89,9 @@ function consultarBarberias(
   return req;
 }
 
-// Envia una carga multipart cruda por HTTP real para verificar drenaje completo y corte a > 10 MB.
+// Envia una carga multipart cruda por HTTP real para verificar drenaje completo y corte a > 20 MB.
+// D-76: el analisis recibe hasta 3 fotos de 5 MB, asi que el tope del cuerpo es de 20 MB.
+const TOPE_FOTOS = 20 * 1024 * 1024;
 async function subirCrudo(opciones: {
   puerto: number;
   ruta: string;
@@ -100,7 +102,7 @@ async function subirCrudo(opciones: {
 }): Promise<{ estado?: number; cuerpo?: string; errorRed?: string; bytesEnviados: number }> {
   const frontera = '----BarberlyTestBoundary';
   const cabecera = Buffer.from(
-    `--${frontera}\r\nContent-Disposition: form-data; name="imagen"; filename="rostro.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+    `--${frontera}\r\nContent-Disposition: form-data; name="frente"; filename="rostro.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
     'utf8',
   );
   const pie = Buffer.from(`\r\n--${frontera}--\r\n`, 'utf8');
@@ -194,7 +196,7 @@ async function subirCrudo(opciones: {
 
 beforeAll(() => {
   configuracion.PROXIES_CONFIABLES = 1;
-  limiteOriginal = configuracion.IA_LIMITE_DIARIO;
+  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
   tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
 });
 
@@ -218,7 +220,7 @@ afterEach(() => {
   desinstalarProveedorAsesorDePrueba();
   desinstalarBanderasDePrueba();
   desinstalarAlmacenDePrueba();
-  configuracion.IA_LIMITE_DIARIO = limiteOriginal;
+  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteOriginal;
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
 
@@ -238,7 +240,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     const { datos } = respuesta.body;
     expect(datos.sinCoincidencias).toBe(false);
     expect(datos.consultasRestantes).toBe(4);
-    expect(datos.renuevaEn).toBe(MEDIANOCHE_MIERCOLES);
+    expect(datos.renuevaEn).toBe(INICIO_ENERO);
     expect(datos.pruebateloDisponible).toBe(true);
     expect(datos.recomendaciones).toHaveLength(3);
     expect(datos.recomendaciones[0]).toEqual({
@@ -316,13 +318,13 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     const sinBarberia = await consultarApp();
     expect(sinBarberia.status).toBe(429);
     expect(sinBarberia.body.error.codigo).toBe('LIMITE_IA_ALCANZADO');
-    expect(sinBarberia.body.error.detalles).toMatchObject({ renuevaEn: MEDIANOCHE_MIERCOLES });
+    expect(sinBarberia.body.error.detalles).toMatchObject({ renuevaEn: INICIO_ENERO });
 
     const conBarberia = await request(app)
       .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
       .set('X-Forwarded-For', ip)
       .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+      .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
     expect(conBarberia.status).toBe(429);
     expect(conBarberia.body.error.codigo).toBe('LIMITE_IA_ALCANZADO');
 
@@ -356,7 +358,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
       .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
       .set('X-Forwarded-For', ip)
       .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+      .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
     expect(segunda.status).toBe(429);
     expect(segunda.body.error.codigo).toBe('DEMASIADAS_SOLICITUDES');
 
@@ -370,7 +372,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
       .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
       .set('X-Forwarded-For', ip)
       .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+      .attach('frente', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.datos.recomendaciones[0].servicio.etiquetasEstilo).toEqual(
@@ -379,7 +381,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
   });
 });
 
-describe('RN-27, PO-14 y drenaje multipart (5 MB a 10 MB vs > 10 MB)', () => {
+describe('RN-27, PO-14 y drenaje multipart (5 MB a 20 MB vs > 20 MB, D-76)', () => {
   it('PO-14, RN-27: la foto no queda en AlmacenMemoria, disco, BD ni logs (exito y error)', async () => {
     const almacen = instalarAlmacenDePrueba();
     const discoAntes = fotografiarDisco();
@@ -441,7 +443,7 @@ describe('RN-27, PO-14 y drenaje multipart (5 MB a 10 MB vs > 10 MB)', () => {
   );
 
   it(
-    'Drenaje 5 MB..10 MB vs corte > 10 MB: 6 MB drena y responde 422; > 10 MB (Content-Length y chunked) corta la conexion',
+    'D-76, drenaje 5 MB..20 MB vs corte > 20 MB: 6 MB y 12 MB drenan y responden 422; > 20 MB (Content-Length y chunked) corta la conexion',
     async () => {
       const servidor = http.createServer(app);
       await new Promise<void>((resolver) => servidor.listen(0, '127.0.0.1', resolver));
@@ -460,25 +462,36 @@ describe('RN-27, PO-14 y drenaje multipart (5 MB a 10 MB vs > 10 MB)', () => {
         expect(seisMb.estado).toBe(422);
         expect(JSON.parse(seisMb.cuerpo ?? '{}').error.codigo).toBe('DATOS_INVALIDOS');
 
-        // > 10 MB con Content-Length: corta la conexion sin responder 422.
+        // 12 MB (entre 10 MB y 20 MB): con el tope de D-76 tambien drena y responde 422.
+        const doceMb = await subirCrudo({
+          puerto: port,
+          ruta: RUTA_ASESOR,
+          token: tokenDePrueba(CLIENTE),
+          tamanoArchivo: 12 * UN_MB,
+          chunked: true,
+        });
+        expect(doceMb.errorRed).toBeUndefined();
+        expect(doceMb.estado).toBe(422);
+
+        // > 20 MB con Content-Length: corta la conexion sin responder 422.
         const onceMbConLargo = await subirCrudo({
           puerto: port,
           ruta: RUTA_ASESOR,
           token: tokenDePrueba(CLIENTE),
-          tamanoArchivo: LIMITE_DRENAJE_MULTIPART + UN_MB,
+          tamanoArchivo: TOPE_FOTOS + UN_MB,
           chunked: false,
         });
         expect(onceMbConLargo.estado).toBeUndefined();
         expect(onceMbConLargo.errorRed).toBeDefined();
 
-        // > 10 MB en chunked (sin Content-Length): drena hasta 10 MB, corta y registra motivo (RN-27).
+        // > 20 MB en chunked (sin Content-Length): drena hasta 20 MB, corta y registra motivo (RN-27).
         const captura = capturarRegistro();
         try {
           const doceMbChunked = await subirCrudo({
             puerto: port,
             ruta: RUTA_ASESOR,
             token: tokenDePrueba(CLIENTE),
-            tamanoArchivo: LIMITE_DRENAJE_MULTIPART + 2 * UN_MB,
+            tamanoArchivo: TOPE_FOTOS + 2 * UN_MB,
             chunked: true,
           });
           expect(doceMbChunked.estado).toBeUndefined();
@@ -573,7 +586,7 @@ describe('RN-27, PO-14 y drenaje multipart (5 MB a 10 MB vs > 10 MB)', () => {
         .post(RUTA_ASESOR)
         .set('X-Forwarded-For', ip)
         .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-        .attach('imagen', exacta, { filename: 'rostro.png', contentType: 'image/png' });
+        .attach('frente', exacta, { filename: 'rostro.png', contentType: 'image/png' });
 
       expect(respuesta.status).toBe(200);
     },

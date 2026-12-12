@@ -13,14 +13,14 @@
 //   src/compartido/proveedores-ia/proveedor-simulado.ts
 //     class ProveedorSimulado implements ProveedorAsesorEstilo (determinista: imagenUtil true y los
 //     primeros servicios del catalogo, hasta 3)
-//   src/compartido/configuracion.ts: IA_LIMITE_DIARIO (5) e IA_TIEMPO_MAXIMO_MS (15000), leidos en
+//   src/compartido/configuracion.ts: IA_LIMITE_ANALISIS_MENSUAL (5) e IA_TIEMPO_MAXIMO_MS (15000), leidos en
 //   cada consulta para que las pruebas puedan cambiarlos en caliente.
 //
 // Pruebatelo (T5.7, IA-10, D-36), ademas:
 //   ProveedorAsesorEstilo.generarPruebatelo({ imagen: Buffer, tipoMime, servicio: ServicioCatalogoAsesor })
 //     → Promise<{ imagen: Buffer; tipoMime: 'image/jpeg' | 'image/png' }>
 //   ProveedorSimulado.generarPruebatelo: imagen fija determinista (no la foto recibida).
-//   configuracion.IA_LIMITE_PRUEBATELO_DIARIO (2), leido en cada solicitud.
+//   configuracion.IA_LIMITE_PRUEBATELO_MENSUAL (2), leido en cada solicitud.
 //   Modelo Prisma UsoPruebatelo (baseDatos.usoPruebatelo): id, usuarioId, barberiaId, servicioId,
 //   creadoEn, actualizadoEn.
 import { crc32, deflateSync } from 'node:zlib';
@@ -168,15 +168,24 @@ export function salidaEstilosDePrueba(
 // ---------------------------------------------------------------------------------------------
 // Doble
 
+// imagen y tipoMime son los de la foto de frente; fotos trae todas con su rol (D-76).
+export interface LlamadaFoto {
+  rol: string;
+  imagen: Buffer;
+  tipoMime: string;
+}
+
 export interface LlamadaAsesor {
   imagen: Buffer;
   tipoMime: string;
+  fotos: LlamadaFoto[];
   catalogo: EntradaAsesorEstilo['catalogo'];
 }
 
 export interface LlamadaAsesorEstilos {
   imagen: Buffer;
   tipoMime: string;
+  fotos: LlamadaFoto[];
   estilos: EstiloCorte[];
 }
 
@@ -184,6 +193,21 @@ export interface LlamadaPruebatelo {
   imagen: Buffer;
   tipoMime: string;
   estilo: EstiloCorte;
+}
+
+// Copias: el servicio pone a ceros los buffers originales al terminar (RN-27).
+function copiarFotos(fotos: EntradaAsesorEstilo['fotos']) {
+  const copias = fotos.map((foto) => ({
+    rol: foto.rol,
+    imagen: Buffer.from(foto.imagen),
+    tipoMime: foto.tipoMime,
+  }));
+  const frente = copias[0];
+  return {
+    imagen: frente?.imagen ?? Buffer.alloc(0),
+    tipoMime: frente?.tipoMime ?? '',
+    fotos: copias,
+  };
 }
 
 type Comportamiento =
@@ -210,8 +234,7 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
   // No es async: 'excepcion' lanza antes de devolver la promesa.
   analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo> {
     this.llamadas.push({
-      imagen: Buffer.from(entrada.imagen),
-      tipoMime: entrada.tipoMime,
+      ...copiarFotos(entrada.fotos),
       catalogo: structuredClone(entrada.catalogo),
     });
     const comportamiento = this.comportamiento;
@@ -233,8 +256,7 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
 
   analizarEstilos(entrada: EntradaAsesorEstilos): Promise<SalidaAsesorEstilos> {
     this.llamadasEstilos.push({
-      imagen: Buffer.from(entrada.imagen),
-      tipoMime: entrada.tipoMime,
+      ...copiarFotos(entrada.fotos),
       estilos: entrada.estilos.map((estilo) => ({ ...estilo })),
     });
     const comportamiento = this.comportamiento;
