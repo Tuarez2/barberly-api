@@ -2342,22 +2342,23 @@ const esquemaInstanteBloqueo = (campo: string) =>
     .datetime({ offset: true, error: `${campo} debe ser fecha y hora ISO 8601 con zona` })
     .refine(enBloqueDeCita, `${campo} debe caer en un bloque de 15 minutos (:00, :15, :30, :45)`);
 
+// Se recorta; vacio = sin motivo (null).
+const esquemaMotivoBloqueo = z
+  .string({ error: 'El motivo debe ser texto' })
+  .trim()
+  .max(
+    MAXIMO_MOTIVO_BLOQUEO,
+    `El motivo debe tener como máximo ${MAXIMO_MOTIVO_BLOQUEO} caracteres`,
+  )
+  .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control');
+
 export const esquemaCrearBloqueo = z
   .strictObject(
     {
       barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
       iniciaEn: esquemaInstanteBloqueo('iniciaEn'),
       terminaEn: esquemaInstanteBloqueo('terminaEn'),
-      // Se recorta; vacio = sin motivo (null).
-      motivo: z
-        .string({ error: 'El motivo debe ser texto' })
-        .trim()
-        .max(
-          MAXIMO_MOTIVO_BLOQUEO,
-          `El motivo debe tener como máximo ${MAXIMO_MOTIVO_BLOQUEO} caracteres`,
-        )
-        .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control')
-        .optional(),
+      motivo: esquemaMotivoBloqueo.optional(),
     },
     {
       error: (problema) =>
@@ -2380,6 +2381,41 @@ export const esquemaCrearBloqueo = z
   });
 
 export type CrearBloqueo = z.infer<typeof esquemaCrearBloqueo>;
+
+// Editar bloqueo, PATCH /barberias/:id/bloqueos/:bloqueoId (D-80, solo P): al menos un campo; el
+// extremo que falta se toma del guardado y la API valida el rango resultante. motivo null o vacio
+// lo borra. No cambia barbero ni estado.
+export const esquemaEditarBloqueo = z
+  .strictObject(
+    {
+      iniciaEn: esquemaInstanteBloqueo('iniciaEn').optional(),
+      terminaEn: esquemaInstanteBloqueo('terminaEn').optional(),
+      motivo: esquemaMotivoBloqueo.nullable().optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los datos del bloqueo',
+    },
+  )
+  .refine((cuerpo) => Object.values(cuerpo).some((valor) => valor !== undefined), {
+    message: 'Envía al menos un campo',
+  })
+  .superRefine((cuerpo, contexto) => {
+    if (cuerpo.iniciaEn === undefined || cuerpo.terminaEn === undefined) return;
+    const inicio = Date.parse(cuerpo.iniciaEn);
+    const fin = Date.parse(cuerpo.terminaEn);
+    if (!Number.isNaN(inicio) && !Number.isNaN(fin) && fin <= inicio) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['terminaEn'],
+        message: 'terminaEn debe ser posterior a iniciaEn',
+      });
+    }
+  });
+
+export type EditarBloqueo = z.infer<typeof esquemaEditarBloqueo>;
 
 export const esquemaRespuestaBloqueo = z.object({ datos: esquemaBloqueo });
 

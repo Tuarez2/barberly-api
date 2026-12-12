@@ -2,7 +2,12 @@ import { Router } from 'express';
 
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
-import { esquemaConsultaAgenda, esquemaConsultaBloqueos, esquemaCrearBloqueo } from './esquemas';
+import {
+  esquemaConsultaAgenda,
+  esquemaConsultaBloqueos,
+  esquemaCrearBloqueo,
+  esquemaEditarBloqueo,
+} from './esquemas';
 
 // Se monta en /barberias junto a rutasBarberias y rutasDisponibilidad: /:id/agenda no las pisa.
 export const rutasAgenda = Router();
@@ -63,4 +68,14 @@ rutasAgenda.post(
   contextoBarberia,
   exigirRol('PROPIETARIO'),
   controlador.rechazarBloqueo,
+);
+
+// D-80, solo P: mismas validaciones que crear (cuerpo estricto, RN-10, HORARIO_PASADO, RN-AGE-B).
+rutasAgenda.patch(
+  '/:id/bloqueos/:bloqueoId',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEditarBloqueo),
+  controlador.editarBloqueo,
 );

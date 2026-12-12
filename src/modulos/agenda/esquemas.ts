@@ -16,6 +16,7 @@ export {
   esquemaConsultaAgenda,
   esquemaConsultaBloqueos,
   esquemaCrearBloqueo,
+  esquemaEditarBloqueo,
 } from '../../compartido/contrato';
 export type {
   Agenda,
@@ -26,6 +27,7 @@ export type {
   ConsultaBloqueos,
   CrearBloqueo,
   DiaAgenda,
+  EditarBloqueo,
   EntradaCambiarEstadoCita,
   FichaEstilo,
   HuecoAgenda,

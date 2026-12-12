@@ -1,0 +1,29 @@
+meta {
+  name: Editar bloqueo
+  type: http
+  seq: 18
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/bloqueos/{{bloqueoId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "motivo": "Trámite en el banco"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  D-80. Solo propietario. Edita `iniciaEn`, `terminaEn` o `motivo` (al menos uno; `motivo` null lo borra) con las validaciones de crear: RN-10, HORARIO_PASADO si cambia el inicio y RN-AGE-B (HORARIO_OCUPADO con las citas del rango nuevo). Conserva barbero y estado. Usa el `bloqueoId` de "Crear bloqueo".
+}

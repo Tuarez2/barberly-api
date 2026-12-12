@@ -10,6 +10,7 @@ import { baseDatos } from '../compartido/base-datos';
 import { configuracion } from '../compartido/configuracion';
 import { VERSION_TERMINOS_VIGENTE } from '../compartido/contrato';
 import { ahora } from '../compartido/reloj';
+import { esperarAvisosBloqueoEnCurso } from '../modulos/notificaciones/servicio';
 import type { EstadoBloqueo, EstadoCita, PlataformaPush } from '../generado/prisma/client';
 
 export function idPrueba(numero: number): string {
@@ -50,6 +51,8 @@ export function hashClavePrueba(): Promise<string> {
 
 // Borra en orden de dependencias. Solo para barberly_prueba y la base local de desarrollo.
 export async function limpiarBase(): Promise<void> {
+  // D-80: los avisos de bloqueo van sin esperar; terminan antes de borrar (ver notificaciones).
+  await esperarAvisosBloqueoEnCurso();
   contador = 10_000;
   await baseDatos.registroAuditoria.deleteMany();
   await baseDatos.favorito.deleteMany(); // T8.18 (D-58)

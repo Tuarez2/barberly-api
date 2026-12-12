@@ -5,6 +5,7 @@ import type {
   ConsultaAgenda,
   ConsultaBloqueos,
   CrearBloqueo,
+  EditarBloqueo,
   EntradaCambiarEstadoCita,
   RespuestaAgenda,
   RespuestaBloqueo,
@@ -66,6 +67,17 @@ export async function eliminarBloqueo(req: Request, res: Response): Promise<void
 export async function aprobarBloqueo(req: Request, res: Response<RespuestaBloqueo>): Promise<void> {
   const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
   const datos = await servicio.aprobarBloqueo(contextoDe(req), bloqueoId);
+  res.status(200).json({ datos });
+}
+
+// D-80: el propietario edita rango y motivo de cualquier bloqueo de su barberia.
+export async function editarBloqueo(req: Request, res: Response<RespuestaBloqueo>): Promise<void> {
+  const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
+  const datos = await servicio.editarBloqueo(
+    contextoDe(req),
+    bloqueoId,
+    req.validado as EditarBloqueo,
+  );
   res.status(200).json({ datos });
 }
 

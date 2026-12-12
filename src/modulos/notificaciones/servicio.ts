@@ -426,10 +426,19 @@ function registrarFalloBloqueo(tipo: TipoAvisoBloqueo, bloqueoId: string, error:
   );
 }
 
+// Avisos de bloqueo en curso: las pruebas los esperan antes de limpiar la base, para que una fila de
+// Notificacion no aparezca despues de borrar las notificaciones y antes de borrar los usuarios.
+const avisosBloqueoEnCurso = new Set<Promise<void>>();
+
 export function avisarBloqueo(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisado): void {
-  void avisarBloqueoAhora(tipo, bloqueo).catch((error: unknown) =>
-    registrarFalloBloqueo(tipo, bloqueo.id, error),
-  );
+  const envio = avisarBloqueoAhora(tipo, bloqueo)
+    .catch((error: unknown) => registrarFalloBloqueo(tipo, bloqueo.id, error))
+    .finally(() => avisosBloqueoEnCurso.delete(envio));
+  avisosBloqueoEnCurso.add(envio);
+}
+
+export async function esperarAvisosBloqueoEnCurso(): Promise<void> {
+  await Promise.all([...avisosBloqueoEnCurso]);
 }
 
 // ---------------------------------------------------------------------------------------------
