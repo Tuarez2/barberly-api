@@ -25,6 +25,8 @@ export type DatosAvisoPush =
   | {
       tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA';
       citaId: string;
+      // E4B.L, D-80: solo en el CITA_CANCELADA tardio al cliente.
+      tardia?: true;
     }
   | {
       tipo: 'HORARIO_LIBERADO';

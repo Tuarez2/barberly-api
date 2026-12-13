@@ -15,6 +15,7 @@ import { DateTime, IANAZone } from 'luxon';
 import sharp from 'sharp';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
+import { esCancelacionTardia } from '../../compartido/cancelacion-tardia';
 import { baseDatos } from '../../compartido/base-datos';
 import { citaDeClave, codigoDeError } from '../../compartido/claves-archivos';
 import { esquemaUuid, MAXIMO_DIAS_DISPONIBILIDAD } from '../../compartido/contrato';
@@ -652,6 +653,8 @@ export const SELECCION_CITA = {
   notas: true,
   anticipoVenceEn: true,
   canceladaEn: true,
+  canceladaPorId: true,
+  clienteId: true,
   motivoCancelacion: true,
   completadaEn: true,
   resena: { select: { id: true } },
@@ -694,6 +697,7 @@ export function aCita(fila: FilaCita, instante: Date): Cita {
     },
     canceladaEn: fila.canceladaEn?.toISOString() ?? null,
     motivoCancelacion: fila.motivoCancelacion,
+    cancelacionTardia: esCancelacionTardia(fila),
     puedeCancelar:
       activa && fila.iniciaEn.getTime() - instante.getTime() >= minutosMinCancelacion * MS_MINUTO,
   };
