@@ -168,7 +168,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.K | `funcionalidad/asesor-fotos` | T8.32, T8.33, T8.34, T8.35, T8.36 | Asesor y cámara (D-76): análisis con 1 a 3 fotos (frente, perfil y nuca), límites mensuales, captura guiada con siluetas, flash y cámara montada solo con foco, y Pruébatelo con la foto de perfil |
 | E4B.L | `funcionalidad/barbero-avisos-panel` | T8.40, T8.41, T8.42, T8.43, T8.44, T8.45, T8.46 | Barbero, avisos y panel: bloqueos según O1 (D-80) con aprobación en el panel, avisos que abren su destino, cancelación tardía con "Elegir otra hora", zona horaria de la barbería en la app del barbero y aviso de visibilidad del Resumen |
 | E4B.M | `funcionalidad/ia-asistida` | T8.47, T8.48, T8.49, T8.50 | IA en portafolio y panel (D-77): sugerencia de estilo y descripción en portafolio con aviso de rostro en todos los planes, botón "Sugerir descripción" en servicio y barbería del panel, límite mensual por barbería sin datos personales y pruebas |
-| E4B.N | `funcionalidad/sistema-diseno` | T8.51, T8.52, T8.53, T8.54, T8.55 | Sistema de diseño (identidad-visual.md §3, §4, §6.1, C3): cero valores sueltos, `sombraHoja`, componentes base (`Tarjeta`, `FilaOpcion`, `EstadoVacio`, `EstadoError`, `Boton` sin rueda), movimiento 150–250 ms con reducir movimiento, selector de tema Claro/Oscuro/Sistema en Perfil y pasada pantalla por pantalla en app y panel |
+| E4B.N | `funcionalidad/sistema-diseno` | T8.51, T8.52, T8.53, T8.54, T8.55, T8.56 | Sistema de diseño (identidad-visual.md §3, §4, §6.1, C3): cero valores sueltos, `sombraHoja`, componentes base (`Tarjeta`, `FilaOpcion`, `EstadoVacio`, `EstadoError`, `Boton` sin rueda), movimiento 150–250 ms con reducir movimiento, selector de tema Claro/Oscuro/Sistema en Perfil y migración pantalla por pantalla en app y panel |
 | E4B.O | `chore/nombre-barlis` | T8.37, T8.38, T8.39 | Nombre comercial Barlis (D-79): textos visibles y wordmark en app, panel y API; paquete de Android `app.barlis` y esquema `barlis://`; documentación |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
@@ -228,6 +228,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.53 | App y panel: movimiento (§6.1, ease-out cúbico, desvanecido simple de `duracionRapida` con reducir movimiento), vibración leve al confirmar, cero `ActivityIndicator` en toda la app y prueba automatizada | D-26 | `tarea/sistema-diseno-t3` | T8.52 | hecha |
 | T8.54 | App: `ProveedorTema` (Claro, Oscuro o Sistema, por defecto Sistema, guardado en `barberly.tema` leído antes de ocultar el splash, respetando `ForzarModo`), selector Apariencia en Perfil y pruebas | D-26, D-79 | `tarea/sistema-diseno-t4` | T8.52 | hecha |
 | T8.55 | App y panel: pasada pantalla por pantalla (Explorar, detalle, reserva, Mis citas, asesor, Hoy y Semana; Resumen y Agenda en panel) eliminando valores sueltos, dejando un solo botón principal por pantalla y checklist de capturas en el PR | D-26, PNL-01 | `tarea/sistema-diseno-t5` | T8.53, T8.54 | hecha |
+| T8.56 | App y panel: migrar pantallas del inventario a `EstadoVacio`, `EstadoError`, `Tarjeta` (solo cajas con borde existentes, §8), `Chip` en Agenda y `FilaOpcion` en Resumen, asegurando cero componentes nuevos sin uso | D-26, PNL-01 | `tarea/sistema-diseno-t6` | T8.55 | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 
