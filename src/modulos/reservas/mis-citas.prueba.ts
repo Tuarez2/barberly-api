@@ -439,6 +439,7 @@ describe('HU-RES-03, RES-09: GET /api/v1/citas/:id', () => {
       barbero: { id: CARLOS, nombreVisible: 'Carlos', urlFoto: null },
       canceladaEn: null,
       motivoCancelacion: null,
+      cancelacionTardia: false,
       puedeCancelar: true,
       tieneResena: false,
       puedeResenar: false,

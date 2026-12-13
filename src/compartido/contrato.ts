@@ -1469,6 +1469,8 @@ export const esquemaCita = z.object({
   barbero: z.object({ id: z.uuid(), nombreVisible: z.string(), urlFoto: z.string().nullable() }),
   canceladaEn: z.iso.datetime().nullable(),
   motivoCancelacion: z.string().nullable(),
+  // E4B.L, D-80: la barberia la cancelo con menos de 2 horas de aviso; falso si no esta cancelada.
+  cancelacionTardia: z.boolean(),
   puedeCancelar: z.boolean(),
 });
 
@@ -1810,7 +1812,7 @@ export type EntradaCambiarEstadoCita = z.infer<typeof esquemaCambiarEstadoCita>;
 // <cita resumida> de GET /citas/mias (RES-07, RES-08): <cita> sin notas, sin direccion de la
 // barberia ni datos de cancelacion.
 export const esquemaCitaResumida = esquemaCita
-  .omit({ notas: true, canceladaEn: true, motivoCancelacion: true })
+  .omit({ notas: true, canceladaEn: true, motivoCancelacion: true, cancelacionTardia: true })
   .extend({
     barberia: z.object({
       id: z.uuid(),

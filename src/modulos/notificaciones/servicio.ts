@@ -7,6 +7,7 @@
 import { DateTime } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
+import { esCancelacionTardia } from '../../compartido/cancelacion-tardia';
 import {
   type EntradaActualizarPreferenciasNotificaciones,
   type EntradaCrearListaEspera,
@@ -310,6 +311,8 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
     select: {
       clienteId: true,
       canceladaPorId: true,
+      canceladaEn: true,
+      estado: true,
       iniciaEn: true,
       servicio: { select: { nombre: true } },
       barberia: { select: { zonaHoraria: true } },
@@ -322,16 +325,27 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
   if (cita.clienteId) destinos.add(cita.clienteId);
   if (tipo === 'CITA_CANCELADA' && cita.canceladaPorId) destinos.delete(cita.canceladaPorId);
 
+  const cuando = fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria);
   const aviso: AvisoPush = {
     titulo: TITULOS[tipo],
-    cuerpo: `${TITULOS[tipo]}: ${cita.servicio.nombre}, ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}`,
+    cuerpo: `${TITULOS[tipo]}: ${cita.servicio.nombre}, ${cuando}`,
     datos: { tipo, citaId },
   };
+  // E4B.L, D-80: si la barberia cancela con menos de 2 horas, el cliente recibe un aviso que lo dice
+  // y lo invita a elegir otra hora; el barbero recibe el de siempre.
+  const avisoCliente: AvisoPush =
+    tipo === 'CITA_CANCELADA' && esCancelacionTardia(cita)
+      ? {
+          titulo: 'La barbería canceló tu cita',
+          cuerpo: `Te avisamos con poco tiempo: ${cita.servicio.nombre}, ${cuando}. Elige otra hora.`,
+          datos: { tipo, citaId, tardia: true },
+        }
+      : aviso;
   // Un envio por usuario: el fallo de uno no impide el del otro.
   await Promise.all(
     [...destinos].map((usuarioId) =>
-      enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
-        registrarFallo(tipo, citaId, error),
+      enviarAvisoAUsuario(usuarioId, usuarioId === cita.clienteId ? avisoCliente : aviso).catch(
+        (error: unknown) => registrarFallo(tipo, citaId, error),
       ),
     ),
   );

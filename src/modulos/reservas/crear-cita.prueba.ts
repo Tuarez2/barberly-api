@@ -278,6 +278,7 @@ describe('HU-RES-01, RES-06: POST /api/v1/citas crea la cita', () => {
       barbero: { id: CARLOS, nombreVisible: 'Carlos', urlFoto: null },
       canceladaEn: null,
       motivoCancelacion: null,
+      cancelacionTardia: false,
       puedeCancelar: true,
     });
 
