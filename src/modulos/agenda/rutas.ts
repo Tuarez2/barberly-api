@@ -2,7 +2,12 @@ import { Router } from 'express';
 
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
-import { esquemaConsultaAgenda, esquemaConsultaBloqueos, esquemaCrearBloqueo } from './esquemas';
+import {
+  esquemaConsultaAgenda,
+  esquemaConsultaBloqueos,
+  esquemaCrearBloqueo,
+  esquemaEditarBloqueo,
+} from './esquemas';
 
 // Se monta en /barberias junto a rutasBarberias y rutasDisponibilidad: /:id/agenda no las pisa.
 export const rutasAgenda = Router();
@@ -45,4 +50,32 @@ rutasAgenda.delete(
   contextoBarberia,
   exigirRol('PROPIETARIO', 'BARBERO'),
   controlador.eliminarBloqueo,
+);
+
+// D-80 (O1), solo P: autenticar (401) → contextoBarberia (404, D-18) → rol (403) → bloqueo de la
+// barberia (404, D-41) y estado PENDIENTE (409) en el servicio. Sin cuerpo.
+rutasAgenda.post(
+  '/:id/bloqueos/:bloqueoId/aprobar',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  controlador.aprobarBloqueo,
+);
+
+rutasAgenda.post(
+  '/:id/bloqueos/:bloqueoId/rechazar',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  controlador.rechazarBloqueo,
+);
+
+// D-80, solo P: mismas validaciones que crear (cuerpo estricto, RN-10, HORARIO_PASADO, RN-AGE-B).
+rutasAgenda.patch(
+  '/:id/bloqueos/:bloqueoId',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEditarBloqueo),
+  controlador.editarBloqueo,
 );

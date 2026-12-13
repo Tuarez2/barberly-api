@@ -183,5 +183,11 @@ Ninguna abierta. Decididas (D-30, D-51, D-52, D-54 y D-55):
 7. Lista de espera (`ListaEspera`, `ofrecerHorariosLiberados`, `HAY_HORARIOS_DISPONIBLES`, `LIMITE_LISTA_ESPERA`): D-52.
 8. Bandeja `Notificacion`, contador en `/usuarios/yo` y purga a 60 días: D-54. Preferencias `NOT-07`: D-55.
 
+## E4B.L: avisos que abren su destino y bloqueos (D-80)
+- Tipos nuevos: `BLOQUEO_CREADO`, `BLOQUEO_POR_APROBAR` (a los propietarios ACTIVO) y `BLOQUEO_RECHAZADO` (al barbero), con `datos` `{ tipo, barberiaId, bloqueoId }`. No dependen de NOT-07.
+- El push suma `notificacionId` (el id de la fila de la bandeja) a sus `data`; la fila guardada no lo repite. Si la fila no se pudo guardar, el push sale sin él.
+- App: tocar un aviso (push o bandeja) lo marca leído (`PATCH /notificaciones/:id/leida`) y abre su destino: cliente, la cita, la barbería con la fecha liberada, la reseña o reservar de nuevo; barbero, el detalle de la cita en su agenda (`/agenda/citas/[id]`); avisos de bloqueo al propietario (`BLOQUEO_CREADO`, `BLOQUEO_POR_APROBAR`), el panel en `/horarios/cierres` con `EXPO_PUBLIC_URL_PANEL` (si falta, solo se marca leído); `BLOQUEO_RECHAZADO`, la agenda del barbero (el panel no es para él, D-10). Si el destino responde NO_ENCONTRADO, la app no navega y muestra un aviso corto.
+- `CITA_CANCELADA` tardía (ver reservas.md, E4B.L): al cliente con título "La barbería canceló tu cita" y `datos` `{ tipo, citaId, tardia: true }`.
+
 ## Referencias
 DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-21, D-22, D-29, D-30, D-51, D-52, D-54, D-55. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.

@@ -14,13 +14,19 @@ export type TipoAvisoPush =
   | 'RECORDATORIO_CITA'
   | 'HORARIO_LIBERADO'
   | 'RESENA_SOLICITADA'
-  | 'TOCA_VOLVER';
+  | 'TOCA_VOLVER'
+  | TipoAvisoBloqueo;
+
+// D-80 (O1): avisos de bloqueos para el propietario (creado o por aprobar) y el barbero (rechazado).
+export type TipoAvisoBloqueo = 'BLOQUEO_CREADO' | 'BLOQUEO_POR_APROBAR' | 'BLOQUEO_RECHAZADO';
 
 // Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57, D-70).
 export type DatosAvisoPush =
   | {
       tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA';
       citaId: string;
+      // E4B.L, D-80: solo en el CITA_CANCELADA tardio al cliente.
+      tardia?: true;
     }
   | {
       tipo: 'HORARIO_LIBERADO';
@@ -39,12 +45,19 @@ export type DatosAvisoPush =
       barberiaId: string;
       barberoId: string;
       servicioId: string;
+    }
+  | {
+      tipo: TipoAvisoBloqueo;
+      barberiaId: string;
+      bloqueoId: string;
     };
 
 export interface AvisoPush {
   titulo: string;
   cuerpo: string;
-  datos: DatosAvisoPush;
+  // E4B.L: el push suma notificacionId (su fila en la bandeja) para marcarla leida al tocarlo; la
+  // fila guardada no lo repite.
+  datos: DatosAvisoPush & { notificacionId?: string };
 }
 
 export interface ResultadoEnvioPush {

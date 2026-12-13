@@ -1,0 +1,23 @@
+meta {
+  name: Aprobar bloqueo
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/bloqueos/{{bloqueoId}}/aprobar
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  D-80. Solo propietario. Pasa un bloqueo PENDIENTE a APROBADO y audita BLOQUEO_APROBADO; sin aviso. Otro estado: TRANSICION_INVALIDA. Con modoBloqueos APROBAR en Reglas, usa el bloqueoId de un "Crear bloqueo" hecho con la sesión del barbero.
+}

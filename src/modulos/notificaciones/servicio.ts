@@ -7,6 +7,7 @@
 import { DateTime } from 'luxon';
 
 import { baseDatos } from '../../compartido/base-datos';
+import { esCancelacionTardia } from '../../compartido/cancelacion-tardia';
 import {
   type EntradaActualizarPreferenciasNotificaciones,
   type EntradaCrearListaEspera,
@@ -20,6 +21,7 @@ import {
 import {
   type AvisoPush,
   envioNotificaciones,
+  type TipoAvisoBloqueo,
   type TipoAvisoPush,
 } from '../../compartido/envio-notificaciones';
 import { ErrorNegocio } from '../../compartido/errores';
@@ -250,8 +252,10 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
   const activa = await categoriaNotificacionActiva(usuarioId, aviso.datos.tipo);
   if (!activa) return;
 
+  // E4B.L: si la fila se guardo, el push lleva su id; si no, sale sin el.
+  let notificacionId: string | undefined;
   try {
-    await baseDatos.notificacion.create({
+    const fila = await baseDatos.notificacion.create({
       data: {
         usuarioId,
         tipo: aviso.datos.tipo,
@@ -260,7 +264,9 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
         datos: aviso.datos as unknown as Prisma.InputJsonValue,
         creadoEn: ahora(),
       },
+      select: { id: true },
     });
+    notificacionId = fila.id;
   } catch (error) {
     registro.error(
       {
@@ -279,7 +285,7 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
   if (dispositivos.length === 0) return;
   const { tokensInvalidos } = await envioNotificaciones().enviar(
     dispositivos.map((dispositivo) => dispositivo.token),
-    aviso,
+    notificacionId ? { ...aviso, datos: { ...aviso.datos, notificacionId } } : aviso,
   );
   // D-30: Expo respondio DeviceNotRegistered.
   if (tokensInvalidos.length > 0) {
@@ -305,6 +311,8 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
     select: {
       clienteId: true,
       canceladaPorId: true,
+      canceladaEn: true,
+      estado: true,
       iniciaEn: true,
       servicio: { select: { nombre: true } },
       barberia: { select: { zonaHoraria: true } },
@@ -317,16 +325,27 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
   if (cita.clienteId) destinos.add(cita.clienteId);
   if (tipo === 'CITA_CANCELADA' && cita.canceladaPorId) destinos.delete(cita.canceladaPorId);
 
+  const cuando = fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria);
   const aviso: AvisoPush = {
     titulo: TITULOS[tipo],
-    cuerpo: `${TITULOS[tipo]}: ${cita.servicio.nombre}, ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}`,
+    cuerpo: `${TITULOS[tipo]}: ${cita.servicio.nombre}, ${cuando}`,
     datos: { tipo, citaId },
   };
+  // E4B.L, D-80: si la barberia cancela con menos de 2 horas, el cliente recibe un aviso que lo dice
+  // y lo invita a elegir otra hora; el barbero recibe el de siempre.
+  const avisoCliente: AvisoPush =
+    tipo === 'CITA_CANCELADA' && esCancelacionTardia(cita)
+      ? {
+          titulo: 'La barbería canceló tu cita',
+          cuerpo: `Te avisamos con poco tiempo: ${cita.servicio.nombre}, ${cuando}. Elige otra hora.`,
+          datos: { tipo, citaId, tardia: true },
+        }
+      : aviso;
   // Un envio por usuario: el fallo de uno no impide el del otro.
   await Promise.all(
     [...destinos].map((usuarioId) =>
-      enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
-        registrarFallo(tipo, citaId, error),
+      enviarAvisoAUsuario(usuarioId, usuarioId === cita.clienteId ? avisoCliente : aviso).catch(
+        (error: unknown) => registrarFallo(tipo, citaId, error),
       ),
     ),
   );
@@ -335,6 +354,109 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
 // RN-NOT-A: llamar tras el commit. No espera el resultado ni lanza: el fallo solo va al log.
 export function avisarCita(tipo: TipoAvisoCambioCita, citaId: string): void {
   void avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Avisos de bloqueos (O1, D-80): BLOQUEO_CREADO y BLOQUEO_POR_APROBAR a los propietarios ACTIVO de
+// la barberia; BLOQUEO_RECHAZADO al barbero del bloqueo. Se llaman tras el commit y sin esperar:
+// un fallo solo va al log. El rechazado ya no existe en la base, asi que llegan los datos.
+
+export interface BloqueoAvisado {
+  id: string;
+  barberiaId: string;
+  perfilBarberoId: string | null;
+  iniciaEn: Date;
+  terminaEn: Date;
+}
+
+const TITULOS_BLOQUEO: Record<TipoAvisoBloqueo, string> = {
+  BLOQUEO_CREADO: 'Nuevo bloqueo en la agenda',
+  BLOQUEO_POR_APROBAR: 'Bloqueo por aprobar',
+  BLOQUEO_RECHAZADO: 'Bloqueo rechazado',
+};
+
+// "mié 2 dic, 14:00 a 15:00"; si termina otro dia, "mié 2 dic, 00:00 a jue 3 dic, 00:00".
+function rangoLocal(inicio: Date, fin: Date, zonaHoraria: string): string {
+  const desde = fechaLocal(inicio, zonaHoraria);
+  const mismoDia =
+    DateTime.fromJSDate(inicio, { zone: zonaHoraria }).toISODate() ===
+    DateTime.fromJSDate(fin, { zone: zonaHoraria }).toISODate();
+  const hasta = mismoDia
+    ? DateTime.fromJSDate(fin, { zone: zonaHoraria }).toFormat('HH:mm')
+    : fechaLocal(fin, zonaHoraria);
+  return `${desde} a ${hasta}`;
+}
+
+async function avisarBloqueoAhora(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisado): Promise<void> {
+  const [barberia, perfil] = await Promise.all([
+    baseDatos.barberia.findUnique({
+      where: { id: bloqueo.barberiaId },
+      select: { zonaHoraria: true },
+    }),
+    bloqueo.perfilBarberoId
+      ? baseDatos.perfilBarbero.findUnique({
+          where: { id: bloqueo.perfilBarberoId },
+          select: {
+            nombreVisible: true,
+            membresia: { select: { usuarioId: true, estado: true } },
+          },
+        })
+      : Promise.resolve(null),
+  ]);
+  if (!barberia || !perfil) return;
+  const rango = rangoLocal(bloqueo.iniciaEn, bloqueo.terminaEn, barberia.zonaHoraria);
+
+  let destinos: string[];
+  let cuerpo: string;
+  if (tipo === 'BLOQUEO_RECHAZADO') {
+    // Solo si sigue siendo personal ACTIVO de la barberia.
+    destinos = perfil.membresia.estado === 'ACTIVO' ? [perfil.membresia.usuarioId] : [];
+    cuerpo = `Tu bloqueo del ${rango} no fue aprobado. Ese horario vuelve a estar disponible.`;
+  } else {
+    const propietarios = await baseDatos.membresia.findMany({
+      where: { barberiaId: bloqueo.barberiaId, rol: 'PROPIETARIO', estado: 'ACTIVO' },
+      select: { usuarioId: true },
+    });
+    destinos = propietarios.map((membresia) => membresia.usuarioId);
+    cuerpo =
+      tipo === 'BLOQUEO_POR_APROBAR'
+        ? `${perfil.nombreVisible} pide bloquear ${rango}. Apruébalo o recházalo en el panel.`
+        : `${perfil.nombreVisible} bloqueó ${rango}.`;
+  }
+  const aviso: AvisoPush = {
+    titulo: TITULOS_BLOQUEO[tipo],
+    cuerpo,
+    datos: { tipo, barberiaId: bloqueo.barberiaId, bloqueoId: bloqueo.id },
+  };
+  await Promise.all(
+    destinos.map((usuarioId) =>
+      enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
+        registrarFalloBloqueo(tipo, bloqueo.id, error),
+      ),
+    ),
+  );
+}
+
+function registrarFalloBloqueo(tipo: TipoAvisoBloqueo, bloqueoId: string, error: unknown): void {
+  registro.error(
+    { tipo, bloqueoId, error: error instanceof Error ? error.message : 'desconocido' },
+    'No se pudo enviar el aviso del bloqueo',
+  );
+}
+
+// Avisos de bloqueo en curso: las pruebas los esperan antes de limpiar la base, para que una fila de
+// Notificacion no aparezca despues de borrar las notificaciones y antes de borrar los usuarios.
+const avisosBloqueoEnCurso = new Set<Promise<void>>();
+
+export function avisarBloqueo(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisado): void {
+  const envio = avisarBloqueoAhora(tipo, bloqueo)
+    .catch((error: unknown) => registrarFalloBloqueo(tipo, bloqueo.id, error))
+    .finally(() => avisosBloqueoEnCurso.delete(envio));
+  avisosBloqueoEnCurso.add(envio);
+}
+
+export async function esperarAvisosBloqueoEnCurso(): Promise<void> {
+  await Promise.all([...avisosBloqueoEnCurso]);
 }
 
 // ---------------------------------------------------------------------------------------------

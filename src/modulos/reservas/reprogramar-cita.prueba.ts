@@ -329,7 +329,11 @@ describe('E4D.C (T10.9, RES-11, D-71): PATCH /api/v1/citas/:id/reprogramar', () 
     await esperarAvisos(1);
     expect(envio.enviados).toHaveLength(1);
     expect(envio.enviados[0]?.tokens).toEqual(['ExponentPushToken[carlos-reprog]']);
-    expect(envio.enviados[0]?.aviso.datos).toEqual({ tipo: 'CITA_CREADA', citaId: citaPropia.id });
+    expect(envio.enviados[0]?.aviso.datos).toEqual({
+      tipo: 'CITA_CREADA',
+      citaId: citaPropia.id,
+      notificacionId: expect.any(String),
+    });
     expect(envio.enviados[0]?.aviso.titulo).toBe('Cita reprogramada');
   });
 
@@ -426,8 +430,16 @@ describe('E4D.C (T10.9, RES-11, D-71): PATCH /api/v1/citas/:id/reprogramar', () 
     const paraCliente = envio.enviados.find((e) =>
       e.tokens.includes('ExponentPushToken[cliente-reprog]'),
     );
-    expect(paraCarlos?.aviso.datos).toEqual({ tipo: 'CITA_CANCELADA', citaId: citaOriginal.id });
-    expect(paraLuis?.aviso.datos).toEqual({ tipo: 'CITA_CREADA', citaId: citaOriginal.id });
+    expect(paraCarlos?.aviso.datos).toEqual({
+      tipo: 'CITA_CANCELADA',
+      citaId: citaOriginal.id,
+      notificacionId: expect.any(String),
+    });
+    expect(paraLuis?.aviso.datos).toEqual({
+      tipo: 'CITA_CREADA',
+      citaId: citaOriginal.id,
+      notificacionId: expect.any(String),
+    });
     expect(paraCliente).toBeUndefined();
   });
 

@@ -547,6 +547,10 @@ export type CierreBarberia = z.infer<typeof esquemaCierreBarberia>;
 export const TIPOS_ANTICIPO = ['FIJO', 'PORCENTAJE'] as const;
 export const ALCANCES_ANTICIPO = ['TODOS', 'CON_AUSENCIAS'] as const;
 export const MINUTOS_PAGO_ANTICIPO = [15, 30, 60] as const;
+// D-80 (O1): AVISAR = el bloqueo del barbero se aplica y avisa; APROBAR = espera al propietario.
+export const MODOS_BLOQUEOS = ['AVISAR', 'APROBAR'] as const;
+
+export type ModoBloqueos = (typeof MODOS_BLOQUEOS)[number];
 
 export type TipoAnticipo = (typeof TIPOS_ANTICIPO)[number];
 
@@ -573,6 +577,7 @@ export const esquemaReglasBarberia = esquemaReglasPublicas.extend({
   alcanceAnticipo: z.enum(ALCANCES_ANTICIPO),
   serviciosSinAnticipo: z.array(z.uuid()),
   anticipoDisponible: z.boolean(),
+  modoBloqueos: z.enum(MODOS_BLOQUEOS),
 });
 
 export type ReglasBarberia = z.infer<typeof esquemaReglasBarberia>;
@@ -618,6 +623,9 @@ export const esquemaEdicionReglas = z
         ),
       alcanceAnticipo: z.enum(ALCANCES_ANTICIPO, {
         error: 'alcanceAnticipo debe ser TODOS o CON_AUSENCIAS',
+      }),
+      modoBloqueos: z.enum(MODOS_BLOQUEOS, {
+        error: 'modoBloqueos debe ser AVISAR o APROBAR',
       }),
       serviciosSinAnticipo: z
         .array(z.uuid('Cada servicio debe ser un identificador válido'), {
@@ -1461,6 +1469,8 @@ export const esquemaCita = z.object({
   barbero: z.object({ id: z.uuid(), nombreVisible: z.string(), urlFoto: z.string().nullable() }),
   canceladaEn: z.iso.datetime().nullable(),
   motivoCancelacion: z.string().nullable(),
+  // E4B.L, D-80: la barberia la cancelo con menos de 2 horas de aviso; falso si no esta cancelada.
+  cancelacionTardia: z.boolean(),
   puedeCancelar: z.boolean(),
 });
 
@@ -1802,7 +1812,7 @@ export type EntradaCambiarEstadoCita = z.infer<typeof esquemaCambiarEstadoCita>;
 // <cita resumida> de GET /citas/mias (RES-07, RES-08): <cita> sin notas, sin direccion de la
 // barberia ni datos de cancelacion.
 export const esquemaCitaResumida = esquemaCita
-  .omit({ notas: true, canceladaEn: true, motivoCancelacion: true })
+  .omit({ notas: true, canceladaEn: true, motivoCancelacion: true, cancelacionTardia: true })
   .extend({
     barberia: z.object({
       id: z.uuid(),
@@ -2306,6 +2316,11 @@ export const esquemaReasignarCita = z.strictObject(
 
 export type EntradaReasignarCita = z.infer<typeof esquemaReasignarCita>;
 
+// D-80: un PENDIENTE ocupa el horario igual que uno APROBADO; el rechazado se borra.
+export const ESTADOS_BLOQUEO = ['APROBADO', 'PENDIENTE'] as const;
+
+export type EstadoBloqueo = (typeof ESTADOS_BLOQUEO)[number];
+
 // <bloqueo>: barberoId nulo = toda la barberia (cierre, ADM-07).
 export const esquemaBloqueo = z.object({
   id: z.uuid(),
@@ -2313,6 +2328,7 @@ export const esquemaBloqueo = z.object({
   iniciaEn: z.iso.datetime(),
   terminaEn: z.iso.datetime(),
   motivo: z.string().nullable(),
+  estado: z.enum(ESTADOS_BLOQUEO),
 });
 
 export type Bloqueo = z.infer<typeof esquemaBloqueo>;
@@ -2328,22 +2344,23 @@ const esquemaInstanteBloqueo = (campo: string) =>
     .datetime({ offset: true, error: `${campo} debe ser fecha y hora ISO 8601 con zona` })
     .refine(enBloqueDeCita, `${campo} debe caer en un bloque de 15 minutos (:00, :15, :30, :45)`);
 
+// Se recorta; vacio = sin motivo (null).
+const esquemaMotivoBloqueo = z
+  .string({ error: 'El motivo debe ser texto' })
+  .trim()
+  .max(
+    MAXIMO_MOTIVO_BLOQUEO,
+    `El motivo debe tener como máximo ${MAXIMO_MOTIVO_BLOQUEO} caracteres`,
+  )
+  .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control');
+
 export const esquemaCrearBloqueo = z
   .strictObject(
     {
       barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
       iniciaEn: esquemaInstanteBloqueo('iniciaEn'),
       terminaEn: esquemaInstanteBloqueo('terminaEn'),
-      // Se recorta; vacio = sin motivo (null).
-      motivo: z
-        .string({ error: 'El motivo debe ser texto' })
-        .trim()
-        .max(
-          MAXIMO_MOTIVO_BLOQUEO,
-          `El motivo debe tener como máximo ${MAXIMO_MOTIVO_BLOQUEO} caracteres`,
-        )
-        .regex(SIN_CONTROL, 'El motivo no puede tener caracteres de control')
-        .optional(),
+      motivo: esquemaMotivoBloqueo.optional(),
     },
     {
       error: (problema) =>
@@ -2367,18 +2384,55 @@ export const esquemaCrearBloqueo = z
 
 export type CrearBloqueo = z.infer<typeof esquemaCrearBloqueo>;
 
+// Editar bloqueo, PATCH /barberias/:id/bloqueos/:bloqueoId (D-80, solo P): al menos un campo; el
+// extremo que falta se toma del guardado y la API valida el rango resultante. motivo null o vacio
+// lo borra. No cambia barbero ni estado.
+export const esquemaEditarBloqueo = z
+  .strictObject(
+    {
+      iniciaEn: esquemaInstanteBloqueo('iniciaEn').optional(),
+      terminaEn: esquemaInstanteBloqueo('terminaEn').optional(),
+      motivo: esquemaMotivoBloqueo.nullable().optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los datos del bloqueo',
+    },
+  )
+  .refine((cuerpo) => Object.values(cuerpo).some((valor) => valor !== undefined), {
+    message: 'Envía al menos un campo',
+  })
+  .superRefine((cuerpo, contexto) => {
+    if (cuerpo.iniciaEn === undefined || cuerpo.terminaEn === undefined) return;
+    const inicio = Date.parse(cuerpo.iniciaEn);
+    const fin = Date.parse(cuerpo.terminaEn);
+    if (!Number.isNaN(inicio) && !Number.isNaN(fin) && fin <= inicio) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['terminaEn'],
+        message: 'terminaEn debe ser posterior a iniciaEn',
+      });
+    }
+  });
+
+export type EditarBloqueo = z.infer<typeof esquemaEditarBloqueo>;
+
 export const esquemaRespuestaBloqueo = z.object({ datos: esquemaBloqueo });
 
 export type RespuestaBloqueo = z.infer<typeof esquemaRespuestaBloqueo>;
 
 // GET /barberias/:id/bloqueos: desde y hasta opcionales (fechas locales AAAA-MM-DD de la barberia,
 // inclusivas, como la agenda): bloqueos que tocan ese rango. barberoId: id del PerfilBarbero.
+// estado (D-80): el panel cuenta los PENDIENTE con meta.total.
 export const esquemaConsultaBloqueos = z
   .strictObject(
     {
       desde: esquemaFechaLocal('La fecha desde').optional(),
       hasta: esquemaFechaLocal('La fecha hasta').optional(),
       barberoId: esquemaIdConsulta('barberoId').optional(),
+      estado: z.enum(ESTADOS_BLOQUEO, { error: 'estado debe ser APROBADO o PENDIENTE' }).optional(),
       ...esquemaPaginacion.shape,
     },
     {

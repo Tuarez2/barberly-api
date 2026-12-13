@@ -5,6 +5,7 @@ import type {
   ConsultaAgenda,
   ConsultaBloqueos,
   CrearBloqueo,
+  EditarBloqueo,
   EntradaCambiarEstadoCita,
   RespuestaAgenda,
   RespuestaBloqueo,
@@ -59,6 +60,30 @@ export async function listarBloqueos(
 export async function eliminarBloqueo(req: Request, res: Response): Promise<void> {
   const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
   await servicio.eliminarBloqueo(contextoDe(req), bloqueoId);
+  res.status(204).end();
+}
+
+// D-80 (O1): el propietario aprueba (200 con el bloqueo) o rechaza (204) un bloqueo PENDIENTE.
+export async function aprobarBloqueo(req: Request, res: Response<RespuestaBloqueo>): Promise<void> {
+  const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
+  const datos = await servicio.aprobarBloqueo(contextoDe(req), bloqueoId);
+  res.status(200).json({ datos });
+}
+
+// D-80: el propietario edita rango y motivo de cualquier bloqueo de su barberia.
+export async function editarBloqueo(req: Request, res: Response<RespuestaBloqueo>): Promise<void> {
+  const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
+  const datos = await servicio.editarBloqueo(
+    contextoDe(req),
+    bloqueoId,
+    req.validado as EditarBloqueo,
+  );
+  res.status(200).json({ datos });
+}
+
+export async function rechazarBloqueo(req: Request, res: Response): Promise<void> {
+  const bloqueoId = typeof req.params.bloqueoId === 'string' ? req.params.bloqueoId : '';
+  await servicio.rechazarBloqueo(contextoDe(req), bloqueoId);
   res.status(204).end();
 }
 

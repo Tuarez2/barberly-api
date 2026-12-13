@@ -323,6 +323,7 @@ describe('AGE-08, HU-AGE-03: POST /api/v1/barberias/:id/bloqueos (rango)', () =>
       iniciaEn: '2026-12-02T19:00:00.000Z',
       terminaEn: '2026-12-02T20:00:00.000Z',
       motivo: 'Tramite',
+      estado: 'APROBADO',
     });
     const filas = await bloqueosEnBase();
     expect(filas).toHaveLength(1);
@@ -497,6 +498,7 @@ describe('AGE-09, RN-26, CU-14 A2, D-42: dia completo (medianoche local a median
       iniciaEn: '2026-12-02T05:00:00.000Z',
       terminaEn: '2026-12-03T05:00:00.000Z',
       motivo: 'Dia libre',
+      estado: 'APROBADO',
     });
     expect(await diasDeCarlos(MIERCOLES, JUEVES)).toEqual({ [MIERCOLES]: false, [JUEVES]: true });
     expect(await horariosDeCarlos()).toEqual([]);
@@ -575,6 +577,7 @@ describe('ADM-07, RN-26: cierre de toda la barberia (barberoId omitido por el pr
       iniciaEn: '2026-12-02T19:00:00.000Z',
       terminaEn: '2026-12-02T20:00:00.000Z',
       motivo: 'Inventario',
+      estado: 'APROBADO',
     });
     expect((await bloqueosEnBase())[0]).toMatchObject({
       barberiaId: CENTRO,
@@ -780,6 +783,7 @@ describe('AGE-08: GET /api/v1/barberias/:id/bloqueos', () => {
         iniciaEn: '2026-12-02T19:00:00.000Z',
         terminaEn: '2026-12-02T20:00:00.000Z',
         motivo: 'Tramite',
+        estado: 'APROBADO',
       },
       {
         id: s.cierre,
@@ -787,6 +791,7 @@ describe('AGE-08: GET /api/v1/barberias/:id/bloqueos', () => {
         iniciaEn: '2026-12-03T14:00:00.000Z',
         terminaEn: '2026-12-03T15:00:00.000Z',
         motivo: null,
+        estado: 'APROBADO',
       },
       {
         id: s.carlosJueves,
@@ -794,6 +799,7 @@ describe('AGE-08: GET /api/v1/barberias/:id/bloqueos', () => {
         iniciaEn: '2026-12-03T15:00:00.000Z',
         terminaEn: '2026-12-03T16:00:00.000Z',
         motivo: null,
+        estado: 'APROBADO',
       },
     ]);
     expect(respuesta.body.meta).toEqual({ pagina: 1, limite: 10, total: 3 });

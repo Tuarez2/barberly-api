@@ -104,5 +104,9 @@ Tomadas de docs/pantallas.md (panel; la de la app, D-44).
 ## Decisiones menores
 Resueltas por D-44 y D-45 (ya en las secciones de arriba). Para el PR: `incluirInactivos` solo P (Hueco 3); nombre repetido = DATOS_INVALIDOS; `puedeEditarHorario` y `nombreVisible` van en el PATCH de personal; `serviciosIds` en una membresía PROPIETARIO o sin PerfilBarbero responde DATOS_INVALIDOS (igual que `puedeEditarHorario` y `nombreVisible`), y no admite UUID repetidos (DATOS_INVALIDOS); horario de barbero fuera del general al reducirlo queda y la disponibilidad usa la intersección; el PUT guarda y devuelve las citas afectadas sin bloquear; horas en múltiplos de 15; `citasFuturas` en el personal; listado de citas descendente; el panel filtra los cierres de la barbería (`barberoId` nulo) en el cliente; `etiquetasEstilo` pasa de texto de 200 a `text[]` de códigos (D-49); los 18 estilos y sus textos son una propuesta editable mientras sea solo la constante; `publicada` se recalcula al aceptar una invitación aunque normalmente no cambie (T2.7: una sola función `recalcularPublicada` en `src/compartido/publicacion.ts` llamada en crear/PATCH `activo` de servicio, PUT horarios general, PATCH personal `estado`/`serviciosIds` y PATCH `/invitaciones/:id` al aceptar; contempla también `barberia.activo` y `usuario.activo` según D-33).
 
+## E4B.L (D-80)
+- `<reglas>` y `PATCH /barberias/:id/reglas` suman `modoBloqueos` (`AVISAR` o `APROBAR`); el detalle está en agenda.md, sección E4B.L.
+- Panel, Resumen: el aviso "Tu barbería es visible" se cierra con "Entendido" (solo oculta el aviso en ese navegador; no cambia la publicación).
+
 ## Referencias
 DERCAS §2.4, §2.5, §3.5, §4.4, §8.7, §9.2, §10.2, §12.2, CU-20, HU-ADM-01 a 03; decisiones D-06, D-07, D-08, D-10, D-18, D-31, D-40, D-44, D-45, D-49.
