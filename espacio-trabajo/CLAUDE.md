@@ -15,7 +15,7 @@ Fuente de verdad: `api/docs/DERCAS.md` (solo la sección puntual, con `.claude/s
 - Por rebanadas verticales (D-20): una funcionalidad de `api/docs/hoja-de-ruta.md` entrega API, app y panel juntos.
 - `/funcionalidad <ID>` (ej. `/funcionalidad E2.C`): la sesión principal planifica toda la funcionalidad, pide un solo OK y programa tarea por tarea, con sus pruebas, cargando las skills de cada repositorio (D-78).
 - Subagentes solo para tres cosas (D-78): `Explore` para buscar en muchos archivos, `revisor-seguridad` para revisar con contexto limpio y `qa-e2e` para verificar de punta a punta. No se delega la programación por rol.
-- `/tarea <ID>`: una sola tarea. `/directa <ID>`: tarea pequeña que sigue un patrón. `/verificar [repo]` · `/revisar` · `/especificar <modulo> <secciones>` · `/decidir <modulo>`.
+- `/tarea <ID>`: una sola tarea. `/directa <ID>`: tarea pequeña que sigue un patrón. `/verificar [repo]` · `/revisar` · `/auditar-ux [app|panel|todo]` · `/especificar <modulo> <secciones>` · `/decidir <modulo>`.
 - Dudas menores: se decide lo más simple y se anota en el PR; solo las que cambian reglas de negocio van a `/decidir`.
 - Cada repositorio tiene su git: usa `git -C api …`, `git -C frontend …` o `git -C web …`.
 

@@ -13,6 +13,7 @@ for carpeta in agents hooks scripts skills; do
   mkdir -p "$raiz/.claude/$carpeta"
   cp -R "$origen/.claude/$carpeta/." "$raiz/.claude/$carpeta/"
 done
+chmod +x "$raiz/.claude/scripts/auditoria-ux.mjs" 2>/dev/null || true
 cp "$origen/.claude/settings.json" "$raiz/.claude/settings.json"
 
 # D-78: agentes retirados de instalaciones anteriores.
