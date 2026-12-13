@@ -7,8 +7,10 @@ import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion
 import {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
+  esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
+  esquemaRecuperarClave,
   esquemaRespuestaAceptarTerminos,
   esquemaRespuestaEdicionPerfil,
   esquemaRespuestaFotoPerfilDoc,
@@ -16,6 +18,7 @@ import {
   esquemaRespuestaInvitacionesDoc,
   esquemaRespuestaInvitacionRespondidaDoc,
   esquemaRespuestaPerfil,
+  esquemaRespuestaRecuperacionDoc,
   esquemaRespuestaRenovacion,
   esquemaRespuestaSesionFirebase,
   esquemaTokenSesion,
@@ -55,6 +58,58 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
         'DATOS_INVALIDOS: los detalles dicen qué campo falla; también si el correo del token supera 120 caracteres',
       ),
       429: respuestaError('DEMASIADAS_SOLICITUDES: límite de canjes por IP'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/autenticacion/correo-verificacion',
+    tags: ['autenticacion'],
+    summary: 'Enviar correo de verificación propio con enlace a /accion-cuenta (AUT-01, D-81)',
+    description:
+      'Verifica el ID token de Firebase aceptando tokens con correo sin verificar. Toma destinatario y nombre exclusivamente del token (nunca del cuerpo). Si ya está verificado responde 204 sin enviar. Si no, valida el límite (1/min y 5/h por usuario, más límite por IP), responde 204 inmediatamente y en segundo plano genera el enlace con firebase-admin, extrae solo oobCode y envía un correo HTML en español hacia URL_PANEL/accion-cuenta?mode=verifyEmail&oobCode=… sin registrar correo, enlace ni oobCode.',
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaCorreoVerificacion.meta({ id: 'EntradaCorreoVerificacion' }),
+          },
+        },
+      },
+    },
+    responses: {
+      204: { description: 'Envío programado (o correo ya verificado)' },
+      401: respuestaError('AUTENTICACION_REQUERIDA: ID token inválido, vencido o sin correo'),
+      422: respuestaError('DATOS_INVALIDOS: falta idToken o viene un campo extra'),
+      429: respuestaError('DEMASIADAS_SOLICITUDES: límite por usuario (1/min, 5/h) o por IP'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/autenticacion/recuperar-clave',
+    tags: ['autenticacion'],
+    summary: 'Solicitar correo de restablecimiento de contraseña (AUT-07, D-81)',
+    description:
+      'Aplica límite por IP y por correo normalizado (1/min y 5/h) y responde siempre 202 neutro antes de consultar Firebase o enviar SMTP, para no revelar cuentas por respuesta ni por tiempo. En segundo plano genera el enlace con firebase-admin, extrae solo oobCode y envía un correo HTML en español hacia URL_PANEL/accion-cuenta?mode=resetPassword&oobCode=… si la cuenta existe.',
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaRecuperarClave.meta({ id: 'EntradaRecuperarClave' }),
+          },
+        },
+      },
+    },
+    responses: {
+      202: {
+        description: 'Solicitud recibida (respuesta neutra exista o no la cuenta)',
+        content: { 'application/json': { schema: esquemaRespuestaRecuperacionDoc } },
+      },
+      422: respuestaError('DATOS_INVALIDOS: correo inválido o campo extra'),
+      429: respuestaError('DEMASIADAS_SOLICITUDES: límite por correo (1/min, 5/h) o por IP'),
     },
   });
 

@@ -15,6 +15,8 @@ const ENTORNO_MINIMO = {
   IA_PROVEEDOR: 'simulado',
   ENVIO_PUSH: undefined,
   EXPO_ACCESS_TOKEN: undefined,
+  ENVIO_CORREO: 'memoria',
+  URL_PANEL: 'https://panel.barlis.test',
 };
 
 const AVISO_EJEMPLO: AvisoPush = {

@@ -15,8 +15,16 @@ import {
   PALABRA_NOMBRE_MAXIMO,
   VERSION_TERMINOS_VIGENTE,
 } from '../../compartido/contrato';
+import {
+  construirEnlaceAccionCuenta,
+  extraerOobCode,
+  FalloEnlacesFirebase,
+  generadorEnlacesFirebase,
+} from '../../compartido/enlaces-firebase';
+import { envioCorreo } from '../../compartido/envio-correo';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
+import { exigirCupoEnvioCorreo } from '../../compartido/limites';
 import { recalcularPublicada } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
@@ -30,13 +38,16 @@ import { contarConsultasDelMes, contarUsosPruebatelo, mesLimite } from '../aseso
 import { avisarCita, contarNotificacionesNoLeidas } from '../notificaciones/servicio';
 import { cancelarCitasFuturasDeClienteEnTx } from '../reservas/servicio';
 import type {
+  DatosRecuperacionSolicitada,
   DatosRenovacion,
   DatosSesionFirebase,
   DatosTerminosAceptados,
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
+  EntradaCorreoVerificacion,
   EntradaEdicionPerfil,
   EntradaEliminarCuenta,
+  EntradaRecuperarClave,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
   FotoPerfil,
@@ -46,6 +57,7 @@ import type {
   UsuarioFirebase,
   UsuarioSesion,
 } from './esquemas';
+import { plantillaRecuperarClave, plantillaVerificarCorreo } from './plantillas-correo';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const SEGUNDOS_URL_FOTO_PERFIL = 600; // 10 min, igual que la foto de referencia (dato personal, D-56)
@@ -874,4 +886,102 @@ export async function eliminarCuenta(
   if (resultado.archivosAEliminar.length > 0) {
     await eliminarArchivosSilencioso(resultado.archivosAEliminar);
   }
+}
+
+// D-81: envios de correo de cuenta en segundo plano para responder en tiempo constante (sin revelar
+// cuentas por tiempo en recuperar-clave ni bloquear la respuesta esperando al servidor SMTP).
+const enviosCorreoEnCurso = new Set<Promise<void>>();
+
+function despacharCorreoEnSegundoPlano(
+  tipo: 'verificacion' | 'recuperacion',
+  tarea: () => Promise<void>,
+): void {
+  const promesa = new Promise<void>((resolver) => {
+    setImmediate(() => {
+      void tarea()
+        .catch((error: unknown) => {
+          // RNF-17, D-81: solo tipo y codigoFallo (evita redactar 'codigo' en pino); nunca correo,
+          // enlace, oobCode ni mensaje crudo.
+          const codigoFallo =
+            error instanceof FalloEnlacesFirebase
+              ? error.codigo
+              : typeof error === 'object' &&
+                  error !== null &&
+                  'code' in error &&
+                  typeof error.code === 'string'
+                ? error.code
+                : 'desconocido';
+          registro.error({ tipo, codigoFallo }, 'No se pudo enviar el correo de cuenta');
+        })
+        .finally(resolver);
+    });
+  });
+  enviosCorreoEnCurso.add(promesa);
+  void promesa.finally(() => {
+    enviosCorreoEnCurso.delete(promesa);
+  });
+}
+
+// Solo para pruebas: espera a que terminen los envios en segundo plano antes de afirmar.
+export async function esperarEnviosCorreoPendientes(): Promise<void> {
+  while (enviosCorreoEnCurso.size > 0) {
+    await Promise.all([...enviosCorreoEnCurso]);
+  }
+}
+
+// D-81: POST /autenticacion/correo-verificacion. Acepta ID tokens con correo sin verificar; el
+// destinatario y el nombre salen exclusivamente del token (nunca del cuerpo).
+export async function solicitarCorreoVerificacion(
+  entrada: EntradaCorreoVerificacion,
+): Promise<void> {
+  let identidad: IdentidadFirebase;
+  try {
+    identidad = await verificadorFirebase().verificarIdToken(entrada.idToken);
+  } catch (error) {
+    if (error instanceof FalloVerificadorFirebase) {
+      registro.error(
+        { codigoFirebase: error.codigo },
+        'No se pudo verificar el token de Firebase para correo de verificacion',
+      );
+    }
+    throw sesionInvalida();
+  }
+
+  const correo = identidad.correo?.trim().toLowerCase() ?? '';
+  if (!correo) throw sesionInvalida();
+  if (identidad.correoVerificado) return;
+
+  exigirCupoEnvioCorreo(`verificacion:${identidad.uid}`);
+
+  despacharCorreoEnSegundoPlano('verificacion', async () => {
+    const enlaceFirebase = await generadorEnlacesFirebase().generarEnlaceVerificacion(correo);
+    const oobCode = extraerOobCode(enlaceFirebase);
+    const enlace = construirEnlaceAccionCuenta('verifyEmail', oobCode);
+    const mensaje = plantillaVerificarCorreo({
+      para: correo,
+      nombre: identidad.nombre,
+      enlace,
+    });
+    await envioCorreo().enviar(mensaje);
+  });
+}
+
+// AUT-07, D-81: POST /autenticacion/recuperar-clave. Responde siempre 202 neutro antes de consultar
+// Firebase o enviar SMTP para no revelar cuentas por respuesta ni por tiempo.
+export function solicitarRecuperacionClave(
+  entrada: EntradaRecuperarClave,
+): DatosRecuperacionSolicitada {
+  const correo = entrada.correo;
+  exigirCupoEnvioCorreo(`recuperacion:${correo}`);
+
+  despacharCorreoEnSegundoPlano('recuperacion', async () => {
+    const enlaceFirebase = await generadorEnlacesFirebase().generarEnlaceRecuperacion(correo);
+    if (!enlaceFirebase) return;
+    const oobCode = extraerOobCode(enlaceFirebase);
+    const enlace = construirEnlaceAccionCuenta('resetPassword', oobCode);
+    const mensaje = plantillaRecuperarClave({ para: correo, enlace });
+    await envioCorreo().enviar(mensaje);
+  });
+
+  return { enviado: true };
 }

@@ -59,8 +59,64 @@ const esquemaConfiguracion = z
           .map((bandera) => bandera.trim())
           .filter(Boolean),
       ),
+    // D-01, D-81: envio propio de correos de cuenta (verificacion y recuperacion de clave).
+    // Por defecto: smtp en produccion o si CORREO_SMTP_HOST viene definido; memoria en local/pruebas.
+    ENVIO_CORREO: z.preprocess(
+      (valor) => {
+        if (valor !== undefined && valor !== '') return valor;
+        if (process.env.NODE_ENV === 'production') return 'smtp';
+        return process.env.CORREO_SMTP_HOST?.trim() ? 'smtp' : 'memoria';
+      },
+      z.enum(['memoria', 'smtp']),
+    ),
+    CORREO_SMTP_HOST: z.string().trim().min(1).optional(),
+    CORREO_SMTP_PUERTO: z.coerce.number().int().min(1).max(65535).default(587),
+    CORREO_SMTP_USUARIO: z.string().trim().min(1).optional(),
+    CORREO_SMTP_CLAVE: z.string().min(1).optional(),
+    CORREO_REMITENTE: z.string().trim().min(1).default('Barlis <no-responder@barlis.local>'),
+    // D-81: URL publica del panel web (sin barra final) para enlaces a /accion-cuenta.
+    // Nunca sale de Host ni Origin de la peticion.
+    URL_PANEL: z
+      .url({ protocol: /^https?$/ })
+      .default('http://localhost:5173')
+      .transform((valor) => valor.replace(/\/+$/, '')),
+    // D-81: contenido JSON (raw o base64) de la cuenta de servicio de Firebase Admin para entornos
+    // sin ADC ni archivos montados (p. ej. Railway). Opcional si se usa GOOGLE_APPLICATION_CREDENTIALS o ADC.
+    FIREBASE_CUENTA_SERVICIO_JSON: z.string().trim().min(1).optional(),
   })
-  .superRefine(exigirClaveGemini);
+  .superRefine(exigirClaveGemini)
+  .superRefine((datos, contexto) => {
+    if (datos.ENVIO_CORREO === 'smtp') {
+      const obligatorias: (keyof typeof datos)[] = [
+        'CORREO_SMTP_HOST',
+        'CORREO_SMTP_USUARIO',
+        'CORREO_SMTP_CLAVE',
+      ];
+      for (const campo of obligatorias) {
+        if (!datos[campo]) {
+          contexto.addIssue({
+            code: 'custom',
+            path: [campo],
+            message: `${campo} es obligatorio cuando ENVIO_CORREO=smtp`,
+          });
+        }
+      }
+      if (datos.NODE_ENV === 'production' && datos.CORREO_REMITENTE.endsWith('@barlis.local>')) {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['CORREO_REMITENTE'],
+          message: 'CORREO_REMITENTE es obligatorio en produccion',
+        });
+      }
+    }
+    if (datos.NODE_ENV === 'production' && !datos.URL_PANEL.startsWith('https://')) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['URL_PANEL'],
+        message: 'URL_PANEL debe usar https:// en produccion',
+      });
+    }
+  });
 
 export type Configuracion = z.infer<typeof esquemaConfiguracion>;
 

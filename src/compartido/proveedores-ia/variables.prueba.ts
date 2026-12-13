@@ -8,6 +8,8 @@ const ENTORNO_MINIMO = {
   JWT_SECRETO: 'secreto-de-prueba-de-al-menos-32-caracteres',
   ALMACEN_TIPO: 'memoria',
   EXPO_ACCESS_TOKEN: undefined,
+  ENVIO_CORREO: 'memoria',
+  URL_PANEL: 'https://panel.barlis.test',
 };
 
 function fijarEntorno(variables: Record<string, string | undefined>): void {
