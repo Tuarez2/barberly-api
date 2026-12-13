@@ -10,7 +10,7 @@ Documento de referencia para diseño e interfaz. Los tokens van en camelCase, ig
 
 ## 2. Colores
 
-Modo claro por defecto, modo oscuro derivado. Contrastes calculados con la fórmula WCAG.
+Sigue al sistema por defecto (claro u oscuro); la persona puede elegir Claro, Oscuro o Sistema en Perfil → Apariencia (guardado en el teléfono con la clave `barberly.tema`, C3, E4B.N). Contrastes calculados con la fórmula WCAG.
 
 | Token | Claro | Oscuro | Uso |
 |---|---|---|---|
