@@ -6,10 +6,22 @@ import {
   respuestaError,
   SEGURIDAD_BEARER,
 } from '../../compartido/documentacion';
-import { esquemaRespuestaFotoPortafolioDoc, esquemaRespuestaPortafolioDoc } from './esquemas';
+import {
+  esquemaRespuestaAnalisisFotoPortafolioDoc,
+  esquemaRespuestaFotoPortafolioDoc,
+  esquemaRespuestaPortafolioDoc,
+} from './esquemas';
 
 const parametrosPerfil = z.object({ id: z.uuid(), perfilId: z.uuid() });
 const parametrosFoto = z.object({ id: z.uuid(), fotoId: z.uuid() });
+
+const esquemaAnalisisMultipartDoc = z
+  .object({
+    imagen: z
+      .string()
+      .meta({ format: 'binary', description: 'JPEG o PNG de hasta 5 MB (solo memoria)' }),
+  })
+  .meta({ id: 'AnalisisFotoPortafolioEntrada' });
 
 const esquemaSubidaMultipartDoc = z
   .object({
@@ -28,6 +40,36 @@ const esquemaSubidaMultipartDoc = z
   .meta({ id: 'SubidaFotoPortafolio' });
 
 export const registrarPortafolio: RegistrarDocumentacion = (registro) => {
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/barberos/{perfilId}/portafolio/analizar',
+    tags: ['portafolio'],
+    summary:
+      'Analizar en memoria una foto antes de subirla al portafolio (sugiere estilo/descripción y detecta rostro frontal)',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosPerfil,
+      body: { content: { 'multipart/form-data': { schema: esquemaAnalisisMultipartDoc } } },
+    },
+    responses: {
+      200: {
+        description:
+          'Sugerencia opcional de estilo y descripción (texto plano ≤ 120) e indicador rostroFrontal; la imagen nunca se guarda',
+        content: {
+          'application/json': { schema: esquemaRespuestaAnalisisFotoPortafolioDoc },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      403: respuestaError('TERMINOS_PENDIENTES'),
+      404: respuestaError('NO_ENCONTRADO (barbería inactiva/ajena o perfil de otro barbero)'),
+      422: respuestaError('DATOS_INVALIDOS (imagen faltante, corrupta, > 5 MB o campos extra)'),
+      429: respuestaError(
+        'LIMITE_IA_ALCANZADO (cupo mensual de la barbería) o DEMASIADAS_SOLICITUDES',
+      ),
+      503: respuestaError('IA_NO_DISPONIBLE (fallo, salida inválida o demora > 8 s)'),
+    },
+  });
+
   registro.registerPath({
     method: 'post',
     path: '/barberias/{id}/barberos/{perfilId}/portafolio',

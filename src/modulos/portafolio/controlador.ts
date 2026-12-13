@@ -4,14 +4,19 @@ import multer from 'multer';
 import type { RespuestaExito } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import {
+  almacenamientoMemoriaSeguro,
   imagenDelArchivo,
+  LIMITE_DRENAJE_MULTIPART,
   limpiarImagenEnMemoria,
+  ocuparLecturaMultipart,
   recibirImagenConDrenaje,
   TAMANO_MAXIMO_IMAGEN,
   type SubirImagen,
 } from '../../compartido/imagen-subida';
+import { PLAZO_LECTURA_ASESOR_MS } from '../asesor/imagen';
 import {
   esquemaSubidaPortafolio,
+  type AnalisisFotoPortafolio,
   type ConsultaPortafolio,
   type FotoPortafolio,
   type RespuestaPortafolio,
@@ -28,6 +33,18 @@ const subirMultipartPortafolio: SubirImagen = multer({
     fields: 3,
     parts: 4,
     fieldSize: 2048,
+  },
+}).single('imagen');
+
+// D-77, RN-27: mismo manejo de memoria de E4B.K para analizar la foto sin guardarla: solo archivo
+// `imagen` (<= 5 MB), almacenamientoMemoriaSeguro() que pone trozos y buffers a ceros al terminar.
+const subirImagenAnalisisPortafolio: SubirImagen = multer({
+  storage: almacenamientoMemoriaSeguro(),
+  limits: {
+    fileSize: TAMANO_MAXIMO_IMAGEN,
+    files: 1,
+    fields: 0,
+    parts: 1,
   },
 }).single('imagen');
 
@@ -59,6 +76,44 @@ function validarCamposSubida(cuerpo: unknown) {
     throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', detalles);
   }
   return resultado.data;
+}
+
+// POST /barberias/:id/barberos/:perfilId/portafolio/analizar (D-77, RN-27).
+// Solo memoria (almacenamientoMemoriaSeguro), tope de lecturas simultaneas, plazo de 60 s y
+// buffers puestos a ceros en finally. Nunca guarda la imagen ni la registra en logs.
+export async function analizarFoto(
+  req: Request,
+  res: Response<RespuestaExito<AnalisisFotoPortafolio>>,
+): Promise<void> {
+  const contexto = contextoDe(req);
+  let liberarLectura: (() => void) | null = null;
+  try {
+    liberarLectura = await ocuparLecturaMultipart(
+      req,
+      res,
+      contexto.usuarioId,
+      LIMITE_DRENAJE_MULTIPART,
+    );
+    if (!liberarLectura) return;
+
+    const { errorFormulario, conexionCortada } = await recibirImagenConDrenaje(
+      subirImagenAnalisisPortafolio,
+      req,
+      res,
+      { plazoMs: PLAZO_LECTURA_ASESOR_MS },
+    );
+    if (conexionCortada) return;
+
+    await servicio.perfilAutorizadoParaAnalisis(contexto, parametroRuta(req, 'perfilId'));
+    if (errorFormulario) throw errorFormulario;
+
+    const { imagen, tipoMime } = imagenDelArchivo(req);
+    const datos = await servicio.analizarFotoPortafolio(contexto, imagen, tipoMime);
+    res.status(200).json({ datos });
+  } finally {
+    liberarLectura?.();
+    limpiarImagenEnMemoria(req);
+  }
 }
 
 // POST /barberias/:id/barberos/:perfilId/portafolio (D-74, solo barbero dueno).

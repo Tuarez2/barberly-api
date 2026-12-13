@@ -45,9 +45,12 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
       IA_LIMITE_ANALISIS_MENSUAL: undefined,
       IA_LIMITE_PRUEBATELO_MENSUAL: undefined,
       IA_TIEMPO_MAXIMO_MS: undefined,
+      IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: undefined,
+      IA_SUGERENCIA_TIEMPO_MAXIMO_MS: undefined,
       GEMINI_API_KEY: undefined,
       GEMINI_MODELO: undefined,
       GEMINI_MODELO_RESPALDO: undefined,
+      GEMINI_MODELO_LIGERO: undefined,
       GEMINI_MODELO_IMAGEN: undefined,
     });
 
@@ -56,10 +59,13 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect(configuracion.IA_PROVEEDOR).toBe('simulado');
     expect(configuracion.GEMINI_MODELO).toBe('gemini-3.8-flash');
     expect(configuracion.GEMINI_MODELO_RESPALDO).toBeUndefined();
+    expect(configuracion.GEMINI_MODELO_LIGERO).toBeUndefined();
     expect(configuracion.GEMINI_MODELO_IMAGEN).toBe('gemini-3.1-flash-image');
     expect(configuracion.IA_LIMITE_ANALISIS_MENSUAL).toBe(5);
     expect(configuracion.IA_LIMITE_PRUEBATELO_MENSUAL).toBe(2);
     expect(configuracion.IA_TIEMPO_MAXIMO_MS).toBe(15_000);
+    expect(configuracion.IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL).toBe(100);
+    expect(configuracion.IA_SUGERENCIA_TIEMPO_MAXIMO_MS).toBe(8_000);
   });
 
   it('en produccion con IA_PROVEEDOR=gemini y GEMINI_API_KEY la configuracion carga', async () => {
@@ -122,6 +128,25 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect((await cargarConfiguracion()).GEMINI_MODELO_RESPALDO).toBe('gemini-2.5-flash');
   });
 
+  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview'])(
+    'D-77: rechaza GEMINI_MODELO_LIGERO="%s" porque un modelo -image no sirve para sugerencias',
+    async (modeloInvalido) => {
+      fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO_LIGERO: modeloInvalido });
+
+      expect(await errorAlCargar()).toMatch(
+        /^Variables de entorno invalidas: .*GEMINI_MODELO_LIGERO/,
+      );
+    },
+  );
+
+  it('D-77: trata GEMINI_MODELO_LIGERO vacio como undefined y acepta un modelo valido', async () => {
+    fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO_LIGERO: '   ' });
+    expect((await cargarConfiguracion()).GEMINI_MODELO_LIGERO).toBeUndefined();
+
+    fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO_LIGERO: 'gemini-2.5-flash-lite' });
+    expect((await cargarConfiguracion()).GEMINI_MODELO_LIGERO).toBe('gemini-2.5-flash-lite');
+  });
+
   it('resumenConfiguracionIa expone modelos, tiempo maximo y banderas sin incluir la clave API', async () => {
     const claveSecreta = 'AIzaSy-CLAVE-SECRETA-DE-PRUEBA-987654321';
     fijarEntorno({
@@ -130,8 +155,11 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
       GEMINI_API_KEY: claveSecreta,
       GEMINI_MODELO: 'gemini-3.8-flash',
       GEMINI_MODELO_RESPALDO: undefined,
+      GEMINI_MODELO_LIGERO: undefined,
       GEMINI_MODELO_IMAGEN: 'gemini-3.1-flash-image',
       IA_TIEMPO_MAXIMO_MS: '12000',
+      IA_SUGERENCIA_TIEMPO_MAXIMO_MS: '8000',
+      IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: '120',
       BANDERAS_ACTIVAS: 'pruebatelo',
     });
 
@@ -144,8 +172,11 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
       proveedor: 'gemini',
       GEMINI_MODELO: 'gemini-3.8-flash',
       GEMINI_MODELO_RESPALDO: 'sin respaldo',
+      GEMINI_MODELO_LIGERO: 'gemini-3.8-flash',
       GEMINI_MODELO_IMAGEN: 'gemini-3.1-flash-image',
       IA_TIEMPO_MAXIMO_MS: 12_000,
+      IA_SUGERENCIA_TIEMPO_MAXIMO_MS: 8_000,
+      IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: 120,
       banderasActivas: ['pruebatelo'],
     });
     const serializado = JSON.stringify(resumenSinRespaldo);
@@ -158,5 +189,6 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
       GEMINI_MODELO_RESPALDO: 'gemini-2.5-flash',
     });
     expect(resumenConRespaldo.GEMINI_MODELO_RESPALDO).toBe('gemini-2.5-flash');
+    expect(resumenConRespaldo.GEMINI_MODELO_LIGERO).toBe('gemini-2.5-flash');
   });
 });
