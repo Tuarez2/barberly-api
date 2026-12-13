@@ -1,0 +1,33 @@
+meta {
+  name: Sugerir descripción de servicio (IA asistida)
+  type: http
+  seq: 30
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/servicios/sugerir-descripcion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "nombre": "Fade con diseño",
+    "duracionMinutos": 45,
+    "precio": "12.00",
+    "etiquetasEstilo": ["fade", "undercut"]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.descripcion: isString
+}
+
+docs {
+  D-77, I1, S2. Solo propietario ACTIVO (barbero → 403, otra barbería → 404). Devuelve texto plano ≤ 300 caracteres sin HTML ni enlaces; nunca guarda el servicio. Sujeta al límite mensual por barbería.
+}
