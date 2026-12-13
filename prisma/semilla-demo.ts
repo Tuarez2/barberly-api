@@ -21,6 +21,8 @@ import {
   CLIENTES_DEMO,
   COMENTARIOS_RESENAS,
   DESCRIPCIONES_PORTAFOLIO,
+  NOMBRES_BARBEROS_VINCULADOS,
+  NOMBRES_PROPIETARIOS_VINCULADOS,
   NOTAS_CITAS,
   PROPIETARIOS_DEMO,
   type DefinicionHorario,
@@ -1027,6 +1029,7 @@ export async function sembrarDemo(
   let totalReportes = 0;
   let resenaParaReportar: { id: string; barberiaId: string; propietarioId: string } | null = null;
   const indicePorBarberia = new Map<string, number>();
+  const comentariosUsados = new Set<string>();
 
   for (const cita of citasCompletadasConCuenta) {
     const serie = calificacionesPorBarberia[cita.barberiaClave];
@@ -1037,9 +1040,12 @@ export async function sembrarDemo(
 
     const calificacion = serie[pos]!;
     const plantilla =
-      COMENTARIOS_RESENAS.find((c, idx) => c.calificacion === calificacion && idx >= pos % 3) ??
-      COMENTARIOS_RESENAS.find((c) => c.calificacion === calificacion) ??
+      COMENTARIOS_RESENAS.find(
+        (c) => c.calificacion === calificacion && !comentariosUsados.has(c.comentario),
+      ) ??
+      COMENTARIOS_RESENAS.find((c) => !comentariosUsados.has(c.comentario)) ??
       COMENTARIOS_RESENAS[0];
+    comentariosUsados.add(plantilla.comentario);
 
     const resena = await baseDatos.resena.create({
       data: {
@@ -1213,6 +1219,8 @@ export async function sembrarDemo(
   for (let i = 0; i < correosProp.length; i += 1) {
     const correo = correosProp[i]!.trim().toLowerCase();
     const barberia = barberias[i % barberias.length]!;
+    const nombrePropietario =
+      NOMBRES_PROPIETARIOS_VINCULADOS[i % NOMBRES_PROPIETARIOS_VINCULADOS.length]!;
     const usuario = await baseDatos.usuario.upsert({
       where: { correo },
       update: {
@@ -1221,7 +1229,7 @@ export async function sembrarDemo(
         versionTerminos: VERSION_TERMINOS_VIGENTE,
       },
       create: {
-        nombre: `Propietario ${barberia.ciudad}`,
+        nombre: nombrePropietario,
         correo,
         telefono: `+59399770010${i}`,
         terminosAceptadosEn: instanteAhora,
@@ -1264,6 +1272,7 @@ export async function sembrarDemo(
       continue;
     }
 
+    const nombreBarbero = NOMBRES_BARBEROS_VINCULADOS[i % NOMBRES_BARBEROS_VINCULADOS.length]!;
     const usuario = await baseDatos.usuario.upsert({
       where: { correo },
       update: {
@@ -1272,7 +1281,7 @@ export async function sembrarDemo(
         versionTerminos: VERSION_TERMINOS_VIGENTE,
       },
       create: {
-        nombre: `Barbero ${barberia.ciudad}`,
+        nombre: nombreBarbero,
         correo,
         telefono: `+59399770020${i}`,
         terminosAceptadosEn: instanteAhora,
@@ -1291,7 +1300,7 @@ export async function sembrarDemo(
       data: {
         membresiaId: membresia.id,
         barberiaId: barberia.id,
-        nombreVisible: `Barbero ${barberia.ciudad}`,
+        nombreVisible: nombreBarbero,
         puedeEditarHorario: true,
       },
     });

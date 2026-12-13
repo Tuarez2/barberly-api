@@ -132,6 +132,9 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
 
     // Reseñas, reporte, bloqueos, lista de espera, favoritos e imágenes en almacén
     expect(resultado.conteos.resenas).toBeGreaterThanOrEqual(20);
+    const resenasSembradas = await baseDatos.resena.findMany({ select: { comentario: true } });
+    const comentarios = resenasSembradas.map((r) => r.comentario).filter(Boolean);
+    expect(new Set(comentarios).size).toBe(comentarios.length);
     expect(resultado.conteos.reportesResena).toBe(1);
     expect(resultado.conteos.bloqueos).toBe(2);
     expect(resultado.conteos.listaEspera).toBe(4);
@@ -152,7 +155,12 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
     });
     expect(duenoReal.firebaseUid).toBeNull();
     expect(duenoReal.claveHash).toBeNull();
+    expect(duenoReal.nombre).not.toMatch(/Propietario|Barbero/i);
     expect(duenoReal.membresias).toHaveLength(2);
+    const barberoReal = await baseDatos.usuario.findUniqueOrThrow({
+      where: { correo: 'barbero.real@correo.com' },
+    });
+    expect(barberoReal.nombre).not.toMatch(/Propietario|Barbero/i);
     expect(new Set(duenoReal.membresias.map((m) => m.barberiaId)).size).toBe(2);
 
     // SEMILLA_CORREOS_CLIENTES: el primer cliente real reemplaza a cliente1 y hereda citas pasadas,

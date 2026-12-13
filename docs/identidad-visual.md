@@ -102,6 +102,9 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 - **Sin sombras difusas.** La separación se logra con borde de 1 px (`colorBorde`) y con el cambio entre fondo y superficie, como en una pieza impresa. Solo la hoja inferior (bottom sheet) lleva una sombra suave: `sombraHoja`, negro al 12 %, desplazada −4 px en vertical, con 16 px de desenfoque. La App 2.0 suma `sombraNav` para la navegación flotante del cliente: `colorTinta` al 28 %, desplazada 12 px hacia abajo, con 14 px de desenfoque.
 - **Íconos:** set lineal (Lucide o Phosphor), trazo de 1.75 px, esquinas redondeadas. Sin emojis como íconos.
 - **Fotos:** cortes y barberías reales, con luz natural. Nada de fotos de stock con modelos posando.
+- **Control segmentado único (`Segmentado`):** una sola barra en `colorSuperficie` con borde de 1 px (`colorBorde`), relleno interno `espacio1` y opción activa en `colorTinta` con texto o ícono en `colorFondo`; las inactivas van transparentes con `colorTextoSecundario`. Se usa en pestañas de detalle, Mis citas, Apariencia y selector Rango/Día completo.
+- **Interruptores:** encendidos en `colorTinta` con el pulgar en `colorFondo` (apagados en `colorBorde`). Nunca se encienden en rojo (`colorPrimario`): el rojo queda reservado al botón principal y el corte.
+- **Formato de teléfono local:** en la base y la API el teléfono se guarda en formato internacional (`+593…`), pero en pantalla se formatea para lectura local: fijos de Ecuador `+59342510101` → `04 251 0101` y celulares `+593981000101` → `098 100 0101`. Los números fuera de Ecuador se muestran tal cual. En campos de edición móvil se usa prefijo `+593` fijo.
 
 ## 5. Logo
 
@@ -128,7 +131,7 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 2. **Confirmación de cita:** la pantalla de "Cita lista" lleva el corte cruzando el título.
 3. **Carga:** una línea diagonal que atraviesa el espacio mientras se espera.
 
-Si se repite en más lugares pierde el efecto.
+Si se repite en más lugares pierde el efecto. Por eso no se colocan líneas decorativas rojas ni de latón bajo títulos, logos ni en esquinas de tarjetas (Bienvenida, Iniciar sesión, Editar perfil, Perfil ni acceso del panel).
 
 ## 6.1 Movimiento (D-26)
 
