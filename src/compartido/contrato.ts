@@ -92,7 +92,7 @@ export const esquemaDispositivo = z
   .max(100, 'El dispositivo debe tener como máximo 100 caracteres')
   .regex(/^\P{Cc}*$/u, 'El dispositivo no puede tener caracteres de control');
 
-// D-40: la app valida el correo antes de llamar a sendPasswordResetEmail de Firebase.
+// D-40, D-81: POST /autenticacion/recuperar-clave (202 neutro; nunca revela si existe la cuenta).
 export const esquemaRecuperarClave = z.strictObject(
   { correo: esquemaCorreo },
   {
@@ -102,6 +102,31 @@ export const esquemaRecuperarClave = z.strictObject(
         : 'Envía tu correo',
   },
 );
+
+export type EntradaRecuperarClave = z.infer<typeof esquemaRecuperarClave>;
+
+export interface DatosRecuperacionSolicitada {
+  enviado: true;
+}
+
+// D-81: POST /autenticacion/correo-verificacion (204). Acepta ID tokens de Firebase con correo sin
+// verificar; el destinatario y el nombre salen exclusivamente del token, nunca del cuerpo.
+export const esquemaCorreoVerificacion = z.strictObject(
+  {
+    idToken: z
+      .string({ error: 'El ID token es obligatorio' })
+      .min(1, 'El ID token es obligatorio')
+      .max(4096, 'El ID token no es válido'),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía el ID token de Firebase',
+  },
+);
+
+export type EntradaCorreoVerificacion = z.infer<typeof esquemaCorreoVerificacion>;
 
 // AUT-05: nombre y telefono con las reglas de §11.4; el correo no cambia en el MVP.
 export const esquemaEdicionPerfil = z

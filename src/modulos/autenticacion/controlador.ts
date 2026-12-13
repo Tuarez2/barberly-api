@@ -4,13 +4,16 @@ import type { RespuestaExito } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagenCompleta, limpiarImagenEnMemoria } from '../../compartido/imagen-subida';
 import type {
+  DatosRecuperacionSolicitada,
   DatosRenovacion,
   DatosSesionFirebase,
   DatosTerminosAceptados,
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
+  EntradaCorreoVerificacion,
   EntradaEdicionPerfil,
   EntradaEliminarCuenta,
+  EntradaRecuperarClave,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
   FotoPerfil,
@@ -28,6 +31,21 @@ export async function canjearFirebase(
 ): Promise<void> {
   const datos = await servicio.canjearFirebase(req.validado as EntradaCanjeFirebase);
   res.status(200).json({ datos });
+}
+
+// D-81: 204 inmediato tras validar token y cuota; el enlace y envio SMTP corren en segundo plano.
+export async function solicitarCorreoVerificacion(req: Request, res: Response): Promise<void> {
+  await servicio.solicitarCorreoVerificacion(req.validado as EntradaCorreoVerificacion);
+  res.status(204).end();
+}
+
+// AUT-07, D-81: 202 neutro inmediato exista o no la cuenta; el enlace y envio corren en segundo plano.
+export function solicitarRecuperacionClave(
+  req: Request,
+  res: Response<RespuestaExito<DatosRecuperacionSolicitada>>,
+): void {
+  const datos = servicio.solicitarRecuperacionClave(req.validado as EntradaRecuperarClave);
+  res.status(202).json({ datos });
 }
 
 export async function renovar(

@@ -5,13 +5,23 @@ import { MemoryStore, rateLimit } from 'express-rate-limit';
 
 import { configuracion } from './configuracion';
 import { ErrorNegocio } from './errores';
+import { ahora } from './reloj';
 
+const UN_MINUTO_MS = 60 * 1000;
 const UNA_HORA_MS = 60 * 60 * 1000;
 
 const almacenCanjeFirebasePorIp = new MemoryStore();
+const almacenCorreoCuentaPorIp = new MemoryStore();
 const almacenInvitacionesPorBarberia = new MemoryStore();
 const almacenLibreHoyPorUsuario = new MemoryStore();
 const almacenClientesPorUsuario = new MemoryStore();
+
+// D-81: limite por usuario (verificacion) o correo normalizado (recuperacion): 1/min y 5/hora.
+// Usa reloj.ahora() para pruebas deterministicas y acota el numero maximo de claves en memoria.
+export const LIMITE_CORREO_POR_MINUTO = 1;
+export const LIMITE_CORREO_POR_HORA = 5;
+const MAX_CLAVES_HISTORIAL_CORREO = 10_000;
+const historialEnviosCorreo = new Map<string, number[]>();
 
 const demasiadasSolicitudes = () =>
   new ErrorNegocio('DEMASIADAS_SOLICITUDES', 429, 'Demasiados intentos. Espera un momento.');
@@ -81,10 +91,64 @@ export const limitarClientesPorUsuario = rateLimit({
   },
 });
 
+// D-81, D-15: limite por IP para POST /autenticacion/correo-verificacion y /recuperar-clave.
+export const limitarCorreoCuentaPorIp = rateLimit({
+  windowMs: UNA_HORA_MS,
+  limit: configuracion.FIREBASE_CANJE_LIMITE_POR_IP,
+  store: almacenCorreoCuentaPorIp,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  identifier: 'correo-cuenta-ip',
+  handler: (_req, _res, next) => {
+    next(demasiadasSolicitudes());
+  },
+});
+
+function podarHistorialEnviosCorreo(haceUnaHora: number): void {
+  for (const [claveExistente, marcas] of historialEnviosCorreo) {
+    const ultima = marcas[marcas.length - 1] ?? 0;
+    if (ultima <= haceUnaHora) historialEnviosCorreo.delete(claveExistente);
+  }
+  while (historialEnviosCorreo.size >= MAX_CLAVES_HISTORIAL_CORREO) {
+    const masAntigua = historialEnviosCorreo.keys().next().value;
+    if (masAntigua === undefined) break;
+    historialEnviosCorreo.delete(masAntigua);
+  }
+}
+
+// D-81: exige como maximo 1 envio por minuto y 5 por hora para la clave (uid o correo normalizado).
+export function exigirCupoEnvioCorreo(clave: string): void {
+  const instante = ahora().getTime();
+  const haceUnaHora = instante - UNA_HORA_MS;
+  const haceUnMinuto = instante - UN_MINUTO_MS;
+
+  if (
+    !historialEnviosCorreo.has(clave) &&
+    historialEnviosCorreo.size >= MAX_CLAVES_HISTORIAL_CORREO
+  ) {
+    podarHistorialEnviosCorreo(haceUnaHora);
+  }
+
+  const recientes = (historialEnviosCorreo.get(clave) ?? []).filter((marca) => marca > haceUnaHora);
+
+  const enUltimoMinuto = recientes.filter((marca) => marca > haceUnMinuto).length;
+  if (enUltimoMinuto >= LIMITE_CORREO_POR_MINUTO || recientes.length >= LIMITE_CORREO_POR_HORA) {
+    historialEnviosCorreo.delete(clave);
+    if (recientes.length > 0) historialEnviosCorreo.set(clave, recientes);
+    throw demasiadasSolicitudes();
+  }
+
+  recientes.push(instante);
+  historialEnviosCorreo.delete(clave);
+  historialEnviosCorreo.set(clave, recientes);
+}
+
 // Solo para pruebas: cada caso empieza sin intentos acumulados.
 export function reiniciarLimites(): void {
   void almacenCanjeFirebasePorIp.resetAll();
+  void almacenCorreoCuentaPorIp.resetAll();
   void almacenInvitacionesPorBarberia.resetAll();
   void almacenLibreHoyPorUsuario.resetAll();
   void almacenClientesPorUsuario.resetAll();
+  historialEnviosCorreo.clear();
 }

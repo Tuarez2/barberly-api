@@ -1,0 +1,26 @@
+meta {
+  name: Solicitar recuperacion de clave
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{urlBase}}/autenticacion/recuperar-clave
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "correo": "cliente@ejemplo.com"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.datos.enviado: eq true
+}
+
+docs {
+  AUT-07, D-81. Responde siempre 202 neutro exista o no la cuenta, y genera/envia el correo en segundo plano hacia URL_PANEL/accion-cuenta?mode=resetPassword&oobCode=.... Limites: 1/min y 5/h por correo normalizado (429 DEMASIADAS_SOLICITUDES), mas limite por IP.
+}

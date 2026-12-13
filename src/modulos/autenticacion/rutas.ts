@@ -1,14 +1,16 @@
 import { Router } from 'express';
 
-import { limitarCanjeFirebasePorIp } from '../../compartido/limites';
+import { limitarCanjeFirebasePorIp, limitarCorreoCuentaPorIp } from '../../compartido/limites';
 import { autenticar, autenticarSinExigirTerminos, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
+  esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
   esquemaParametroInvitacion,
+  esquemaRecuperarClave,
   esquemaRespuestaInvitacion,
   esquemaTokenSesion,
 } from './esquemas';
@@ -16,12 +18,26 @@ import {
 export const rutasAutenticacion = Router();
 
 // D-40, D-15: limite por IP (429, cuenta todas) → validar (422) → servicio (verifyIdToken).
-// Registro, inicio de sesion y recuperar o restablecer la clave propia se retiraron (D-40).
 rutasAutenticacion.post(
   '/firebase',
   limitarCanjeFirebasePorIp,
   validar(esquemaCanjeFirebase),
   controlador.canjearFirebase,
+);
+
+// D-81: envio propio de verificacion (204) y recuperacion de clave (202 neutro) hacia /accion-cuenta.
+rutasAutenticacion.post(
+  '/correo-verificacion',
+  limitarCorreoCuentaPorIp,
+  validar(esquemaCorreoVerificacion),
+  controlador.solicitarCorreoVerificacion,
+);
+
+rutasAutenticacion.post(
+  '/recuperar-clave',
+  limitarCorreoCuentaPorIp,
+  validar(esquemaRecuperarClave),
+  controlador.solicitarRecuperacionClave,
 );
 
 // D-17: el token de renovacion tiene 256 bits; basta el limite general de app.ts.

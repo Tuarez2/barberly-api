@@ -4,9 +4,11 @@ import { z } from 'zod';
 import {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
+  esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
   esquemaParametroInvitacion,
+  esquemaRecuperarClave,
   esquemaRespuestaFotoPerfil,
   esquemaRespuestaInvitacion,
   esquemaRespuestaInvitacionRespondida,
@@ -18,21 +20,26 @@ import {
 export {
   esquemaAceptarTerminos,
   esquemaCanjeFirebase,
+  esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
   esquemaParametroInvitacion,
+  esquemaRecuperarClave,
   esquemaRespuestaFotoPerfil,
   esquemaRespuestaInvitacion,
   esquemaTokenSesion,
 };
 export type {
+  DatosRecuperacionSolicitada,
   DatosRenovacion,
   DatosSesionFirebase,
   DatosTerminosAceptados,
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
+  EntradaCorreoVerificacion,
   EntradaEdicionPerfil,
   EntradaEliminarCuenta,
+  EntradaRecuperarClave,
   EntradaRespuestaInvitacion,
   EntradaTokenSesion,
   FotoPerfil,
@@ -178,3 +185,7 @@ export const esquemaRespuestaInvitacionRespondidaDoc = esquemaRespuestaInvitacio
 export const esquemaRespuestaFotoPerfilDoc = esquemaRespuestaFotoPerfil.meta({
   id: 'RespuestaFotoPerfil',
 });
+
+export const esquemaRespuestaRecuperacionDoc = z
+  .object({ datos: z.object({ enviado: z.literal(true) }) })
+  .meta({ id: 'RespuestaRecuperacionSolicitada' });

@@ -1,0 +1,25 @@
+meta {
+  name: Enviar correo de verificacion
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{urlBase}}/autenticacion/correo-verificacion
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebaseSinVerificar}}"
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  AUT-01, D-81. Acepta un ID token de Firebase con el correo sin verificar (toma destinatario y nombre solo del token). Responde 204 inmediato y envia en segundo plano el correo HTML con enlace a URL_PANEL/accion-cuenta?mode=verifyEmail&oobCode=.... Limites: 1/min y 5/h por usuario (429 DEMASIADAS_SOLICITUDES), mas limite por IP.
+}
