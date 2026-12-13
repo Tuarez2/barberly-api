@@ -40,10 +40,11 @@ Contratos (prefijo `/api/v1`; campos extra → `DATOS_INVALIDOS`):
 - `DELETE /resenas/:id` (Pub — solo el autor): sin límite de días.
   - Inexistente o de otro usuario → `NO_ENCONTRADO` 404.
   - En transacción: elimina físicamente la `Resena` (y sus reportes asociados en cascada), recalcula `Barberia.calificacionPromedio` y `totalResenas`, y audita. Responde `204`. Tras borrarla, el cliente puede volver a reseñar esa misma cita mientras siga dentro de los 30 días desde `completadaEn`.
-- `GET /barberias/:id/resenas` (`?pagina&limite`, Pub):
+- `GET /barberias/:id/resenas` (`?pagina&limite&barberoId?&calificacion?`, Pub; ampliado en T8.65):
   - Misma visibilidad que `GET /barberias/:id` (D-32: barbería no publicada o inactiva → `NO_ENCONTRADO` 404 salvo miembros `ACTIVO`).
-  - `limite` por defecto 10, máximo 50 (`> 50` → `DATOS_INVALIDOS`). Solo `oculta = false`, ordenadas por `creadoEn` descendente.
-  - Responde `200 { datos: [<resena>], meta: { pagina, limite, total, promedio, totalResenas } }`.
+  - `limite` por defecto 10, máximo 50 (`> 50` → `DATOS_INVALIDOS`). Filtros opcionales: `barberoId` (UUID de `PerfilBarbero`) y `calificacion` (entero de 1 a 5); valores inválidos o parámetros extra → `DATOS_INVALIDOS` 422. Solo `oculta = false`, ordenadas por `creadoEn` descendente.
+  - Responde `200 { datos: [<resena>], meta: { pagina, limite, total, promedio, totalResenas, distribucion: { "1", "2", "3", "4", "5" }, porBarbero: [{ barberoId, nombreVisible, promedio, total }] } }`.
+  - `meta.total` cuenta los resultados que cumplen los filtros activos; `meta.promedio`, `meta.totalResenas`, `meta.distribucion` y `meta.porBarbero` se calculan siempre sobre **todas** las reseñas visibles (`oculta = false`) de esa barbería, sin verse alterados por `barberoId`, `calificacion` ni la paginación. Un `barberoId` ajeno a la barbería devuelve lista vacía sin revelar existencia.
 - `POST /barberias/:id/resenas/:resenaId/reportar` (solo P de esa barbería, D-18): cuerpo `{ motivo }` (obligatorio, 5 a 300 caracteres sin control).
   - Barbería sin membresía P activa → `NO_ENCONTRADO` 404 (barbero de la barbería → `ACCESO_DENEGADO` 403). Reseña inexistente o de otra barbería → `NO_ENCONTRADO` 404.
   - Si ese propietario ya la reportó → `RESENA_YA_REPORTADA` 409.

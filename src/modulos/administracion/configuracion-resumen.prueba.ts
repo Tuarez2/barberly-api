@@ -465,6 +465,93 @@ describe('PNL-02: GET /barberias/:id/resumen', () => {
     });
   });
 
+  describe('T8.65: ingresosEsperados, serieSemanal y comparacionSemanaAnterior', () => {
+    it('calcula ingresosEsperados = cobrado + PENDIENTE vigentes y CONFIRMADA (sin vencidas ni canceladas)', async () => {
+      fijarAhora(local(HOY, '10:00'));
+      const completada = await cita('09:00', 'COMPLETADA');
+      await pago(completada.id, 'FINAL', '12.50');
+      // Precio de CORTE en fabrica es 10.00 (o el configurado)
+      const confirmada = await cita('11:00', 'CONFIRMADA');
+      const pendienteVigente = await crearCitaDePrueba({
+        barberiaId: CENTRO,
+        perfilBarberoId: CARLOS,
+        servicioId: CORTE,
+        iniciaEn: local(HOY, '12:00'),
+        estado: 'PENDIENTE',
+        anticipoVenceEn: new Date(local(HOY, '10:00').getTime() + 10 * 60_000),
+      });
+      await baseDatos.cita.update({
+        where: { id: pendienteVigente.id },
+        data: { precioReserva: '15.25' },
+      });
+      const pendienteVencida = await crearCitaDePrueba({
+        barberiaId: CENTRO,
+        perfilBarberoId: CARLOS,
+        servicioId: CORTE,
+        iniciaEn: local(HOY, '13:00'),
+        estado: 'PENDIENTE',
+        anticipoVenceEn: new Date(local(HOY, '10:00').getTime() - 60_000), // vencida: no suma
+      });
+      await baseDatos.cita.update({
+        where: { id: pendienteVencida.id },
+        data: { precioReserva: '50.00' },
+      });
+      await cita('14:00', 'CANCELADA'); // no suma
+
+      const esperado = (12.5 + Number(confirmada.precioReserva) + 15.25).toFixed(2);
+      const r = await resumen(CENTRO, `?fecha=${HOY}`);
+      expect(r.status).toBe(200);
+      expect(r.body.datos.ingresos).toBe('12.50');
+      expect(r.body.datos.ingresosEsperados).toBe(esperado);
+    });
+
+    it('devuelve serieSemanal de 7 dias locales y comparacionSemanaAnterior aislada por barberia y zona horaria', async () => {
+      // HOY = 2026-12-01 (martes). Semana actual: 2026-11-25..2026-12-01. Semana anterior: 2026-11-18..2026-11-24.
+      fijarAhora(local(HOY, '12:00'));
+      await horarioDeCarlos('09:00', '13:00'); // 240 min diarios (lunes a sabado)
+
+      // 2026-11-30 22:30 local = 2026-12-01T03:30Z UTC -> debe caer en 2026-11-30 (RN-38), no en HOY.
+      const citaNoche = await cita('22:30', 'COMPLETADA', '2026-11-30');
+      await pago(citaNoche.id, 'FINAL', '18.50');
+
+      const citaHoy = await cita('10:00', 'COMPLETADA', HOY);
+      await pago(citaHoy.id, 'FINAL', '11.50');
+
+      // Semana anterior: 2026-11-24 (martes)
+      const citaPrevia = await cita('09:00', 'COMPLETADA', '2026-11-24');
+      await pago(citaPrevia.id, 'FINAL', '10.00');
+
+      // Otra barberia en el mismo rango: nunca debe contaminar la serie ni la comparacion.
+      const ajena = await crearCitaDePrueba({
+        barberiaId: NORTE,
+        perfilBarberoId: IDS_PRUEBA.perfilBarberoOtra,
+        servicioId: IDS_PRUEBA.servicioOtra,
+        iniciaEn: local(HOY, '09:00'),
+        estado: 'COMPLETADA',
+      });
+      await pago(ajena.id, 'FINAL', '999.00', 'APROBADO', NORTE);
+
+      const r = await resumen(CENTRO, `?fecha=${HOY}`);
+      expect(r.status).toBe(200);
+      const serie = r.body.datos.serieSemanal as {
+        fecha: string;
+        citas: number;
+        ingresos: string;
+        ocupacion: number;
+      }[];
+      expect(serie).toHaveLength(7);
+      expect(serie[0]!.fecha).toBe('2026-11-25');
+      expect(serie[5]).toMatchObject({ fecha: '2026-11-30', citas: 1, ingresos: '18.50' });
+      expect(serie[6]).toMatchObject({ fecha: HOY, citas: 1, ingresos: '11.50' });
+      expect(r.body.datos.comparacionSemanaAnterior).toMatchObject({
+        citasActual: 2,
+        citasAnterior: 1,
+        ingresosActual: '30.00',
+        ingresosAnterior: '10.00',
+      });
+    });
+  });
+
   describe('acceso', () => {
     it('sin token responde 401 AUTENTICACION_REQUERIDA', async () => {
       const r = await request(app).get(`${RUTA}/${CENTRO}/resumen`);

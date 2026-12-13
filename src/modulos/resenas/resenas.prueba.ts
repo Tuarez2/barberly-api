@@ -575,4 +575,155 @@ describe('T8.15 (RN-RES-C): listado paginado, cuenta eliminada, reportes y aisla
     expect(repetido.status).toBe(409);
     expect(repetido.body.error.codigo).toBe('RESENA_YA_REPORTADA');
   });
+
+  it('T8.65: filtra por barberoId y calificacion y devuelve meta.distribucion y meta.porBarbero globales sin mezclar otra barberia', async () => {
+    // Creamos un segundo barbero en la misma barberia.
+    const usuarioB2 = await crearClienteDePrueba({
+      nombre: 'Mateo Barbero',
+      correo: 'mateo.barbero@barberly.test',
+      firebaseUid: 'uid-mateo-barbero',
+    });
+    const membresiaB2 = await baseDatos.membresia.create({
+      data: {
+        usuarioId: usuarioB2.id,
+        barberiaId: IDS_PRUEBA.barberia,
+        rol: 'BARBERO',
+        estado: 'ACTIVO',
+      },
+    });
+    const barbero2 = await baseDatos.perfilBarbero.create({
+      data: {
+        membresiaId: membresiaB2.id,
+        barberiaId: IDS_PRUEBA.barberia,
+        nombreVisible: 'Mateo',
+      },
+    });
+
+    const crearResenaDirecta = async (
+      barberiaId: string,
+      perfilBarberoId: string,
+      servicioId: string,
+      calificacion: number,
+      minOffset: number,
+      oculta = false,
+    ) => {
+      const fecha = new Date(AHORA.getTime() - minOffset * 60_000);
+      const cita = await crearCitaDePrueba({
+        barberiaId,
+        perfilBarberoId,
+        servicioId,
+        clienteId: IDS_PRUEBA.cliente,
+        iniciaEn: fecha,
+        completadaEn: fecha,
+        estado: 'COMPLETADA',
+      });
+      await baseDatos.resena.create({
+        data: {
+          citaId: cita.id,
+          barberiaId,
+          clienteId: IDS_PRUEBA.cliente,
+          perfilBarberoId,
+          calificacion,
+          comentario: `Nota ${minOffset}`,
+          oculta,
+          creadoEn: fecha,
+        },
+      });
+    };
+
+    // Barberia principal: Barbero 1 (5, 3) -> 4.00 (2); Barbero 2 (5) -> 5.00 (1); 1 oculta (1) ignorada.
+    await crearResenaDirecta(
+      IDS_PRUEBA.barberia,
+      IDS_PRUEBA.perfilBarbero,
+      IDS_PRUEBA.servicioCorte,
+      5,
+      10,
+    );
+    await crearResenaDirecta(
+      IDS_PRUEBA.barberia,
+      IDS_PRUEBA.perfilBarbero,
+      IDS_PRUEBA.servicioCorte,
+      3,
+      20,
+    );
+    await crearResenaDirecta(IDS_PRUEBA.barberia, barbero2.id, IDS_PRUEBA.servicioCorte, 5, 30);
+    await crearResenaDirecta(
+      IDS_PRUEBA.barberia,
+      barbero2.id,
+      IDS_PRUEBA.servicioCorte,
+      1,
+      40,
+      true,
+    );
+    // Otra barberia: nunca debe filtrarse ni sumarse.
+    await crearResenaDirecta(
+      IDS_PRUEBA.otraBarberia,
+      IDS_PRUEBA.perfilBarberoOtra,
+      IDS_PRUEBA.servicioOtra,
+      2,
+      50,
+    );
+
+    // Filtrando por barbero2 y calificacion=5 -> datos: 1, meta.total: 1, pero distribucion y porBarbero son globales de la barberia!
+    const filtrada = await request(app)
+      .get(
+        `/api/v1/barberias/${IDS_PRUEBA.barberia}/resenas?barberoId=${barbero2.id}&calificacion=5`,
+      )
+      .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.propietario)}`);
+    expect(filtrada.status).toBe(200);
+    expect(filtrada.body.datos).toHaveLength(1);
+    expect(filtrada.body.datos[0].barbero.id).toBe(barbero2.id);
+    expect(filtrada.body.meta.total).toBe(1);
+    expect(filtrada.body.meta.distribucion).toEqual({ '1': 0, '2': 0, '3': 1, '4': 0, '5': 2 });
+    expect(filtrada.body.meta.porBarbero).toEqual([
+      {
+        barberoId: IDS_PRUEBA.perfilBarbero,
+        nombreVisible: 'Carlos',
+        promedio: '4.00',
+        total: 2,
+      },
+      {
+        barberoId: barbero2.id,
+        nombreVisible: 'Mateo',
+        promedio: '5.00',
+        total: 1,
+      },
+    ]);
+
+    // barberoId de otra barberia devuelve lista vacia sin revelar datos ajenos.
+    const ajeno = await request(app)
+      .get(
+        `/api/v1/barberias/${IDS_PRUEBA.barberia}/resenas?barberoId=${IDS_PRUEBA.perfilBarberoOtra}`,
+      )
+      .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.propietario)}`);
+    expect(ajeno.status).toBe(200);
+    expect(ajeno.body.datos).toEqual([]);
+    expect(ajeno.body.meta.total).toBe(0);
+
+    // Barberia no publicada para usuario sin membresia -> 404 NO_ENCONTRADO (PO-06/PO-07).
+    await baseDatos.barberia.update({
+      where: { id: IDS_PRUEBA.otraBarberia },
+      data: { publicada: false },
+    });
+    const noPublicada = await request(app)
+      .get(`/api/v1/barberias/${IDS_PRUEBA.otraBarberia}/resenas`)
+      .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.propietario)}`);
+    expect(noPublicada.status).toBe(404);
+
+    // Validacion de filtros invalidos -> 422.
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/barberias/${IDS_PRUEBA.barberia}/resenas?calificacion=6`)
+          .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.propietario)}`)
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/barberias/${IDS_PRUEBA.barberia}/resenas?barberoId=no-uuid`)
+          .set('Authorization', `Bearer ${tokenDePrueba(IDS_PRUEBA.propietario)}`)
+      ).status,
+    ).toBe(422);
+  });
 });
