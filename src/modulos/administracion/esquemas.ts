@@ -19,14 +19,20 @@ import {
   esquemaRespuestaClientesInactivos,
   esquemaRespuestaPersonal,
   esquemaEdicionReglas,
+  esquemaEntradaSugerirDescripcionBarberia,
+  esquemaEntradaSugerirDescripcionServicio,
   esquemaRespuestaReglas,
   esquemaRespuestaServicioGestion,
+  esquemaRespuestaSugerenciaDescripcion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
 export {
   esquemaEdicionReglas,
+  esquemaEntradaSugerirDescripcionBarberia,
+  esquemaEntradaSugerirDescripcionServicio,
   esquemaRespuestaReglas,
+  esquemaRespuestaSugerenciaDescripcion,
   esquemaConsultaClientes,
   esquemaConsultaClientesInactivos,
   esquemaRegistrarCita,
@@ -324,3 +330,23 @@ export const esquemaRespuestaReglasDoc = esquemaRespuestaReglas.meta({ id: 'Resp
 export const esquemaRespuestaClientesInactivosDoc = esquemaRespuestaClientesInactivos.meta({
   id: 'RespuestaClientesInactivos',
 });
+
+export const esquemaEntradaSugerirDescripcionServicioDoc =
+  esquemaEntradaSugerirDescripcionServicio.meta({
+    id: 'EntradaSugerirDescripcionServicio',
+  });
+
+export const esquemaEntradaSugerirDescripcionBarberiaDoc =
+  esquemaEntradaSugerirDescripcionBarberia.meta({
+    id: 'EntradaSugerirDescripcionBarberia',
+  });
+
+export const esquemaRespuestaSugerenciaDescripcionDoc = esquemaRespuestaSugerenciaDescripcion.meta({
+  id: 'RespuestaSugerenciaDescripcion',
+});
+
+export type {
+  EntradaSugerirDescripcionBarberia,
+  EntradaSugerirDescripcionServicio,
+  SugerenciaDescripcion,
+} from '../../compartido/contrato';
