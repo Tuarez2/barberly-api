@@ -46,7 +46,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Cancelar cita (hoja) | 72:641 | `(cliente)/citas/[id]` | `PATCH /citas/:id/cancelar` |
 | Detalle de cita fuera de plazo | 72:696 | `(cliente)/citas/[id]` | `GET /citas/:id` |
 | Detalle de cita cancelada | 72:751 | `(cliente)/citas/[id]` | `GET /citas/:id` |
-| Perfil (2.0: foto de perfil, cambiar contraseña solo con correo, Notificaciones, Mi lista de espera, Favoritas, Ayuda, Legal, Eliminar cuenta) | 75:745 | `(cliente)/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` (D-55, D-56) |
+| Perfil (2.0: foto de perfil, cambiar contraseña solo con correo, Apariencia Claro/Oscuro/Sistema, Notificaciones, Mi lista de espera, Favoritas, Ayuda, Legal, Eliminar cuenta) | 75:745 | `(cliente)/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` (D-55, D-56, E4B.N) |
 | Editar perfil (con foto de perfil; correo bloqueado) | 75:831 | `(cliente)/perfil/editar` | `PATCH /usuarios/yo`, `PUT` y `DELETE /usuarios/yo/foto` (D-56) |
 | Cambiar contraseña (solo proveedor correo) | Sin nodo (componentes App 2.0) | `(cliente)/perfil/cambiar-clave` | Firebase `reauthenticateWithCredential` + `updatePassword` / `sendPasswordResetEmail` (D-56) |
 | Preferencias de notificaciones (NOT-07) | Sin nodo (componentes App 2.0) | `(cliente)/perfil/notificaciones` | `GET` y `PATCH /usuarios/yo/preferencias-notificaciones` (D-55) |
@@ -86,7 +86,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Bloquear horario | 78:1200 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Bloquear horario con conflicto | 78:1277 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Mi disponibilidad | 79:1206 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios?barberoId=` (D-44) |
-| Perfil | 79:1454 | `(barbero)/agenda/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion`, `PUT` y `DELETE /usuarios/yo/foto` (D-55, D-56) |
+| Perfil (incluye Apariencia Claro/Oscuro/Sistema) | 79:1454 | `(barbero)/agenda/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion`, `PUT` y `DELETE /usuarios/yo/foto` (D-55, D-56, E4B.N) |
 | Cambiar contraseña (barbero, solo proveedor correo) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/cambiar-clave` | Firebase `reauthenticateWithCredential` + `updatePassword` / `sendPasswordResetEmail` (D-56) |
 | Preferencias de notificaciones (barbero, NOT-07) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/notificaciones` | `GET` y `PATCH /usuarios/yo/preferencias-notificaciones` (D-55) |
 | Ayuda (barbero) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/ayuda` | — (preguntas frecuentes y enlaces de soporte opcionales, D-56) |
