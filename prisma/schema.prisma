@@ -143,6 +143,7 @@ model Barberia {
   reportesResena      ReporteResena[]
   favoritos           Favorito[]
   fotosPortafolio     FotoPortafolio[]
+  usosIaAsistida      UsoIaAsistida[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -629,4 +630,25 @@ enum ModoBloqueos {
 enum EstadoBloqueo {
   APROBADO
   PENDIENTE
+}
+
+// D-77: tipo de sugerencia de IA asistida (portafolio, descripcion de servicio o de barberia).
+enum TipoUsoIaAsistida {
+  PORTAFOLIO
+  SERVICIO
+  BARBERIA
+}
+
+// D-77: consumo mensual de sugerencias de IA asistida por barberia, sin datos personales
+// (sin usuarioId, sin fotos ni textos). Solo se registra cuando la llamada de IA termina bien.
+model UsoIaAsistida {
+  id         String            @id @default(uuid()) @db.Uuid
+  barberiaId String            @db.Uuid
+  tipo       TipoUsoIaAsistida
+  creadoEn   DateTime          @default(now()) @db.Timestamptz(3)
+
+  barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([barberiaId, creadoEn])
+  @@map("usos_ia_asistida")
 }

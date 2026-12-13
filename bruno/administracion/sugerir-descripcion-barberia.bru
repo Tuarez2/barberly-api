@@ -1,0 +1,31 @@
+meta {
+  name: Sugerir descripción de barbería (IA asistida)
+  type: http
+  seq: 31
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/sugerir-descripcion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "nombre": "Barbería Centro",
+    "direccion": "Av. 9 de Octubre 100"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.descripcion: isString
+}
+
+docs {
+  D-77, I1, S2. Solo propietario ACTIVO (barbero → 403, otra barbería → 404). Devuelve texto plano ≤ 500 caracteres sin HTML ni enlaces; nunca guarda cambios en la barbería. Sujeta al límite mensual por barbería.
+}

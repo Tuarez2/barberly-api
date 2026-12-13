@@ -1,23 +1,29 @@
 import { z } from 'zod';
 
 import {
+  esquemaAnalisisFotoPortafolio,
   esquemaCodigoEstiloCorte,
   esquemaConsultaPortafolio,
   esquemaFotoPortafolio,
+  esquemaRespuestaAnalisisFotoPortafolio,
   esquemaRespuestaFotoPortafolio,
   esquemaRespuestaPortafolio,
 } from '../../compartido/contrato';
 
 export {
+  esquemaAnalisisFotoPortafolio,
   esquemaConsultaPortafolio,
   esquemaFotoPortafolio,
+  esquemaRespuestaAnalisisFotoPortafolio,
   esquemaRespuestaFotoPortafolio,
   esquemaRespuestaPortafolio,
   LIMITE_PORTAFOLIO_DEFECTO,
   LIMITE_PORTAFOLIO_MAXIMO,
   MAXIMO_FOTOS_PORTAFOLIO,
+  type AnalisisFotoPortafolio,
   type ConsultaPortafolio,
   type FotoPortafolio,
+  type RespuestaAnalisisFotoPortafolio,
   type RespuestaFotoPortafolio,
   type RespuestaPortafolio,
 } from '../../compartido/contrato';
@@ -62,3 +68,10 @@ export const esquemaRespuestaFotoPortafolioDoc = esquemaRespuestaFotoPortafolio.
 export const esquemaRespuestaPortafolioDoc = esquemaRespuestaPortafolio.meta({
   id: 'RespuestaPortafolio',
 });
+export const esquemaAnalisisFotoPortafolioDoc = esquemaAnalisisFotoPortafolio.meta({
+  id: 'AnalisisFotoPortafolio',
+});
+export const esquemaRespuestaAnalisisFotoPortafolioDoc =
+  esquemaRespuestaAnalisisFotoPortafolio.meta({
+    id: 'RespuestaAnalisisFotoPortafolio',
+  });

@@ -167,6 +167,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.J | `funcionalidad/cliente-reserva` | T8.26, T8.27, T8.28, T8.29, T8.30, T8.31 | Cliente: reserva y detalle (cerrar la reserva, lista de espera desde la API, acciones del detalle de cita, fuera de plazo con Llamar y WhatsApp, chips de Explorar y nombre por defecto en Completa tu perfil) |
 | E4B.K | `funcionalidad/asesor-fotos` | T8.32, T8.33, T8.34, T8.35, T8.36 | Asesor y cámara (D-76): análisis con 1 a 3 fotos (frente, perfil y nuca), límites mensuales, captura guiada con siluetas, flash y cámara montada solo con foco, y Pruébatelo con la foto de perfil |
 | E4B.L | `funcionalidad/barbero-avisos-panel` | T8.40, T8.41, T8.42, T8.43, T8.44, T8.45, T8.46 | Barbero, avisos y panel: bloqueos según O1 (D-80) con aprobación en el panel, avisos que abren su destino, cancelación tardía con "Elegir otra hora", zona horaria de la barbería en la app del barbero y aviso de visibilidad del Resumen |
+| E4B.M | `funcionalidad/ia-asistida` | T8.47, T8.48, T8.49, T8.50 | IA en portafolio y panel (D-77): sugerencia de estilo y descripción en portafolio con aviso de rostro en todos los planes, botón "Sugerir descripción" en servicio y barbería del panel, límite mensual por barbería sin datos personales y pruebas |
 | E4B.O | `chore/nombre-barlis` | T8.37, T8.38, T8.39 | Nombre comercial Barlis (D-79): textos visibles y wordmark en app, panel y API; paquete de Android `app.barlis` y esquema `barlis://`; documentación |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
@@ -217,6 +218,10 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.44 | API y app: cancelación de la barbería a menos de 2 horas con aviso claro al cliente, `cancelacionTardia` en `<cita>` y "Elegir otra hora" | RES-09, NOT-02, D-80 | `tarea/barbero-avisos-panel-t5` | T8.43 | hecha |
 | T8.45 | App: Bloquear, Disponibilidad, Citas sin cerrar y Pago usan la `zonaHoraria` de la barbería; sin zona por defecto en `src/agenda/bloqueos.ts` | AGE-01, AGE-08, D-42 | `tarea/barbero-avisos-panel-t6` | T8.42 | hecha |
 | T8.46 | Panel: el aviso "Tu barbería es visible" del Resumen se cierra con "Entendido" | PNL-02 | `tarea/barbero-avisos-panel-t7` | — | hecha |
+| T8.47 | API y app: D-77, `UsoIaAsistida`, `IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL`, `GEMINI_MODELO_LIGERO`, `puedeUsarSugerenciasIa()`, `POST /barberias/:id/barberos/:perfilId/portafolio/analizar` en memoria (60 s, simultáneas, buffers a cero, timeout 8 s, límite) y preselección de estilo/descripción en "Mis trabajos" con copia de ~768 px sin bloquear la subida | D-74, D-77, RN-27, RN-IA-A | `tarea/ia-asistida-t1` | E4B.L | hecha |
+| T8.48 | API y app: detección de rostro frontal (`rostroFrontal`) en la misma llamada de portafolio para todos los planes y aviso no bloqueante "Se ve la cara: mejor de lado o de espalda" manteniendo el consentimiento obligatorio | D-74, D-77, RN-27 | `tarea/ia-asistida-t2` | T8.47 | hecha |
+| T8.49 | API y panel: `POST /barberias/:id/servicios/sugerir-descripcion` y `POST /barberias/:id/sugerir-descripcion` (solo propietario, límite mensual, timeout 8 s, texto plano sin HTML ni enlaces) y botón "Sugerir descripción" en formulario de servicio y barbería sin guardar por su cuenta | ADM-01, ADM-02, D-77, RN-IA-A | `tarea/ia-asistida-t3` | T8.47 | hecha |
+| T8.50 | API, app y panel: pruebas de fallo/timeout, límite y no persistencia, documentación OpenAPI, colección Bruno, README, `.env.example` y sincronización de `contrato.ts` | D-77, RN-27, RN-IA-A | `tarea/ia-asistida-t4` | T8.48, T8.49 | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 

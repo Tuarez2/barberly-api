@@ -1,0 +1,28 @@
+meta {
+  name: Analizar foto de portafolio (IA asistida)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/{{barberoId}}/portafolio/analizar
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:multipart-form {
+  imagen: @file(foto.jpg)
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.rostroFrontal: isBoolean
+}
+
+docs {
+  D-77, RN-27. Barbero dueño ACTIVO o propietario ACTIVO (cualquier otro → 404). Procesa la imagen solo en memoria (sin guardar), sugiere estilo y descripción (≤ 120, texto plano) si la confianza no es baja, y devuelve rostroFrontal en todos los planes. Sujeta al límite mensual por barbería (IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL).
+}

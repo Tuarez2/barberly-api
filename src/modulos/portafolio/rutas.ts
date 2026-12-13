@@ -8,6 +8,16 @@ import { esquemaConsultaPortafolio } from './esquemas';
 // Aplica el limitador global de app.ts (mismo que portada, foto de barbero y foto de referencia).
 export const rutasPortafolio = Router();
 
+// D-77: analiza una foto en memoria antes de subirla (sugiere estilo/descripcion y detecta
+// rostro frontal). Solo barbero dueno ACTIVO o propietario ACTIVO (cualquier otro -> 404).
+rutasPortafolio.post(
+  '/:id/barberos/:perfilId/portafolio/analizar',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  controlador.analizarFoto,
+);
+
 // D-74: solo el barbero dueno ACTIVO sube fotos a su portafolio (propietario → 403; ajeno → 404).
 rutasPortafolio.post(
   '/:id/barberos/:perfilId/portafolio',

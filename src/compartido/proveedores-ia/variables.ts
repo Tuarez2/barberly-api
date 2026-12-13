@@ -30,6 +30,10 @@ export const variablesAsesorEstilo = {
   IA_LIMITE_PRUEBATELO_MENSUAL: z.coerce.number().int().min(1).max(100).default(2),
   // CU-16 A4: tiempo maximo de respuesta del proveedor.
   IA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
+  // D-77: limite mensual de sugerencias de IA asistida por barberia (mes calendario America/Guayaquil).
+  IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: z.coerce.number().int().min(1).max(10_000).default(100),
+  // D-77: tiempo maximo de respuesta para sugerencias de IA asistida (portafolio y panel).
+  IA_SUGERENCIA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(30_000).default(8_000),
   GEMINI_API_KEY: z.string().min(1).optional(),
   // Modelo estable fijo para analisis de texto/JSON: un alias "latest" cambia de version sin aviso
   // y un modelo "-image" es solo para generacion de imagenes (GEMINI_MODELO_IMAGEN).
@@ -38,6 +42,12 @@ export const variablesAsesorEstilo = {
   GEMINI_MODELO_RESPALDO: z.preprocess(
     (valor) => (typeof valor === 'string' && valor.trim() === '' ? undefined : valor),
     esquemaModeloAnalisis('GEMINI_MODELO_RESPALDO').optional(),
+  ),
+  // D-77: modelo ligero opcional para sugerencias de portafolio y panel (nunca "-image"). Si no se
+  // define, usa GEMINI_MODELO_RESPALDO y si tampoco existe, GEMINI_MODELO.
+  GEMINI_MODELO_LIGERO: z.preprocess(
+    (valor) => (typeof valor === 'string' && valor.trim() === '' ? undefined : valor),
+    esquemaModeloAnalisis('GEMINI_MODELO_LIGERO').optional(),
   ),
   // IA-10, D-23, D-36: modelo de edicion de imagenes de Google para "Pruebatelo"; tambien fijo.
   GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-3.1-flash-image'),
@@ -48,8 +58,11 @@ export interface ResumenConfiguracionIa {
   proveedor: 'simulado' | 'gemini';
   GEMINI_MODELO: string;
   GEMINI_MODELO_RESPALDO: string;
+  GEMINI_MODELO_LIGERO: string;
   GEMINI_MODELO_IMAGEN: string;
   IA_TIEMPO_MAXIMO_MS: number;
+  IA_SUGERENCIA_TIEMPO_MAXIMO_MS: number;
+  IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: number;
   banderasActivas: readonly string[];
 }
 
@@ -58,8 +71,11 @@ export function resumenConfiguracionIa(config: {
   IA_PROVEEDOR: 'simulado' | 'gemini';
   GEMINI_MODELO: string;
   GEMINI_MODELO_RESPALDO?: string | undefined;
+  GEMINI_MODELO_LIGERO?: string | undefined;
   GEMINI_MODELO_IMAGEN: string;
   IA_TIEMPO_MAXIMO_MS: number;
+  IA_SUGERENCIA_TIEMPO_MAXIMO_MS: number;
+  IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: number;
   BANDERAS_ACTIVAS: readonly string[];
 }): ResumenConfiguracionIa {
   return {
@@ -67,8 +83,12 @@ export function resumenConfiguracionIa(config: {
     proveedor: config.IA_PROVEEDOR,
     GEMINI_MODELO: config.GEMINI_MODELO,
     GEMINI_MODELO_RESPALDO: config.GEMINI_MODELO_RESPALDO ?? 'sin respaldo',
+    GEMINI_MODELO_LIGERO:
+      config.GEMINI_MODELO_LIGERO ?? config.GEMINI_MODELO_RESPALDO ?? config.GEMINI_MODELO,
     GEMINI_MODELO_IMAGEN: config.GEMINI_MODELO_IMAGEN,
     IA_TIEMPO_MAXIMO_MS: config.IA_TIEMPO_MAXIMO_MS,
+    IA_SUGERENCIA_TIEMPO_MAXIMO_MS: config.IA_SUGERENCIA_TIEMPO_MAXIMO_MS,
+    IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: config.IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL,
     banderasActivas: [...config.BANDERAS_ACTIVAS],
   };
 }

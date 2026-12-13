@@ -14,7 +14,9 @@ import { codigoDeError } from '../../compartido/claves-archivos';
 import {
   esCodigoEstiloCorte,
   esquemaUuid,
+  ESTILOS_CORTE,
   MAXIMO_FOTOS_PORTAFOLIO,
+  type AnalisisFotoPortafolio,
   type CodigoEstiloCorte,
   type ConsultaPortafolio,
   type FotoPortafolio,
@@ -22,6 +24,20 @@ import {
   type RolMembresia,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import {
+  fallaIaAsistida,
+  llamarProveedorIaAsistida,
+  puedeUsarSugerenciasIa,
+  registrarUsoIaAsistida,
+  verificarLimiteMensualBarberia,
+} from '../../compartido/ia-asistida';
+import type { TipoImagen } from '../../compartido/imagen-subida';
+import { proveedorIaAsistida } from '../../compartido/proveedores-ia/ia-asistida';
+import {
+  esquemaSalidaAnalisisPortafolio,
+  limpiarTextoPlanoIa,
+  MAXIMO_DESCRIPCION_PORTAFOLIO,
+} from '../../compartido/proveedores-ia/salida-asistida';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
@@ -134,6 +150,82 @@ export async function perfilPropioDeBarbero(
   });
   if (!perfil) throw noEncontrado();
   return perfil.id;
+}
+
+// D-77: autoriza el analisis en memoria solo al barbero dueno ACTIVO de ese perfil o al
+// propietario ACTIVO de la barberia; cualquier otro perfil o barberia responde 404.
+export async function perfilAutorizadoParaAnalisis(
+  contexto: ContextoPortafolio,
+  perfilIdRuta: string,
+): Promise<string> {
+  const perfilId = normalizarUuid(perfilIdRuta);
+  const perfil = await baseDatos.perfilBarbero.findFirst({
+    where: {
+      id: perfilId,
+      barberiaId: contexto.barberiaId,
+      barberia: { activo: true },
+      ...(contexto.rol === 'BARBERO'
+        ? {
+            membresia: {
+              usuarioId: contexto.usuarioId,
+              barberiaId: contexto.barberiaId,
+              rol: 'BARBERO',
+              estado: 'ACTIVO',
+              usuario: { activo: true },
+            },
+          }
+        : {}),
+    },
+    select: { id: true },
+  });
+  if (!perfil) throw noEncontrado();
+  return perfil.id;
+}
+
+// POST /barberias/:id/barberos/:perfilId/portafolio/analizar (D-77, I1, S2, RN-27, RN-IA-A).
+// Procesa la imagen solo en memoria (nunca se guarda ni se registra en logs), aplica limite mensual
+// por barberia y devuelve estilo/descripcion sugeridos (si confianza no es baja y el plan permite)
+// junto con rostroFrontal (en todos los planes).
+export async function analizarFotoPortafolio(
+  contexto: ContextoPortafolio,
+  imagen: Buffer,
+  tipoMime: TipoImagen,
+): Promise<AnalisisFotoPortafolio> {
+  const instante = ahora();
+  await verificarLimiteMensualBarberia(contexto.barberiaId, instante);
+
+  const salidaCruda = await llamarProveedorIaAsistida('analizarPortafolio', () =>
+    proveedorIaAsistida().analizarPortafolio({
+      imagen,
+      tipoMime,
+      estilos: ESTILOS_CORTE,
+    }),
+  );
+  const validada = esquemaSalidaAnalisisPortafolio.safeParse(salidaCruda);
+  if (!validada.success) throw fallaIaAsistida('salida', 'analizarPortafolio');
+
+  await registrarUsoIaAsistida(contexto.barberiaId, 'PORTAFOLIO', instante);
+
+  const permitirSugerencias = puedeUsarSugerenciasIa(contexto.barberiaId);
+  if (!permitirSugerencias || validada.data.confianza === 'baja') {
+    return {
+      estilo: null,
+      descripcion: null,
+      rostroFrontal: validada.data.rostroFrontal,
+    };
+  }
+
+  const estilo =
+    validada.data.estilo && esCodigoEstiloCorte(validada.data.estilo) ? validada.data.estilo : null;
+  const descripcion = validada.data.descripcion
+    ? limpiarTextoPlanoIa(validada.data.descripcion, MAXIMO_DESCRIPCION_PORTAFOLIO)
+    : null;
+
+  return {
+    estilo,
+    descripcion,
+    rostroFrontal: validada.data.rostroFrontal,
+  };
 }
 
 // POST /barberias/:id/barberos/:perfilId/portafolio (D-74, solo barbero dueno ACTIVO).
