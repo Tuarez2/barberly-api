@@ -672,6 +672,22 @@ export const DESCRIPCIONES_PORTAFOLIO: Record<CodigoEstiloCorte, readonly string
   'afro-natural': ['Rizo natural definido con esponja.', 'Forma equilibrada y contorno a navaja.'],
 };
 
+export const NOMBRES_PROPIETARIOS_VINCULADOS = [
+  'Andrés Villacís',
+  'Mónica Cevallos',
+  'Jorge Zambrano',
+  'Patricio Morales',
+  'Carolina Espinoza',
+] as const;
+
+export const NOMBRES_BARBEROS_VINCULADOS = [
+  'Diego Paredes',
+  'Sebastián Mera',
+  'Kevin Alarcón',
+  'Mateo Quiñónez',
+  'Luis Fernando Cedeño',
+] as const;
+
 export const COMENTARIOS_RESENAS = [
   {
     calificacion: 5,
@@ -681,21 +697,123 @@ export const COMENTARIOS_RESENAS = [
     calificacion: 5,
     comentario: 'Muy buen ambiente, limpio y el barbero entendió justo lo que pedí.',
   },
-  { calificacion: 4, comentario: 'Buen corte y trato amable, esperé unos cinco minutos nada más.' },
-  { calificacion: 5, comentario: 'La mejor barba con toalla caliente que me han hecho.' },
-  { calificacion: 4, comentario: 'Quedó muy bien el taper, volveré el próximo mes.' },
+  {
+    calificacion: 5,
+    comentario: 'La mejor barba con toalla caliente que me han hecho.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Recomiendo ver su portafolio antes de reservar, trabajan tal cual las fotos.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Cuidaron mucho la textura natural de mis rizos, diez puntos.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Salí justo a tiempo para una reunión y el contorno quedó súper prolijo.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Me asesoraron con el largo arriba y el resultado superó lo que imaginaba.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Primera vez que vengo y ya se volvió mi barbería de confianza.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Buen pulso con la navaja y herramientas siempre limpias.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'El fade bajo quedó súper suave, sin líneas marcadas.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Trato cercano, música agradable y cero apuros durante el corte.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Llegué con una foto de referencia y lograron exactamente ese acabado.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Muy detallistas con las patillas y la nuca, se nota la experiencia.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Reservé en un minuto y me atendieron a la hora exacta.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Dejaron la barba pareja y cómoda, sin irritar la piel.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Excelente corte clásico a tijera, fácil de peinar en casa.',
+  },
+  {
+    calificacion: 5,
+    comentario: 'Local impecable y atención constante desde que entras hasta que sales.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Buen corte y trato amable, esperé unos cinco minutos nada más.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Quedó muy bien el taper, volveré el próximo mes.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Buena relación calidad-precio y reserva súper rápida.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Muy prolijo el perfilado de barba; el lugar es cómodo y fresco.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Me gustó bastante el resultado, solo tardó un poquito más de lo previsto.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Buen acabado en los laterales y buenas recomendaciones de peinado.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Atención cordial y corte prolijo; fácil encontrar parqueo cerca.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Cumplieron con la hora y dejaron el flequillo tal como pedí.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Buen ambiente y buena técnica a tijera, seguro repito.',
+  },
+  {
+    calificacion: 4,
+    comentario: 'Quedé conforme con el degradado medio y la limpieza del puesto.',
+  },
   {
     calificacion: 3,
     comentario:
       'El corte estuvo correcto, aunque me habría gustado algo más de detalle en la nuca.',
   },
   {
-    calificacion: 5,
-    comentario: 'Recomiendo ver su portafolio antes de reservar, trabajan tal cual las fotos.',
+    calificacion: 3,
+    comentario: 'Buen resultado, pero el local estaba un poco lleno a esa hora.',
   },
-  { calificacion: 4, comentario: 'Buena relación calidad-precio y reserva súper rápida.' },
-  { calificacion: 5, comentario: 'Cuidaron mucho la textura natural de mis rizos, diez puntos.' },
-  { calificacion: 3, comentario: 'Buen resultado, pero el local estaba un poco lleno a esa hora.' },
+  {
+    calificacion: 3,
+    comentario: 'Atención correcta, aunque tuve que pedir un pequeño retoque al final.',
+  },
+  {
+    calificacion: 3,
+    comentario: 'El degradado quedó bien, pero la espera se alargó diez minutos.',
+  },
 ] as const;
 
 export const NOTAS_CITAS = [
