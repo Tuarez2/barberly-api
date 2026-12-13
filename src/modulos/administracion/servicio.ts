@@ -21,13 +21,30 @@ import {
   type CitaListada,
   esCodigoEstiloCorte,
   esquemaUuid,
+  ESTILOS_CORTE,
+  type EstiloCorte,
   type PasoConfiguracion,
   type ResumenDia,
   type RolMembresia,
+  type SugerenciaDescripcion,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
+import {
+  fallaIaAsistida,
+  llamarProveedorIaAsistida,
+  puedeUsarSugerenciasIa,
+  registrarUsoIaAsistida,
+  verificarLimiteMensualBarberia,
+} from '../../compartido/ia-asistida';
 import { sumarIngresos } from '../../compartido/ingresos';
+import { proveedorIaAsistida } from '../../compartido/proveedores-ia/ia-asistida';
+import {
+  esquemaSalidaSugerenciaTexto,
+  limpiarTextoPlanoIa,
+  MAXIMO_DESCRIPCION_BARBERIA,
+  MAXIMO_DESCRIPCION_SERVICIO,
+} from '../../compartido/proveedores-ia/salida-asistida';
 import {
   evaluarPublicacion,
   filtroBarberoActivo,
@@ -2524,4 +2541,96 @@ export async function actualizarReglas(
     });
     return reglasCompletas(filaDespues, idsDespues);
   }, OPCIONES_TRANSACCION);
+}
+
+const ESTILOS_POR_CODIGO_ADM = new Map<string, EstiloCorte>(
+  ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo]),
+);
+
+const errorPlanProSugerencias = () =>
+  new ErrorNegocio('ACCESO_DENEGADO', 403, 'Las sugerencias con IA requieren el plan Pro');
+
+// POST /barberias/:id/servicios/sugerir-descripcion (D-77, I1, S2, RN-IA-A).
+// Solo PROPIETARIO. Propone texto plano <= 300 chars sin HTML ni enlaces; nunca guarda el servicio.
+export async function sugerirDescripcionServicio(
+  contexto: ContextoAdministracion,
+  entrada: {
+    nombre: string;
+    duracionMinutos?: number | undefined;
+    precio?: string | undefined;
+    etiquetasEstilo: readonly string[];
+  },
+): Promise<SugerenciaDescripcion> {
+  if (!puedeUsarSugerenciasIa(contexto.barberiaId)) {
+    throw errorPlanProSugerencias();
+  }
+  const instante = ahora();
+  await verificarLimiteMensualBarberia(contexto.barberiaId, instante);
+
+  const estilos = entrada.etiquetasEstilo
+    .map((codigo) => ESTILOS_POR_CODIGO_ADM.get(codigo))
+    .filter((estilo): estilo is EstiloCorte => estilo !== undefined);
+
+  const salidaCruda = await llamarProveedorIaAsistida('sugerirDescripcionServicio', () =>
+    proveedorIaAsistida().sugerirDescripcionServicio({
+      nombre: entrada.nombre,
+      ...(entrada.duracionMinutos !== undefined
+        ? { duracionMinutos: entrada.duracionMinutos }
+        : {}),
+      ...(entrada.precio !== undefined ? { precio: entrada.precio } : {}),
+      estilos,
+    }),
+  );
+  const validada = esquemaSalidaSugerenciaTexto.safeParse(salidaCruda);
+  if (!validada.success) throw fallaIaAsistida('salida', 'sugerirDescripcionServicio');
+
+  const descripcion = limpiarTextoPlanoIa(validada.data.descripcion, MAXIMO_DESCRIPCION_SERVICIO);
+  if (!descripcion) throw fallaIaAsistida('salida', 'sugerirDescripcionServicio');
+
+  await registrarUsoIaAsistida(contexto.barberiaId, 'SERVICIO', instante);
+  return { descripcion };
+}
+
+// POST /barberias/:id/sugerir-descripcion (D-77, I1, S2, RN-IA-A).
+// Solo PROPIETARIO. Propone texto plano <= 500 chars sin HTML ni enlaces; nunca guarda la barberia.
+export async function sugerirDescripcionBarberia(
+  contexto: ContextoAdministracion,
+  entrada: { nombre?: string | undefined; direccion?: string | undefined },
+): Promise<SugerenciaDescripcion> {
+  if (!puedeUsarSugerenciasIa(contexto.barberiaId)) {
+    throw errorPlanProSugerencias();
+  }
+  const instante = ahora();
+  await verificarLimiteMensualBarberia(contexto.barberiaId, instante);
+
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: contexto.barberiaId, activo: true },
+    select: {
+      nombre: true,
+      direccion: true,
+      servicios: {
+        where: { activo: true },
+        select: { nombre: true },
+        orderBy: { nombre: 'asc' },
+        take: 15,
+      },
+    },
+  });
+  if (!barberia) throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
+
+  const salidaCruda = await llamarProveedorIaAsistida('sugerirDescripcionBarberia', () =>
+    proveedorIaAsistida().sugerirDescripcionBarberia({
+      nombre: entrada.nombre ?? barberia.nombre,
+      direccion: entrada.direccion ?? barberia.direccion,
+      servicios: barberia.servicios.map((servicio) => servicio.nombre),
+    }),
+  );
+  const validada = esquemaSalidaSugerenciaTexto.safeParse(salidaCruda);
+  if (!validada.success) throw fallaIaAsistida('salida', 'sugerirDescripcionBarberia');
+
+  const descripcion = limpiarTextoPlanoIa(validada.data.descripcion, MAXIMO_DESCRIPCION_BARBERIA);
+  if (!descripcion) throw fallaIaAsistida('salida', 'sugerirDescripcionBarberia');
+
+  await registrarUsoIaAsistida(contexto.barberiaId, 'BARBERIA', instante);
+  return { descripcion };
 }

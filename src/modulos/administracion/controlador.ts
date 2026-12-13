@@ -26,6 +26,8 @@ import type {
   EntradaEdicionServicio,
   EntradaHorarios,
   EntradaServicio,
+  EntradaSugerirDescripcionBarberia,
+  EntradaSugerirDescripcionServicio,
   FotoBarbero,
   HorarioAtencion,
   HorariosActualizados,
@@ -33,6 +35,7 @@ import type {
   PortadaBarberia,
   RespuestaExito,
   ReglasBarberia,
+  SugerenciaDescripcion,
   RespuestaPersonal,
   RespuestaServiciosGestion,
   ServicioGestion,
@@ -288,6 +291,30 @@ export async function actualizarReglas(
   const datos = await servicio.actualizarReglas(
     contextoDe(req),
     req.validado as EntradaEdicionReglas,
+  );
+  res.status(200).json({ datos });
+}
+
+// D-77, I1, S2: 200 con sugerencia de descripcion para un servicio (nunca guarda).
+export async function sugerirDescripcionServicio(
+  req: Request,
+  res: Response<RespuestaExito<SugerenciaDescripcion>>,
+): Promise<void> {
+  const datos = await servicio.sugerirDescripcionServicio(
+    contextoDe(req),
+    req.validado as EntradaSugerirDescripcionServicio,
+  );
+  res.status(200).json({ datos });
+}
+
+// D-77, I1, S2: 200 con sugerencia de descripcion para la barberia (nunca guarda).
+export async function sugerirDescripcionBarberia(
+  req: Request,
+  res: Response<RespuestaExito<SugerenciaDescripcion>>,
+): Promise<void> {
+  const datos = await servicio.sugerirDescripcionBarberia(
+    contextoDe(req),
+    req.validado as EntradaSugerirDescripcionBarberia,
   );
   res.status(200).json({ datos });
 }

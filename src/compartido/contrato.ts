@@ -2905,3 +2905,59 @@ export const esquemaRespuestaAnalisisFotoPortafolio = z.object({
 export type RespuestaAnalisisFotoPortafolio = z.infer<
   typeof esquemaRespuestaAnalisisFotoPortafolio
 >;
+
+// D-77: sugerencia opcional de descripcion en el panel (servicio y barberia). Nunca guarda nada.
+export const esquemaEntradaSugerirDescripcionServicio = z.strictObject(
+  {
+    nombre: camposServicio.nombre,
+    duracionMinutos: camposServicio.duracionMinutos.optional(),
+    precio: camposServicio.precio.optional(),
+    etiquetasEstilo: esquemaEtiquetasEstilo.default([]),
+  },
+  { error: errorCuerpoServicio },
+);
+
+export type EntradaSugerirDescripcionServicio = z.infer<
+  typeof esquemaEntradaSugerirDescripcionServicio
+>;
+
+export const esquemaEntradaSugerirDescripcionBarberia = z.strictObject(
+  {
+    nombre: z
+      .string({ error: 'El nombre debe ser texto' })
+      .trim()
+      .min(3, 'El nombre debe tener al menos 3 caracteres')
+      .max(80, 'El nombre debe tener como máximo 80 caracteres')
+      .regex(SIN_CONTROL, 'El nombre no puede tener caracteres de control')
+      .optional(),
+    direccion: z
+      .string({ error: 'La dirección debe ser texto' })
+      .trim()
+      .min(3, 'La dirección debe tener al menos 3 caracteres')
+      .max(200, 'La dirección debe tener como máximo 200 caracteres')
+      .regex(SIN_CONTROL, 'La dirección no puede tener caracteres de control')
+      .optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía los datos de la barbería',
+  },
+);
+
+export type EntradaSugerirDescripcionBarberia = z.infer<
+  typeof esquemaEntradaSugerirDescripcionBarberia
+>;
+
+export const esquemaSugerenciaDescripcion = z.object({
+  descripcion: z.string(),
+});
+
+export type SugerenciaDescripcion = z.infer<typeof esquemaSugerenciaDescripcion>;
+
+export const esquemaRespuestaSugerenciaDescripcion = z.object({
+  datos: esquemaSugerenciaDescripcion,
+});
+
+export type RespuestaSugerenciaDescripcion = z.infer<typeof esquemaRespuestaSugerenciaDescripcion>;

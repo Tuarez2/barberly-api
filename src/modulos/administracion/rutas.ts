@@ -23,6 +23,8 @@ import {
   esquemaEdicionServicio,
   esquemaEntradaHorarios,
   esquemaEntradaServicio,
+  esquemaEntradaSugerirDescripcionBarberia,
+  esquemaEntradaSugerirDescripcionServicio,
   esquemaInvitacionPersonal,
   type ConsultaSimularHorarios,
 } from './esquemas';
@@ -75,6 +77,26 @@ rutasAdministracion.delete(
   contextoBarberia,
   exigirRol('PROPIETARIO', 'BARBERO'),
   controlador.quitarFotoBarbero,
+);
+
+// ADM-01 (P): misma cadena → sugerencia opcional con IA (D-77, I1, S2). Nunca guarda cambios.
+rutasAdministracion.post(
+  '/:id/sugerir-descripcion',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEntradaSugerirDescripcionBarberia),
+  controlador.sugerirDescripcionBarberia,
+);
+
+// ADM-02 (P): misma cadena → sugerencia opcional con IA (D-77, I1, S2). Nunca guarda cambios.
+rutasAdministracion.post(
+  '/:id/servicios/sugerir-descripcion',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEntradaSugerirDescripcionServicio),
+  controlador.sugerirDescripcionServicio,
 );
 
 // ADM-02 (P): misma cadena → validar el cuerpo (422) → servicio (nombre repetido 422) y auditoria.

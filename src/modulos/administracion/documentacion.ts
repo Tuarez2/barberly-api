@@ -35,9 +35,12 @@ import {
   esquemaEntradaHorariosDoc,
   esquemaEntradaImagenDoc,
   esquemaEntradaServicioDoc,
+  esquemaEntradaSugerirDescripcionBarberiaDoc,
+  esquemaEntradaSugerirDescripcionServicioDoc,
   esquemaRespuestaBarberiaEditadaDoc,
   esquemaRespuestaFotoBarberoDoc,
   esquemaRespuestaHorariosActualizadosDoc,
+  esquemaRespuestaSugerenciaDescripcionDoc,
   esquemaRespuestaHorariosDoc,
   esquemaRespuestaPortadaDoc,
   esquemaRespuestaServicioGestionDoc,
@@ -605,6 +608,70 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       403: ERROR_ROL,
       404: ERROR_NO_ENCONTRADO,
       422: respuestaError('DATOS_INVALIDOS: página, límite, orden o parámetro extra inválido'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/servicios/sugerir-descripcion',
+    tags: ['administracion'],
+    summary: 'Sugerir descripción de un servicio con IA (D-77, I1, S2)',
+    description:
+      'Solo el propietario. Genera una propuesta en texto plano (máx. 300 caracteres, sin HTML ni enlaces) usando el modelo ligero; nunca guarda cambios en el servicio. Sujeta al límite mensual por barbería.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        content: {
+          'application/json': { schema: esquemaEntradaSugerirDescripcionServicioDoc },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Descripción sugerida para que el propietario la edite antes de guardar',
+        content: {
+          'application/json': { schema: esquemaRespuestaSugerenciaDescripcionDoc },
+        },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: nombre faltante/inválido o campo extra'),
+      429: respuestaError('LIMITE_IA_ALCANZADO: cupo mensual de la barbería agotado'),
+      503: respuestaError('IA_NO_DISPONIBLE: fallo, salida inválida o demora > 8 s'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/sugerir-descripcion',
+    tags: ['administracion'],
+    summary: 'Sugerir descripción de la barbería con IA (D-77, I1, S2)',
+    description:
+      'Solo el propietario. Genera una propuesta en texto plano (máx. 500 caracteres, sin HTML ni enlaces) usando el modelo ligero; nunca guarda cambios en la barbería. Sujeta al límite mensual por barbería.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        content: {
+          'application/json': { schema: esquemaEntradaSugerirDescripcionBarberiaDoc },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Descripción sugerida para que el propietario la edite antes de guardar',
+        content: {
+          'application/json': { schema: esquemaRespuestaSugerenciaDescripcionDoc },
+        },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError('DATOS_INVALIDOS: campo inválido o no permitido'),
+      429: respuestaError('LIMITE_IA_ALCANZADO: cupo mensual de la barbería agotado'),
+      503: respuestaError('IA_NO_DISPONIBLE: fallo, salida inválida o demora > 8 s'),
     },
   });
 };
