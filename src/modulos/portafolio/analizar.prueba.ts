@@ -450,7 +450,7 @@ describe('POST /barberias/:id/barberos/:perfilId/portafolio/analizar (D-77, T8.4
     }
   });
 
-  it('S2: cuando puedeUsarSugerenciasIa devuelve false, omite estilo y descripcion', async () => {
+  it('S2: cuando puedeUsarSugerenciasIa devuelve false, omite estilo y descripcion pero conserva rostroFrontal (todos los planes)', async () => {
     fijarAccesoSugerenciasIa(() => false);
     fijarProveedorIaAsistida(
       proveedorCon({
@@ -458,7 +458,7 @@ describe('POST /barberias/:id/barberos/:perfilId/portafolio/analizar (D-77, T8.4
           estilo: 'fade',
           descripcion: 'Degradado.',
           confianza: 'alta',
-          rostroFrontal: false,
+          rostroFrontal: true,
         }),
       }),
     );
@@ -468,7 +468,49 @@ describe('POST /barberias/:id/barberos/:perfilId/portafolio/analizar (D-77, T8.4
     expect(res.body.datos).toEqual({
       estilo: null,
       descripcion: null,
-      rostroFrontal: false,
+      rostroFrontal: true,
     });
+  });
+
+  it('T8.48: devuelve rostroFrontal=true tambien con confianza baja o con sugerencias activas, sin guardar la foto', async () => {
+    fijarProveedorIaAsistida(
+      proveedorCon({
+        analizarPortafolio: async () => ({
+          estilo: 'fade',
+          descripcion: 'Fade medio con contorno limpio.',
+          confianza: 'baja',
+          rostroFrontal: true,
+        }),
+      }),
+    );
+
+    const conConfianzaBaja = await peticion().attach('imagen', jpegDePrueba(1024), 'rostro.jpg');
+    expect(conConfianzaBaja.status).toBe(200);
+    expect(conConfianzaBaja.body.datos).toEqual({
+      estilo: null,
+      descripcion: null,
+      rostroFrontal: true,
+    });
+
+    fijarProveedorIaAsistida(
+      proveedorCon({
+        analizarPortafolio: async () => ({
+          estilo: 'fade',
+          descripcion: 'Fade medio con contorno limpio.',
+          confianza: 'alta',
+          rostroFrontal: true,
+        }),
+      }),
+    );
+
+    const conConfianzaAlta = await peticion().attach('imagen', jpegDePrueba(1024), 'rostro2.jpg');
+    expect(conConfianzaAlta.status).toBe(200);
+    expect(conConfianzaAlta.body.datos).toEqual({
+      estilo: 'fade',
+      descripcion: 'Fade medio con contorno limpio.',
+      rostroFrontal: true,
+    });
+    expect(await baseDatos.fotoPortafolio.count()).toBe(0);
+    expect(almacen.guardados).toHaveLength(0);
   });
 });
