@@ -227,7 +227,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.52 | App y panel: componentes base con tokens (`Boton` cargando sin rueda y sin cambiar de ancho, `Tarjeta`, `FilaOpcion`, `EstadoVacio`, `EstadoError`, `Chip`, `HojaInferior` con `sombraHoja`) y sus pruebas | D-26, PNL-01 | `tarea/sistema-diseno-t2` | T8.51 | hecha |
 | T8.53 | App y panel: movimiento (§6.1, ease-out cúbico, desvanecido simple de `duracionRapida` con reducir movimiento), vibración leve al confirmar, cero `ActivityIndicator` en toda la app y prueba automatizada | D-26 | `tarea/sistema-diseno-t3` | T8.52 | hecha |
 | T8.54 | App: `ProveedorTema` (Claro, Oscuro o Sistema, por defecto Sistema, guardado en `barberly.tema` leído antes de ocultar el splash, respetando `ForzarModo`), selector Apariencia en Perfil y pruebas | D-26, D-79 | `tarea/sistema-diseno-t4` | T8.52 | hecha |
-| T8.55 | App y panel: pasada pantalla por pantalla (Explorar, detalle, reserva, Mis citas, asesor, Hoy y Semana; Resumen y Agenda en panel) eliminando valores sueltos, dejando un solo botón principal por pantalla y checklist de capturas en el PR | D-26, PNL-01 | `tarea/sistema-diseno-t5` | T8.53, T8.54 | pendiente |
+| T8.55 | App y panel: pasada pantalla por pantalla (Explorar, detalle, reserva, Mis citas, asesor, Hoy y Semana; Resumen y Agenda en panel) eliminando valores sueltos, dejando un solo botón principal por pantalla y checklist de capturas en el PR | D-26, PNL-01 | `tarea/sistema-diseno-t5` | T8.53, T8.54 | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 
