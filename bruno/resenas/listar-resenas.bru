@@ -10,6 +10,24 @@ get {
   auth: bearer
 }
 
+params:query {
+  pagina: 1
+  limite: 10
+  ~barberoId: {{barberoId}}
+  ~calificacion: 5
+}
+
 auth:bearer {
   token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+  res.body.meta.distribucion: isDefined
+  res.body.meta.porBarbero: isArray
+}
+
+docs {
+  E4B.F-04, T8.65. Lista reseñas visibles de una barbería con filtros opcionales `barberoId` y `calificacion` (1..5). `meta.distribucion` y `meta.porBarbero` se calculan sobre todas las reseñas visibles de la barbería.
 }

@@ -18,10 +18,13 @@ assert {
   res.status: eq 200
   res.body.datos.fecha: eq 2026-12-01
   res.body.datos.ingresos: isString
+  res.body.datos.ingresosEsperados: isString
+  res.body.datos.serieSemanal: isArray
+  res.body.datos.comparacionSemanaAnterior: isDefined
   res.body.datos.proximas: isArray
   res.body.datos.avisos: isArray
 }
 
 docs {
-  PNL-02. Solo el propietario. `fecha` AAAA-MM-DD local (sin ella, hoy en la zona de la barbería, RN-38). `ingresos` según RN-37, `ocupacion` entero en %, `proximas` hasta 5 citas con la forma de la agenda y `avisos` accionables. Fecha inválida o parámetro extra: 422 DATOS_INVALIDOS.
+  PNL-02, T8.65. Solo el propietario. `fecha` AAAA-MM-DD local (sin ella, hoy en la zona de la barbería, RN-38). `ingresos` según RN-37, `ingresosEsperados` (cobrado + PENDIENTE vigentes y CONFIRMADA del día), `ocupacion` entero en %, `serieSemanal` de 7 días locales, `comparacionSemanaAnterior` frente a los 7 días previos, `proximas` hasta 5 citas con la forma de la agenda y `avisos` accionables. Fecha inválida o parámetro extra: 422 DATOS_INVALIDOS.
 }

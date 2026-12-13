@@ -91,11 +91,14 @@ export const registrarResenas: RegistrarDocumentacion = (registro) => {
       query: z.object({
         pagina: z.string().optional(),
         limite: z.string().optional(),
+        barberoId: z.uuid().optional(),
+        calificacion: z.string().optional(),
       }),
     },
     responses: {
       200: {
-        description: 'Listado paginado con promedio y conteo visible',
+        description:
+          'Listado paginado y filtrable con promedio global, distribución 1–5 y promedio por barbero',
         content: { 'application/json': { schema: esquemaRespuestaResenasDoc } },
       },
       401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),

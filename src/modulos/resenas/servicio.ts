@@ -380,17 +380,82 @@ export async function listarResenasBarberia(
   });
   if (!barberia) throw noEncontradaBarberia();
 
-  const where: Prisma.ResenaWhereInput = { barberiaId: barberia.id, oculta: false };
-  const [total, filas] = await Promise.all([
-    baseDatos.resena.count({ where }),
+  const whereBase: Prisma.ResenaWhereInput = { barberiaId: barberia.id, oculta: false };
+  const whereFiltrado: Prisma.ResenaWhereInput = {
+    ...whereBase,
+    ...(consulta.barberoId ? { perfilBarberoId: consulta.barberoId.toLowerCase() } : {}),
+    ...(consulta.calificacion !== undefined ? { calificacion: consulta.calificacion } : {}),
+  };
+
+  const [total, filas, porCalificacion, porBarberoCrudo] = await Promise.all([
+    baseDatos.resena.count({ where: whereFiltrado }),
     baseDatos.resena.findMany({
-      where,
+      where: whereFiltrado,
       orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
       skip: (consulta.pagina - 1) * consulta.limite,
       take: consulta.limite,
       select: SELECCION_RESENA,
     }),
+    baseDatos.resena.groupBy({
+      by: ['calificacion'],
+      where: whereBase,
+      _count: { _all: true },
+    }),
+    baseDatos.resena.groupBy({
+      by: ['perfilBarberoId'],
+      where: whereBase,
+      _sum: { calificacion: true },
+      _count: { _all: true },
+    }),
   ]);
+
+  const distribucion = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+  for (const grupo of porCalificacion) {
+    const clave = String(grupo.calificacion);
+    if (clave === '1' || clave === '2' || clave === '3' || clave === '4' || clave === '5') {
+      distribucion[clave] = grupo._count._all;
+    }
+  }
+
+  let porBarbero: {
+    barberoId: string;
+    nombreVisible: string;
+    promedio: string;
+    total: number;
+  }[] = [];
+
+  if (porBarberoCrudo.length > 0) {
+    const idsBarberos = porBarberoCrudo.map((fila) => fila.perfilBarberoId);
+    const perfiles = await baseDatos.perfilBarbero.findMany({
+      where: { barberiaId: barberia.id, id: { in: idsBarberos } },
+      select: { id: true, nombreVisible: true },
+    });
+    const nombres = new Map(perfiles.map((p) => [p.id, p.nombreVisible]));
+
+    porBarbero = porBarberoCrudo
+      .map((fila) => {
+        const suma = fila._sum.calificacion ?? 0;
+        const conteo = fila._count._all;
+        const promedioDecimal =
+          conteo > 0
+            ? new Prisma.Decimal(suma).div(conteo).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+            : new Prisma.Decimal(0);
+        return {
+          barberoId: fila.perfilBarberoId,
+          nombreVisible: nombres.get(fila.perfilBarberoId) ?? 'Barbero',
+          promedio: promedioDecimal.toFixed(2),
+          promedioDecimal,
+          total: conteo,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.total - a.total ||
+          b.promedioDecimal.comparedTo(a.promedioDecimal) ||
+          a.nombreVisible.localeCompare(b.nombreVisible, 'es'),
+      )
+      .map(({ promedioDecimal: _descartar, ...item }) => item);
+  }
 
   return {
     datos: filas.map((fila) => aResena(fila, usuarioId)),
@@ -400,6 +465,8 @@ export async function listarResenasBarberia(
       total,
       promedio: barberia.calificacionPromedio.toFixed(2),
       totalResenas: barberia.totalResenas,
+      distribucion,
+      porBarbero,
     },
   };
 }
