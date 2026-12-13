@@ -92,7 +92,15 @@ describe('Correos propios de cuenta (D-81, T8.71)', () => {
       const enlaceEsperado = `${configuracion.URL_PANEL}/accion-cuenta?mode=verifyEmail&oobCode=${OOB_VERIFICAR}`;
       expect(correo.html).toContain(escaparHtml(enlaceEsperado));
       expect(correo.texto).toContain(enlaceEsperado);
+      // El enlace armado por la API lleva exclusivamente mode y oobCode (nunca apiKey de firebase-admin).
+      const [enlaceTexto] = correo.texto.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
+      expect(enlaceTexto).toBe(enlaceEsperado);
+      const urlGenerada = new URL(enlaceTexto!);
+      expect(Array.from(urlGenerada.searchParams.keys()).sort()).toEqual(['mode', 'oobCode']);
+      expect(urlGenerada.searchParams.get('apiKey')).toBeNull();
       // Nunca usa el Host/Origin de la peticion ni incluye apiKey ni dominio de Firebase.
+      expect(correo.html).not.toContain('apiKey');
+      expect(correo.texto).not.toContain('apiKey');
       expect(correo.html).not.toContain('malicioso.ejemplo');
       expect(correo.html).not.toContain('CLAVE-FIREBASE-SECRETA');
       expect(correo.html).not.toContain('firebaseapp.com');
@@ -287,6 +295,13 @@ describe('Correos propios de cuenta (D-81, T8.71)', () => {
       const enlaceEsperado = `${configuracion.URL_PANEL}/accion-cuenta?mode=resetPassword&oobCode=${OOB_RECUPERAR}`;
       expect(correo.html).toContain(escaparHtml(enlaceEsperado));
       expect(correo.texto).toContain(enlaceEsperado);
+      const [enlaceTexto] = correo.texto.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
+      expect(enlaceTexto).toBe(enlaceEsperado);
+      const urlGenerada = new URL(enlaceTexto!);
+      expect(Array.from(urlGenerada.searchParams.keys()).sort()).toEqual(['mode', 'oobCode']);
+      expect(urlGenerada.searchParams.get('apiKey')).toBeNull();
+      expect(correo.html).not.toContain('apiKey');
+      expect(correo.texto).not.toContain('apiKey');
       expect(correo.html).not.toContain('CLAVE-FIREBASE-SECRETA');
     });
 
