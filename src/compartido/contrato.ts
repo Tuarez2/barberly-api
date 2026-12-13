@@ -2888,3 +2888,20 @@ export const esquemaRespuestaPortafolio = z.object({
 });
 
 export type RespuestaPortafolio = z.infer<typeof esquemaRespuestaPortafolio>;
+
+// D-77: analisis de foto de portafolio en memoria antes de subirla (I1, S2).
+export const esquemaAnalisisFotoPortafolio = z.object({
+  estilo: esquemaCodigoEstiloCorte.nullable(),
+  descripcion: z.string().max(120).nullable(),
+  rostroFrontal: z.boolean(),
+});
+
+export type AnalisisFotoPortafolio = z.infer<typeof esquemaAnalisisFotoPortafolio>;
+
+export const esquemaRespuestaAnalisisFotoPortafolio = z.object({
+  datos: esquemaAnalisisFotoPortafolio,
+});
+
+export type RespuestaAnalisisFotoPortafolio = z.infer<
+  typeof esquemaRespuestaAnalisisFotoPortafolio
+>;
