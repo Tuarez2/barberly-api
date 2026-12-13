@@ -108,6 +108,7 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Términos de uso (pública) | — | `/terminos` | — (texto legal LOPDP, D-53) |
 | Política de privacidad (pública) | — | `/privacidad` | — (texto legal LOPDP, D-53) |
 | Eliminar cuenta (pública, Google Play) | — | `/eliminar-cuenta` | — (instrucciones de eliminación, D-56) |
+| Acciones de cuenta Firebase (pública, verificación y restablecimiento) | — | `/accion-cuenta` | Firebase `applyActionCode`, `verifyPasswordResetCode` y `confirmPasswordReset` con la configuración fija del panel (D-81) |
 | Sin acceso (usuario sin membresía de propietario) | — | `/sin-acceso` | `GET /usuarios/yo` |
 | Registrar barbería | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
