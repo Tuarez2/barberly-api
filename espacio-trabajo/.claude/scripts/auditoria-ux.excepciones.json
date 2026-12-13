@@ -1,0 +1,24 @@
+{
+  "excepciones": [
+    {
+      "archivo": "frontend/src/componentes/icono-google.tsx",
+      "regla": "hex-fuera-tema",
+      "motivo": "Colores oficiales del logotipo SVG de Google según guía de marca de terceros."
+    },
+    {
+      "archivo": "web/src/pantallas/acceso-google.tsx",
+      "regla": "hex-fuera-tema",
+      "motivo": "Colores oficiales del logotipo SVG de Google según guía de marca de terceros."
+    },
+    {
+      "archivo": "frontend/src/asesor/pantalla-asesor.tsx",
+      "regla": "hex-fuera-tema",
+      "motivo": "Flash físico de pantalla blanca (#FFFFFF) para cámara frontal, independiente del tema (T8.66)."
+    },
+    {
+      "archivo": "web/src/pantallas/paginas-legales.tsx",
+      "regla": "texto-fuera-de-textos",
+      "motivo": "Documentos legales estáticos extensos (Términos, Privacidad y Eliminación de cuenta, D-53/D-56)."
+    }
+  ]
+}
