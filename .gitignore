@@ -11,8 +11,13 @@ node_modules/
 dist/
 build/
 
-# Credenciales
+# Credenciales y cuentas de servicio (nunca dentro del repo, D-81)
 *.pem
+*.key
+*.p12
+*firebase-adminsdk*.json
+*service-account*.json
+*firebase-sa*.json
 
 # Archivos subidos en desarrollo
 almacen/

@@ -646,13 +646,8 @@ describe('AUT-06, AUT-07, D-40: rutas de clave propia retiradas', () => {
     expect(await baseDatos.tokenRenovacion.count()).toBe(0);
   });
 
-  it('AUT-07, D-40: POST /autenticacion/recuperar-clave responde 404 NO_ENCONTRADO', async () => {
-    const respuesta = await request(app)
-      .post('/api/v1/autenticacion/recuperar-clave')
-      .send({ correo: 'nadie@correo.ec' });
-
-    esperarNoEncontrado(respuesta);
-  });
+  // D-81 (T8.71): POST /autenticacion/recuperar-clave vuelve como envio propio de enlace de Firebase
+  // hacia /accion-cuenta (202 neutro); se prueba en correos-cuenta.prueba.ts.
 
   it('AUT-07, D-40: POST /autenticacion/restablecer-clave responde 404 NO_ENCONTRADO', async () => {
     const respuesta = await request(app)
