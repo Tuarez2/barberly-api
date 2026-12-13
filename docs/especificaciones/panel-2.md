@@ -188,18 +188,20 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
 - `cantidad` es opcional y lleva lo que sirve a la pantalla: por ejemplo, los barberos sin horario en `HORARIO_BARBEROS`.
 - Lee la misma regla que recalcula `publicada` (RN-ADM-B), extraída a una sola función para que nunca discrepen.
 
-### GET /barberias/:id/resumen `?fecha?` (PNL-02)
+### GET /barberias/:id/resumen `?fecha?` (PNL-02, T8.65)
 - `fecha` es AAAA-MM-DD local y por defecto es hoy en `zonaHoraria` (RN-38).
-- Responde 200 `{ datos: { fecha, citas: { total, completadas, porAtender, canceladas, ausentes }, ingresos, ocupacion, proximas: [<citaAgenda>], avisos: [<aviso>] } }`.
+- Responde 200 `{ datos: { fecha, citas: { total, completadas, porAtender, canceladas, ausentes }, ingresos, ingresosEsperados, ocupacion, serieSemanal: [{ fecha, citas, ingresos, ocupacion }], comparacionSemanaAnterior: { citasActual, citasAnterior, ingresosActual, ingresosAnterior, ocupacionActual, ocupacionAnterior }, proximas: [<citaAgenda>], avisos: [<aviso>] } }`.
 - `ingresos` (texto decimal): suma de los Pago APROBADO (FINAL y ANTICIPO conservados) de las citas del día (RN-37). Se usa la misma función que usará EST-01 (T6.2).
+- `ingresosEsperados` (texto decimal): `ingresos` del día más la suma de `precioReserva` de las citas `PENDIENTE` (vigentes, no vencidas según RN-34) y `CONFIRMADA` del día, calculado con `Decimal`.
 - `ocupacion` (entero en %): minutos de citas activas y completadas del día entre los minutos laborables de los barberos ACTIVOS (su horario menos la pausa y los bloqueos). Es 0 si no hay minutos laborables.
+- `serieSemanal`: 7 puntos diarios consecutivos terminando en `fecha` (`fecha - 6 días` hasta `fecha`, orden ascendente) en `zonaHoraria` de la barbería (RN-38). En cada día: `citas` (citas no canceladas ni vencidas), `ingresos` (texto decimal según RN-37) y `ocupacion` (entero 0 a 100 con la misma regla diaria).
+- `comparacionSemanaAnterior`: agregados de los 7 días de `serieSemanal` (`*Actual`) frente a los 7 días inmediatamente anteriores (`fecha - 13 días` hasta `fecha - 7 días`, `*Anterior`): citas no canceladas ni vencidas, suma de ingresos en `Decimal` (texto con 2 decimales) y ocupación ponderada del periodo (0 a 100).
 - `proximas`: como mucho 5 citas activas desde ahora.
 - `<aviso>` = `{ tipo, cantidad, barberoId?, nombre?, membresiaId? }`. Cada tipo abre una pantalla:
   - `CITAS_FUERA_DE_HORARIO`: citas futuras activas que ya no caen dentro del horario vigente (RN-05). Abre la Agenda filtrada.
-  - `CITAS_SIN_CERRAR`: por barbero, con `pendienteDeCierre` (RN-20, AGE-11). Abre la Agenda.
+  - `CITAS_SIN_CERRAR`: por barbero, con `pendienteDeCierre` (RN-20, AGE-11). Abre la Agenda filtrada por barbero.
   - `INVITACION_PENDIENTE`: por membresía INVITADO. Abre Equipo.
   - `BARBERO_SIN_HORARIO`: por barbero. Abre Horarios.
-- No incluye comparación con el periodo anterior: eso es EST-01 (E5.C).
 
 ### GET /barberias/:id/citas (ADM-08)
 - Contrato de `administracion.md` (`?desde&hasta&barberoId?&estado?&pagina&limite`, máximo 50), sin cambios.

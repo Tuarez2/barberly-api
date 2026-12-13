@@ -37,7 +37,7 @@ import {
   registrarUsoIaAsistida,
   verificarLimiteMensualBarberia,
 } from '../../compartido/ia-asistida';
-import { sumarIngresos } from '../../compartido/ingresos';
+import { ingresosPorDia } from '../../compartido/ingresos';
 import { proveedorIaAsistida } from '../../compartido/proveedores-ia/ia-asistida';
 import {
   esquemaSalidaSugerenciaTexto,
@@ -1404,6 +1404,9 @@ function minutosLaborables(
   return tramos.reduce((suma, [inicio, fin]) => suma + (fin - inicio) / MINUTO_MS, 0);
 }
 
+const DIAS_SERIE_SEMANAL = 7;
+const DIAS_VENTANA_COMPARACION = DIAS_SERIE_SEMANAL * 2;
+
 export async function obtenerResumen(
   contexto: ContextoAdministracion,
   consulta: ConsultaResumen,
@@ -1416,68 +1419,88 @@ export async function obtenerResumen(
   if (!barberia) throw noEncontrado();
   const zona = zonaValida(barberia);
   const instante = ahora();
-  // RN-38: el dia es el local de la barberia, no el UTC.
+  // RN-38: el dia y las ventanas semanales son locales de la barberia, nunca UTC.
   const fecha = consulta.fecha ?? DateTime.fromJSDate(instante, { zone: zona }).toISODate() ?? '';
   const dia = DateTime.fromISO(fecha, { zone: zona }).startOf('day');
   const inicio = dia.toJSDate();
   const fin = dia.plus({ days: 1 }).startOf('day').toJSDate();
-  const diaSemana = dia.weekday % 7; // D5: 0 = domingo
+  const inicioVentana14 = dia
+    .minus({ days: DIAS_VENTANA_COMPARACION - 1 })
+    .startOf('day')
+    .toJSDate();
 
   const vencida: Prisma.CitaWhereInput = { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } };
-  const [porEstado, vencidas, ingresos, proximas, barberos, bloqueos, citasOcupan] =
-    await Promise.all([
-      baseDatos.cita.groupBy({
-        by: ['estado'],
-        where: { barberiaId, iniciaEn: { gte: inicio, lt: fin } },
-        _count: { _all: true },
-      }),
-      baseDatos.cita.count({
-        where: { barberiaId, iniciaEn: { gte: inicio, lt: fin }, ...vencida },
-      }),
-      sumarIngresos(baseDatos, barberiaId, inicio, fin),
-      baseDatos.cita.findMany({
-        where: {
-          barberiaId,
-          estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
-          NOT: vencida,
-          iniciaEn: { gte: instante },
-        },
-        orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
-        take: MAXIMO_PROXIMAS,
-        select: SELECCION_CITA_AGENDA,
-      }),
-      baseDatos.perfilBarbero.findMany({
-        where: filtroBarberoActivo(barberiaId),
-        orderBy: [{ nombreVisible: 'asc' }, { id: 'asc' }],
-        select: {
-          id: true,
-          nombreVisible: true,
-          horariosAtencion: {
-            where: { barberiaId },
-            select: {
-              diaSemana: true,
-              horaApertura: true,
-              horaCierre: true,
-              inicioPausa: true,
-              finPausa: true,
-            },
+  const [
+    porEstado,
+    vencidas,
+    pendientesConfirmadasDia,
+    ingresos14,
+    proximas,
+    barberos,
+    bloqueos14,
+    citas14,
+  ] = await Promise.all([
+    baseDatos.cita.groupBy({
+      by: ['estado'],
+      where: { barberiaId, iniciaEn: { gte: inicio, lt: fin } },
+      _count: { _all: true },
+    }),
+    baseDatos.cita.count({
+      where: { barberiaId, iniciaEn: { gte: inicio, lt: fin }, ...vencida },
+    }),
+    baseDatos.cita.aggregate({
+      where: {
+        barberiaId,
+        estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
+        NOT: vencida,
+        iniciaEn: { gte: inicio, lt: fin },
+      },
+      _sum: { precioReserva: true },
+    }),
+    ingresosPorDia(baseDatos, barberiaId, inicioVentana14, fin, zona),
+    baseDatos.cita.findMany({
+      where: {
+        barberiaId,
+        estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
+        NOT: vencida,
+        iniciaEn: { gte: instante },
+      },
+      orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+      take: MAXIMO_PROXIMAS,
+      select: SELECCION_CITA_AGENDA,
+    }),
+    baseDatos.perfilBarbero.findMany({
+      where: filtroBarberoActivo(barberiaId),
+      orderBy: [{ nombreVisible: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        nombreVisible: true,
+        horariosAtencion: {
+          where: { barberiaId },
+          select: {
+            diaSemana: true,
+            horaApertura: true,
+            horaCierre: true,
+            inicioPausa: true,
+            finPausa: true,
           },
         },
-      }),
-      baseDatos.bloqueo.findMany({
-        where: { barberiaId, iniciaEn: { lt: fin }, terminaEn: { gt: inicio } },
-        select: { perfilBarberoId: true, iniciaEn: true, terminaEn: true },
-      }),
-      baseDatos.cita.findMany({
-        where: {
-          barberiaId,
-          estado: { in: ['PENDIENTE', 'CONFIRMADA', 'COMPLETADA'] },
-          NOT: vencida,
-          iniciaEn: { gte: inicio, lt: fin },
-        },
-        select: { perfilBarberoId: true, iniciaEn: true, terminaEn: true },
-      }),
-    ]);
+      },
+    }),
+    baseDatos.bloqueo.findMany({
+      where: { barberiaId, iniciaEn: { lt: fin }, terminaEn: { gt: inicioVentana14 } },
+      select: { perfilBarberoId: true, iniciaEn: true, terminaEn: true },
+    }),
+    baseDatos.cita.findMany({
+      where: {
+        barberiaId,
+        estado: { in: ['PENDIENTE', 'CONFIRMADA', 'COMPLETADA', 'AUSENTE'] },
+        NOT: vencida,
+        iniciaEn: { gte: inicioVentana14, lt: fin },
+      },
+      select: { perfilBarberoId: true, estado: true, iniciaEn: true, terminaEn: true },
+    }),
+  ]);
 
   const contar = (...estados: string[]) =>
     porEstado
@@ -1491,30 +1514,118 @@ export async function obtenerResumen(
     ausentes: contar('AUSENTE'),
   };
 
-  // Ocupacion: minutos de citas activas y completadas de barberos ACTIVOS entre sus minutos laborables.
-  const idsActivos = new Set(barberos.map((barbero) => barbero.id));
-  let laborables = 0;
-  for (const barbero of barberos) {
-    const horario = barbero.horariosAtencion.find((fila) => fila.diaSemana === diaSemana);
-    if (!horario) continue;
-    const propios = bloqueos.filter(
-      (bloqueo) => bloqueo.perfilBarberoId === null || bloqueo.perfilBarberoId === barbero.id,
-    );
-    laborables += minutosLaborables(dia, horario, propios);
+  // Agrupamos citas de 14 dias por fecha local de la barberia (RN-38).
+  const citasPorFecha = new Map<string, typeof citas14>();
+  for (const cita of citas14) {
+    const clave = DateTime.fromJSDate(cita.iniciaEn, { zone: zona }).toISODate();
+    if (!clave) continue;
+    const lista = citasPorFecha.get(clave);
+    if (lista) lista.push(cita);
+    else citasPorFecha.set(clave, [cita]);
   }
-  const ocupados = citasOcupan
-    .filter((cita) => idsActivos.has(cita.perfilBarberoId))
-    .reduce(
-      (suma, cita) => suma + (cita.terminaEn.getTime() - cita.iniciaEn.getTime()) / MINUTO_MS,
-      0,
-    );
-  const ocupacion = laborables > 0 ? Math.min(100, Math.round((ocupados / laborables) * 100)) : 0;
+
+  const idsActivos = new Set(barberos.map((barbero) => barbero.id));
+  const metricasDias: {
+    fecha: string;
+    citas: number;
+    ingresos: Prisma.Decimal;
+    ocupados: number;
+    laborables: number;
+    ocupacion: number;
+  }[] = [];
+
+  for (let offset = DIAS_VENTANA_COMPARACION - 1; offset >= 0; offset -= 1) {
+    const diaActual = dia.minus({ days: offset }).startOf('day');
+    const clave = diaActual.toISODate()!;
+    const inicioDiaMs = diaActual.toMillis();
+    const finDiaMs = diaActual.plus({ days: 1 }).startOf('day').toMillis();
+    const diaSemana = diaActual.weekday % 7; // D5: 0 = domingo
+
+    let laborables = 0;
+    for (const barbero of barberos) {
+      const horario = barbero.horariosAtencion.find((fila) => fila.diaSemana === diaSemana);
+      if (!horario) continue;
+      const propios = bloqueos14.filter(
+        (bloqueo) =>
+          (bloqueo.perfilBarberoId === null || bloqueo.perfilBarberoId === barbero.id) &&
+          bloqueo.iniciaEn.getTime() < finDiaMs &&
+          bloqueo.terminaEn.getTime() > inicioDiaMs,
+      );
+      laborables += minutosLaborables(diaActual, horario, propios);
+    }
+
+    const citasDelDia = citasPorFecha.get(clave) ?? [];
+    const ocupados = citasDelDia
+      .filter((cita) => cita.estado !== 'AUSENTE' && idsActivos.has(cita.perfilBarberoId))
+      .reduce(
+        (suma, cita) => suma + (cita.terminaEn.getTime() - cita.iniciaEn.getTime()) / MINUTO_MS,
+        0,
+      );
+    const ocupacionDia =
+      laborables > 0 ? Math.min(100, Math.round((ocupados / laborables) * 100)) : 0;
+
+    metricasDias.push({
+      fecha: clave,
+      citas: citasDelDia.length,
+      ingresos: ingresos14.porDia.get(clave) ?? new Prisma.Decimal(0),
+      ocupados,
+      laborables,
+      ocupacion: ocupacionDia,
+    });
+  }
+
+  const semanaAnterior = metricasDias.slice(0, DIAS_SERIE_SEMANAL);
+  const semanaActual = metricasDias.slice(DIAS_SERIE_SEMANAL);
+  const hoyMetrica = semanaActual[DIAS_SERIE_SEMANAL - 1]!;
+
+  const agregarPeriodo = (diasPeriodo: typeof metricasDias) => {
+    let totalCitas = 0;
+    let totalIngresos = new Prisma.Decimal(0);
+    let totalOcupados = 0;
+    let totalLaborables = 0;
+    for (const d of diasPeriodo) {
+      totalCitas += d.citas;
+      totalIngresos = totalIngresos.plus(d.ingresos);
+      totalOcupados += d.ocupados;
+      totalLaborables += d.laborables;
+    }
+    const ocupacionPeriodo =
+      totalLaborables > 0 ? Math.min(100, Math.round((totalOcupados / totalLaborables) * 100)) : 0;
+    return {
+      citas: totalCitas,
+      ingresos: totalIngresos.toFixed(2),
+      ocupacion: ocupacionPeriodo,
+    };
+  };
+
+  const actual = agregarPeriodo(semanaActual);
+  const anterior = agregarPeriodo(semanaAnterior);
+
+  const ingresosDia = hoyMetrica.ingresos;
+  const ingresosEsperados = ingresosDia.plus(
+    pendientesConfirmadasDia._sum.precioReserva ?? new Prisma.Decimal(0),
+  );
 
   return {
     fecha,
     citas,
-    ingresos: ingresos.toFixed(2),
-    ocupacion,
+    ingresos: ingresosDia.toFixed(2),
+    ingresosEsperados: ingresosEsperados.toFixed(2),
+    ocupacion: hoyMetrica.ocupacion,
+    serieSemanal: semanaActual.map((d) => ({
+      fecha: d.fecha,
+      citas: d.citas,
+      ingresos: d.ingresos.toFixed(2),
+      ocupacion: d.ocupacion,
+    })),
+    comparacionSemanaAnterior: {
+      citasActual: actual.citas,
+      citasAnterior: anterior.citas,
+      ingresosActual: actual.ingresos,
+      ingresosAnterior: anterior.ingresos,
+      ocupacionActual: actual.ocupacion,
+      ocupacionAnterior: anterior.ocupacion,
+    },
     proximas: proximas.map((cita) => aCitaAgenda(cita, instante)),
     avisos: await avisosDelResumen(contexto, zona, instante, barberos),
   };

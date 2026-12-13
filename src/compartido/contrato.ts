@@ -1564,12 +1564,33 @@ export type Resena = z.infer<typeof esquemaResena>;
 export const esquemaRespuestaResena = z.object({ datos: esquemaResena });
 export type RespuestaResena = z.infer<typeof esquemaRespuestaResena>;
 
+export const esquemaDistribucionResenas = z.object({
+  '1': z.number().int().min(0),
+  '2': z.number().int().min(0),
+  '3': z.number().int().min(0),
+  '4': z.number().int().min(0),
+  '5': z.number().int().min(0),
+});
+
+export type DistribucionResenas = z.infer<typeof esquemaDistribucionResenas>;
+
+export const esquemaPromedioBarberoResenas = z.object({
+  barberoId: z.uuid(),
+  nombreVisible: z.string(),
+  promedio: z.string().regex(/^\d+\.\d{2}$/),
+  total: z.number().int().min(0),
+});
+
+export type PromedioBarberoResenas = z.infer<typeof esquemaPromedioBarberoResenas>;
+
 export const esquemaMetaResenas = z.object({
   pagina: z.number().int(),
   limite: z.number().int(),
   total: z.number().int(),
   promedio: z.string().regex(/^\d+\.\d{2}$/),
   totalResenas: z.number().int().min(0),
+  distribucion: esquemaDistribucionResenas,
+  porBarbero: z.array(esquemaPromedioBarberoResenas),
 });
 
 export type MetaResenas = z.infer<typeof esquemaMetaResenas>;
@@ -2798,6 +2819,26 @@ export const esquemaAvisoResumen = z.object({
   membresiaId: z.uuid().optional(),
 });
 
+export const esquemaPuntoSerieSemanal = z.object({
+  fecha: z.string().regex(FORMATO_FECHA_LOCAL),
+  citas: z.number().int().nonnegative(),
+  ingresos: z.string().regex(/^\d+\.\d{2}$/),
+  ocupacion: z.number().int().min(0).max(100),
+});
+
+export type PuntoSerieSemanal = z.infer<typeof esquemaPuntoSerieSemanal>;
+
+export const esquemaComparacionSemanaAnterior = z.object({
+  citasActual: z.number().int().nonnegative(),
+  citasAnterior: z.number().int().nonnegative(),
+  ingresosActual: z.string().regex(/^\d+\.\d{2}$/),
+  ingresosAnterior: z.string().regex(/^\d+\.\d{2}$/),
+  ocupacionActual: z.number().int().min(0).max(100),
+  ocupacionAnterior: z.number().int().min(0).max(100),
+});
+
+export type ComparacionSemanaAnterior = z.infer<typeof esquemaComparacionSemanaAnterior>;
+
 export const esquemaResumenDia = z.object({
   fecha: z.string().regex(FORMATO_FECHA_LOCAL),
   citas: z.object({
@@ -2808,7 +2849,10 @@ export const esquemaResumenDia = z.object({
     ausentes: z.number().int().nonnegative(),
   }),
   ingresos: z.string().regex(/^\d+\.\d{2}$/), // RN-37
+  ingresosEsperados: z.string().regex(/^\d+\.\d{2}$/), // cobrado + PENDIENTE vigente y CONFIRMADA del dia
   ocupacion: z.number().int().min(0).max(100),
+  serieSemanal: z.array(esquemaPuntoSerieSemanal).length(7),
+  comparacionSemanaAnterior: esquemaComparacionSemanaAnterior,
   proximas: z.array(esquemaCitaAgenda),
   avisos: z.array(esquemaAvisoResumen),
 });
