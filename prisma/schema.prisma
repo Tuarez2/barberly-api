@@ -348,7 +348,7 @@ model ConsultaEstilo {
   cita     Cita?     @relation(fields: [citaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId, creadoEn])
-  @@index([barberiaId])
+  @@index([barberiaId, creadoEn]) // D-85: consultas del asesor por periodo (EST-06)
   @@index([citaId])
   @@map("consultas_estilo")
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import {
   esquemaConsultaEstadisticas,
+  esquemaRespuestaDemandaEstadisticas,
   esquemaRespuestaEstadisticas,
 } from '../../compartido/contrato';
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -34,6 +35,25 @@ export const registrarEstadisticas: RegistrarDocumentacion = (registro) => {
       200: {
         description: 'Estadísticas del periodo y del periodo anterior',
         content: { 'application/json': { schema: esquemaRespuestaEstadisticas } },
+      },
+      ...erroresComunes(),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/estadisticas/demanda',
+    tags: ['estadisticas'],
+    summary:
+      'Ocupación, mapa de calor, cancelaciones, servicios y asesor (EST-04 a EST-06, HU-EST-02, D-85)',
+    description:
+      'Solo PROPIETARIO; funcionalidad ESTADISTICAS_AVANZADAS (hoy siempre disponible). Ocupación total y por barbero (RN-EST-B); mapa de calor de citas reservadas por día ISO (1 = lunes) y hora local; cancelaciones por cliente, personal o sistema (anticipo vencido) y ausencias; top 5 de servicios por citas COMPLETADA y por ingresos (RN-37); consultas del asesor de la barbería o que terminaron en una cita suya, con reserva (cita no cancelada) y top 5 de cortes recomendados. `barberoId` filtra todo salvo el asesor.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroId, query: esquemaConsultaEstadisticas },
+    responses: {
+      200: {
+        description: 'Demanda del periodo',
+        content: { 'application/json': { schema: esquemaRespuestaDemandaEstadisticas } },
       },
       ...erroresComunes(),
     },
