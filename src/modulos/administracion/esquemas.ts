@@ -17,6 +17,7 @@ import {
   esquemaRespuestaCitasBarberia,
   esquemaRespuestaClientes,
   esquemaRespuestaClientesInactivos,
+  esquemaRespuestaFichaCliente,
   esquemaRespuestaPersonal,
   esquemaEdicionReglas,
   esquemaEntradaSugerirDescripcionBarberia,
@@ -39,6 +40,7 @@ export {
   esquemaReasignarCita,
   esquemaRespuestaClientes,
   esquemaRespuestaClientesInactivos,
+  esquemaRespuestaFichaCliente,
   esquemaConsultaCitasBarberia,
   esquemaRespuestaCitasBarberia,
   esquemaConsultaHorarios,
@@ -331,6 +333,10 @@ export const esquemaRespuestaClientesInactivosDoc = esquemaRespuestaClientesInac
   id: 'RespuestaClientesInactivos',
 });
 
+export const esquemaRespuestaFichaClienteDoc = esquemaRespuestaFichaCliente.meta({
+  id: 'RespuestaFichaCliente',
+});
+
 export const esquemaEntradaSugerirDescripcionServicioDoc =
   esquemaEntradaSugerirDescripcionServicio.meta({
     id: 'EntradaSugerirDescripcionServicio',
@@ -348,5 +354,7 @@ export const esquemaRespuestaSugerenciaDescripcionDoc = esquemaRespuestaSugerenc
 export type {
   EntradaSugerirDescripcionBarberia,
   EntradaSugerirDescripcionServicio,
+  FichaCliente,
+  RespuestaFichaCliente,
   SugerenciaDescripcion,
 } from '../../compartido/contrato';

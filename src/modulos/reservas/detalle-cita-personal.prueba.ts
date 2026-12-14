@@ -189,29 +189,43 @@ describe('AGE-04, AGE-07, SEG-05: GET /api/v1/citas/:id para el barbero asignado
     esperarSinFoto(datos);
   });
 
-  it('SEG-05: cliente trae solo nombre y telefono (sin correo ni id del usuario)', async () => {
+  it('SEG-05, D-82: cliente trae solo clave opaca, nombre y telefono (sin correo)', async () => {
     const id = await citaConNotas();
 
-    expect((await detalle(id)).cliente).toEqual({ nombre: 'Cliente', telefono: '0991234567' });
+    expect((await detalle(id)).cliente).toEqual({
+      clave: `u:${CLIENTE}`,
+      nombre: 'Cliente',
+      telefono: '0991234567',
+    });
   });
 
   it('AGE-07: un cliente sin telefono trae telefono nulo', async () => {
     const id = await cita(local('2026-12-03', '10:00'), { clienteId: ANA });
 
-    expect((await detalle(id)).cliente).toEqual({ nombre: 'Ana', telefono: null });
+    expect((await detalle(id)).cliente).toEqual({
+      clave: `u:${ANA}`,
+      nombre: 'Ana',
+      telefono: null,
+    });
   });
 
-  it('cita manual: cliente usa nombreCliente y telefonoCliente', async () => {
+  it('cita manual: cliente usa nombreCliente, telefonoCliente y clave HMAC opaca', async () => {
     const id = await cita(local('2026-12-03', '10:00'), {
       clienteId: null,
       nombreCliente: 'Pedro Mora',
       telefonoCliente: '0987654321',
     });
 
-    expect((await detalle(id, PROPIETARIO)).cliente).toEqual({
+    const cli = (await detalle(id, PROPIETARIO)).cliente as {
+      clave: string | null;
+      nombre: string | null;
+      telefono: string | null;
+    };
+    expect(cli).toMatchObject({
       nombre: 'Pedro Mora',
       telefono: '0987654321',
     });
+    expect(cli.clave).toMatch(/^t:[0-9a-f]{32}$/);
   });
 
   it('el propietario ve la cita de cualquier barbero de su barberia', async () => {

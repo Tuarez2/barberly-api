@@ -300,6 +300,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.D | `funcionalidad/pruebatelo-guardar` | T10.11, T10.12, T10.13 | Guardar imagen de Pruébatelo en galería y usarla como foto de referencia en la reserva (D-72) |
 | E4D.E | `funcionalidad/sin-conexion` | T10.14, T10.15, T10.16, T10.17, T10.18, T10.19 | Modo sin conexión de solo lectura en la app móvil (D-73) |
 | E4D.F | `funcionalidad/portafolio-barbero` | T10.20, T10.21, T10.22, T10.23, T10.24, T10.25, T10.26 | Portafolio de trabajos por barbero en API, app (barbero y cliente) y panel (D-74) |
+| E4D.G | `funcionalidad/conoce-tu-cliente` | T10.27, T10.28, T10.29, T10.30, T10.31, T10.32, T10.33 | Paquete "Conoce a tu cliente" (D-82): marcas en la agenda, ficha del cliente con clave HMAC-SHA256, QR imprimible + `/b/:barberiaId` + deep link `barlis://barberias/:id`, y tablero para TV `/tablero` |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -329,6 +330,13 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.24 | App barbero: Perfil → "Mis trabajos" (cuadrícula, contador "N de 30", cámara/galería con `expo-image-picker`, chips de estilo, descripción opcional, casilla de consentimiento con recomendación sin rostro, borrado con confirmación, `cachePolicy="disk"`, deshabilitado sin red y fuera de caché D-73) | D-73, D-74 | `feat/portafolio-barbero-app` | T10.22 | hecha |
 | T10.25 | App cliente: "Trabajos (N)" y galería con filtro por estilo en detalle de barbería, miniaturas y "N trabajos de <estilo>" en elegir barbero, hasta 3 fotos en "Dónde hacértelo", pruebas completas y verificación de exclusión en caché D-73 | BUS-07, RES-02, IA-04, D-73, D-74 | `feat/portafolio-cliente-app` | T10.24 | hecha |
 | T10.26 | Panel: pestaña "Trabajos" en detalle del barbero (`/equipo/:membresiaId`) con cuadrícula, filtro por estilo, fecha de subida y respaldo "Consentimiento confirmado por <barbero> el <fecha>", borrado con confirmación y pruebas | ADM-04, D-74 | `feat/portafolio-panel` | T10.22 | hecha |
+| T10.27 | API (`docs/`): decisión D-82, actualización de `retencion.md`, `panel-2.md`, `pantallas.md` y hoja de ruta `E4D.G` (incluye clave HMAC-SHA256, riesgo aceptado del tablero TV, gastos solo `APROBADO` y pendiente Android App Links) | ADM-11, AGE-01, PNL-01, D-82 | `tarea/conoce-tu-cliente-t1` | E4D.F | hecha |
+| T10.28 | API, app y panel (`contrato.ts`): `SECRETO_CLAVE_CLIENTE` (HMAC-SHA256 en clientes sin cuenta, también en `/clientes/inactivos`), `marcaCliente` y `cliente.clave` en agenda/detalle sin N+1, `GET /barberias/:id/clientes/:clave` (solo P, 404 ajeno, sin correo, solo pagos `APROBADO`), `formatearNombreCorto` (D-57), OpenAPI y Bruno | ADM-11, AGE-01, RN-37, SEG-04, D-57, D-69, D-82 | `tarea/conoce-tu-cliente-t2` | T10.27 | hecha |
+| T10.29 | API: pruebas de marcas (reglas, prioridad, D-69, aislamiento por barbería, sin N+1), ficha del cliente (404 ajeno/sin historial, 403 barbero, sin correo, solo pagos `APROBADO`) y no reversibilidad de clave HMAC sin secreto | ADM-11, AGE-01, SEG-04, D-82 | `tarea/conoce-tu-cliente-t3` | T10.28 | hecha |
+| T10.30 | App (`frontend/`): chips de `marcaCliente` en Hoy, Semana y detalle del barbero (`Ausencias` con tokens de advertencia, nunca rojo principal) y deep link `barlis://barberias/:id` con retorno tras inicio de sesión; pruebas | AGE-01, AGE-02, BUS-05, D-26, D-82 | `tarea/conoce-tu-cliente-t4` | T10.28 | hecha |
+| T10.31 | Panel (`web/`): chips de `marcaCliente` en Agenda y Detalle de cita, pantalla Ficha del cliente (`/clientes/:clave`) abierta desde cita y `/clientes-inactivos` (sin correo ni CSV) y pruebas | ADM-11, PNL-01, PNL-02, D-82 | `tarea/conoce-tu-cliente-t5` | T10.28 | hecha |
+| T10.32 | Panel (`web/`): tarjeta "Comparte tu barbería" en `/barberia` con `qrcode` (copiar enlace + descargar PNG), página pública `/b/:barberiaId` sin datos ni llamadas a la API (DERCAS, `VITE_URL_GOOGLE_PLAY`) y pruebas | ADM-01, PNL-01, D-79, D-82 | `tarea/conoce-tu-cliente-t6` | T10.28 | hecha |
+| T10.33 | Panel (`web/`): Tablero para TV (`/tablero`, solo P, pantalla completa siempre oscura, sin navegación salvo "Salir del modo TV" → `/agenda`, citas activas de hoy por barbero en formato D-57 sin teléfonos/notas/marcas, auto-refresco 30 s, cortes de red y Wake Lock) y pruebas | AGE-01, PNL-01, D-57, D-82 | `tarea/conoce-tu-cliente-t7` | T10.28 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -384,6 +392,10 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 ## Pendientes Debería y Podría
 
 Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AGE-06, AGE-07, IA-08, IA-09, EST-07, EST-08, NOT-05, NOT-06, NOT-07.
+
+Seguridad / despliegue diferidos:
+- Token de solo lectura dedicado para el tablero TV (`/tablero`) en lugar de mantener abierta la sesión del propietario en el dispositivo del local (D-82).
+- Android App Links (`https://` verificado con `/.well-known/assetlinks.json`) al tener dominio propio para que el QR abra la app directo sin pasar por `/b/:barberiaId` (D-82).
 
 Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - "Próximo libre" por barbero (`proximoHorarioLibre` en `GET /barberias/:id/barberos?servicioId=`).

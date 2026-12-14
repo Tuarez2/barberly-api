@@ -18,6 +18,7 @@ import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { esCancelacionTardia } from '../../compartido/cancelacion-tardia';
 import { baseDatos } from '../../compartido/base-datos';
 import { citaDeClave, codigoDeError } from '../../compartido/claves-archivos';
+import { enriquecerCitasConMarcas, type InfoClienteCita } from '../../compartido/clientes-barberia';
 import { esquemaUuid, MAXIMO_DIAS_DISPONIBILIDAD } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
@@ -1229,16 +1230,18 @@ export function pendienteDeCierre(estado: string, terminaEn: Date, instante: Dat
   return estado === 'CONFIRMADA' && terminaEn.getTime() + MS_CIERRE <= instante.getTime();
 }
 
-// AGE-04, AGE-07, RNF-17: solo nombre y telefono del cliente; cita manual sin cliente registrado:
-// nombreCliente y telefonoCliente.
-export function clienteDeCita(fila: {
-  cliente: { nombre: string; telefono: string | null } | null;
-  nombreCliente: string | null;
-  telefonoCliente: string | null;
-}): ClienteCita {
+// AGE-04, AGE-07, RNF-17, D-82: solo clave opaca, nombre y telefono del cliente; nunca correo.
+export function clienteDeCita(
+  fila: {
+    cliente: { nombre: string; telefono: string | null } | null;
+    nombreCliente: string | null;
+    telefonoCliente: string | null;
+  },
+  clave: string | null = null,
+): ClienteCita {
   return fila.cliente
-    ? { nombre: fila.cliente.nombre, telefono: fila.cliente.telefono }
-    : { nombre: fila.nombreCliente, telefono: fila.telefonoCliente };
+    ? { clave, nombre: fila.cliente.nombre, telefono: fila.cliente.telefono }
+    : { clave, nombre: fila.nombreCliente, telefono: fila.telefonoCliente };
 }
 
 // Para decidir quien ve la cita (T4.2) y armar la vista del personal. pagos: solo los APROBADO, los
@@ -1262,7 +1265,7 @@ export const SELECCION_DETALLE = {
   clienteId: true,
   nombreCliente: true,
   telefonoCliente: true,
-  cliente: { select: { nombre: true, telefono: true } },
+  cliente: { select: { id: true, nombre: true, telefono: true } },
   archivoFotoReferencia: true,
   perfilBarbero: {
     select: {
@@ -1354,6 +1357,7 @@ export function aCitaPersonal(
   fila: FilaDetalle,
   instante: Date,
   urlFoto: string | null,
+  info: InfoClienteCita = { clave: null, marcaCliente: null },
 ): CitaPersonal {
   const final = fila.pagos.find((pago) => pago.tipo === 'FINAL');
   const tieneResena = fila.resena !== null;
@@ -1366,7 +1370,8 @@ export function aCitaPersonal(
     resena: null,
     puedeCancelar:
       ESTADOS_ACTIVOS.includes(fila.estado) && fila.iniciaEn.getTime() > instante.getTime(),
-    cliente: clienteDeCita(fila),
+    cliente: clienteDeCita(fila, info.clave),
+    marcaCliente: info.marcaCliente,
     pendienteDeCierre: pendienteDeCierre(fila.estado, fila.terminaEn, instante),
     montoSugerido:
       fila.estado === 'CONFIRMADA'
@@ -1409,7 +1414,12 @@ export async function detalleCita(usuarioId: string, id: string): Promise<Detall
   }
   // La URL se pide solo despues de comprobar el acceso (D-38, RN-27).
   const urlFoto = await urlFotoReferencia(fila.estado, fila.archivoFotoReferencia);
-  if (acceso === 'PERSONAL') return aCitaPersonal(fila, instante, urlFoto);
+  if (acceso === 'PERSONAL') {
+    const marcas = await enriquecerCitasConMarcas(fila.barberiaId, fila.barberia.zonaHoraria, [
+      fila,
+    ]);
+    return aCitaPersonal(fila, instante, urlFoto, marcas.get(fila.id));
+  }
   // El cliente no recibe montoSugerido ni pago (D-46); recibe estado y resumen de su resena (D-59).
   const tieneResena = fila.resena !== null;
   return {

@@ -7,6 +7,7 @@ import { DateTime, IANAZone } from 'luxon';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
+import { enriquecerCitasConMarcas, type InfoClienteCita } from '../../compartido/clientes-barberia';
 import type { MetaPaginacion, RolMembresia } from '../../compartido/contrato';
 import { esquemaUuid, MAXIMO_DIAS_AGENDA } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
@@ -19,6 +20,7 @@ import {
   accesoPersonal,
   clienteDeCita,
   eliminarFotosReferencia,
+  type FilaDetalle,
   huecosDeBarbero,
   montoSugerido,
   pendienteDeCierre,
@@ -118,29 +120,35 @@ function fechasDelRango(desde: string, hasta: string, zona: string): string[] {
   return fechas;
 }
 
-// RNF-17: select explicito; del cliente solo nombre y telefono.
+// RNF-17, D-82: select explicito; del cliente solo id (para clave opaca), nombre y telefono.
 export const SELECCION_CITA_AGENDA = {
   id: true,
   estado: true,
   iniciaEn: true,
   terminaEn: true,
+  clienteId: true,
   nombreCliente: true,
   telefonoCliente: true,
-  cliente: { select: { nombre: true, telefono: true } },
+  cliente: { select: { id: true, nombre: true, telefono: true } },
   servicio: { select: { id: true, nombre: true } },
   perfilBarbero: { select: { id: true, nombreVisible: true } },
 } satisfies Prisma.CitaSelect;
 
 type FilaCitaAgenda = Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA_AGENDA }>;
 
-export function aCitaAgenda(fila: FilaCitaAgenda, instante: Date): CitaAgenda {
+export function aCitaAgenda(
+  fila: FilaCitaAgenda,
+  instante: Date,
+  info: InfoClienteCita = { clave: null, marcaCliente: null },
+): CitaAgenda {
   return {
     id: fila.id,
     estado: fila.estado,
     iniciaEn: fila.iniciaEn.toISOString(),
     terminaEn: fila.terminaEn.toISOString(),
     pendienteDeCierre: pendienteDeCierre(fila.estado, fila.terminaEn, instante),
-    cliente: clienteDeCita(fila),
+    cliente: clienteDeCita(fila, info.clave),
+    marcaCliente: info.marcaCliente,
     servicio: fila.servicio,
     barbero: fila.perfilBarbero,
   };
@@ -199,6 +207,9 @@ export async function agenda(contexto: ContextoAgenda, consulta: ConsultaAgenda)
       : ingresosPorDia(baseDatos, barberia.id, inicio, fin, zona, perfilId),
   ]);
 
+  // D-82: 1 sola consulta batch para calcular clave opaca y marcaCliente en todo el rango (sin N+1).
+  const marcas = await enriquecerCitasConMarcas(barberia.id, zona, citas);
+
   const cero = new Prisma.Decimal(0);
   const dias: DiaAgenda[] = fechas.map((fecha) => {
     const inicioDia = DateTime.fromISO(fecha, { zone: zona }).startOf('day');
@@ -220,7 +231,7 @@ export async function agenda(contexto: ContextoAgenda, consulta: ConsultaAgenda)
       completadas:
         perfilId === null ? null : delDia.filter((cita) => cita.estado === 'COMPLETADA').length,
       ingresos: ingresosRango ? (ingresosRango.porDia.get(fecha) ?? cero).toFixed(2) : null,
-      citas: delDia.map((cita) => aCitaAgenda(cita, instante)),
+      citas: delDia.map((cita) => aCitaAgenda(cita, instante, marcas.get(cita.id))),
       bloqueos: bloqueosDelDia,
       huecos: huecos ? (disponibilidadDia?.huecos ?? []) : null,
       jornada: huecos ? (disponibilidadDia?.jornada ?? null) : null,
@@ -746,7 +757,8 @@ function pagoFinal(
 }
 
 interface CitaCerrada {
-  cita: CitaPersonal;
+  fila: FilaDetalle;
+  instante: Date;
   fotoReferencia: string | null;
 }
 
@@ -850,7 +862,8 @@ async function cerrarEnTransaccion(
   const cerrada = await tx.cita.findFirstOrThrow({ where: { id }, select: SELECCION_DETALLE });
   // Estado final: sin foto de referencia (D-38).
   return {
-    cita: aCitaPersonal(cerrada, instante, null),
+    fila: cerrada,
+    instante,
     fotoReferencia: fila.archivoFotoReferencia,
   };
 }
@@ -873,9 +886,14 @@ export async function cambiarEstadoCita(
       timeout: 10_000,
     },
   );
-  // Tras el commit: borra el archivo con AlmacenArchivos (T4.11).
+  // Tras el commit: borra el archivo con AlmacenArchivos (T4.11) y calcula marcaCliente sin retener lock.
   eliminarFotosReferencia(cerrada.fotoReferencia === null ? [] : [cerrada.fotoReferencia]);
-  return cerrada.cita;
+  const marcas = await enriquecerCitasConMarcas(
+    cerrada.fila.barberiaId,
+    cerrada.fila.barberia.zonaHoraria,
+    [cerrada.fila],
+  );
+  return aCitaPersonal(cerrada.fila, cerrada.instante, null, marcas.get(cerrada.fila.id));
 }
 
 // ---------------------------------------------------------------------------------------------

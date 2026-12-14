@@ -1,0 +1,15 @@
+meta {
+  name: Ficha del cliente
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{urlBase}}/api/v1/barberias/{{barberiaId}}/clientes/{{clienteClave}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

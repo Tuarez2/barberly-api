@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const ENTORNO_MINIMO = {
   DATABASE_URL: 'postgresql://prueba:prueba@localhost:5432/no_existe',
   JWT_SECRETO: 'secreto-de-prueba-de-al-menos-32-caracteres',
+  SECRETO_CLAVE_CLIENTE: 'secreto-clave-cliente-prueba-de-32-caracteres',
   ALMACEN_TIPO: 'memoria',
   EXPO_ACCESS_TOKEN: undefined,
   ENVIO_CORREO: 'memoria',
