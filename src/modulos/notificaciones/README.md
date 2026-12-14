@@ -41,7 +41,7 @@ Cuerpo `{ "token": "ExponentPushToken[abc]" }`. Borra la fila si es del usuario;
 - `CITA_CREADA` (POST /citas): al barbero (PerfilBarbero → Membresia → Usuario) y al cliente.
 - `CITA_CANCELADA` (PATCH /citas/:id/cancelar y la PENDIENTE vencida que cancela POST /citas, RN-34): al cliente y al barbero, menos quien canceló (`canceladaPorId`, RN-NOT-B); el sistema no excluye a nadie.
 - Un envío por usuario a todos sus dispositivos activos. Texto con la fecha en la zona horaria de la barbería: `Nueva cita: Corte clásico, mar 8 dic, 10:00`. `datos` = `{ tipo, citaId }`.
-- E4B.L: el push (no la fila guardada) suma `notificacionId`, el id de la fila de la bandeja del destinatario, para que la app la marque leída al tocarlo; si la fila no se pudo guardar, sale sin él. `avisosA()` del doble de pruebas lo quita; los envíos capturados lo conservan.
+- E4B.L: el push (no la fila guardada) suma `notificacionId`, el id de la fila de la bandeja del destinatario, para que la app la marque leída al tocarlo; si la fila no se pudo guardar, sale sin él. Las filas del panel (`barberiaId`, D-84) no lo suman: la app no puede marcarlas. `avisosA()` del doble de pruebas lo quita; los envíos capturados lo conservan.
 - Los tokens que Expo responde `DeviceNotRegistered` quedan `activo` falso. Un fallo solo va al log, sin tokens.
 
 `EnvioNotificaciones` (`src/compartido/envio-notificaciones.ts`): controlado por `ENVIO_PUSH` (`memoria` o `expo`; por defecto `memoria` fuera de producción y `expo` en producción).

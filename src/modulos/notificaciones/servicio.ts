@@ -306,7 +306,11 @@ export async function enviarAvisoAUsuario(
   if (dispositivos.length === 0) return;
   const { tokensInvalidos } = await envioNotificaciones().enviar(
     dispositivos.map((dispositivo) => dispositivo.token),
-    notificacionId ? { ...aviso, datos: { ...aviso.datos, notificacionId } } : aviso,
+    // D-84: una fila del panel (barberiaId) no se marca desde la app (frontera RN-NOT-E), así que su
+    // push no lleva notificacionId; se marca leída en la bandeja del panel.
+    notificacionId && barberiaId === null
+      ? { ...aviso, datos: { ...aviso.datos, notificacionId } }
+      : aviso,
   );
   // D-30: Expo respondio DeviceNotRegistered.
   if (tokensInvalidos.length > 0) {
@@ -431,10 +435,14 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
         : cita.nombreCliente
           ? formatearNombreCorto(cita.nombreCliente, true)
           : null;
+      // Solo nombra al barbero si canceló él; si fue otro propietario, texto neutro.
+      const canceloBarbero = cita.canceladaPorId === cita.perfilBarbero.membresia.usuarioId;
       const avisoPropietario: AvisoPush = tardiaPersonal
         ? {
             titulo: 'Cancelación de último momento',
-            cuerpo: `${cita.perfilBarbero.nombreVisible} canceló ${cita.servicio.nombre} con menos de 2 h (${cuando}).`,
+            cuerpo: canceloBarbero
+              ? `${cita.perfilBarbero.nombreVisible} canceló ${cita.servicio.nombre} con menos de 2 h (${cuando}).`
+              : `Se canceló ${cita.servicio.nombre} (${cita.perfilBarbero.nombreVisible}) con menos de 2 h (${cuando}).`,
             datos: { tipo: 'CITA_CANCELADA', barberiaId: cita.barberiaId, citaId, tardia: true },
           }
         : {
