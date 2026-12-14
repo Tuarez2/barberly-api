@@ -27,6 +27,7 @@ Sigue al sistema por defecto (claro u oscuro); la persona puede elegir Claro, Os
 | `colorAcentoTexto` | `#7A5E2E` | `#C9A56B` | Texto o ícono en latón |
 | `colorExito` | `#2F6B3F` | `#5DB27A` | Cita confirmada |
 | `colorError` | `#B3261E` | `#F0716A` | Errores |
+| `colorSobreError` | `#F4EFE6` | `#161512` | Texto sobre botón o superficie `colorError` |
 | `colorAviso` | `#7A5E2E` | `#C9A56B` | Avisos (reutiliza el latón de texto) |
 | `colorVelo` | `#1B1A17` | `#000000` | Velo bajo la hoja inferior, al 50 % |
 | `colorCalor1` | `#F2D7D4` | `#442321` | Mapa de calor: demanda más baja |
