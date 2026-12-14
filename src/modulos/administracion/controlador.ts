@@ -13,6 +13,7 @@ import type {
   EntradaReasignarCita,
   RespuestaClientes,
   RespuestaClientesInactivos,
+  RespuestaFichaCliente,
   RespuestaCitasBarberia,
   ConsultaResumen,
   ResumenDia,
@@ -254,6 +255,16 @@ export async function listarClientesInactivos(
     req.validado as ConsultaClientesInactivos,
   );
   res.status(200).json(resultado);
+}
+
+// ADM-11, PNL-02, D-82: 200 con ficha del cliente en esta barberia (solo PROPIETARIO).
+export async function obtenerFichaCliente(
+  req: Request,
+  res: Response<RespuestaFichaCliente>,
+): Promise<void> {
+  const clave = typeof req.params.clave === 'string' ? req.params.clave : '';
+  const datos = await servicio.obtenerFichaCliente(contextoDe(req), clave);
+  res.status(200).json({ datos });
 }
 
 // RES-16, D2: 201 con la cita creada, o 200 con la ya existente para esa clave.

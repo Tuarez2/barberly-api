@@ -2,13 +2,21 @@ import { z } from 'zod';
 
 import { exigirClaveGemini, variablesAsesorEstilo } from './proveedores-ia/variables';
 
-const esquemaConfiguracion = z
+export const esquemaConfiguracion = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PUERTO: z.coerce.number().int().min(1).max(65535).default(3000),
     // D-19: PostgreSQL. Se aceptan los dos esquemas que usan los proveedores.
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//),
     JWT_SECRETO: z.string().min(32),
+    // D-82: secreto propio para HMAC-SHA256 de claves opacas de clientes sin cuenta (t:<hmac>).
+    // Nunca reutiliza JWT_SECRETO. Obligatorio (>= 32 caracteres) en produccion; en desarrollo y
+    // pruebas usa un valor fijo si no se define para no romper entornos locales.
+    SECRETO_CLAVE_CLIENTE: z.preprocess((valor) => {
+      if (typeof valor === 'string' && valor.trim().length > 0) return valor;
+      if (process.env.NODE_ENV === 'production') return undefined;
+      return 'barberly-dev-secreto-clave-cliente-no-usar-en-produccion-32';
+    }, z.string().min(32)),
     ORIGENES_CORS: z
       .string()
       .default('')
@@ -114,6 +122,13 @@ const esquemaConfiguracion = z
         code: 'custom',
         path: ['URL_PANEL'],
         message: 'URL_PANEL debe usar https:// en produccion',
+      });
+    }
+    if (datos.NODE_ENV === 'production' && datos.SECRETO_CLAVE_CLIENTE === datos.JWT_SECRETO) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['SECRETO_CLAVE_CLIENTE'],
+        message: 'SECRETO_CLAVE_CLIENTE no puede reutilizar JWT_SECRETO',
       });
     }
   });

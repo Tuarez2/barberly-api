@@ -258,6 +258,16 @@ rutasAdministracion.get(
   controlador.listarClientesInactivos,
 );
 
+// ADM-11, PNL-02, D-82 (solo P): ficha del cliente en esta barberia (u:<uuid> o t:<hmac>).
+// Va despues de /:id/clientes/inactivos para no capturar la ruta literal.
+rutasAdministracion.get(
+  '/:id/clientes/:clave',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  controlador.obtenerFichaCliente,
+);
+
 // RES-16, D-66, D-67, RN-PNL-C (P, o B en su agenda): misma cadena → validar el cuerpo (422) →
 // barberoId ajeno de B (404) → idempotencia (200) → transaccion de reservas-concurrencia (409/422)
 // → auditoria; avisos tras el commit.

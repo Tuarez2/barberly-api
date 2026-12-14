@@ -5,13 +5,20 @@
 // `publicada` se recalcula dentro de la transaccion solo en las mutaciones de D-07 (crear o editar
 // `activo` de servicio, horario general, `estado` o `serviciosIds` del personal); editar datos,
 // portada, foto, horario del barbero o invitar no la recalculan.
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 import { DateTime } from 'luxon';
 import sharp from 'sharp';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
 import { baseDatos } from '../../compartido/base-datos';
+import {
+  calcularMarcaCliente,
+  claveSinCuenta,
+  claveUsuario,
+  clavesIgualesSeguro,
+  enriquecerCitasConMarcas,
+} from '../../compartido/clientes-barberia';
 import {
   type AvisoResumen,
   type ConfiguracionBarberia,
@@ -20,9 +27,11 @@ import {
   type ConsultaResumen,
   type CitaListada,
   esCodigoEstiloCorte,
+  esquemaClaveCliente,
   esquemaUuid,
   ESTILOS_CORTE,
   type EstiloCorte,
+  type FichaCliente,
   type PasoConfiguracion,
   type ResumenDia,
   type RolMembresia,
@@ -1606,6 +1615,11 @@ export async function obtenerResumen(
     pendientesConfirmadasDia._sum.precioReserva ?? new Prisma.Decimal(0),
   );
 
+  const [marcasProximas, avisos] = await Promise.all([
+    enriquecerCitasConMarcas(contexto.barberiaId, zona, proximas),
+    avisosDelResumen(contexto, zona, instante, barberos),
+  ]);
+
   return {
     fecha,
     citas,
@@ -1626,8 +1640,8 @@ export async function obtenerResumen(
       ocupacionActual: actual.ocupacion,
       ocupacionAnterior: anterior.ocupacion,
     },
-    proximas: proximas.map((cita) => aCitaAgenda(cita, instante)),
-    avisos: await avisosDelResumen(contexto, zona, instante, barberos),
+    proximas: proximas.map((cita) => aCitaAgenda(cita, instante, marcasProximas.get(cita.id))),
+    avisos,
   };
 }
 
@@ -1782,8 +1796,9 @@ export async function listarCitas(
     const porId = new Map(encontradas.map((fila) => [fila.id, fila]));
     filas = orden.flatMap((id) => porId.get(id) ?? []);
   }
+  const marcas = await enriquecerCitasConMarcas(barberiaId, zona, filas);
   const datos = filas.map((fila) => ({
-    ...aCitaAgenda(fila, instante),
+    ...aCitaAgenda(fila, instante, marcas.get(fila.id)),
     precioReserva: fila.precioReserva.toFixed(2),
   }));
   return { datos, meta: { pagina, limite, total } };
@@ -1816,14 +1831,10 @@ interface ClienteInactivoConExceso {
   excesoDias: number;
 }
 
-function claveSinCuenta(telefono: string): string {
-  return `t:${createHash('sha256').update(telefono).digest('hex').slice(0, 16)}`;
-}
-
-// E4D.B, D-69, SEG-04: clientes de esta barberia sin cita COMPLETADA desde hace al menos
+// E4D.B, D-69, D-82, SEG-04: clientes de esta barberia sin cita COMPLETADA desde hace al menos
 // max(30, round(1.5 * intervalo)) dias y sin cita futura activa. Incluye clientes sin cuenta
-// agrupados por telefono (y fusionados con cuenta activa si coincide el telefono en esta barberia).
-// El telefono nunca se escribe en logs ni auditoria.
+// agrupados por telefono con clave opaca HMAC-SHA256 (y fusionados con cuenta activa si coincide el
+// telefono en esta barberia). El telefono nunca se escribe en logs ni auditoria.
 async function calcularClientesInactivos(
   barberiaId: string,
   zona: string,
@@ -2007,6 +2018,206 @@ export async function listarClientesInactivos(
   return {
     datos,
     meta: { pagina: consulta.pagina, limite: consulta.limite, total: todos.length },
+  };
+}
+
+// E4D.G, T10.28, D-82, ADM-11, PNL-02, SEG-04: ficha del cliente en esta barberia (solo PROPIETARIO).
+// Cliente sin historial en esta barberia -> 404 NO_ENCONTRADO. Nunca expone correo.
+// gastoTotal y gastoPromedio suman unicamente Pago APROBADO (los REEMBOLSADO no cuentan, RN-37).
+export async function obtenerFichaCliente(
+  contexto: ContextoAdministracion,
+  claveBruta: string,
+): Promise<FichaCliente> {
+  const validacion = esquemaClaveCliente.safeParse(claveBruta);
+  if (!validacion.success) throw noEncontrado();
+  const claveNormalizada = validacion.data.toLowerCase();
+
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: contexto.barberiaId },
+    select: { id: true, zonaHoraria: true },
+  });
+  if (!barberia) throw noEncontrado();
+  const zona = zonaValida(barberia);
+  const instante = ahora();
+
+  const seleccionFicha = {
+    id: true,
+    estado: true,
+    iniciaEn: true,
+    anticipoVenceEn: true,
+    clienteId: true,
+    nombreCliente: true,
+    telefonoCliente: true,
+    cliente: { select: { id: true, nombre: true, telefono: true } },
+    servicio: { select: { id: true, nombre: true } },
+    perfilBarbero: { select: { id: true, nombreVisible: true } },
+    pagos: {
+      where: { estado: 'APROBADO' as const },
+      select: { monto: true },
+    },
+  } satisfies Prisma.CitaSelect;
+
+  type FilaFicha = Prisma.CitaGetPayload<{ select: typeof seleccionFicha }>;
+
+  let citas: FilaFicha[] = [];
+  let claveFinal = claveNormalizada;
+  let nombre = 'Cliente';
+  let telefono: string | null = null;
+
+  if (claveNormalizada.startsWith('u:')) {
+    const usuarioId = claveNormalizada.slice(2);
+    const usuario = await baseDatos.usuario.findFirst({
+      where: { id: usuarioId },
+      select: { id: true, nombre: true, telefono: true },
+    });
+    if (!usuario) throw noEncontrado();
+
+    const condiciones: Prisma.CitaWhereInput[] = [{ clienteId: usuario.id }];
+    if (usuario.telefono) {
+      condiciones.push({ clienteId: null, telefonoCliente: usuario.telefono });
+    }
+    citas = await baseDatos.cita.findMany({
+      where: { barberiaId: barberia.id, OR: condiciones },
+      orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+      select: seleccionFicha,
+    });
+    if (citas.length === 0) throw noEncontrado();
+    claveFinal = claveUsuario(usuario.id);
+    nombre = usuario.nombre;
+    telefono = usuario.telefono;
+  } else {
+    const distintos = await baseDatos.cita.findMany({
+      where: {
+        barberiaId: barberia.id,
+        clienteId: null,
+        telefonoCliente: { not: null },
+      },
+      distinct: ['telefonoCliente'],
+      select: { telefonoCliente: true },
+    });
+    let telefonoEncontrado: string | null = null;
+    for (const fila of distintos) {
+      if (
+        fila.telefonoCliente &&
+        clavesIgualesSeguro(claveSinCuenta(fila.telefonoCliente), claveNormalizada)
+      ) {
+        telefonoEncontrado = fila.telefonoCliente;
+        break;
+      }
+    }
+    if (!telefonoEncontrado) throw noEncontrado();
+
+    const usuarioVinculado = await baseDatos.usuario.findFirst({
+      where: {
+        telefono: telefonoEncontrado,
+        citas: { some: { barberiaId: barberia.id } },
+      },
+      select: { id: true, nombre: true, telefono: true },
+    });
+
+    const condiciones: Prisma.CitaWhereInput[] = [
+      { clienteId: null, telefonoCliente: telefonoEncontrado },
+    ];
+    if (usuarioVinculado) condiciones.push({ clienteId: usuarioVinculado.id });
+
+    citas = await baseDatos.cita.findMany({
+      where: { barberiaId: barberia.id, OR: condiciones },
+      orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+      select: seleccionFicha,
+    });
+    if (citas.length === 0) throw noEncontrado();
+
+    if (usuarioVinculado) {
+      claveFinal = claveUsuario(usuarioVinculado.id);
+      nombre = usuarioVinculado.nombre;
+      telefono = usuarioVinculado.telefono;
+    } else {
+      claveFinal = claveSinCuenta(telefonoEncontrado);
+      const conNombre = citas.find((c) => c.nombreCliente?.trim());
+      nombre = conNombre?.nombreCliente?.trim() || 'Cliente';
+      telefono = telefonoEncontrado;
+    }
+  }
+
+  let visitasCompletadas = 0;
+  let cancelaciones = 0;
+  let ausencias = 0;
+  let gastoTotal = new Prisma.Decimal(0);
+  const completadasDesc: FilaFicha[] = [];
+
+  for (const cita of citas) {
+    if (cita.estado === 'COMPLETADA') {
+      visitasCompletadas += 1;
+      completadasDesc.push(cita);
+    } else if (cita.estado === 'CANCELADA') {
+      cancelaciones += 1;
+    } else if (cita.estado === 'AUSENTE') {
+      ausencias += 1;
+    }
+    for (const pago of cita.pagos) {
+      gastoTotal = gastoTotal.plus(pago.monto);
+    }
+  }
+
+  const gastoPromedio =
+    visitasCompletadas > 0 ? gastoTotal.div(visitasCompletadas).toFixed(2) : '0.00';
+
+  const ultimaCompletada = completadasDesc[0] ?? null;
+  const intervaloDias =
+    completadasDesc.length >= 1
+      ? calcularIntervaloDias(
+          completadasDesc.map((c) => c.iniciaEn),
+          zona,
+        )
+      : null;
+
+  const futurasActivas = citas
+    .filter(
+      (c) =>
+        (c.estado === 'CONFIRMADA' ||
+          (c.estado === 'PENDIENTE' &&
+            (c.anticipoVenceEn === null || c.anticipoVenceEn.getTime() >= instante.getTime()))) &&
+        c.iniciaEn.getTime() >= instante.getTime(),
+    )
+    .sort((a, b) => a.iniciaEn.getTime() - b.iniciaEn.getTime());
+
+  const proxima = futurasActivas[0] ?? null;
+  const fechaRefMarca = proxima ? proxima.iniciaEn : instante;
+  const historialPrevio = citas.filter(
+    (c) =>
+      (c.estado === 'COMPLETADA' || c.estado === 'AUSENTE') &&
+      c.iniciaEn.getTime() < fechaRefMarca.getTime(),
+  );
+  const marcaCliente = calcularMarcaCliente(fechaRefMarca, historialPrevio, zona);
+
+  return {
+    clave: claveFinal,
+    nombre,
+    telefono,
+    marcaCliente,
+    visitasCompletadas,
+    cancelaciones,
+    ausencias,
+    gastoTotal: gastoTotal.toFixed(2),
+    gastoPromedio,
+    ultimaVisita: ultimaCompletada
+      ? {
+          fecha: ultimaCompletada.iniciaEn.toISOString(),
+          servicio: ultimaCompletada.servicio,
+          barbero: ultimaCompletada.perfilBarbero,
+        }
+      : null,
+    intervaloDias,
+    proximaCita: proxima
+      ? {
+          id: proxima.id,
+          iniciaEn: proxima.iniciaEn.toISOString(),
+          estado: proxima.estado,
+          servicio: proxima.servicio,
+          barbero: proxima.perfilBarbero,
+        }
+      : null,
+    ultimoServicio: ultimaCompletada ? ultimaCompletada.servicio : null,
   };
 }
 

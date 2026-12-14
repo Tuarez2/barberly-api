@@ -4,7 +4,7 @@
 //   recalcular calificacionPromedio y totalResenas sobre oculta = false en la misma transaccion.
 // - Nunca se registra el texto completo del comentario en logs (solo ids y calificacion).
 import { baseDatos } from '../../compartido/base-datos';
-import { esquemaUuid, type Resena } from '../../compartido/contrato';
+import { esquemaUuid, formatearNombreCorto, type Resena } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { ahora } from '../../compartido/reloj';
@@ -34,13 +34,7 @@ const resenaYaExiste = () =>
 
 // RN-RES-C: "Mateo Vera" -> "Mateo V.", "Ana" -> "Ana", cuenta eliminada -> "Cliente de Barlis".
 export function formatearAutorResena(cliente: { nombre: string; activo: boolean }): string {
-  if (!cliente.activo) return 'Cliente de Barlis';
-  const partes = cliente.nombre.trim().split(/\s+/).filter(Boolean);
-  const primero = partes[0];
-  if (!primero) return 'Cliente de Barlis';
-  const segundo = partes[1];
-  if (!segundo) return primero;
-  return `${primero} ${segundo.charAt(0).toUpperCase()}.`;
+  return formatearNombreCorto(cliente.nombre, cliente.activo);
 }
 
 // D-57, D-59: regla unica del servidor para saber si una cita completada admite resena ahora.
