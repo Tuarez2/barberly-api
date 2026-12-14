@@ -12,11 +12,11 @@ export const esquemaConfiguracion = z
     // D-82: secreto propio para HMAC-SHA256 de claves opacas de clientes sin cuenta (t:<hmac>).
     // Nunca reutiliza JWT_SECRETO. Obligatorio (>= 32 caracteres) en produccion; en desarrollo y
     // pruebas usa un valor fijo si no se define para no romper entornos locales.
-    SECRETO_CLAVE_CLIENTE: z.preprocess((valor) => {
-      if (typeof valor === 'string' && valor.trim().length > 0) return valor;
-      if (process.env.NODE_ENV === 'production') return undefined;
-      return 'barberly-dev-secreto-clave-cliente-no-usar-en-produccion-32';
-    }, z.string().min(32)),
+    SECRETO_CLAVE_CLIENTE: z
+      .string()
+      .trim()
+      .optional()
+      .transform((valor) => (valor && valor.length > 0 ? valor : undefined)),
     ORIGENES_CORS: z
       .string()
       .default('')
@@ -124,14 +124,37 @@ export const esquemaConfiguracion = z
         message: 'URL_PANEL debe usar https:// en produccion',
       });
     }
-    if (datos.NODE_ENV === 'production' && datos.SECRETO_CLAVE_CLIENTE === datos.JWT_SECRETO) {
+    if (datos.SECRETO_CLAVE_CLIENTE !== undefined && datos.SECRETO_CLAVE_CLIENTE.length < 32) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['SECRETO_CLAVE_CLIENTE'],
+        message: 'SECRETO_CLAVE_CLIENTE debe tener al menos 32 caracteres',
+      });
+    }
+    if (datos.NODE_ENV === 'production' && !datos.SECRETO_CLAVE_CLIENTE) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['SECRETO_CLAVE_CLIENTE'],
+        message: 'SECRETO_CLAVE_CLIENTE es obligatorio en produccion',
+      });
+    }
+    if (
+      datos.NODE_ENV === 'production' &&
+      datos.SECRETO_CLAVE_CLIENTE !== undefined &&
+      datos.SECRETO_CLAVE_CLIENTE === datos.JWT_SECRETO
+    ) {
       contexto.addIssue({
         code: 'custom',
         path: ['SECRETO_CLAVE_CLIENTE'],
         message: 'SECRETO_CLAVE_CLIENTE no puede reutilizar JWT_SECRETO',
       });
     }
-  });
+  })
+  .transform((datos) => ({
+    ...datos,
+    SECRETO_CLAVE_CLIENTE:
+      datos.SECRETO_CLAVE_CLIENTE ?? 'barberly-dev-secreto-clave-cliente-no-usar-en-produccion-32',
+  }));
 
 export type Configuracion = z.infer<typeof esquemaConfiguracion>;
 

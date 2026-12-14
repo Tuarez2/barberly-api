@@ -216,7 +216,11 @@ describe('AGE-04, AGE-07, SEG-05: GET /api/v1/citas/:id para el barbero asignado
       telefonoCliente: '0987654321',
     });
 
-    const cli = (await detalle(id, PROPIETARIO)).cliente;
+    const cli = (await detalle(id, PROPIETARIO)).cliente as {
+      clave: string | null;
+      nombre: string | null;
+      telefono: string | null;
+    };
     expect(cli).toMatchObject({
       nombre: 'Pedro Mora',
       telefono: '0987654321',
