@@ -120,6 +120,21 @@ export async function detenerTareas(): Promise<void> {
   registro.info('Cola de tareas pg-boss detenida');
 }
 
+// Dispara de inmediato la evaluacion de lista de espera cuando se libera tiempo (p. ej. O6 al
+// reducir la duracion de una cita, D-83). En pruebas (cola === null) no encola promesas sueltas.
+export function solicitarOfrecerHorariosLiberados(): void {
+  if (cola === null) return;
+  void cola.send(COLA_OFRECER_HORARIOS_LIBERADOS, {}).catch((error: unknown) => {
+    registro.error(
+      {
+        tarea: COLA_OFRECER_HORARIOS_LIBERADOS,
+        error: error instanceof Error ? error.message : 'desconocido',
+      },
+      'No se pudo encolar ofrecer-horarios-liberados',
+    );
+  });
+}
+
 export {
   limpiarArchivos,
   limpiarNotificaciones,

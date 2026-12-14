@@ -11,6 +11,7 @@ import { registro } from './registro';
 export type TipoAvisoPush =
   | 'CITA_CREADA'
   | 'CITA_CANCELADA'
+  | 'CITA_SERVICIO_CAMBIADO'
   | 'RECORDATORIO_CITA'
   | 'HORARIO_LIBERADO'
   | 'RESENA_SOLICITADA'
@@ -20,10 +21,10 @@ export type TipoAvisoPush =
 // D-80 (O1): avisos de bloqueos para el propietario (creado o por aprobar) y el barbero (rechazado).
 export type TipoAvisoBloqueo = 'BLOQUEO_CREADO' | 'BLOQUEO_POR_APROBAR' | 'BLOQUEO_RECHAZADO';
 
-// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57, D-70).
+// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57, D-70, D-83).
 export type DatosAvisoPush =
   | {
-      tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'RECORDATORIO_CITA';
+      tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'CITA_SERVICIO_CAMBIADO' | 'RECORDATORIO_CITA';
       citaId: string;
       // E4B.L, D-80: solo en el CITA_CANCELADA tardio al cliente.
       tardia?: true;
