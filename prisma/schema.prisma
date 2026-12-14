@@ -146,6 +146,7 @@ model Barberia {
   favoritos           Favorito[]
   fotosPortafolio     FotoPortafolio[]
   usosIaAsistida      UsoIaAsistida[]
+  notificaciones      Notificacion[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -473,10 +474,12 @@ model ListaEspera {
   @@map("lista_espera")
 }
 
-// Bandeja de notificaciones persistente (E4B.D, D-54, RN-NOT-C).
+// Bandeja de notificaciones persistente (E4B.D, D-54, RN-NOT-C; bandeja del panel E4D.I, D-84, RN-NOT-E).
+// barberiaId nulo = bandeja de la app (cliente/barbero); barberiaId presente = bandeja del panel del propietario.
 model Notificacion {
   id            String    @id @default(uuid()) @db.Uuid
   usuarioId     String    @db.Uuid
+  barberiaId    String?   @db.Uuid
   tipo          String    @db.VarChar(40)
   titulo        String    @db.VarChar(120)
   cuerpo        String    @db.VarChar(300)
@@ -485,10 +488,13 @@ model Notificacion {
   creadoEn      DateTime  @default(now()) @db.Timestamptz(3)
   actualizadoEn DateTime  @updatedAt @db.Timestamptz(3)
 
-  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario  Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  barberia Barberia? @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId, creadoEn(sort: Desc), id(sort: Desc)], map: "idx_notificaciones_usuario_creado_id")
   @@index([usuarioId], where: { leidaEn: null }, map: "idx_notificaciones_usuario_no_leidas")
+  @@index([usuarioId, barberiaId, creadoEn(sort: Desc), id(sort: Desc)], map: "idx_notificaciones_usuario_barberia_creado_id")
+  @@index([usuarioId, barberiaId], where: { leidaEn: null }, map: "idx_notificaciones_usuario_barberia_no_leidas")
   @@map("notificaciones")
 }
 

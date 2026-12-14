@@ -243,14 +243,31 @@ async function categoriaNotificacionActiva(
   return preferencias[campo] === true;
 }
 
-// Punto unico de emision de avisos (NOT-01 a NOT-04, E4B.D, RN-NOT-A, RN-NOT-C, D-54):
-// 1. Verifica si la categoria esta activa para el usuario (preparado para NOT-07).
+export interface OpcionesEnvioAviso {
+  // E4D.I (D-84, RN-NOT-E): nulo = bandeja de la app (cliente/barbero); UUID = bandeja del panel del propietario.
+  barberiaId?: string | null;
+  // E4D.I (D-84): false guarda solo en la bandeja sin enviar push por Expo.
+  enviarPush?: boolean;
+}
+
+// Punto unico de emision de avisos (NOT-01 a NOT-04, E4B.D, E4D.I, RN-NOT-A, RN-NOT-C, D-54, D-84):
+// 1. Verifica si la categoria esta activa para el usuario (solo en bandeja de app; los avisos
+//    operativos del panel son obligatorios, RN-NOT-D).
 // 2. Guarda siempre la fila en Notificacion ANTES del return temprano sin dispositivos; si falla el
 //    guardado solo va al log y nunca frena el push ni revierte la cita.
-// 3. Si hay DispositivoPush activos, envia via EnvioNotificaciones y desactiva los invalidos.
-export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): Promise<void> {
-  const activa = await categoriaNotificacionActiva(usuarioId, aviso.datos.tipo);
-  if (!activa) return;
+// 3. Si enviarPush !== false y hay DispositivoPush activos, envia via EnvioNotificaciones y
+//    desactiva los invalidos.
+export async function enviarAvisoAUsuario(
+  usuarioId: string,
+  aviso: AvisoPush,
+  opciones: OpcionesEnvioAviso = {},
+): Promise<void> {
+  const barberiaId = opciones.barberiaId ?? null;
+  const enviarPush = opciones.enviarPush ?? true;
+  if (barberiaId === null) {
+    const activa = await categoriaNotificacionActiva(usuarioId, aviso.datos.tipo);
+    if (!activa) return;
+  }
 
   // E4B.L: si la fila se guardo, el push lleva su id; si no, sale sin el.
   let notificacionId: string | undefined;
@@ -258,6 +275,7 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
     const fila = await baseDatos.notificacion.create({
       data: {
         usuarioId,
+        barberiaId,
         tipo: aviso.datos.tipo,
         titulo: aviso.titulo.slice(0, 120),
         cuerpo: aviso.cuerpo.slice(0, 300),
@@ -277,6 +295,8 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
       'No se pudo guardar la notificacion en la bandeja',
     );
   }
+
+  if (!enviarPush) return;
 
   const dispositivos = await baseDatos.dispositivoPush.findMany({
     where: { usuarioId, activo: true },
@@ -754,29 +774,37 @@ function decodificarCursorNotificacion(cursor: string): { creadoEn: Date; id: st
   return { creadoEn: fecha.toJSDate(), id: idValido.data.toLowerCase() };
 }
 
-// Consulta barata respaldada por el indice parcial idx_notificaciones_usuario_no_leidas.
-export function contarNotificacionesNoLeidas(usuarioId: string): Promise<number> {
+// Consulta barata respaldada por los indices parciales de no leidas.
+// D-84 (RN-NOT-E): barberiaId = null cuenta solo la bandeja de la app (/usuarios/yo, /notificaciones);
+// barberiaId = <uuid> cuenta solo la bandeja del panel del propietario de esa barberia.
+export function contarNotificacionesNoLeidas(
+  usuarioId: string,
+  barberiaId: string | null = null,
+): Promise<number> {
   return baseDatos.notificacion.count({
-    where: { usuarioId, leidaEn: null },
+    where: { usuarioId, barberiaId, leidaEn: null },
   });
 }
 
-// GET /notificaciones?limite=&antesDe= (E4B.D, D-54): paginacion por cursor (creadoEn DESC, id DESC)
-// para evitar duplicados si llegan avisos durante el scroll. `noLeidas` solo en la primera pagina.
+// GET /notificaciones (barberiaId = null) y GET /barberias/:id/notificaciones (barberiaId = :id).
+// Paginacion por cursor (creadoEn DESC, id DESC) para evitar duplicados si llegan avisos durante el
+// scroll. `noLeidas` se incluye solo en la primera pagina (sin `antesDe`).
 export async function listarNotificaciones(
   usuarioId: string,
   entrada: EntradaConsultaNotificaciones,
+  barberiaId: string | null = null,
 ): Promise<RespuestaNotificaciones> {
   const cursor = entrada.antesDe ? decodificarCursorNotificacion(entrada.antesDe) : null;
   const where: Prisma.NotificacionWhereInput = cursor
     ? {
         usuarioId,
+        barberiaId,
         OR: [
           { creadoEn: { lt: cursor.creadoEn } },
           { creadoEn: cursor.creadoEn, id: { lt: cursor.id } },
         ],
       }
-    : { usuarioId };
+    : { usuarioId, barberiaId };
 
   const consultaFilas = baseDatos.notificacion.findMany({
     where,
@@ -787,7 +815,7 @@ export async function listarNotificaciones(
 
   const [filas, noLeidas] = cursor
     ? [await consultaFilas, undefined]
-    : await Promise.all([consultaFilas, contarNotificacionesNoLeidas(usuarioId)]);
+    : await Promise.all([consultaFilas, contarNotificacionesNoLeidas(usuarioId, barberiaId)]);
 
   const hayMas = filas.length > entrada.limite;
   const pagina = hayMas ? filas.slice(0, entrada.limite) : filas;
@@ -805,11 +833,14 @@ export async function listarNotificaciones(
   };
 }
 
-// PATCH /notificaciones/:id/leida (E4B.D, D-54): idempotente (si ya estaba leida conserva leidaEn);
-// no UUID → DATOS_INVALIDOS 422; inexistente o ajena → NO_ENCONTRADO 404.
+// PATCH /notificaciones/:id/leida (barberiaId = null) y
+// PATCH /barberias/:id/notificaciones/:notificacionId/leida (barberiaId = :id).
+// Idempotente (conserva leidaEn); no UUID → DATOS_INVALIDOS 422; inexistente, ajena o de otra
+// barberia → NO_ENCONTRADO 404 (RN-NOT-E, AUT-09).
 export async function marcarNotificacionLeida(
   usuarioId: string,
   id: string,
+  barberiaId: string | null = null,
 ): Promise<NotificacionUsuario> {
   const valido = esquemaUuid.safeParse(id);
   if (!valido.success) {
@@ -819,11 +850,11 @@ export async function marcarNotificacionLeida(
   }
   const idNormalizado = valido.data.toLowerCase();
   await baseDatos.notificacion.updateMany({
-    where: { id: idNormalizado, usuarioId, leidaEn: null },
+    where: { id: idNormalizado, usuarioId, barberiaId, leidaEn: null },
     data: { leidaEn: ahora() },
   });
   const fila = await baseDatos.notificacion.findFirst({
-    where: { id: idNormalizado, usuarioId },
+    where: { id: idNormalizado, usuarioId, barberiaId },
     select: SELECCION_NOTIFICACION,
   });
   if (!fila) {
@@ -832,10 +863,13 @@ export async function marcarNotificacionLeida(
   return aNotificacionUsuario(fila);
 }
 
-// PATCH /notificaciones/leidas (E4B.D, D-54): marca todas las no leidas del usuario autenticado.
-export async function marcarTodasNotificacionesLeidas(usuarioId: string): Promise<void> {
+// PATCH /notificaciones/leidas (barberiaId = null) y PATCH /barberias/:id/notificaciones/leidas.
+export async function marcarTodasNotificacionesLeidas(
+  usuarioId: string,
+  barberiaId: string | null = null,
+): Promise<void> {
   await baseDatos.notificacion.updateMany({
-    where: { usuarioId, leidaEn: null },
+    where: { usuarioId, barberiaId, leidaEn: null },
     data: { leidaEn: ahora() },
   });
 }

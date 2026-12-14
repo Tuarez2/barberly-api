@@ -16,17 +16,24 @@ export type TipoAvisoPush =
   | 'HORARIO_LIBERADO'
   | 'RESENA_SOLICITADA'
   | 'TOCA_VOLVER'
-  | TipoAvisoBloqueo;
+  | TipoAvisoBloqueo
+  | TipoAvisoPanel;
 
 // D-80 (O1): avisos de bloqueos para el propietario (creado o por aprobar) y el barbero (rechazado).
 export type TipoAvisoBloqueo = 'BLOQUEO_CREADO' | 'BLOQUEO_POR_APROBAR' | 'BLOQUEO_RECHAZADO';
 
-// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57, D-70, D-83).
+// D-84 (O3): avisos exclusivos del panel del propietario (sin push, solo bandeja del panel).
+export type TipoAvisoPanel =
+  'NUEVA_RESENA' | 'RESENA_REPORTADA' | 'CITAS_SIN_CERRAR' | 'BARBERIA_PAUSADA';
+
+// Solo identificadores minimos: nunca telefono, correo ni notas (NOT-01, NOT-02, NOT-04, D-52, D-57, D-70, D-83, D-84).
 export type DatosAvisoPush =
   | {
       tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'CITA_SERVICIO_CAMBIADO' | 'RECORDATORIO_CITA';
       citaId: string;
-      // E4B.L, D-80: solo en el CITA_CANCELADA tardio al cliente.
+      // E4D.I, D-84: presente en los avisos dirigidos al propietario en el panel.
+      barberiaId?: string;
+      // E4B.L, D-80: solo en el CITA_CANCELADA tardio (< 2 h de la barberia).
       tardia?: true;
     }
   | {
@@ -51,6 +58,26 @@ export type DatosAvisoPush =
       tipo: TipoAvisoBloqueo;
       barberiaId: string;
       bloqueoId: string;
+    }
+  | {
+      tipo: 'NUEVA_RESENA';
+      barberiaId: string;
+      resenaId: string;
+    }
+  | {
+      tipo: 'RESENA_REPORTADA';
+      barberiaId: string;
+      resenaId: string;
+      reporteId: string;
+    }
+  | {
+      tipo: 'CITAS_SIN_CERRAR';
+      barberiaId: string;
+      fecha: string;
+    }
+  | {
+      tipo: 'BARBERIA_PAUSADA';
+      barberiaId: string;
     };
 
 export interface AvisoPush {

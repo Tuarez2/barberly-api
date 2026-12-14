@@ -1,0 +1,15 @@
+meta {
+  name: Listar notificaciones del panel (barberia)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/notificaciones?limite=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

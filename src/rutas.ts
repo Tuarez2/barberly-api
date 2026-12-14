@@ -20,6 +20,7 @@ import {
   rutasListaEspera,
   rutasListaEsperaBarberia,
   rutasNotificaciones,
+  rutasNotificacionesBarberia,
   rutasTokenPush,
 } from './modulos/notificaciones/rutas';
 import { rutasPortafolio } from './modulos/portafolio/rutas';
@@ -57,6 +58,7 @@ rutas.use('/barberias', rutasAgenda);
 rutas.use('/barberias', rutasAdministracion);
 rutas.use('/barberias', rutasPortafolio);
 rutas.use('/barberias', rutasListaEsperaBarberia);
+rutas.use('/barberias', rutasNotificacionesBarberia);
 rutas.use('/barberias', rutasResenasBarberia);
 rutas.use('/lista-espera', rutasListaEspera);
 rutas.use('/notificaciones', rutasNotificaciones);
