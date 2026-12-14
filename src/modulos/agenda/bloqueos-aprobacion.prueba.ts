@@ -23,6 +23,7 @@ import {
   limpiarBase,
 } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
+import { esperarAvisosBloqueoEnCurso } from '../notificaciones/servicio';
 
 const RUTA = '/api/v1/barberias';
 const CENTRO = IDS_PRUEBA.barberia;
@@ -170,26 +171,26 @@ describe('D-80: modoBloqueos en las reglas de la barberia', () => {
 });
 
 describe('D-80: modo AVISAR', () => {
-  it('el bloqueo del barbero nace APROBADO y el propietario recibe BLOQUEO_CREADO', async () => {
+  it('el bloqueo del barbero nace APROBADO y el propietario recibe BLOQUEO_CREADO solo en la bandeja del panel (D-84)', async () => {
     const bloqueo = await crear();
     expect(bloqueo.estado).toBe('APROBADO');
-    await envio.esperar(() => tipos(T_PROPIETARIO).length > 0, 'BLOQUEO_CREADO');
-    expect(envio.avisosA(T_PROPIETARIO)).toEqual([
-      {
-        titulo: expect.any(String),
-        cuerpo: expect.stringContaining('Carlos'),
-        datos: expect.objectContaining({
-          tipo: 'BLOQUEO_CREADO',
-          barberiaId: CENTRO,
-          bloqueoId: bloqueo.id,
-        }),
-      },
-    ]);
-    // Ni el barbero que bloqueo ni la propietaria de otra barberia reciben nada.
+    await esperarAvisosBloqueoEnCurso();
+    // D-84: BLOQUEO_CREADO va solo a la bandeja del panel (barberiaId presente), sin push por Expo.
+    expect(tipos(T_PROPIETARIO)).toEqual([]);
     expect(tipos(T_CARLOS)).toEqual([]);
     expect(tipos(T_PROPIETARIA_NORTE)).toEqual([]);
     const bandeja = await baseDatos.notificacion.findMany({ where: { usuarioId: PROPIETARIO } });
-    expect(bandeja.map((fila) => fila.tipo)).toEqual(['BLOQUEO_CREADO']);
+    expect(bandeja).toHaveLength(1);
+    expect(bandeja[0]).toMatchObject({
+      tipo: 'BLOQUEO_CREADO',
+      barberiaId: CENTRO,
+      cuerpo: expect.stringContaining('Carlos'),
+      datos: {
+        tipo: 'BLOQUEO_CREADO',
+        barberiaId: CENTRO,
+        bloqueoId: bloqueo.id,
+      },
+    });
   });
 
   it('el bloqueo que crea el propietario nace APROBADO y no genera aviso', async () => {

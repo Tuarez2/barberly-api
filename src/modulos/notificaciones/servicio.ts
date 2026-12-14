@@ -12,6 +12,7 @@ import {
   type EntradaActualizarPreferenciasNotificaciones,
   type EntradaCrearListaEspera,
   esquemaUuid,
+  formatearNombreCorto,
   type InscripcionEspera,
   MAXIMO_LISTA_ESPERA,
   type NotificacionUsuario,
@@ -323,20 +324,67 @@ function registrarFallo(tipo: TipoAvisoPush, citaId: string, error: unknown): vo
   );
 }
 
-// Destinos: el barbero (PerfilBarbero → Membresia → Usuario) y el cliente si tiene cuenta. En la
-// cancelacion se excluye a quien cancelo (RN-NOT-B); el sistema (canceladaPorId nulo) no excluye.
+const MS_24_HORAS = 24 * 60 * 60 * 1000;
+
+async function avisarPropietariosBarberia(
+  barberiaId: string,
+  aviso: AvisoPush,
+  opciones: { excluirUsuarioId?: string | null; enviarPush?: boolean } = {},
+): Promise<void> {
+  const propietarios = await baseDatos.membresia.findMany({
+    where: {
+      barberiaId,
+      rol: 'PROPIETARIO',
+      estado: 'ACTIVO',
+      ...(opciones.excluirUsuarioId ? { usuarioId: { not: opciones.excluirUsuarioId } } : {}),
+    },
+    select: { usuarioId: true },
+  });
+  await Promise.all(
+    propietarios.map((membresia) =>
+      enviarAvisoAUsuario(membresia.usuarioId, aviso, {
+        barberiaId,
+        enviarPush: opciones.enviarPush ?? false,
+      }).catch((error: unknown) =>
+        registro.error(
+          {
+            modulo: 'notificaciones',
+            tipo: aviso.datos.tipo,
+            barberiaId,
+            error: error instanceof Error ? error.message : 'desconocido',
+          },
+          'No se pudo guardar el aviso para el propietario',
+        ),
+      ),
+    ),
+  );
+}
+
+// Destinos app: el barbero (PerfilBarbero → Membresia → Usuario) y el cliente si tiene cuenta
+// (barberiaId nulo). En la cancelacion se excluye a quien cancelo (RN-NOT-B); el sistema no excluye.
+// Destinos panel (D-84): en CITA_CANCELADA avisa a los propietarios ACTIVO (barberiaId presente, sin
+// push, excluyendo al actor) solo si el cliente cancelo con inicio dentro de las proximas 24 h o si
+// el personal cancelo con menos de 2 h (esCancelacionTardia, D-80).
 async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> {
   const cita = await baseDatos.cita.findUnique({
     where: { id: citaId },
     select: {
+      barberiaId: true,
       clienteId: true,
+      nombreCliente: true,
       canceladaPorId: true,
       canceladaEn: true,
       estado: true,
       iniciaEn: true,
+      cliente: { select: { nombre: true, activo: true } },
       servicio: { select: { nombre: true } },
       barberia: { select: { zonaHoraria: true } },
-      perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
+      perfilBarbero: {
+        select: {
+          nombreVisible: true,
+          membresia: { select: { usuarioId: true } },
+        },
+      },
     },
   });
   if (!cita) return;
@@ -353,27 +401,64 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
   };
   // E4B.L, D-80: si la barberia cancela con menos de 2 horas, el cliente recibe un aviso que lo dice
   // y lo invita a elegir otra hora; el barbero recibe el de siempre.
-  const avisoCliente: AvisoPush =
-    tipo === 'CITA_CANCELADA' && esCancelacionTardia(cita)
-      ? {
-          titulo: 'La barbería canceló tu cita',
-          cuerpo: `Te avisamos con poco tiempo: ${cita.servicio.nombre}, ${cuando}. Elige otra hora.`,
-          datos: { tipo, citaId, tardia: true },
-        }
-      : aviso;
+  const tardiaPersonal = tipo === 'CITA_CANCELADA' && esCancelacionTardia(cita);
+  const avisoCliente: AvisoPush = tardiaPersonal
+    ? {
+        titulo: 'La barbería canceló tu cita',
+        cuerpo: `Te avisamos con poco tiempo: ${cita.servicio.nombre}, ${cuando}. Elige otra hora.`,
+        datos: { tipo, citaId, tardia: true },
+      }
+    : aviso;
   // Un envio por usuario: el fallo de uno no impide el del otro.
-  await Promise.all(
-    [...destinos].map((usuarioId) =>
-      enviarAvisoAUsuario(usuarioId, usuarioId === cita.clienteId ? avisoCliente : aviso).catch(
-        (error: unknown) => registrarFallo(tipo, citaId, error),
-      ),
+  const envios: Promise<void>[] = [...destinos].map((usuarioId) =>
+    enviarAvisoAUsuario(usuarioId, usuarioId === cita.clienteId ? avisoCliente : aviso).catch(
+      (error: unknown) => registrarFallo(tipo, citaId, error),
     ),
   );
+
+  // D-84: aviso en la bandeja del panel (sin push) solo para cancelaciones cercanas del cliente
+  // (<= 24 h antes del inicio) o cancelacion tardia de un barbero (< 2 h, D-80).
+  if (tipo === 'CITA_CANCELADA') {
+    const canceloClienteEn24h =
+      cita.canceladaPorId !== null &&
+      cita.canceladaPorId === cita.clienteId &&
+      cita.canceladaEn !== null &&
+      cita.iniciaEn.getTime() - cita.canceladaEn.getTime() <= MS_24_HORAS;
+
+    if (canceloClienteEn24h || tardiaPersonal) {
+      const nombreCorto = cita.cliente
+        ? formatearNombreCorto(cita.cliente.nombre, cita.cliente.activo)
+        : cita.nombreCliente
+          ? formatearNombreCorto(cita.nombreCliente, true)
+          : null;
+      const avisoPropietario: AvisoPush = tardiaPersonal
+        ? {
+            titulo: 'Cancelación de último momento',
+            cuerpo: `${cita.perfilBarbero.nombreVisible} canceló ${cita.servicio.nombre} con menos de 2 h (${cuando}).`,
+            datos: { tipo: 'CITA_CANCELADA', barberiaId: cita.barberiaId, citaId, tardia: true },
+          }
+        : {
+            titulo: 'Cita cancelada',
+            cuerpo: `${nombreCorto ? `${nombreCorto} canceló ` : 'Cancelación: '}${cita.servicio.nombre} (${cita.perfilBarbero.nombreVisible}), ${cuando}.`,
+            datos: { tipo: 'CITA_CANCELADA', barberiaId: cita.barberiaId, citaId },
+          };
+      envios.push(
+        avisarPropietariosBarberia(cita.barberiaId, avisoPropietario, {
+          excluirUsuarioId: cita.canceladaPorId,
+          enviarPush: false,
+        }),
+      );
+    }
+  }
+
+  await Promise.all(envios);
 }
 
 // RN-NOT-A: llamar tras el commit. No espera el resultado ni lanza: el fallo solo va al log.
 export function avisarCita(tipo: TipoAvisoCambioCita, citaId: string): void {
-  void avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error));
+  rastrearAvisoSegundoPlano(
+    avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error)),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -448,9 +533,15 @@ async function avisarBloqueoAhora(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisad
     cuerpo,
     datos: { tipo, barberiaId: bloqueo.barberiaId, bloqueoId: bloqueo.id },
   };
+  // D-84: BLOQUEO_POR_APROBAR mantiene push + bandeja del panel; BLOQUEO_CREADO va solo a la
+  // bandeja del panel (sin push); BLOQUEO_RECHAZADO sigue en la app del barbero (barberiaId nulo).
+  const opcionesEnvio: OpcionesEnvioAviso =
+    tipo === 'BLOQUEO_RECHAZADO'
+      ? { barberiaId: null, enviarPush: true }
+      : { barberiaId: bloqueo.barberiaId, enviarPush: tipo === 'BLOQUEO_POR_APROBAR' };
   await Promise.all(
     destinos.map((usuarioId) =>
-      enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
+      enviarAvisoAUsuario(usuarioId, aviso, opcionesEnvio).catch((error: unknown) =>
         registrarFalloBloqueo(tipo, bloqueo.id, error),
       ),
     ),
@@ -464,19 +555,98 @@ function registrarFalloBloqueo(tipo: TipoAvisoBloqueo, bloqueoId: string, error:
   );
 }
 
-// Avisos de bloqueo en curso: las pruebas los esperan antes de limpiar la base, para que una fila de
-// Notificacion no aparezca despues de borrar las notificaciones y antes de borrar los usuarios.
+// Avisos asincronos en curso (bloqueos y panel): las pruebas los esperan antes de limpiar la base
+// o verificar filas en Notificacion, para evitar condiciones de carrera con limpiarBase().
 const avisosBloqueoEnCurso = new Set<Promise<void>>();
 
+function rastrearAvisoSegundoPlano(promesa: Promise<void>): void {
+  const envuelto = promesa.finally(() => avisosBloqueoEnCurso.delete(envuelto));
+  avisosBloqueoEnCurso.add(envuelto);
+}
+
 export function avisarBloqueo(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisado): void {
-  const envio = avisarBloqueoAhora(tipo, bloqueo)
-    .catch((error: unknown) => registrarFalloBloqueo(tipo, bloqueo.id, error))
-    .finally(() => avisosBloqueoEnCurso.delete(envio));
-  avisosBloqueoEnCurso.add(envio);
+  rastrearAvisoSegundoPlano(
+    avisarBloqueoAhora(tipo, bloqueo).catch((error: unknown) =>
+      registrarFalloBloqueo(tipo, bloqueo.id, error),
+    ),
+  );
 }
 
 export async function esperarAvisosBloqueoEnCurso(): Promise<void> {
   await Promise.all([...avisosBloqueoEnCurso]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Avisos del propietario en el panel (E4D.I, O3, D-84): solo bandeja del panel (sin push).
+
+export function avisarCambioServicioPropietario(datos: {
+  barberiaId: string;
+  citaId: string;
+  actorId: string;
+  clienteNombreCorto: string | null;
+  servicioAnterior: string;
+  servicioNuevo: string;
+  iniciaEn: Date;
+  zona: string;
+}): void {
+  const cuando = fechaLocal(datos.iniciaEn, datos.zona);
+  const prefijo = datos.clienteNombreCorto ? `${datos.clienteNombreCorto} cambió ` : '';
+  const aviso: AvisoPush = {
+    titulo: 'Servicio de cita cambiado',
+    cuerpo: `${prefijo}${datos.servicioAnterior} → ${datos.servicioNuevo}, ${cuando}.`,
+    datos: { tipo: 'CITA_SERVICIO_CAMBIADO', barberiaId: datos.barberiaId, citaId: datos.citaId },
+  };
+  rastrearAvisoSegundoPlano(
+    avisarPropietariosBarberia(datos.barberiaId, aviso, {
+      excluirUsuarioId: datos.actorId,
+      enviarPush: false,
+    }),
+  );
+}
+
+export function avisarNuevaResena(datos: {
+  barberiaId: string;
+  resenaId: string;
+  clienteId: string;
+  calificacion: number;
+  autorCorto: string;
+  nombreBarbero: string;
+}): void {
+  const aviso: AvisoPush = {
+    titulo: 'Nueva reseña',
+    cuerpo: `${datos.autorCorto} calificó con ${datos.calificacion}★ a ${datos.nombreBarbero}.`,
+    datos: { tipo: 'NUEVA_RESENA', barberiaId: datos.barberiaId, resenaId: datos.resenaId },
+  };
+  rastrearAvisoSegundoPlano(
+    avisarPropietariosBarberia(datos.barberiaId, aviso, {
+      excluirUsuarioId: datos.clienteId,
+      enviarPush: false,
+    }),
+  );
+}
+
+export function avisarResenaReportada(datos: {
+  barberiaId: string;
+  resenaId: string;
+  reporteId: string;
+  actorId: string;
+}): void {
+  const aviso: AvisoPush = {
+    titulo: 'Reseña reportada',
+    cuerpo: 'Se reportó una reseña de tu barbería para revisión.',
+    datos: {
+      tipo: 'RESENA_REPORTADA',
+      barberiaId: datos.barberiaId,
+      resenaId: datos.resenaId,
+      reporteId: datos.reporteId,
+    },
+  };
+  rastrearAvisoSegundoPlano(
+    avisarPropietariosBarberia(datos.barberiaId, aviso, {
+      excluirUsuarioId: datos.actorId,
+      enviarPush: false,
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
