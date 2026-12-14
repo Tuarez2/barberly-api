@@ -103,6 +103,8 @@ import type {
   ConsultaPersonal,
   ElementoPersonal,
   EntradaEdicionBarberia,
+  EntradaVisibilidadBarberia,
+  VisibilidadBarberia,
   EntradaEdicionPersonal,
   EntradaInvitacionPersonal,
   EntradaEdicionReglas,
@@ -216,6 +218,70 @@ export async function editarBarberia(
       longitud: longitud === null ? null : longitud.toNumber(),
       membresia,
       urlPortada: urlPublicaArchivo(archivoPortada),
+    };
+  }, OPCIONES_TRANSACCION);
+}
+
+// ---------------------------------------------------------------------------------------------
+// PATCH /barberias/:id/visibilidad (O4, D-83, RN-PAU-A, RN-PAU-B): solo PROPIETARIO.
+// Pausa o reactiva la barberia sin alterar `publicada` (D-07) ni cancelar citas existentes.
+export async function actualizarVisibilidad(
+  contexto: ContextoAdministracion,
+  entrada: EntradaVisibilidadBarberia,
+): Promise<VisibilidadBarberia> {
+  const instante = ahora();
+  const nuevaFechaRegreso = entrada.visibleParaClientes
+    ? null
+    : entrada.fechaRegresoEn
+      ? new Date(entrada.fechaRegresoEn)
+      : null;
+
+  if (nuevaFechaRegreso !== null && nuevaFechaRegreso.getTime() <= instante.getTime()) {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+      { campo: 'fechaRegresoEn', mensaje: 'La fecha de regreso debe ser posterior a ahora' },
+    ]);
+  }
+
+  return baseDatos.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${contexto.barberiaId}::uuid FOR NO KEY UPDATE`;
+    const antes = await tx.barberia.findFirst({
+      where: { id: contexto.barberiaId, activo: true },
+      select: { id: true, publicada: true, visibleParaClientes: true, fechaRegresoEn: true },
+    });
+    if (!antes) throw noEncontrado();
+
+    const fila = await tx.barberia.update({
+      where: { id: antes.id },
+      data: {
+        visibleParaClientes: entrada.visibleParaClientes,
+        fechaRegresoEn: nuevaFechaRegreso,
+      },
+      select: { id: true, publicada: true, visibleParaClientes: true, fechaRegresoEn: true },
+    });
+
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion: 'BARBERIA_VISIBILIDAD_CAMBIADA',
+        tipoEntidad: 'Barberia',
+        entidadId: fila.id,
+        antes: {
+          visibleParaClientes: antes.visibleParaClientes,
+          fechaRegresoEn: antes.fechaRegresoEn ? antes.fechaRegresoEn.toISOString() : null,
+        },
+        despues: {
+          visibleParaClientes: fila.visibleParaClientes,
+          fechaRegresoEn: fila.fechaRegresoEn ? fila.fechaRegresoEn.toISOString() : null,
+        },
+      },
+    });
+
+    return {
+      id: fila.id,
+      publicada: fila.publicada,
+      visibleParaClientes: fila.visibleParaClientes,
+      fechaRegresoEn: fila.fechaRegresoEn ? fila.fechaRegresoEn.toISOString() : null,
     };
   }, OPCIONES_TRANSACCION);
 }
@@ -1326,7 +1392,13 @@ export async function obtenerConfiguracion(
     evaluarPublicacion(baseDatos, contexto.barberiaId),
     baseDatos.barberia.findFirst({
       where: { id: contexto.barberiaId },
-      select: { archivoPortada: true, latitud: true, longitud: true },
+      select: {
+        archivoPortada: true,
+        latitud: true,
+        longitud: true,
+        visibleParaClientes: true,
+        fechaRegresoEn: true,
+      },
     }),
     baseDatos.perfilBarbero.findMany({
       where: filtroBarberoActivo(contexto.barberiaId),
@@ -1358,6 +1430,8 @@ export async function obtenerConfiguracion(
   const requeridos = pasos.filter((paso) => paso.requerido);
   return {
     publicada: evaluacion.publicada, // valor guardado: lo que ven los clientes
+    visibleParaClientes: barberia.visibleParaClientes,
+    fechaRegresoEn: barberia.fechaRegresoEn ? barberia.fechaRegresoEn.toISOString() : null,
     activo: evaluacion.activo,
     progreso: {
       completos: requeridos.filter((paso) => paso.completo).length,
@@ -1653,7 +1727,7 @@ async function avisosDelResumen(
   barberos: { id: string; nombreVisible: string; horariosAtencion: unknown[] }[],
 ): Promise<AvisoResumen[]> {
   const { barberiaId } = contexto;
-  const [fuera, sinCerrar, invitaciones, inactivos] = await Promise.all([
+  const [fuera, sinCerrar, invitaciones, inactivos, visibilidad] = await Promise.all([
     citasAfectadas(baseDatos, barberiaId, zona, null), // RN-05, RN-24
     baseDatos.cita.groupBy({
       by: ['perfilBarberoId'],
@@ -1671,9 +1745,22 @@ async function avisosDelResumen(
       select: { id: true },
     }),
     calcularClientesInactivos(barberiaId, zona, instante),
+    baseDatos.barberia.findUnique({
+      where: { id: barberiaId },
+      select: { visibleParaClientes: true, fechaRegresoEn: true },
+    }),
   ]);
 
   const avisos: AvisoResumen[] = [];
+  // O4 (D-83, RN-PAU-B): fechaRegresoEn es informativa; si paso y sigue pausada, avisa al propietario.
+  if (
+    visibilidad &&
+    !visibilidad.visibleParaClientes &&
+    visibilidad.fechaRegresoEn !== null &&
+    instante.getTime() >= visibilidad.fechaRegresoEn.getTime()
+  ) {
+    avisos.push({ tipo: 'BARBERIA_PAUSADA', cantidad: 1 });
+  }
   if (fuera.length > 0) avisos.push({ tipo: 'CITAS_FUERA_DE_HORARIO', cantidad: fuera.length });
   for (const barbero of barberos) {
     const fila = sinCerrar.find((grupo) => grupo.perfilBarberoId === barbero.id);

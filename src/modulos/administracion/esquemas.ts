@@ -7,6 +7,7 @@ import {
   ESTADOS_MEMBRESIA,
   ESTILOS_CORTE,
   esquemaRespuestaConfiguracion,
+  esquemaRespuestaVisibilidadBarberia,
   esquemaRespuestaElementoPersonal,
   esquemaRespuestaResumen,
   esquemaRespuestaHorarios,
@@ -50,6 +51,7 @@ export {
   esquemaInvitacionPersonal,
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
+  esquemaEntradaVisibilidadBarberia,
   esquemaEdicionServicio,
   esquemaEntradaHorarios,
   esquemaEntradaServicio,
@@ -80,6 +82,8 @@ export type {
   RespuestaPersonal,
   ConsultaServiciosGestion,
   EntradaEdicionBarberia,
+  EntradaVisibilidadBarberia,
+  VisibilidadBarberia,
   EntradaEdicionServicio,
   EntradaHorarios,
   EntradaServicio,
@@ -138,6 +142,23 @@ export const esquemaRespuestaBarberiaEditadaDoc = z
     }),
   })
   .meta({ id: 'RespuestaBarberiaEditada' });
+
+// O4 (D-83): PATCH /barberias/:id/visibilidad (solo P).
+export const esquemaEntradaVisibilidadBarberiaDoc = z
+  .strictObject({
+    visibleParaClientes: z.boolean().meta({
+      description: 'true = visible y acepta reservas; false = cerrada temporalmente (pausada)',
+    }),
+    fechaRegresoEn: z.iso.datetime({ offset: true }).nullable().optional().meta({
+      description:
+        'Solo cuando visibleParaClientes es false: instante ISO UTC (> ahora, ej. medianoche local de regreso). Con true se limpia a null.',
+    }),
+  })
+  .meta({ id: 'EntradaVisibilidadBarberia' });
+
+export const esquemaRespuestaVisibilidadBarberiaDoc = esquemaRespuestaVisibilidadBarberia.meta({
+  id: 'RespuestaVisibilidadBarberia',
+});
 
 const descripcionImagen =
   'JPEG o PNG por contenido, hasta 5 MB. Se guarda como JPEG de 1024 px en el lado mayor, calidad 80 y sin metadatos.';

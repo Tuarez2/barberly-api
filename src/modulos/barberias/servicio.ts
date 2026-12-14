@@ -6,6 +6,7 @@ import {
   type MiniaturaPortafolio,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { SQL_BARBERIA_ACEPTA_RESERVAS } from '../../compartido/publicacion';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
@@ -77,6 +78,8 @@ interface FilaListado {
   archivoPortada: string | null;
   zonaHoraria: string;
   abierta: boolean;
+  visibleParaClientes: boolean;
+  fechaRegresoEn: Date | string | null;
   calificacionPromedio: string | number;
   totalResenas: number;
   esFavorita: boolean;
@@ -107,15 +110,23 @@ const SQL_BARBERO_ACTIVO_OFRECE = Prisma.sql`EXISTS (
 )`;
 
 // Columnas de esquemaBarberiaListada que salen de SQL (el unico origen de las filas del listado) para
-// las barberias b (con l de sqlMomentoLocal) que cumplan los filtros. Siempre activas y publicadas.
+// las barberias b (con l de sqlMomentoLocal) que cumplan los filtros.
+// Por defecto usa SQL_BARBERIA_ACEPTA_RESERVAS (O4/D-83, listo para S4); solo favoritas=true incluye
+// barberias pausadas (activas y publicadas) con abierta=false y sin proximoHorarioHoy.
 function sqlFilasBase(
   usuarioId: string,
   instanteIso: string,
   coordenadas: { lat: number; lng: number } | undefined,
   filtros: Prisma.Sql[],
+  incluirPausadas = false,
 ): Prisma.Sql {
+  const filtroBase = incluirPausadas
+    ? Prisma.sql`b."activo" AND b."publicada"`
+    : SQL_BARBERIA_ACEPTA_RESERVAS;
   return Prisma.sql`
-    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", b."zonaHoraria", ${sqlAbierta(instanteIso)} AS "abierta",
+    SELECT b."id", b."nombre", b."direccion", b."archivoPortada", b."zonaHoraria",
+      CASE WHEN b."visibleParaClientes" THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
+      b."visibleParaClientes", b."fechaRegresoEn",
       b."calificacionPromedio", b."totalResenas",
       EXISTS (
         SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
@@ -123,7 +134,7 @@ function sqlFilasBase(
       ${sqlDistancia(coordenadas)} AS "distanciaExacta",
       (SELECT min(s."precio")::text FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo") AS "precioDesde"
     FROM "barberias" b ${sqlMomentoLocal(instanteIso)}
-    WHERE b."activo" AND b."publicada"${filtros.length > 0 ? Prisma.sql` AND ${Prisma.join(filtros, ' AND ')}` : Prisma.empty}`;
+    WHERE ${filtroBase}${filtros.length > 0 ? Prisma.sql` AND ${Prisma.join(filtros, ' AND ')}` : Prisma.empty}`;
 }
 
 // Unico constructor de filas del listado (esquemaBarberiaListada): lo usan GET /barberias y
@@ -138,13 +149,15 @@ export function aBarberiaListada(
     direccion: fila.direccion,
     urlPortada: urlPublicaArchivo(fila.archivoPortada),
     zonaHoraria: fila.zonaHoraria,
-    abierta: fila.abierta,
+    abierta: fila.visibleParaClientes ? fila.abierta : false,
     calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
     totalResenas: fila.totalResenas,
     esFavorita: fila.esFavorita,
     distanciaKm: fila.distanciaExacta === null ? null : Math.round(fila.distanciaExacta * 10) / 10,
-    proximoHorarioHoy,
+    proximoHorarioHoy: fila.visibleParaClientes ? proximoHorarioHoy : null,
     precioDesde: new Prisma.Decimal(fila.precioDesde ?? 0).toFixed(2),
+    visibleParaClientes: fila.visibleParaClientes,
+    fechaRegresoEn: fila.fechaRegresoEn ? new Date(fila.fechaRegresoEn).toISOString() : null,
   };
 }
 
@@ -288,7 +301,11 @@ export async function listar(
     )`);
   }
 
-  const candidatas = sqlFilasBase(usuarioId, instanteIso, coordenadas, filtros);
+  // O4 (D-83): en favoritas=true (sin libreHoy/abierta que exigen disponibilidad real) se incluyen
+  // barberias pausadas para mostrarlas como "Cerrada temporalmente" sin boton de reservar.
+  const incluirPausadas =
+    consulta.favoritas === true && consulta.libreHoy !== true && consulta.abierta !== true;
+  const candidatas = sqlFilasBase(usuarioId, instanteIso, coordenadas, filtros, incluirPausadas);
   const condiciones: Prisma.Sql[] = [];
   if (consulta.abierta === true) condiciones.push(Prisma.sql`c."abierta"`);
   if (consulta.orden === 'valoracion') {
@@ -328,8 +345,10 @@ export async function listar(
     baseDatos.$queryRaw<{ total: number }[]>`
       SELECT count(*)::int AS "total" FROM (${candidatas}) c ${donde}`,
   ]);
-  // proximoHorarioHoy solo para la pagina devuelta.
-  const proximos = await proximosHorariosHoy(filas.map((fila) => fila.id));
+  // proximoHorarioHoy solo para la pagina devuelta y solo para barberias que aceptan reservas.
+  const proximos = await proximosHorariosHoy(
+    filas.filter((fila) => fila.visibleParaClientes).map((fila) => fila.id),
+  );
   return {
     datos: filas.map((fila) => aBarberiaListada(fila, proximos.get(fila.id) ?? null)),
     meta: { pagina: consulta.pagina, limite: consulta.limite, total: conteo[0]?.total ?? 0 },
@@ -371,6 +390,8 @@ interface FilaDetalle {
   archivoPortada: string | null;
   zonaHoraria: string;
   publicada: boolean;
+  visibleParaClientes: boolean;
+  fechaRegresoEn: Date | string | null;
   activo: boolean;
   abierta: boolean;
   calificacionPromedio: string | number;
@@ -393,7 +414,8 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
   const instanteIso = instante.toISOString();
   const [fila] = await baseDatos.$queryRaw<FilaDetalle[]>`
     SELECT b."id", b."nombre", b."descripcion", b."direccion", b."telefono", b."archivoPortada",
-      b."zonaHoraria", b."publicada", b."activo", ${sqlAbierta(instanteIso)} AS "abierta",
+      b."zonaHoraria", b."publicada", b."visibleParaClientes", b."fechaRegresoEn", b."activo",
+      CASE WHEN b."visibleParaClientes" THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
       b."calificacionPromedio", b."totalResenas",
       b."latitud"::float8 AS "latitud", b."longitud"::float8 AS "longitud",
       EXISTS (
@@ -462,8 +484,8 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     direccion: fila.direccion,
     telefono: fila.telefono,
     urlPortada: urlPublicaArchivo(fila.archivoPortada),
-    abierta: fila.abierta,
-    cierraA: fila.cierraA,
+    abierta: fila.visibleParaClientes ? fila.abierta : false,
+    cierraA: fila.visibleParaClientes ? fila.cierraA : null,
     calificacionPromedio: Number(fila.calificacionPromedio).toFixed(2),
     totalResenas: fila.totalResenas,
     esFavorita: fila.esFavorita,
@@ -484,6 +506,8 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
           sinAnticipo.map((servicio) => servicio.id),
         )
       : reglasPublicas(filaReglas),
+    visibleParaClientes: fila.visibleParaClientes,
+    fechaRegresoEn: fila.fechaRegresoEn ? new Date(fila.fechaRegresoEn).toISOString() : null,
   };
   // D-32: los miembros ACTIVO siempre reciben publicada y activo (la usa Gestion); el resto nunca.
   return fila.miembro ? { ...datos, publicada: fila.publicada, activo: fila.activo } : datos;

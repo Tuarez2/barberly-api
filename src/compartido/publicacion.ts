@@ -2,7 +2,38 @@
 // Una sola fuente de verdad llamada dentro de la transaccion de cada mutacion que afecta la regla:
 // crear o PATCH de servicio (activo), PUT horarios general, PATCH personal (estado, serviciosIds),
 // PATCH /invitaciones/:id al aceptar y la desactivacion de la barberia.
-import type { Prisma } from '../generado/prisma/client';
+import { Prisma } from '../generado/prisma/client';
+import { ErrorNegocio } from './errores';
+
+// D-83 (O4), preparado para S4 (suscripcion): unica fuente de verdad de "¿acepta reservas?".
+// Cuando llegue S4, solo se agrega aqui la condicion de suscripcion distinta de SUSPENDIDA.
+export interface EstadoReservasBarberia {
+  activo: boolean;
+  publicada: boolean;
+  visibleParaClientes: boolean;
+}
+
+export function barberiaAceptaReservas(barberia: EstadoReservasBarberia): boolean {
+  return barberia.activo && barberia.publicada && barberia.visibleParaClientes;
+}
+
+export const filtroBarberiaAceptaReservas = {
+  activo: true,
+  publicada: true,
+  visibleParaClientes: true,
+} satisfies Prisma.BarberiaWhereInput;
+
+// Misma condicion para consultas SQL etiquetadas sobre "barberias" con alias b.
+export const SQL_BARBERIA_ACEPTA_RESERVAS = Prisma.sql`b."activo" AND b."publicada" AND b."visibleParaClientes"`;
+
+export function errorBarberiaPausada(fechaRegresoEn: Date | null): ErrorNegocio {
+  return new ErrorNegocio(
+    'BARBERIA_PAUSADA',
+    409,
+    'Esta barbería está cerrada temporalmente y no acepta reservas nuevas',
+    { fechaRegresoEn: fechaRegresoEn ? fechaRegresoEn.toISOString() : null },
+  );
+}
 
 // Los cuatro pasos requeridos de D-07, en el orden de "Configura tu barberia" (PNL-03, ADM-13).
 export interface EvaluacionPublicacion {

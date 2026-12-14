@@ -21,6 +21,8 @@ import type {
   ConsultaPersonal,
   ElementoPersonal,
   EntradaEdicionBarberia,
+  EntradaVisibilidadBarberia,
+  VisibilidadBarberia,
   EntradaEdicionPersonal,
   EntradaInvitacionPersonal,
   EntradaEdicionReglas,
@@ -75,6 +77,18 @@ export async function editarBarberia(
   const datos = await servicio.editarBarberia(
     contextoDe(req),
     req.validado as EntradaEdicionBarberia,
+  );
+  res.status(200).json({ datos });
+}
+
+// O4 (D-83): pausar o reactivar la barberia (solo PROPIETARIO).
+export async function actualizarVisibilidad(
+  req: Request,
+  res: Response<RespuestaExito<VisibilidadBarberia>>,
+): Promise<void> {
+  const datos = await servicio.actualizarVisibilidad(
+    contextoDe(req),
+    req.validado as EntradaVisibilidadBarberia,
   );
   res.status(200).json({ datos });
 }

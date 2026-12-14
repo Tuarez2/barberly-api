@@ -22,6 +22,7 @@ import { enriquecerCitasConMarcas, type InfoClienteCita } from '../../compartido
 import { esquemaUuid, MAXIMO_DIAS_DISPONIBILIDAD } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
+import { barberiaAceptaReservas, errorBarberiaPausada } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
@@ -120,6 +121,10 @@ export async function preparar(
       where: { id: barberiaId, activo: true, ...(soloPublicada ? { publicada: true } : {}) },
       select: {
         id: true,
+        activo: true,
+        publicada: true,
+        visibleParaClientes: true,
+        fechaRegresoEn: true,
         zonaHoraria: true,
         minutosMinAnticipacion: true,
         diasMaxAnticipacion: true,
@@ -166,6 +171,16 @@ export async function preparar(
       : [await leerBarberia(), await leerServicio(), await leerBarbero(), await leerPerfiles()];
 
   if (!barberia) throw noEncontrado('No encontramos esa barbería');
+  // O4 (D-83, RN-PAU-A): nadie crea citas nuevas ni consulta disponibilidad en una barberia pausada.
+  // Si soloPublicada es true, pasa por barberiaAceptaReservas (unico calculo listo para S4); si es
+  // false (personal en barberia aun no publicada), igual respeta la pausa temporal.
+  if (
+    soloPublicada
+      ? !barberiaAceptaReservas(barberia)
+      : !barberiaAceptaReservas({ ...barberia, publicada: true })
+  ) {
+    throw errorBarberiaPausada(barberia.fechaRegresoEn);
+  }
   if (!servicio) throw noEncontrado('No encontramos ese servicio');
   if (barberoId !== undefined && !barbero) throw noEncontrado('No encontramos ese barbero');
   if (!servicio.activo) {
@@ -1753,6 +1768,8 @@ export async function reprogramarCita(
               id: true,
               activo: true,
               publicada: true,
+              visibleParaClientes: true,
+              fechaRegresoEn: true,
               zonaHoraria: true,
               telefono: true,
               minutosMinCancelacion: true,
@@ -1800,6 +1817,9 @@ export async function reprogramarCita(
 
       if (!actual.barberia.activo || !actual.barberia.publicada) {
         throw noEncontrado('No encontramos esa barbería');
+      }
+      if (!barberiaAceptaReservas(actual.barberia)) {
+        throw errorBarberiaPausada(actual.barberia.fechaRegresoEn);
       }
       if (!IANAZone.isValidZone(actual.barberia.zonaHoraria)) {
         throw new Error(`Zona horaria no valida en la barberia ${actual.barberia.id}`);

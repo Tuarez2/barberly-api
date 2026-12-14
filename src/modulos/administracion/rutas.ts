@@ -18,6 +18,7 @@ import {
   esquemaConsultaPersonal,
   esquemaConsultaServiciosGestion,
   esquemaEdicionBarberia,
+  esquemaEntradaVisibilidadBarberia,
   esquemaEdicionPersonal,
   esquemaEdicionReglas,
   esquemaEdicionServicio,
@@ -44,6 +45,16 @@ rutasAdministracion.patch(
   exigirRol('PROPIETARIO'),
   validar(esquemaEdicionBarberia),
   controlador.editarBarberia,
+);
+
+// O4 (D-83, RN-PAU-A, RN-PAU-B): pausar o reactivar la barberia (solo P).
+rutasAdministracion.patch(
+  '/:id/visibilidad',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  validar(esquemaEntradaVisibilidadBarberia),
+  controlador.actualizarVisibilidad,
 );
 
 // ADM-01 (P): misma cadena → multipart `imagen` (422, §8.7) → sharp y AlmacenArchivos.
