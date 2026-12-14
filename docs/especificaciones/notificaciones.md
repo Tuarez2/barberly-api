@@ -110,9 +110,12 @@ Prefijo /api/v1. Pub = cualquier usuario autenticado.
 | POST | /barberias/:id/lista-espera (NOT-04, D-52) | Pub | 201 / 200 |
 | GET | /lista-espera/mias (NOT-04, D-52) | Pub | 200 |
 | DELETE | /lista-espera/:id (NOT-04, D-52) | Pub | 204 |
-| GET | /notificaciones (E4B.D, D-54) | Pub | 200 |
-| PATCH | /notificaciones/:id/leida (E4B.D, D-54) | Pub | 200 |
-| PATCH | /notificaciones/leidas (E4B.D, D-54) | Pub | 204 |
+| GET | /notificaciones (E4B.D, D-54; solo app: `barberiaId` nulo, D-84) | Pub | 200 |
+| PATCH | /notificaciones/:id/leida (E4B.D, D-54; solo app: `barberiaId` nulo, D-84) | Pub | 200 |
+| PATCH | /notificaciones/leidas (E4B.D, D-54; solo app: `barberiaId` nulo, D-84) | Pub | 204 |
+| GET | /barberias/:id/notificaciones (E4D.I, O3, D-84) | P | 200 |
+| PATCH | /barberias/:id/notificaciones/:notificacionId/leida (E4D.I, O3, D-84) | P | 200 |
+| PATCH | /barberias/:id/notificaciones/leidas (E4D.I, O3, D-84) | P | 204 |
 | GET, PATCH | /usuarios/yo/preferencias-notificaciones (NOT-07, D-55) | Pub | 200 |
 
 ## Errores
@@ -186,7 +189,7 @@ Ninguna abierta. Decididas (D-30, D-51, D-52, D-54 y D-55):
 ## E4B.L: avisos que abren su destino y bloqueos (D-80)
 - Tipos nuevos: `BLOQUEO_CREADO`, `BLOQUEO_POR_APROBAR` (a los propietarios ACTIVO) y `BLOQUEO_RECHAZADO` (al barbero), con `datos` `{ tipo, barberiaId, bloqueoId }`. No dependen de NOT-07.
 - El push suma `notificacionId` (el id de la fila de la bandeja) a sus `data`; la fila guardada no lo repite. Si la fila no se pudo guardar, el push sale sin él.
-- App: tocar un aviso (push o bandeja) lo marca leído (`PATCH /notificaciones/:id/leida`) y abre su destino: cliente, la cita, la barbería con la fecha liberada, la reseña o reservar de nuevo; barbero, el detalle de la cita en su agenda (`/agenda/citas/[id]`); avisos de bloqueo al propietario (`BLOQUEO_CREADO`, `BLOQUEO_POR_APROBAR`), el panel en `/horarios/cierres` con `EXPO_PUBLIC_URL_PANEL` (si falta, solo se marca leído); `BLOQUEO_RECHAZADO`, la agenda del barbero (el panel no es para él, D-10). Si el destino responde NO_ENCONTRADO, la app no navega y muestra un aviso corto.
+- App: tocar un aviso (push o bandeja) lo marca leído (`PATCH /notificaciones/:id/leida`) y abre su destino: cliente, la cita, la barbería con la fecha liberada, la reseña o reservar de nuevo; barbero, el detalle de la cita en su agenda (`/agenda/citas/[id]`); avisos de bloqueo al propietario (`BLOQUEO_CREADO`, `BLOQUEO_POR_APROBAR`), el panel en `/horarios/cierres` con `EXPO_PUBLIC_URL_PANEL` (si falta, muestra el aviso de que la gestión vive en el panel web). Desde D-84 su fila es de la bandeja del panel: el push no lleva `notificacionId` y se marca leída en el panel, no en la app; `BLOQUEO_RECHAZADO`, la agenda del barbero (el panel no es para él, D-10). Si el destino responde NO_ENCONTRADO, la app no navega y muestra un aviso corto.
 - `CITA_CANCELADA` tardía (ver reservas.md, E4B.L): al cliente con título "La barbería canceló tu cita" y `datos` `{ tipo, citaId, tardia: true }`.
 
 ## E4D.H: barbería pausada y cambio de servicio (D-83)
@@ -194,5 +197,29 @@ Ninguna abierta. Decididas (D-30, D-51, D-52, D-54 y D-55):
 - **Aviso `CITA_SERVICIO_CAMBIADO` (O6):** categoría obligatoria (no desactivable en NOT-07, RN-NOT-D), con `titulo: "Servicio de cita cambiado"`, `cuerpo: "<servicioAnterior> → <servicioNuevo>, <fechaLocal>"` y `datos: { tipo: "CITA_SERVICIO_CAMBIADO", citaId }`. Se envía tras el commit al barbero (si actúa cliente o propietario) y al cliente (si actúa barbero o propietario y `clienteId` no nulo; nunca al actor). Al tocarlo en la app abre el detalle de la cita (cliente o barbero).
 - **Disparo al liberar tiempo (O6):** cuando `PATCH /citas/:id/servicio` reduce la duración (`nuevoTerminaEn < anteriorTerminaEn`), tras el commit solicita la ejecución inmediata de `ofrecer-horarios-liberados` en `pg-boss` (en pruebas se invoca `ofrecerHorariosLiberados()` directamente).
 
+## E4D.I: bandeja de notificaciones del panel del propietario (O3, D-84)
+- **Modelo (`Notificacion`, reutilización sin segundo sistema):** agrega `barberiaId` (`Uuid?`, FK a `Barberia` `onDelete: Restrict`), índice compuesto `(usuarioId, barberiaId, creadoEn DESC, id DESC)` e índice parcial `(usuarioId, barberiaId) WHERE "leidaEn" IS NULL`. La migración rellena `barberiaId` en las filas existentes de `BLOQUEO_CREADO` y `BLOQUEO_POR_APROBAR` desde `datos->>'barberiaId'`. La purga a 60 días (`limpiarNotificaciones`) aplica igual a toda la tabla.
+- **Frontera app / panel (D-10, RN-NOT-E):**
+  - Las notificaciones con `barberiaId != null` son exclusivas de la bandeja del propietario en el panel de esa barbería: **no** aparecen en `GET /notificaciones`, **no** cuentan en `notificacionesNoLeidas` de `GET /usuarios/yo` y **no** se marcan con `PATCH /notificaciones/:id/leida` ni `PATCH /notificaciones/leidas` (estos endpoints filtran `barberiaId: null`).
+  - Un propietario que también es barbero recibe sus avisos de barbero en la app (`barberiaId: null`) y sus avisos de propietario solo en el panel (`barberiaId = <id>`), sin duplicados dentro de ninguna bandeja.
+- **Endpoints del panel** (cadena `autenticar → contextoBarberia → exigirRol('PROPIETARIO')`; barbero → `ACCESO_DENEGADO` 403; otra barbería o inexistente → `NO_ENCONTRADO` 404):
+  - `GET /barberias/:id/notificaciones?limite=&antesDe=`: mismo esquema de paginación por cursor que `GET /notificaciones`, filtrado por `usuarioId` y `barberiaId = :id` (`meta.noLeidas` solo en primera página).
+  - `PATCH /barberias/:id/notificaciones/:notificacionId/leida`: `:notificacionId` no UUID → `DATOS_INVALIDOS` 422; inexistente, de otro usuario o de **otra barbería** → `NO_ENCONTRADO` 404; idempotente (`200 { datos: <notificacion> }`).
+  - `PATCH /barberias/:id/notificaciones/leidas`: marca `leidaEn = ahora` en todas las no leídas de `(usuarioId, barberiaId = :id)` sin afectar otras barberías ni avisos de la app (`204`).
+- **Push (D-10, D-84):** no se agrega push nuevo para avisos del propietario (Web Push del navegador queda fuera de alcance y anotado en `hoja-de-ruta.md`; sin correo). Se mantiene únicamente el push existente de `BLOQUEO_POR_APROBAR` (requiere acción rápida); al tocarlo en la app abre el panel en `/horarios/cierres` si existe `EXPO_PUBLIC_URL_PANEL`, o muestra el aviso existente de que la gestión se realiza en el panel web (nunca una pantalla rota). `BLOQUEO_CREADO` y todos los nuevos avisos del propietario se guardan solo en la bandeja del panel (`enviarPush: false`).
+- **Catálogo de avisos del propietario (todos categoría obligatoria en RN-NOT-D, sin teléfono ni correo y con nombre corto D-57 cuando aplique):**
+  - `BLOQUEO_POR_APROBAR` (ya existía, D-80; push + bandeja panel con `barberiaId`): `{ tipo, barberiaId, bloqueoId }` → `/horarios/cierres`.
+  - `BLOQUEO_CREADO` (ya existía, D-80; ahora solo bandeja panel con `barberiaId`, sin push): `{ tipo, barberiaId, bloqueoId }` → `/horarios/cierres`.
+  - `CITA_CANCELADA` (ampliación al propietario, solo bandeja panel): se envía a los propietarios `ACTIVO` (excluyendo al actor, RN-NOT-B) únicamente cuando el **cliente** cancela una cita que iniciaba dentro de las próximas **24 h** (`iniciaEn - canceladaEn <= 24 h`; las cancelaciones de días lejanos no avisan, y RN-13 sigue rechazando cancelaciones fuera de plazo) o cuando un **barbero** cancela con menos de **2 h** (`esCancelacionTardia`, D-80). `datos: { tipo: "CITA_CANCELADA", barberiaId, citaId, tardia?: true }` → `/agenda/citas/:citaId`.
+  - `CITA_SERVICIO_CAMBIADO` (ampliación D-83, solo bandeja panel): se envía a los propietarios `ACTIVO` (excluyendo al actor) cuando el **cliente** cambia el servicio de su cita. `datos: { tipo: "CITA_SERVICIO_CAMBIADO", barberiaId, citaId }` → `/agenda/citas/:citaId`.
+  - `NUEVA_RESENA` (nuevo, solo bandeja panel): tras `POST /citas/:id/resena`, avisa a los propietarios `ACTIVO` con calificación, nombre corto del cliente (D-57) y barbero, sin comentario completo ni teléfono. `datos: { tipo: "NUEVA_RESENA", barberiaId, resenaId }` → `/resenas`.
+  - `RESENA_REPORTADA` (nuevo, solo bandeja panel): tras `POST /barberias/:id/resenas/:resenaId/reportar`, avisa solo a los demás propietarios `ACTIVO` de la barbería (excluyendo al actor, RN-NOT-B). `datos: { tipo: "RESENA_REPORTADA", barberiaId, resenaId, reporteId }` → `/resenas`.
+  - `CITAS_SIN_CERRAR` (nuevo en bandeja, solo panel): trabajo periódico `avisar-operacion-panel` en `pg-boss` cada hora en punto UTC (`0 * * * *`, función pura `avisarOperacionPanel()` probada sin cola). Desde las 09:00 locales de cada barbería activa, si hay citas `CONFIRMADA` cuyo `terminaEn` cayó en el día local de **ayer**, envía a lo sumo 1 aviso por día local a cada propietario `ACTIVO` (deduplicado bajo transacción en `notificaciones` para evitar duplicados en ejecuciones paralelas). `datos: { tipo: "CITAS_SIN_CERRAR", barberiaId, fecha: "<ayer AAAA-MM-DD>" }` → `/agenda?vista=lista&fecha=<ayer>&estado=CONFIRMADA`.
+  - `BARBERIA_PAUSADA` (nuevo en bandeja, solo panel): en el mismo trabajo `avisar-operacion-panel` (desde 09:00 locales, máx. 1 vez por día local y propietario), si la barbería cumple `activo && publicada && !visibleParaClientes && fechaRegresoEn !== null && ahora >= fechaRegresoEn` (D-83). `datos: { tipo: "BARBERIA_PAUSADA", barberiaId }` → `/barberia`.
+- **Criterios de aceptación (E4D.I):**
+  - Aislamiento entre barberías (AUT-09): un propietario de Barbería A y Barbería B solo ve los avisos de la barbería solicitada; `PATCH /barberias/:idA/notificaciones/:idDeB/leida` responde `NO_ENCONTRADO` 404; `PATCH /barberias/:idA/notificaciones/leidas` no toca las de B ni las de la app (`barberiaId: null`); un barbero recibe `ACCESO_DENEGADO` 403.
+  - Frontera app/panel (D-10): las notificaciones con `barberiaId` no aparecen en `GET /notificaciones`, no suman en `GET /usuarios/yo.notificacionesNoLeidas` ni se marcan en `PATCH /notificaciones/:id/leida`; un propietario-barbero recibe su aviso de barbero en la app y su aviso de propietario solo en el panel, sin duplicados.
+  - Privacidad y reglas: ningún aviso del panel contiene teléfono ni correo; `CITA_CANCELADA` del cliente a > 24 h no avisa al propietario, y a ≤ 24 h sí; `BLOQUEO_POR_APROBAR` sigue enviando push, mientras `BLOQUEO_CREADO` y los nuevos no envían push; `avisarOperacionPanel()` no duplica avisos el mismo día local.
+
 ## Referencias
-DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-21, D-22, D-29, D-30, D-51, D-52, D-54, D-55. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.
+DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-10, D-21, D-22, D-29, D-30, D-51, D-52, D-54, D-55, D-57, D-80, D-83, D-84. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.

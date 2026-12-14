@@ -2721,14 +2721,26 @@ export const esquemaRespuestaListaEspera = z.object({ datos: z.array(esquemaInsc
 
 export type RespuestaListaEspera = z.infer<typeof esquemaRespuestaListaEspera>;
 
-// Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C):
-// - GET /notificaciones?limite=&antesDe= → 200 `{ datos: [<notificacion>], meta: { limite, siguienteCursor, noLeidas? } }`.
+// Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C; bandeja del panel E4D.I, O3, D-84, RN-NOT-E):
+// - App (barberiaId nulo): GET /notificaciones, PATCH /notificaciones/:id/leida, PATCH /notificaciones/leidas.
+// - Panel (solo PROPIETARIO de :id, barberiaId = :id): GET /barberias/:id/notificaciones,
+//   PATCH /barberias/:id/notificaciones/:notificacionId/leida, PATCH /barberias/:id/notificaciones/leidas.
 //   Cursor `antesDe` = `<creadoEn ISO>|<id UUID>` de la ultima recibida; orden `creadoEn DESC, id DESC`.
 //   `noLeidas` se devuelve solo en la primera pagina (sin `antesDe`).
-// - PATCH /notificaciones/:id/leida → 200 `{ datos: <notificacion> }` (idempotente; ajena/inexistente → 404).
-// - PATCH /notificaciones/leidas → 204.
 export const LIMITE_NOTIFICACIONES_DEFECTO = 20;
 export const LIMITE_NOTIFICACIONES_MAXIMO = 50;
+export const TIPOS_NOTIFICACION_PANEL = [
+  'BLOQUEO_POR_APROBAR',
+  'BLOQUEO_CREADO',
+  'CITA_CANCELADA',
+  'CITA_SERVICIO_CAMBIADO',
+  'NUEVA_RESENA',
+  'RESENA_REPORTADA',
+  'CITAS_SIN_CERRAR',
+  'BARBERIA_PAUSADA',
+] as const;
+export type TipoNotificacionPanel = (typeof TIPOS_NOTIFICACION_PANEL)[number];
+
 export const TIPOS_NOTIFICACION = [
   'CITA_CREADA',
   'CITA_CANCELADA',
@@ -2736,6 +2748,14 @@ export const TIPOS_NOTIFICACION = [
   'RECORDATORIO_CITA',
   'HORARIO_LIBERADO',
   'RESENA_SOLICITADA',
+  'TOCA_VOLVER',
+  'BLOQUEO_CREADO',
+  'BLOQUEO_POR_APROBAR',
+  'BLOQUEO_RECHAZADO',
+  'NUEVA_RESENA',
+  'RESENA_REPORTADA',
+  'CITAS_SIN_CERRAR',
+  'BARBERIA_PAUSADA',
 ] as const;
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 

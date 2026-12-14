@@ -302,6 +302,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.F | `funcionalidad/portafolio-barbero` | T10.20, T10.21, T10.22, T10.23, T10.24, T10.25, T10.26 | Portafolio de trabajos por barbero en API, app (barbero y cliente) y panel (D-74) |
 | E4D.G | `funcionalidad/conoce-tu-cliente` | T10.27, T10.28, T10.29, T10.30, T10.31, T10.32, T10.33 | Paquete "Conoce a tu cliente" (D-82): marcas en la agenda, ficha del cliente con clave HMAC-SHA256, QR imprimible + `/b/:barberiaId` + deep link `barlis://barberias/:id`, y tablero para TV `/tablero` |
 | E4D.H | `funcionalidad/pausar-cambiar-servicio` | T10.34, T10.35, T10.36, T10.37, T10.38, T10.39, T10.40, T10.41 | O4 «Visible para clientes» (pausar barbería con fecha de regreso informativa en `timestamptz`, cálculo único listo para S4) y O6 «Cambiar el servicio de una cita» (`CONFIRMADA`, concurrencia `FOR UPDATE`, RN-36, lista de espera y avisos) (D-83) |
+| E4D.I | `funcionalidad/notificaciones-panel` | T10.42, T10.43, T10.44, T10.45, T10.46, T10.47, T10.48 | Notificaciones en el panel del propietario (O3, D-84): reutilización de `Notificacion` con `barberiaId`, frontera app/panel (D-10), emisores y tarea diaria, campana + página `/notificaciones` con sondeo 60 s visible y arreglo de prueba intermitente en app |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -346,6 +347,13 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.39 | Panel (`web/`): O6 «Cambiar servicio» en el detalle de cita (`/agenda/citas/:id/cambiar-servicio`) para citas `CONFIRMADA` listando servicios activos del barbero con precio y duración, errores claros y pruebas | ADM-08, RN-CS-A, RN-CS-B, D-83 | `tarea/pausar-cambiar-servicio-t6` | T10.36 | hecha |
 | T10.40 | App (`frontend/`): O4 «Cerrada temporalmente» (y fecha de regreso) en Detalle de barbería y Favoritas sin reservar, textos de `BARBERIA_PAUSADA` y `ANTICIPO_SUPERA_PRECIO`, soporte push `CITA_SERVICIO_CAMBIADO` y pruebas | BUS-05, BUS-09, NOT-02, RN-PAU-B, D-83 | `tarea/pausar-cambiar-servicio-t7` | T10.36 | hecha |
 | T10.41 | App (`frontend/`): O6 «Cambiar servicio» en detalle de cita del cliente (dentro de plazo, servicios del barbero con precio y duración, aviso si no cabe con botón a Reprogramar) y en detalle de cita del barbero (antes de cerrar), y pruebas | RES-09, RES-11, AGE-04, RN-CS-A, RN-CS-B, D-83 | `tarea/pausar-cambiar-servicio-t8` | T10.40 | hecha |
+| T10.42 | API (`docs/`): decisión D-84, especificación en `notificaciones.md` y `panel-2.md`, `RN-NOT-E` en `reglas.md`, `pantallas.md` y hoja de ruta `E4D.I` (incluye pendiente Web Push del panel) | AUT-09, NOT-02, RN-NOT-E, D-10, D-84 | `tarea/notificaciones-panel-t1` | E4D.H | hecha |
+| T10.43 | API: `Notificacion.barberiaId` (migración, backfill e índices), endpoints `/barberias/:id/notificaciones` (`GET`, `PATCH /:notificacionId/leida`, `PATCH /leidas`), frontera `barberiaId: null` en bandeja de app y `/usuarios/yo`, contrato sincronizado en 3 repos, OpenAPI, Bruno y README | AUT-09, RN-NOT-C, RN-NOT-E, D-10, D-54, D-84 | `tarea/notificaciones-panel-t2` | T10.42 | hecha |
+| T10.44 | API: emisores del propietario (`BLOQUEO_POR_APROBAR` push + panel; solo panel sin push para `BLOQUEO_CREADO`, `CITA_CANCELADA` ≤ 24 h cliente o `< 2 h` barbero, `CITA_SERVICIO_CAMBIADO` cliente, `NUEVA_RESENA` y `RESENA_REPORTADA` otros propietarios) y trabajo periódico `avisar-operacion-panel` (`CITAS_SIN_CERRAR` de ayer y `BARBERIA_PAUSADA`) | NOT-02, RN-13, RN-20, RN-NOT-B, RN-NOT-D, D-57, D-80, D-83, D-84 | `tarea/notificaciones-panel-t3` | T10.43 | hecha |
+| T10.45 | API: pruebas completas de bandeja del panel (aislamiento entre barberías 404, rol 403, frontera app/panel y propietario-barbero sin duplicados, contador, marcar uno/todos, privacidad D-57 y `avisarOperacionPanel()` con reloj fijo) | AUT-09, SEG-04, RN-NOT-E, D-10, D-57, D-84 | `tarea/notificaciones-panel-t4` | T10.44 | hecha |
+| T10.46 | Panel (`web/`): campana con contador en barra lateral y cabecera móvil, página `/notificaciones` (Hoy/Esta semana/Anteriores en zona horaria de la barbería, marcar uno/todos, paginación, enlaces O3, cambio al cambiar barbería AUT-09), consulta periódica 60 s solo con pestaña visible y pruebas | AUT-09, PNL-01, D-84 | `tarea/notificaciones-panel-t5` | T10.43 | hecha |
+| T10.47 | App (`frontend/`): estabilizar prueba intermitente `"T8.26: mientras POST /citas sigue en curso…"` en `pruebas/reserva-confirmar.prueba.tsx` esperando el estado `disabled` con `waitFor` | RES-06, D-26 | `tarea/notificaciones-panel-t6` | E4D.H | hecha |
+| T10.48 | App (`frontend/`): al tocar push `BLOQUEO_POR_APROBAR` sin `EXPO_PUBLIC_URL_PANEL`, mostrar el aviso existente de gestión en el panel web en vez de silencio o pantalla rota, y pruebas | D-10, D-80, D-84 | `tarea/notificaciones-panel-t7` | T10.43 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -405,6 +413,7 @@ Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AG
 Seguridad / despliegue diferidos:
 - Token de solo lectura dedicado para el tablero TV (`/tablero`) en lugar de mantener abierta la sesión del propietario en el dispositivo del local (D-82).
 - Android App Links (`https://` verificado con `/.well-known/assetlinks.json`) al tener dominio propio para que el QR abra la app directo sin pasar por `/b/:barberiaId` (D-82).
+- Notificaciones push del navegador (Web Push) en el panel web del propietario (D-84).
 
 Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - "Próximo libre" por barbero (`proximoHorarioLibre` en `GET /barberias/:id/barberos?servicioId=`).

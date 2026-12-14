@@ -9,6 +9,7 @@ import { ErrorNegocio } from '../../compartido/errores';
 import { esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
+import { avisarNuevaResena, avisarResenaReportada } from '../notificaciones/servicio';
 import type {
   ConsultaResenas,
   EntradaCrearResena,
@@ -165,7 +166,7 @@ export async function crearResena(
 
   const comentario = normalizarComentario(entrada.comentario);
 
-  return ejecutarConReintento(async (tx) => {
+  const resena = await ejecutarConReintento(async (tx) => {
     await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${previa.barberiaId}::uuid FOR UPDATE`;
 
     const cita = await tx.cita.findFirst({
@@ -237,6 +238,18 @@ export async function crearResena(
 
     return aResena(creada, usuarioId);
   });
+
+  // D-84: aviso en la bandeja del panel del propietario tras el commit (sin push ni comentario).
+  avisarNuevaResena({
+    barberiaId: previa.barberiaId,
+    resenaId: resena.id,
+    clienteId: usuarioId,
+    calificacion: resena.calificacion,
+    autorCorto: resena.autor,
+    nombreBarbero: resena.barbero.nombreVisible,
+  });
+
+  return resena;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -477,7 +490,7 @@ export async function reportarResena(
   if (!idValidado.success) throw noEncontradaResena();
   const resenaId = idValidado.data.toLowerCase();
 
-  return baseDatos.$transaction(async (tx) => {
+  const resultado = await baseDatos.$transaction(async (tx) => {
     const resena = await tx.resena.findFirst({
       where: { id: resenaId, barberiaId },
       select: { id: true, barberiaId: true },
@@ -530,4 +543,14 @@ export async function reportarResena(
       creadoEn: reporte.creadoEn.toISOString(),
     };
   });
+
+  // D-84, RN-NOT-B: avisa solo a los demas propietarios ACTIVO de la barberia (sin push).
+  avisarResenaReportada({
+    barberiaId,
+    resenaId: resultado.resenaId,
+    reporteId: resultado.id,
+    actorId: usuarioId,
+  });
+
+  return resultado;
 }

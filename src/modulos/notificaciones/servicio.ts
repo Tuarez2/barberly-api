@@ -12,6 +12,7 @@ import {
   type EntradaActualizarPreferenciasNotificaciones,
   type EntradaCrearListaEspera,
   esquemaUuid,
+  formatearNombreCorto,
   type InscripcionEspera,
   MAXIMO_LISTA_ESPERA,
   type NotificacionUsuario,
@@ -243,14 +244,31 @@ async function categoriaNotificacionActiva(
   return preferencias[campo] === true;
 }
 
-// Punto unico de emision de avisos (NOT-01 a NOT-04, E4B.D, RN-NOT-A, RN-NOT-C, D-54):
-// 1. Verifica si la categoria esta activa para el usuario (preparado para NOT-07).
+export interface OpcionesEnvioAviso {
+  // E4D.I (D-84, RN-NOT-E): nulo = bandeja de la app (cliente/barbero); UUID = bandeja del panel del propietario.
+  barberiaId?: string | null;
+  // E4D.I (D-84): false guarda solo en la bandeja sin enviar push por Expo.
+  enviarPush?: boolean;
+}
+
+// Punto unico de emision de avisos (NOT-01 a NOT-04, E4B.D, E4D.I, RN-NOT-A, RN-NOT-C, D-54, D-84):
+// 1. Verifica si la categoria esta activa para el usuario (solo en bandeja de app; los avisos
+//    operativos del panel son obligatorios, RN-NOT-D).
 // 2. Guarda siempre la fila en Notificacion ANTES del return temprano sin dispositivos; si falla el
 //    guardado solo va al log y nunca frena el push ni revierte la cita.
-// 3. Si hay DispositivoPush activos, envia via EnvioNotificaciones y desactiva los invalidos.
-export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): Promise<void> {
-  const activa = await categoriaNotificacionActiva(usuarioId, aviso.datos.tipo);
-  if (!activa) return;
+// 3. Si enviarPush !== false y hay DispositivoPush activos, envia via EnvioNotificaciones y
+//    desactiva los invalidos.
+export async function enviarAvisoAUsuario(
+  usuarioId: string,
+  aviso: AvisoPush,
+  opciones: OpcionesEnvioAviso = {},
+): Promise<void> {
+  const barberiaId = opciones.barberiaId ?? null;
+  const enviarPush = opciones.enviarPush ?? true;
+  if (barberiaId === null) {
+    const activa = await categoriaNotificacionActiva(usuarioId, aviso.datos.tipo);
+    if (!activa) return;
+  }
 
   // E4B.L: si la fila se guardo, el push lleva su id; si no, sale sin el.
   let notificacionId: string | undefined;
@@ -258,6 +276,7 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
     const fila = await baseDatos.notificacion.create({
       data: {
         usuarioId,
+        barberiaId,
         tipo: aviso.datos.tipo,
         titulo: aviso.titulo.slice(0, 120),
         cuerpo: aviso.cuerpo.slice(0, 300),
@@ -278,6 +297,8 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
     );
   }
 
+  if (!enviarPush) return;
+
   const dispositivos = await baseDatos.dispositivoPush.findMany({
     where: { usuarioId, activo: true },
     select: { token: true },
@@ -285,7 +306,11 @@ export async function enviarAvisoAUsuario(usuarioId: string, aviso: AvisoPush): 
   if (dispositivos.length === 0) return;
   const { tokensInvalidos } = await envioNotificaciones().enviar(
     dispositivos.map((dispositivo) => dispositivo.token),
-    notificacionId ? { ...aviso, datos: { ...aviso.datos, notificacionId } } : aviso,
+    // D-84: una fila del panel (barberiaId) no se marca desde la app (frontera RN-NOT-E), así que su
+    // push no lleva notificacionId; se marca leída en la bandeja del panel.
+    notificacionId && barberiaId === null
+      ? { ...aviso, datos: { ...aviso.datos, notificacionId } }
+      : aviso,
   );
   // D-30: Expo respondio DeviceNotRegistered.
   if (tokensInvalidos.length > 0) {
@@ -303,20 +328,67 @@ function registrarFallo(tipo: TipoAvisoPush, citaId: string, error: unknown): vo
   );
 }
 
-// Destinos: el barbero (PerfilBarbero → Membresia → Usuario) y el cliente si tiene cuenta. En la
-// cancelacion se excluye a quien cancelo (RN-NOT-B); el sistema (canceladaPorId nulo) no excluye.
+const MS_24_HORAS = 24 * 60 * 60 * 1000;
+
+async function avisarPropietariosBarberia(
+  barberiaId: string,
+  aviso: AvisoPush,
+  opciones: { excluirUsuarioId?: string | null; enviarPush?: boolean } = {},
+): Promise<void> {
+  const propietarios = await baseDatos.membresia.findMany({
+    where: {
+      barberiaId,
+      rol: 'PROPIETARIO',
+      estado: 'ACTIVO',
+      ...(opciones.excluirUsuarioId ? { usuarioId: { not: opciones.excluirUsuarioId } } : {}),
+    },
+    select: { usuarioId: true },
+  });
+  await Promise.all(
+    propietarios.map((membresia) =>
+      enviarAvisoAUsuario(membresia.usuarioId, aviso, {
+        barberiaId,
+        enviarPush: opciones.enviarPush ?? false,
+      }).catch((error: unknown) =>
+        registro.error(
+          {
+            modulo: 'notificaciones',
+            tipo: aviso.datos.tipo,
+            barberiaId,
+            error: error instanceof Error ? error.message : 'desconocido',
+          },
+          'No se pudo guardar el aviso para el propietario',
+        ),
+      ),
+    ),
+  );
+}
+
+// Destinos app: el barbero (PerfilBarbero → Membresia → Usuario) y el cliente si tiene cuenta
+// (barberiaId nulo). En la cancelacion se excluye a quien cancelo (RN-NOT-B); el sistema no excluye.
+// Destinos panel (D-84): en CITA_CANCELADA avisa a los propietarios ACTIVO (barberiaId presente, sin
+// push, excluyendo al actor) solo si el cliente cancelo con inicio dentro de las proximas 24 h o si
+// el personal cancelo con menos de 2 h (esCancelacionTardia, D-80).
 async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> {
   const cita = await baseDatos.cita.findUnique({
     where: { id: citaId },
     select: {
+      barberiaId: true,
       clienteId: true,
+      nombreCliente: true,
       canceladaPorId: true,
       canceladaEn: true,
       estado: true,
       iniciaEn: true,
+      cliente: { select: { nombre: true, activo: true } },
       servicio: { select: { nombre: true } },
       barberia: { select: { zonaHoraria: true } },
-      perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
+      perfilBarbero: {
+        select: {
+          nombreVisible: true,
+          membresia: { select: { usuarioId: true } },
+        },
+      },
     },
   });
   if (!cita) return;
@@ -333,27 +405,68 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
   };
   // E4B.L, D-80: si la barberia cancela con menos de 2 horas, el cliente recibe un aviso que lo dice
   // y lo invita a elegir otra hora; el barbero recibe el de siempre.
-  const avisoCliente: AvisoPush =
-    tipo === 'CITA_CANCELADA' && esCancelacionTardia(cita)
-      ? {
-          titulo: 'La barbería canceló tu cita',
-          cuerpo: `Te avisamos con poco tiempo: ${cita.servicio.nombre}, ${cuando}. Elige otra hora.`,
-          datos: { tipo, citaId, tardia: true },
-        }
-      : aviso;
+  const tardiaPersonal = tipo === 'CITA_CANCELADA' && esCancelacionTardia(cita);
+  const avisoCliente: AvisoPush = tardiaPersonal
+    ? {
+        titulo: 'La barbería canceló tu cita',
+        cuerpo: `Te avisamos con poco tiempo: ${cita.servicio.nombre}, ${cuando}. Elige otra hora.`,
+        datos: { tipo, citaId, tardia: true },
+      }
+    : aviso;
   // Un envio por usuario: el fallo de uno no impide el del otro.
-  await Promise.all(
-    [...destinos].map((usuarioId) =>
-      enviarAvisoAUsuario(usuarioId, usuarioId === cita.clienteId ? avisoCliente : aviso).catch(
-        (error: unknown) => registrarFallo(tipo, citaId, error),
-      ),
+  const envios: Promise<void>[] = [...destinos].map((usuarioId) =>
+    enviarAvisoAUsuario(usuarioId, usuarioId === cita.clienteId ? avisoCliente : aviso).catch(
+      (error: unknown) => registrarFallo(tipo, citaId, error),
     ),
   );
+
+  // D-84: aviso en la bandeja del panel (sin push) solo para cancelaciones cercanas del cliente
+  // (<= 24 h antes del inicio) o cancelacion tardia de un barbero (< 2 h, D-80).
+  if (tipo === 'CITA_CANCELADA') {
+    const canceloClienteEn24h =
+      cita.canceladaPorId !== null &&
+      cita.canceladaPorId === cita.clienteId &&
+      cita.canceladaEn !== null &&
+      cita.iniciaEn.getTime() - cita.canceladaEn.getTime() <= MS_24_HORAS;
+
+    if (canceloClienteEn24h || tardiaPersonal) {
+      const nombreCorto = cita.cliente
+        ? formatearNombreCorto(cita.cliente.nombre, cita.cliente.activo)
+        : cita.nombreCliente
+          ? formatearNombreCorto(cita.nombreCliente, true)
+          : null;
+      // Solo nombra al barbero si canceló él; si fue otro propietario, texto neutro.
+      const canceloBarbero = cita.canceladaPorId === cita.perfilBarbero.membresia.usuarioId;
+      const avisoPropietario: AvisoPush = tardiaPersonal
+        ? {
+            titulo: 'Cancelación de último momento',
+            cuerpo: canceloBarbero
+              ? `${cita.perfilBarbero.nombreVisible} canceló ${cita.servicio.nombre} con menos de 2 h (${cuando}).`
+              : `Se canceló ${cita.servicio.nombre} (${cita.perfilBarbero.nombreVisible}) con menos de 2 h (${cuando}).`,
+            datos: { tipo: 'CITA_CANCELADA', barberiaId: cita.barberiaId, citaId, tardia: true },
+          }
+        : {
+            titulo: 'Cita cancelada',
+            cuerpo: `${nombreCorto ? `${nombreCorto} canceló ` : 'Cancelación: '}${cita.servicio.nombre} (${cita.perfilBarbero.nombreVisible}), ${cuando}.`,
+            datos: { tipo: 'CITA_CANCELADA', barberiaId: cita.barberiaId, citaId },
+          };
+      envios.push(
+        avisarPropietariosBarberia(cita.barberiaId, avisoPropietario, {
+          excluirUsuarioId: cita.canceladaPorId,
+          enviarPush: false,
+        }),
+      );
+    }
+  }
+
+  await Promise.all(envios);
 }
 
 // RN-NOT-A: llamar tras el commit. No espera el resultado ni lanza: el fallo solo va al log.
 export function avisarCita(tipo: TipoAvisoCambioCita, citaId: string): void {
-  void avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error));
+  rastrearAvisoSegundoPlano(
+    avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error)),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -428,9 +541,15 @@ async function avisarBloqueoAhora(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisad
     cuerpo,
     datos: { tipo, barberiaId: bloqueo.barberiaId, bloqueoId: bloqueo.id },
   };
+  // D-84: BLOQUEO_POR_APROBAR mantiene push + bandeja del panel; BLOQUEO_CREADO va solo a la
+  // bandeja del panel (sin push); BLOQUEO_RECHAZADO sigue en la app del barbero (barberiaId nulo).
+  const opcionesEnvio: OpcionesEnvioAviso =
+    tipo === 'BLOQUEO_RECHAZADO'
+      ? { barberiaId: null, enviarPush: true }
+      : { barberiaId: bloqueo.barberiaId, enviarPush: tipo === 'BLOQUEO_POR_APROBAR' };
   await Promise.all(
     destinos.map((usuarioId) =>
-      enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
+      enviarAvisoAUsuario(usuarioId, aviso, opcionesEnvio).catch((error: unknown) =>
         registrarFalloBloqueo(tipo, bloqueo.id, error),
       ),
     ),
@@ -444,19 +563,98 @@ function registrarFalloBloqueo(tipo: TipoAvisoBloqueo, bloqueoId: string, error:
   );
 }
 
-// Avisos de bloqueo en curso: las pruebas los esperan antes de limpiar la base, para que una fila de
-// Notificacion no aparezca despues de borrar las notificaciones y antes de borrar los usuarios.
+// Avisos asincronos en curso (bloqueos y panel): las pruebas los esperan antes de limpiar la base
+// o verificar filas en Notificacion, para evitar condiciones de carrera con limpiarBase().
 const avisosBloqueoEnCurso = new Set<Promise<void>>();
 
+function rastrearAvisoSegundoPlano(promesa: Promise<void>): void {
+  const envuelto = promesa.finally(() => avisosBloqueoEnCurso.delete(envuelto));
+  avisosBloqueoEnCurso.add(envuelto);
+}
+
 export function avisarBloqueo(tipo: TipoAvisoBloqueo, bloqueo: BloqueoAvisado): void {
-  const envio = avisarBloqueoAhora(tipo, bloqueo)
-    .catch((error: unknown) => registrarFalloBloqueo(tipo, bloqueo.id, error))
-    .finally(() => avisosBloqueoEnCurso.delete(envio));
-  avisosBloqueoEnCurso.add(envio);
+  rastrearAvisoSegundoPlano(
+    avisarBloqueoAhora(tipo, bloqueo).catch((error: unknown) =>
+      registrarFalloBloqueo(tipo, bloqueo.id, error),
+    ),
+  );
 }
 
 export async function esperarAvisosBloqueoEnCurso(): Promise<void> {
   await Promise.all([...avisosBloqueoEnCurso]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Avisos del propietario en el panel (E4D.I, O3, D-84): solo bandeja del panel (sin push).
+
+export function avisarCambioServicioPropietario(datos: {
+  barberiaId: string;
+  citaId: string;
+  actorId: string;
+  clienteNombreCorto: string | null;
+  servicioAnterior: string;
+  servicioNuevo: string;
+  iniciaEn: Date;
+  zona: string;
+}): void {
+  const cuando = fechaLocal(datos.iniciaEn, datos.zona);
+  const prefijo = datos.clienteNombreCorto ? `${datos.clienteNombreCorto} cambió ` : '';
+  const aviso: AvisoPush = {
+    titulo: 'Servicio de cita cambiado',
+    cuerpo: `${prefijo}${datos.servicioAnterior} → ${datos.servicioNuevo}, ${cuando}.`,
+    datos: { tipo: 'CITA_SERVICIO_CAMBIADO', barberiaId: datos.barberiaId, citaId: datos.citaId },
+  };
+  rastrearAvisoSegundoPlano(
+    avisarPropietariosBarberia(datos.barberiaId, aviso, {
+      excluirUsuarioId: datos.actorId,
+      enviarPush: false,
+    }),
+  );
+}
+
+export function avisarNuevaResena(datos: {
+  barberiaId: string;
+  resenaId: string;
+  clienteId: string;
+  calificacion: number;
+  autorCorto: string;
+  nombreBarbero: string;
+}): void {
+  const aviso: AvisoPush = {
+    titulo: 'Nueva reseña',
+    cuerpo: `${datos.autorCorto} calificó con ${datos.calificacion}★ a ${datos.nombreBarbero}.`,
+    datos: { tipo: 'NUEVA_RESENA', barberiaId: datos.barberiaId, resenaId: datos.resenaId },
+  };
+  rastrearAvisoSegundoPlano(
+    avisarPropietariosBarberia(datos.barberiaId, aviso, {
+      excluirUsuarioId: datos.clienteId,
+      enviarPush: false,
+    }),
+  );
+}
+
+export function avisarResenaReportada(datos: {
+  barberiaId: string;
+  resenaId: string;
+  reporteId: string;
+  actorId: string;
+}): void {
+  const aviso: AvisoPush = {
+    titulo: 'Reseña reportada',
+    cuerpo: 'Se reportó una reseña de tu barbería para revisión.',
+    datos: {
+      tipo: 'RESENA_REPORTADA',
+      barberiaId: datos.barberiaId,
+      resenaId: datos.resenaId,
+      reporteId: datos.reporteId,
+    },
+  };
+  rastrearAvisoSegundoPlano(
+    avisarPropietariosBarberia(datos.barberiaId, aviso, {
+      excluirUsuarioId: datos.actorId,
+      enviarPush: false,
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -754,29 +952,37 @@ function decodificarCursorNotificacion(cursor: string): { creadoEn: Date; id: st
   return { creadoEn: fecha.toJSDate(), id: idValido.data.toLowerCase() };
 }
 
-// Consulta barata respaldada por el indice parcial idx_notificaciones_usuario_no_leidas.
-export function contarNotificacionesNoLeidas(usuarioId: string): Promise<number> {
+// Consulta barata respaldada por los indices parciales de no leidas.
+// D-84 (RN-NOT-E): barberiaId = null cuenta solo la bandeja de la app (/usuarios/yo, /notificaciones);
+// barberiaId = <uuid> cuenta solo la bandeja del panel del propietario de esa barberia.
+export function contarNotificacionesNoLeidas(
+  usuarioId: string,
+  barberiaId: string | null = null,
+): Promise<number> {
   return baseDatos.notificacion.count({
-    where: { usuarioId, leidaEn: null },
+    where: { usuarioId, barberiaId, leidaEn: null },
   });
 }
 
-// GET /notificaciones?limite=&antesDe= (E4B.D, D-54): paginacion por cursor (creadoEn DESC, id DESC)
-// para evitar duplicados si llegan avisos durante el scroll. `noLeidas` solo en la primera pagina.
+// GET /notificaciones (barberiaId = null) y GET /barberias/:id/notificaciones (barberiaId = :id).
+// Paginacion por cursor (creadoEn DESC, id DESC) para evitar duplicados si llegan avisos durante el
+// scroll. `noLeidas` se incluye solo en la primera pagina (sin `antesDe`).
 export async function listarNotificaciones(
   usuarioId: string,
   entrada: EntradaConsultaNotificaciones,
+  barberiaId: string | null = null,
 ): Promise<RespuestaNotificaciones> {
   const cursor = entrada.antesDe ? decodificarCursorNotificacion(entrada.antesDe) : null;
   const where: Prisma.NotificacionWhereInput = cursor
     ? {
         usuarioId,
+        barberiaId,
         OR: [
           { creadoEn: { lt: cursor.creadoEn } },
           { creadoEn: cursor.creadoEn, id: { lt: cursor.id } },
         ],
       }
-    : { usuarioId };
+    : { usuarioId, barberiaId };
 
   const consultaFilas = baseDatos.notificacion.findMany({
     where,
@@ -787,7 +993,7 @@ export async function listarNotificaciones(
 
   const [filas, noLeidas] = cursor
     ? [await consultaFilas, undefined]
-    : await Promise.all([consultaFilas, contarNotificacionesNoLeidas(usuarioId)]);
+    : await Promise.all([consultaFilas, contarNotificacionesNoLeidas(usuarioId, barberiaId)]);
 
   const hayMas = filas.length > entrada.limite;
   const pagina = hayMas ? filas.slice(0, entrada.limite) : filas;
@@ -805,11 +1011,14 @@ export async function listarNotificaciones(
   };
 }
 
-// PATCH /notificaciones/:id/leida (E4B.D, D-54): idempotente (si ya estaba leida conserva leidaEn);
-// no UUID → DATOS_INVALIDOS 422; inexistente o ajena → NO_ENCONTRADO 404.
+// PATCH /notificaciones/:id/leida (barberiaId = null) y
+// PATCH /barberias/:id/notificaciones/:notificacionId/leida (barberiaId = :id).
+// Idempotente (conserva leidaEn); no UUID → DATOS_INVALIDOS 422; inexistente, ajena o de otra
+// barberia → NO_ENCONTRADO 404 (RN-NOT-E, AUT-09).
 export async function marcarNotificacionLeida(
   usuarioId: string,
   id: string,
+  barberiaId: string | null = null,
 ): Promise<NotificacionUsuario> {
   const valido = esquemaUuid.safeParse(id);
   if (!valido.success) {
@@ -819,11 +1028,11 @@ export async function marcarNotificacionLeida(
   }
   const idNormalizado = valido.data.toLowerCase();
   await baseDatos.notificacion.updateMany({
-    where: { id: idNormalizado, usuarioId, leidaEn: null },
+    where: { id: idNormalizado, usuarioId, barberiaId, leidaEn: null },
     data: { leidaEn: ahora() },
   });
   const fila = await baseDatos.notificacion.findFirst({
-    where: { id: idNormalizado, usuarioId },
+    where: { id: idNormalizado, usuarioId, barberiaId },
     select: SELECCION_NOTIFICACION,
   });
   if (!fila) {
@@ -832,10 +1041,13 @@ export async function marcarNotificacionLeida(
   return aNotificacionUsuario(fila);
 }
 
-// PATCH /notificaciones/leidas (E4B.D, D-54): marca todas las no leidas del usuario autenticado.
-export async function marcarTodasNotificacionesLeidas(usuarioId: string): Promise<void> {
+// PATCH /notificaciones/leidas (barberiaId = null) y PATCH /barberias/:id/notificaciones/leidas.
+export async function marcarTodasNotificacionesLeidas(
+  usuarioId: string,
+  barberiaId: string | null = null,
+): Promise<void> {
   await baseDatos.notificacion.updateMany({
-    where: { usuarioId, leidaEn: null },
+    where: { usuarioId, barberiaId, leidaEn: null },
     data: { leidaEn: ahora() },
   });
 }
