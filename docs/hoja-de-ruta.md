@@ -172,6 +172,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.O | `chore/nombre-barlis` | T8.37, T8.38, T8.39 | Nombre comercial Barlis (D-79): textos visibles y wordmark en app, panel y API; paquete de Android `app.barlis` y esquema `barlis://`; documentación |
 | E4B.P | `funcionalidad/pulido-ux` | T8.57, T8.65, T8.58, T8.59, T8.60, T8.61, T8.62, T8.63, T8.64, T8.66, T8.67 | Pulido UX integral en docs/semilla/IA, ampliación de API de Resumen y Reseñas, app (transversal, cliente, asesor/perfil, barbero), panel (transversal, negocio, configuración) y correcciones tras revisión |
 | E4B.Q | `fix/verificacion-correo` | T8.68, T8.69, T8.70, T8.71 | Verificación de correo confiable (D-81): correos propios desde la API (`EnvioCorreo` SMTP/memoria + `firebase-admin`), página `/accion-cuenta` en el panel y autocomprobación al volver a primer plano/pestaña en app y panel |
+| E4B.R | `funcionalidad/auditoria-ux` | T8.72, T8.73, T8.74, T8.75, T8.76 | Auditoría UX automática (D-25, D-26): revisión estática en Node sin dependencias, lint de accesibilidad en app y panel, capturas y reporte axe del panel con Playwright, flujos de captura Maestro en la app (respetando RN-27), skill `/auditar-ux` y primer informe de diagnóstico |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -246,6 +247,11 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.69 | Panel: página pública `/accion-cuenta` (`verifyEmail`, `resetPassword` con `esquemaClave`, diagnóstico de código Firebase solo en `DEV`, modos no soportados sin llamar a Firebase, sin persistencia ni registro de `oobCode`) y autocomprobación en `/verificar-correo` al volver a la pestaña (5 s) | AUT-01, AUT-02, AUT-07, D-40, D-81 | `tarea/verificacion-correo-t2` | T8.68 | hecha |
 | T8.70 | App: en «Verifica tu correo», comprobar sola la verificación al volver al primer plano (`AppState`) con `reload` + `getIdToken(true)`, intervalo mínimo de 5 s, usar los endpoints propios de la API y pruebas | AUT-01, AUT-02, AUT-07, D-40, D-81 | `tarea/verificacion-correo-t3` | T8.68, T8.71 | hecha |
 | T8.71 | API (`EnvioCorreo` + `firebase-admin`): `nodemailer` SMTP y memoria, variables `.env.example`, `POST /autenticacion/correo-verificacion` (204) y `POST /autenticacion/recuperar-clave` (202 neutro) con envío en segundo plano, escape de `displayName`, límites 1/min y 5/h, `contrato.ts` sincronizado, OpenAPI, Bruno y pruebas; conectar panel y app | AUT-01, AUT-02, AUT-07, D-01, D-15, D-40, D-81 | `tarea/verificacion-correo-t4` | T8.68 | hecha |
+| T8.72 | API (`espacio-trabajo`): script `auditoria-ux.mjs` sin dependencias con niveles `error`/`revisar`, exclusiones, `auditoria-ux.excepciones.json`, salida JSON y Markdown agrupada, y pruebas | D-25, D-26 | `tarea/auditoria-ux-t1` | E4B.Q | hecha |
+| T8.73 | Panel y app: lint de accesibilidad (`eslint-plugin-jsx-a11y` en `web`, `eslint-plugin-react-native-a11y` en `frontend`) configurado en `warn` sin romper `verificar.sh` | D-25, D-26 | `tarea/auditoria-ux-t2` | T8.72 | hecha |
+| T8.74 | Panel (`pruebas-e2e/`): script `npm run capturas` con Playwright y `@axe-core/playwright` en `1440×900` y `390×844` (claro/oscuro) usando credenciales de entorno y datos reales de la sesión | D-25, PNL-01 | `tarea/auditoria-ux-t3` | T8.73 | hecha |
+| T8.75 | App (`.maestro/capturas/`): flujos de cliente y barbero con `takeScreenshot` contra build de desarrollo (sin cámara ni rostro en Asesor, RN-27) y guía de Maestro/Java/adb en README | D-25, RN-27 | `tarea/auditoria-ux-t4` | T8.73 | hecha |
+| T8.76 | API (`espacio-trabajo` y `docs/`): skill única `auditar-ux/SKILL.md` (comando `/auditar-ux [app|panel|todo]`), `instalar.sh` y primer informe `api/docs/auditorias/ux-AAAA-MM-DD.md` | D-25, D-26, RN-27 | `tarea/auditoria-ux-t5` | T8.72, T8.73, T8.74, T8.75 | hecha |
 
 ## Etapa 4C. Panel del propietario 2.0
 
