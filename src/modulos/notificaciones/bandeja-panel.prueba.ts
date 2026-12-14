@@ -280,6 +280,80 @@ describe('T10.45 (D-84): emisores del propietario, frontera propietario-barbero 
     });
   });
 
+  it('RN-NOT-E, D-84: el push de un aviso del panel (BLOQUEO_POR_APROBAR) no lleva notificacionId, porque la app no puede marcar esa fila', async () => {
+    await enviarAvisoAUsuario(
+      IDS_PRUEBA.propietario,
+      {
+        titulo: 'Bloqueo por aprobar',
+        cuerpo: 'Carlos pidió bloquear 14:00 a 15:00.',
+        datos: {
+          tipo: 'BLOQUEO_POR_APROBAR',
+          barberiaId: IDS_PRUEBA.barberia,
+          bloqueoId: randomUUID(),
+        },
+      },
+      { barberiaId: IDS_PRUEBA.barberia },
+    );
+
+    // Envíos capturados tal cual (avisosA() quita notificacionId).
+    const capturados = envio.enviados.filter((e) => e.tokens.includes(TOKEN_PROPIETARIO));
+    expect(capturados).toHaveLength(1);
+    expect(capturados[0]?.aviso.datos).not.toHaveProperty('notificacionId');
+    const fila = await baseDatos.notificacion.findFirstOrThrow({
+      where: { usuarioId: IDS_PRUEBA.propietario, barberiaId: IDS_PRUEBA.barberia },
+    });
+    // La app no puede marcarla (frontera app/panel): se marca desde la bandeja del panel.
+    const desdeApp = await request(app)
+      .patch(`/api/v1/notificaciones/${fila.id}/leida`)
+      .set(auth(IDS_PRUEBA.propietario));
+    expect(desdeApp.status).toBe(404);
+    const desdePanel = await request(app)
+      .patch(`/api/v1/barberias/${IDS_PRUEBA.barberia}/notificaciones/${fila.id}/leida`)
+      .set(auth(IDS_PRUEBA.propietario));
+    expect(desdePanel.status).toBe(200);
+  });
+
+  it('D-80, D-84: si un propietario cancela con < 2 h, el co-propietario no lee que canceló el barbero', async () => {
+    const coPropietario = await crearUsuarioDePrueba({
+      nombre: 'Elena Ruiz',
+      correo: 'elena.cancela@barberly.test',
+    });
+    await baseDatos.membresia.create({
+      data: {
+        usuarioId: coPropietario.id,
+        barberiaId: IDS_PRUEBA.barberia,
+        rol: 'PROPIETARIO',
+        estado: 'ACTIVO',
+      },
+    });
+    const cita = await crearCitaDePrueba({
+      barberiaId: IDS_PRUEBA.barberia,
+      perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+      servicioId: IDS_PRUEBA.servicioCorte,
+      iniciaEn: new Date(AHORA.getTime() + 90 * 60 * 1000), // 1 h 30 min
+    });
+
+    const resp = await request(app)
+      .patch(`/api/v1/citas/${cita.id}/cancelar`)
+      .set(auth(IDS_PRUEBA.propietario))
+      .send({ motivo: 'Corte de luz' });
+    expect(resp.status, JSON.stringify(resp.body)).toBe(200);
+    await esperarAvisosBloqueoEnCurso();
+
+    const panel = await request(app)
+      .get(`/api/v1/barberias/${IDS_PRUEBA.barberia}/notificaciones`)
+      .set(auth(coPropietario.id));
+    expect(panel.body.datos).toHaveLength(1);
+    const [aviso] = panel.body.datos;
+    expect(aviso.titulo).toBe('Cancelación de último momento');
+    expect(aviso.cuerpo).toMatch(/^Se canceló /);
+    // RN-NOT-B: quien canceló no recibe su propio aviso.
+    const propio = await request(app)
+      .get(`/api/v1/barberias/${IDS_PRUEBA.barberia}/notificaciones`)
+      .set(auth(IDS_PRUEBA.propietario));
+    expect(propio.body.datos).toHaveLength(0);
+  });
+
   it('CITA_CANCELADA por cliente: <= 24 h avisa al panel sin push ni telefono/correo; > 24 h no avisa al propietario', async () => {
     await baseDatos.usuario.update({
       where: { id: IDS_PRUEBA.cliente },
@@ -367,6 +441,8 @@ describe('T10.45 (D-84): emisores del propietario, frontera propietario-barbero 
         tardia: true,
       },
     });
+    // Canceló el barbero: el aviso lo nombra.
+    expect(panel.body.datos[0].cuerpo).not.toMatch(/^Se canceló /);
   });
 
   it('propietario que tambien es barbero recibe su aviso de barbero en la app y su aviso de propietario solo en el panel, sin duplicados', async () => {
