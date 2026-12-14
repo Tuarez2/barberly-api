@@ -4,6 +4,7 @@ import { Router } from 'express';
 
 import { esquemaConsultaEstadisticas } from '../../compartido/contrato';
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
+import { exigirFuncionalidad } from '../../compartido/plan';
 import * as controlador from './controlador';
 
 export const rutasEstadisticas = Router();
@@ -15,4 +16,14 @@ rutasEstadisticas.get(
   exigirRol('PROPIETARIO'),
   validar(esquemaConsultaEstadisticas, 'query'),
   controlador.obtenerEstadisticas,
+);
+
+rutasEstadisticas.get(
+  '/:id/estadisticas/demanda',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  exigirFuncionalidad('ESTADISTICAS_AVANZADAS'), // S2: plan Pro
+  validar(esquemaConsultaEstadisticas, 'query'),
+  controlador.obtenerDemanda,
 );

@@ -9,9 +9,11 @@ import { intervalosActividad, type MembresiaBarbero } from '../../compartido/act
 import { baseDatos } from '../../compartido/base-datos';
 import {
   type ConsultaEstadisticas,
+  type DemandaEstadisticas,
   type Estadisticas,
   METODOS_PAGO,
   type PeriodoEstadisticas,
+  type PeriodoEstadisticasRespuesta,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import {
@@ -372,6 +374,20 @@ async function indicadoresRango(
   };
 }
 
+// Periodo tal como lo devuelven todos los endpoints.
+export function periodoRespuesta(contexto: ContextoEstadisticas): PeriodoEstadisticasRespuesta {
+  const { actual, anterior } = contexto.periodo;
+  return {
+    periodo: contexto.periodo.periodo,
+    desde: actual.desde,
+    hasta: actual.hasta,
+    anteriorDesde: anterior.desde,
+    anteriorHasta: anterior.hasta,
+    zonaHoraria: contexto.zona,
+    barberoId: contexto.barberoId,
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // GET /barberias/:id/estadisticas (EST-01 a EST-03, HU-EST-01).
 
@@ -413,15 +429,7 @@ export async function obtenerEstadisticas(
   const ticketAnterior = Number(dinero(antes.ticketPromedio));
 
   return {
-    periodo: {
-      periodo: contexto.periodo.periodo,
-      desde: actual.desde,
-      hasta: actual.hasta,
-      anteriorDesde: anterior.desde,
-      anteriorHasta: anterior.hasta,
-      zonaHoraria: contexto.zona,
-      barberoId: contexto.barberoId,
-    },
+    periodo: periodoRespuesta(contexto),
     tarjetas: {
       ingresos: {
         actual: dinero(ahoraRango.ingresos),
@@ -456,5 +464,207 @@ export async function obtenerEstadisticas(
         total: dinero(porMetodo.get(metodo) ?? CERO),
       })),
     },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /barberias/:id/estadisticas/demanda (EST-04 a EST-06, HU-EST-02, RN-EST-B, D-85).
+
+const TOP_SERVICIOS = 5;
+
+function filtroBarberoSql(contexto: ContextoEstadisticas): Prisma.Sql {
+  return contexto.barberoId === null
+    ? Prisma.empty
+    : Prisma.sql`AND c."perfilBarberoId" = ${contexto.barberoId}::uuid`;
+}
+
+async function reservadosPorBarbero(
+  contexto: ContextoEstadisticas,
+  rango: RangoLocal,
+  actividad: Map<string, Intervalo[]>,
+): Promise<Map<string, number>> {
+  const filas = await baseDatos.$queryRaw<{ barberoId: string; minutos: number }[]>`
+    SELECT c."perfilBarberoId"::text AS "barberoId",
+           SUM(EXTRACT(EPOCH FROM (c."terminaEn" - c."iniciaEn")) / 60)::float8 AS minutos
+    FROM citas c
+    WHERE c."barberiaId" = ${contexto.barberiaId}::uuid
+      AND c."iniciaEn" >= ${rango.inicio} AND c."iniciaEn" < ${rango.fin}
+      AND ${condicionReservada(contexto.instante)}
+      AND ${condicionActivo(actividad)}
+      ${filtroBarberoSql(contexto)}
+    GROUP BY 1
+  `;
+  return new Map(filas.map((fila) => [fila.barberoId, fila.minutos]));
+}
+
+async function mapaCalor(contexto: ContextoEstadisticas, rango: RangoLocal) {
+  const filas = await baseDatos.$queryRaw<{ diaSemana: number; hora: number; citas: number }[]>`
+    SELECT EXTRACT(ISODOW FROM c."iniciaEn" AT TIME ZONE ${contexto.zona})::int AS "diaSemana",
+           EXTRACT(HOUR FROM c."iniciaEn" AT TIME ZONE ${contexto.zona})::int AS hora,
+           COUNT(*)::int AS citas
+    FROM citas c
+    WHERE c."barberiaId" = ${contexto.barberiaId}::uuid
+      AND c."iniciaEn" >= ${rango.inicio} AND c."iniciaEn" < ${rango.fin}
+      AND ${condicionReservada(contexto.instante)}
+      ${filtroBarberoSql(contexto)}
+    GROUP BY 1, 2
+    ORDER BY 1, 2
+  `;
+  return filas;
+}
+
+async function cancelacionesYAusencias(contexto: ContextoEstadisticas, rango: RangoLocal) {
+  const [fila] = await baseDatos.$queryRaw<
+    {
+      total: number;
+      porCliente: number;
+      porPersonal: number;
+      porSistema: number;
+      ausencias: number;
+    }[]
+  >`
+    SELECT COUNT(*) FILTER (WHERE c.estado = 'CANCELADA')::int AS total,
+           COUNT(*) FILTER (WHERE c.estado = 'CANCELADA' AND c."canceladaPorId" IS NOT NULL
+                              AND c."canceladaPorId" = c."clienteId")::int AS "porCliente",
+           COUNT(*) FILTER (WHERE c.estado = 'CANCELADA' AND c."canceladaPorId" IS NOT NULL
+                              AND c."canceladaPorId" IS DISTINCT FROM c."clienteId")::int AS "porPersonal",
+           COUNT(*) FILTER (WHERE c.estado = 'CANCELADA' AND c."canceladaPorId" IS NULL)::int AS "porSistema",
+           COUNT(*) FILTER (WHERE c.estado = 'AUSENTE')::int AS ausencias
+    FROM citas c
+    WHERE c."barberiaId" = ${contexto.barberiaId}::uuid
+      AND c."iniciaEn" >= ${rango.inicio} AND c."iniciaEn" < ${rango.fin}
+      ${filtroBarberoSql(contexto)}
+  `;
+  return {
+    cancelaciones: {
+      total: fila?.total ?? 0,
+      porCliente: fila?.porCliente ?? 0,
+      porPersonal: fila?.porPersonal ?? 0,
+      porSistema: fila?.porSistema ?? 0,
+    },
+    ausencias: fila?.ausencias ?? 0,
+  };
+}
+
+async function serviciosDelPeriodo(contexto: ContextoEstadisticas, rango: RangoLocal) {
+  const [masSolicitados, masIngresos] = await Promise.all([
+    baseDatos.$queryRaw<{ servicioId: string; nombre: string; citas: number }[]>`
+      SELECT s.id::text AS "servicioId", s.nombre, COUNT(*)::int AS citas
+      FROM citas c
+      JOIN servicios s ON s.id = c."servicioId" AND s."barberiaId" = c."barberiaId"
+      WHERE c."barberiaId" = ${contexto.barberiaId}::uuid
+        AND c.estado = 'COMPLETADA'
+        AND c."iniciaEn" >= ${rango.inicio} AND c."iniciaEn" < ${rango.fin}
+        ${filtroBarberoSql(contexto)}
+      GROUP BY s.id, s.nombre
+      ORDER BY citas DESC, s.nombre ASC
+      LIMIT ${TOP_SERVICIOS}
+    `,
+    baseDatos.$queryRaw<{ servicioId: string; nombre: string; total: string }[]>`
+      SELECT s.id::text AS "servicioId", s.nombre, SUM(p.monto)::text AS total
+      FROM pagos p
+      JOIN citas c ON c.id = p."citaId"
+      JOIN servicios s ON s.id = c."servicioId" AND s."barberiaId" = c."barberiaId"
+      WHERE p."barberiaId" = ${contexto.barberiaId}::uuid
+        AND c."barberiaId" = ${contexto.barberiaId}::uuid
+        AND p.estado = 'APROBADO'
+        AND c."iniciaEn" >= ${rango.inicio} AND c."iniciaEn" < ${rango.fin}
+        AND (p.tipo = 'FINAL'
+             OR (p.tipo = 'ANTICIPO' AND c.estado IN ('COMPLETADA', 'CANCELADA', 'AUSENTE')))
+        ${filtroBarberoSql(contexto)}
+      GROUP BY s.id, s.nombre
+      ORDER BY SUM(p.monto) DESC, s.nombre ASC
+      LIMIT ${TOP_SERVICIOS}
+    `,
+  ]);
+  return {
+    masSolicitados,
+    masIngresos: masIngresos.map((fila) => ({
+      ...fila,
+      total: dinero(new Prisma.Decimal(fila.total)),
+    })),
+  };
+}
+
+// EST-06, RN-27: solo lo guardado (la recomendacion y su cita), nunca fotos. Una consulta cuenta si
+// es de la barberia o si termino en una cita suya (asesor general, D-48).
+async function asesorDelPeriodo(contexto: ContextoEstadisticas, rango: RangoLocal) {
+  const [conteo, cortes] = await Promise.all([
+    baseDatos.$queryRaw<{ consultas: number; conReserva: number }[]>`
+      SELECT COUNT(*)::int AS consultas,
+             COUNT(*) FILTER (WHERE c.id IS NOT NULL AND c.estado <> 'CANCELADA')::int AS "conReserva"
+      FROM consultas_estilo ce
+      LEFT JOIN citas c ON c.id = ce."citaId" AND c."barberiaId" = ${contexto.barberiaId}::uuid
+      WHERE ce."creadoEn" >= ${rango.inicio} AND ce."creadoEn" < ${rango.fin}
+        AND (ce."barberiaId" = ${contexto.barberiaId}::uuid OR c.id IS NOT NULL)
+    `,
+    baseDatos.$queryRaw<{ servicioId: string; nombre: string; veces: number }[]>`
+      SELECT s.id::text AS "servicioId", s.nombre, COUNT(*)::int AS veces
+      FROM consultas_estilo ce
+      CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(ce.recomendaciones) = 'array' THEN ce.recomendaciones ELSE '[]'::jsonb END
+      ) AS e(elemento)
+      JOIN servicios s ON s.id::text = e.elemento->>'servicioId'
+                      AND s."barberiaId" = ${contexto.barberiaId}::uuid
+      WHERE ce."barberiaId" = ${contexto.barberiaId}::uuid
+        AND ce."creadoEn" >= ${rango.inicio} AND ce."creadoEn" < ${rango.fin}
+      GROUP BY s.id, s.nombre
+      ORDER BY veces DESC, s.nombre ASC
+      LIMIT ${TOP_SERVICIOS}
+    `,
+  ]);
+  const consultas = conteo[0]?.consultas ?? 0;
+  const conReserva = conteo[0]?.conReserva ?? 0;
+  return {
+    consultas,
+    conReserva,
+    conversion: porcentaje(conReserva, consultas),
+    cortesMasRecomendados: cortes,
+  };
+}
+
+export async function obtenerDemanda(
+  barberiaId: string,
+  consulta: ConsultaEstadisticas,
+): Promise<DemandaEstadisticas> {
+  const contexto = await cargarContexto(barberiaId, consulta);
+  const rango = contexto.periodo.actual;
+  const actividad = await intervalosActividad(
+    contexto.perfiles.map((perfil) => perfil.membresia),
+    rango.inicio,
+    rango.fin,
+  );
+  const [reservados, disponibles, mapa, cancelaciones, servicios, asesor] = await Promise.all([
+    reservadosPorBarbero(contexto, rango, actividad),
+    minutosDisponibles(contexto, rango, actividad),
+    mapaCalor(contexto, rango),
+    cancelacionesYAusencias(contexto, rango),
+    serviciosDelPeriodo(contexto, rango),
+    asesorDelPeriodo(contexto, rango),
+  ]);
+
+  const porBarbero = contexto.perfiles
+    .filter((perfil) => (actividad.get(perfil.id) ?? []).length > 0 || reservados.has(perfil.id))
+    .map((perfil) => {
+      const minutosReservados = Math.round(reservados.get(perfil.id) ?? 0);
+      const minutosDisponibles = Math.round(disponibles.get(perfil.id) ?? 0);
+      return {
+        barberoId: perfil.id,
+        nombreVisible: perfil.nombreVisible,
+        ocupacion: porcentaje(minutosReservados, minutosDisponibles),
+        minutosReservados,
+        minutosDisponibles,
+      };
+    });
+  const totalReservados = [...reservados.values()].reduce((suma, valor) => suma + valor, 0);
+  const totalDisponibles = [...disponibles.values()].reduce((suma, valor) => suma + valor, 0);
+
+  return {
+    periodo: periodoRespuesta(contexto),
+    ocupacion: { total: porcentaje(totalReservados, totalDisponibles), porBarbero },
+    mapaCalor: mapa,
+    ...cancelaciones,
+    servicios,
+    asesor,
   };
 }

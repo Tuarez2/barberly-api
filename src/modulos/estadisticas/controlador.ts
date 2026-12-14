@@ -20,3 +20,11 @@ export async function obtenerEstadisticas(req: Request, res: Response): Promise<
   );
   res.status(200).json({ datos });
 }
+
+export async function obtenerDemanda(req: Request, res: Response): Promise<void> {
+  const datos = await servicio.obtenerDemanda(
+    barberiaDe(req),
+    req.validado as ConsultaEstadisticas,
+  );
+  res.status(200).json({ datos });
+}

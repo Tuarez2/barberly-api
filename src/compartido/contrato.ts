@@ -3322,3 +3322,59 @@ export type Estadisticas = z.infer<typeof esquemaEstadisticas>;
 export const esquemaRespuestaEstadisticas = z.object({ datos: esquemaEstadisticas });
 
 export type RespuestaEstadisticas = z.infer<typeof esquemaRespuestaEstadisticas>;
+
+// GET /barberias/:id/estadisticas/demanda (EST-04 a EST-06, HU-EST-02, RN-EST-B, D-85).
+export const esquemaOcupacionBarbero = z.object({
+  barberoId: z.uuid(), // id del PerfilBarbero
+  nombreVisible: z.string(),
+  ocupacion: z.number().min(0).max(100),
+  minutosReservados: z.number().int().nonnegative(),
+  minutosDisponibles: z.number().int().nonnegative(),
+});
+
+// Citas reservadas por dia ISO (1 = lunes … 7 = domingo) y hora local de inicio; solo celdas con citas.
+export const esquemaCeldaMapaCalor = z.object({
+  diaSemana: z.number().int().min(1).max(7),
+  hora: z.number().int().min(0).max(23),
+  citas: z.number().int().positive(),
+});
+
+export const esquemaDemandaEstadisticas = z.object({
+  periodo: esquemaPeriodoEstadisticas,
+  ocupacion: z.object({
+    total: z.number().min(0).max(100),
+    porBarbero: z.array(esquemaOcupacionBarbero),
+  }),
+  mapaCalor: z.array(esquemaCeldaMapaCalor),
+  cancelaciones: z.object({
+    total: z.number().int().nonnegative(),
+    porCliente: z.number().int().nonnegative(),
+    porPersonal: z.number().int().nonnegative(),
+    porSistema: z.number().int().nonnegative(), // anticipo vencido
+  }),
+  ausencias: z.number().int().nonnegative(),
+  servicios: z.object({
+    // Top 5 por citas COMPLETADA y top 5 por ingresos RN-37.
+    masSolicitados: z.array(
+      z.object({ servicioId: z.uuid(), nombre: z.string(), citas: z.number().int().positive() }),
+    ),
+    masIngresos: z.array(
+      z.object({ servicioId: z.uuid(), nombre: z.string(), total: esquemaDineroEstadisticas }),
+    ),
+  }),
+  // Sin filtro por barbero: las consultas no tienen barbero (D-85).
+  asesor: z.object({
+    consultas: z.number().int().nonnegative(),
+    conReserva: z.number().int().nonnegative(),
+    conversion: z.number().min(0).max(100),
+    cortesMasRecomendados: z.array(
+      z.object({ servicioId: z.uuid(), nombre: z.string(), veces: z.number().int().positive() }),
+    ),
+  }),
+});
+
+export type DemandaEstadisticas = z.infer<typeof esquemaDemandaEstadisticas>;
+
+export const esquemaRespuestaDemandaEstadisticas = z.object({ datos: esquemaDemandaEstadisticas });
+
+export type RespuestaDemandaEstadisticas = z.infer<typeof esquemaRespuestaDemandaEstadisticas>;
