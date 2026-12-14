@@ -108,5 +108,17 @@ Resueltas por D-44 y D-45 (ya en las secciones de arriba). Para el PR: `incluirI
 - `<reglas>` y `PATCH /barberias/:id/reglas` suman `modoBloqueos` (`AVISAR` o `APROBAR`); el detalle está en agenda.md, sección E4B.L.
 - Panel, Resumen: el aviso "Tu barbería es visible" se cierra con "Entendido" (solo oculta el aviso en ese navegador; no cambia la publicación).
 
+## E4D.H (D-83): O4 Visible para clientes
+- `Barberia` agrega `visibleParaClientes` (`Boolean`, default `true`, independiente de `publicada` de D-07) y `fechaRegresoEn` (`Timestamptz(3)` nula; `CHECK`: si `visibleParaClientes = true`, `fechaRegresoEn IS NULL`).
+- Ruta nueva `PATCH /barberias/:id/visibilidad` (solo P; barbero → `ACCESO_DENEGADO` 403; otra barbería → `NO_ENCONTRADO` 404): cuerpo estricto `{ visibleParaClientes: boolean, fechaRegresoEn?: string | null }`.
+  - Con `visibleParaClientes: true`: deja `fechaRegresoEn` en `null`; si llega `fechaRegresoEn` no nulo → `DATOS_INVALIDOS` 422.
+  - Con `visibleParaClientes: false`: `fechaRegresoEn` opcional (ISO UTC con desplazamiento, `> ahora`; pasada o igual → `DATOS_INVALIDOS` 422).
+  - No recalcula `publicada` (D-07). Audita `BARBERIA_VISIBILIDAD_CAMBIADA` con antes y después. Responde `200 { datos: { id, publicada, visibleParaClientes, fechaRegresoEn } }`.
+- `GET /barberias/:id/configuracion` suma `visibleParaClientes` y `fechaRegresoEn`.
+- `GET /barberias/:id/resumen` emite el aviso `{ tipo: "BARBERIA_PAUSADA", cantidad: 1 }` cuando `!visibleParaClientes && fechaRegresoEn !== null && ahora >= fechaRegresoEn` (informativa: no reactiva sola).
+- `POST /barberias/:id/citas` (cita manual del personal) también se rechaza con `BARBERIA_PAUSADA` (409, `detalles: { fechaRegresoEn }`) mientras `visibleParaClientes` es `false` (RN-PAU-A).
+- Cálculo único de «¿acepta reservas?» en `src/compartido/publicacion.ts` (`barberiaAceptaReservas`, `filtroBarberiaAceptaReservas`, `sqlBarberiaAceptaReservas`), listo para extenderse con S4 sin caminos paralelos.
+- Criterios: P pausa con `fechaRegresoEn` futura → `200`, auditoría `BARBERIA_VISIBILIDAD_CAMBIADA`, `publicada` intacta; P intenta pausar con `fechaRegresoEn` pasada o reactivar enviando `fechaRegresoEn` → `DATOS_INVALIDOS` 422; B → `403`; otra barbería → `404`; P reactiva → `200` con `fechaRegresoEn: null`; si pasa `fechaRegresoEn` y sigue pausada, `GET /resumen` trae aviso `BARBERIA_PAUSADA`.
+
 ## Referencias
 DERCAS §2.4, §2.5, §3.5, §4.4, §8.7, §9.2, §10.2, §12.2, CU-20, HU-ADM-01 a 03; decisiones D-06, D-07, D-08, D-10, D-18, D-31, D-40, D-44, D-45, D-49.
