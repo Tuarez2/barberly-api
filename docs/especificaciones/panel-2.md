@@ -318,6 +318,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 | Ficha del cliente | — | `/clientes/:clave` | — | `GET /barberias/:id/clientes/:clave` (D-82) | E4D.G |
 | Enlace público del QR | — | `/b/:barberiaId` | — (pública sin API, DERCAS) | — | E4D.G |
 | Tablero para TV | — | `/tablero` | `GET /barberias/:id/agenda` | — | E4D.G |
+| Notificaciones (O3, D-84) | — | `/notificaciones` | — | `GET` y `PATCH /barberias/:id/notificaciones` | E4D.I |
 
 ### Detalles por pantalla
 - **Resumen (17:990):**
@@ -444,5 +445,10 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 - **O4 en `/resumen`:** si la barbería está pausada y `fechaRegresoEn` ya pasó (`aviso.tipo === "BARBERIA_PAUSADA"` de `GET /barberias/:id/resumen`), muestra una tarjeta/aviso claro **«Tu barbería sigue pausada»** con botón directo para reactivar (`PATCH /barberias/:id/visibilidad { visibleParaClientes: true }`); si está pausada con fecha futura o sin fecha, muestra un aviso informativo compacto con enlace a `/barberia`.
 - **O6 en Detalle de cita (`/agenda/citas/:id`):** cuando la cita está `CONFIRMADA`, ofrece la acción **«Cambiar servicio»** (ruta `/agenda/citas/:id/cambiar-servicio` en `CitaPanel`, igual que Reasignar), listando los servicios activos que ofrece el barbero asignado (con precio y duración), bloqueando el servicio actual y mostrando errores claros ante `HORARIO_OCUPADO`, `FUERA_DE_HORARIO`, `BARBERO_NO_DISPONIBLE`, `CRUCE_DEL_CLIENTE` o `ANTICIPO_SUPERA_PRECIO`.
 
+## E4D.I (D-84): Notificaciones del panel (O3)
+- **Campana con contador (`MarcoPanel`):** botón/enlace con ícono `Bell` e insignia numérica cuando hay no leídas (`99+` si supera 99), presente en la barra lateral (escritorio completo y modo compacto con `Tooltip`) y en la cabecera fija en móvil.
+- **Página `/notificaciones`:** muestra únicamente los avisos de la barbería activa (AUT-09); al cambiar de barbería desde el conmutador, la campana y la lista se actualizan a la nueva barbería. Agrupa en **Hoy**, **Esta semana** y **Anteriores** en la `zonaHoraria` de la barbería, ofrece «Marcar todas como leídas», marcar individualmente y paginación con «Cargar más». Al tocar un aviso, lo marca leído y abre su pantalla relacionada (O3): `/horarios/cierres` (`BLOQUEO_POR_APROBAR`, `BLOQUEO_CREADO`), `/agenda/citas/:citaId` (`CITA_CANCELADA`, `CITA_SERVICIO_CAMBIADO`), `/resenas` (`NUEVA_RESENA`, `RESENA_REPORTADA`), `/agenda?vista=lista&fecha=<ayer>&estado=CONFIRMADA` (`CITAS_SIN_CERRAR`) y `/barberia` (`BARBERIA_PAUSADA`).
+- **Actualización periódica:** consulta cada **60 s** solo cuando la pestaña está visible (`document.visibilityState === 'visible'`, `refetchIntervalInBackground: false`) y refresca al volver a la pestaña (`visibilitychange` / foco), sin WebSockets ni dependencias nuevas.
+
 ## Referencias
-DERCAS §3.5 (ADM), §3.8 (PAG), §4.3 y §4.6, §9.2 y §10.2. `docs/especificaciones/administracion.md`, `agenda.md`, `pagos.md`, `notificaciones.md`, `reservas.md`. D-07, D-09, D-24, D-31, D-38, D-41, D-44, D-47, D-55, D-58 y D-60 a D-67.
+DERCAS §3.5 (ADM), §3.8 (PAG), §4.3 y §4.6, §9.2 y §10.2. `docs/especificaciones/administracion.md`, `agenda.md`, `pagos.md`, `notificaciones.md`, `reservas.md`. D-07, D-09, D-24, D-31, D-38, D-41, D-44, D-47, D-55, D-58, D-60 a D-67 y D-80 a D-84.
