@@ -19,7 +19,11 @@ import { esCancelacionTardia } from '../../compartido/cancelacion-tardia';
 import { baseDatos } from '../../compartido/base-datos';
 import { citaDeClave, codigoDeError } from '../../compartido/claves-archivos';
 import { enriquecerCitasConMarcas, type InfoClienteCita } from '../../compartido/clientes-barberia';
-import { esquemaUuid, MAXIMO_DIAS_DISPONIBILIDAD } from '../../compartido/contrato';
+import {
+  esquemaUuid,
+  formatearNombreCorto,
+  MAXIMO_DIAS_DISPONIBILIDAD,
+} from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
 import { barberiaAceptaReservas, errorBarberiaPausada } from '../../compartido/publicacion';
@@ -27,7 +31,12 @@ import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
-import { avisarCita, enviarAvisoAUsuario, fechaLocal } from '../notificaciones/servicio';
+import {
+  avisarCambioServicioPropietario,
+  avisarCita,
+  enviarAvisoAUsuario,
+  fechaLocal,
+} from '../notificaciones/servicio';
 import { aResena, puedeResenarCita, SELECCION_RESENA } from '../resenas/servicio';
 import { solicitarOfrecerHorariosLiberados } from '../../tareas/index';
 import type {
@@ -1979,9 +1988,11 @@ interface ResultadoCambioServicio {
   instante: Date;
   vencidas: Vencidas;
   liberoTiempo: boolean;
+  barberiaId: string;
   servicioAnteriorNombre: string;
   barberoUsuarioId: string;
   clienteId: string | null;
+  clienteNombreCorto: string | null;
 }
 
 const cambioServicioInvalido = () =>
@@ -1994,6 +2005,7 @@ const cambioServicioInvalido = () =>
 function avisarCambioServicio(
   actorId: string,
   datos: {
+    barberiaId: string;
     citaId: string;
     servicioAnterior: string;
     servicioNuevo: string;
@@ -2001,10 +2013,20 @@ function avisarCambioServicio(
     zona: string;
     barberoUsuarioId: string;
     clienteId: string | null;
+    clienteNombreCorto: string | null;
   },
 ): void {
-  const { citaId, servicioAnterior, servicioNuevo, iniciaEn, zona, barberoUsuarioId, clienteId } =
-    datos;
+  const {
+    barberiaId,
+    citaId,
+    servicioAnterior,
+    servicioNuevo,
+    iniciaEn,
+    zona,
+    barberoUsuarioId,
+    clienteId,
+    clienteNombreCorto,
+  } = datos;
   const aviso = {
     titulo: 'Servicio de cita cambiado',
     cuerpo: `${servicioAnterior} → ${servicioNuevo}, ${fechaLocal(iniciaEn, zona)}`,
@@ -2025,6 +2047,20 @@ function avisarCambioServicio(
         'No se pudo enviar el aviso push de cambio de servicio',
       ),
     );
+  }
+
+  // D-84: cuando el cliente cambia el servicio, tambien se avisa al propietario en el panel (sin push).
+  if (clienteId !== null && actorId === clienteId) {
+    avisarCambioServicioPropietario({
+      barberiaId,
+      citaId,
+      actorId,
+      clienteNombreCorto,
+      servicioAnterior,
+      servicioNuevo,
+      iniciaEn,
+      zona,
+    });
   }
 }
 
@@ -2078,6 +2114,7 @@ export async function cambiarServicioCita(
           terminaEn: true,
           precioReserva: true,
           duracionReserva: true,
+          cliente: { select: { nombre: true, activo: true } },
           servicio: { select: { nombre: true } },
           barberia: {
             select: {
@@ -2259,9 +2296,13 @@ export async function cambiarServicioCita(
         instante,
         vencidas,
         liberoTiempo: nuevoTerminaEn.getTime() < actual.terminaEn.getTime(),
+        barberiaId: actual.barberiaId,
         servicioAnteriorNombre: actual.servicio.nombre,
         barberoUsuarioId: actual.perfilBarbero.membresia.usuarioId,
         clienteId: actual.clienteId,
+        clienteNombreCorto: actual.cliente
+          ? formatearNombreCorto(actual.cliente.nombre, actual.cliente.activo)
+          : null,
       };
     };
 
@@ -2279,6 +2320,7 @@ export async function cambiarServicioCita(
       for (const vencidaId of resultado.vencidas.ids) avisarCita('CITA_CANCELADA', vencidaId);
       if (resultado.liberoTiempo) solicitarOfrecerHorariosLiberados();
       avisarCambioServicio(usuarioId, {
+        barberiaId: resultado.barberiaId,
         citaId,
         servicioAnterior: resultado.servicioAnteriorNombre,
         servicioNuevo: resultado.fila.servicio.nombre,
@@ -2286,6 +2328,7 @@ export async function cambiarServicioCita(
         zona: resultado.fila.barberia.zonaHoraria,
         barberoUsuarioId: resultado.barberoUsuarioId,
         clienteId: resultado.clienteId,
+        clienteNombreCorto: resultado.clienteNombreCorto,
       });
       return aCita(resultado.fila, resultado.instante);
     } catch (error) {
