@@ -3371,6 +3371,15 @@ export const esquemaDemandaEstadisticas = z.object({
       z.object({ servicioId: z.uuid(), nombre: z.string(), veces: z.number().int().positive() }),
     ),
   }),
+  // EST-07, RN-EST-C: clientes con al menos 1 COMPLETADA en el periodo (total = nuevos + frecuentes
+  // + recurrentes). sinVisitas45 es un umbral fijo a hoy, distinto de "Por recuperar" (D-69).
+  clientes: z.object({
+    total: z.number().int().nonnegative(),
+    nuevos: z.number().int().nonnegative(),
+    frecuentes: z.number().int().nonnegative(),
+    recurrentes: z.number().int().nonnegative(),
+    sinVisitas45: z.number().int().nonnegative(),
+  }),
 });
 
 export type DemandaEstadisticas = z.infer<typeof esquemaDemandaEstadisticas>;

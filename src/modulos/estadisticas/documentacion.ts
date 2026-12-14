@@ -58,4 +58,22 @@ export const registrarEstadisticas: RegistrarDocumentacion = (registro) => {
       ...erroresComunes(),
     },
   });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/estadisticas/exportar',
+    tags: ['estadisticas'],
+    summary: 'Reporte CSV del periodo (EST-08, HU-EST-03, RN-EST-D, D-85)',
+    description:
+      'Solo PROPIETARIO; funcionalidad REPORTES (hoy siempre disponible). `text/csv; charset=utf-8` con BOM UTF-8, CRLF y columnas `seccion,concepto,valor`, con los mismos valores que /estadisticas y /demanda. Solo agregados: nombres de barberos y servicios, nunca de clientes ni teléfonos. Toda celda de texto que empiece con =, +, -, @, tabulación o retorno de carro lleva un apóstrofo delante; los números y el dinero no. Descarga `estadisticas-<desde>-<hasta>.csv`, sin caché.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroId, query: esquemaConsultaEstadisticas },
+    responses: {
+      200: {
+        description: 'CSV del periodo',
+        content: { 'text/csv': { schema: z.string() } },
+      },
+      ...erroresComunes(),
+    },
+  });
 };

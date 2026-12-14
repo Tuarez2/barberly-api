@@ -1,0 +1,15 @@
+meta {
+  name: Exportar CSV del mes (propietario)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/estadisticas/exportar?periodo=mes
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
