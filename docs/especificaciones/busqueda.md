@@ -133,5 +133,15 @@ Ninguna abierta. Decididas:
 9. Distancia en SQL (Haversine con `Prisma.sql`), `libreHoy` con prefiltro y tope de 100, `proximoHorarioHoy` en ISO UTC y `favoritas` solo visibles: decididos por el usuario para T8.18.
 8. Explorar 2.0, favoritas `BUS-09`, ubicación sin almacenar, búsqueda en `nombre` y `direccion` (sin campo `barrio`) y `"Libre hoy"` con la duración mínima de servicios activos: D-58.
 
+## E4D.H (D-83): barbería pausada (O4)
+- `esquemaBarberiaListada` suma `visibleParaClientes` (`boolean`) y `fechaRegresoEn` (`string | null`, ISO UTC).
+- `GET /barberias`:
+  - Sin `favoritas=true` (Explorar, búsqueda, `abierta`, `libreHoy`, `orden`): usa el filtro único `sqlBarberiaAceptaReservas` (`activo && publicada && visibleParaClientes`). Las barberías pausadas no aparecen.
+  - Con `favoritas=true`: incluye barberías `activo && publicada` aunque `visibleParaClientes` sea `false`; para las pausadas devuelve `visibleParaClientes: false`, `fechaRegresoEn`, `abierta: false` y `proximoHorarioHoy: null` (en la app se muestran como «Cerrada temporalmente» sin acción de reservar).
+- `GET /barberias/:id` (enlace directo o QR): si la barbería está `activo && publicada && !visibleParaClientes`, responde **`200`** con `visibleParaClientes: false`, `fechaRegresoEn`, `abierta: false` y `cierraA: null`. Si está `!activo || !publicada`, sigue respondiendo `404 NO_ENCONTRADO` a no miembros. En la app, al abrir una barbería pausada se muestra el aviso «Cerrada temporalmente» (con la fecha de regreso si existe en `zonaHoraria` de la barbería) y se ocultan/deshabilitan las acciones de reservar y lista de espera.
+- `PUT /barberias/:id/favorito`: admite barberías `activo && publicada` (también pausadas, para que quien llega por QR pueda guardarla); `DELETE` sigue idempotente.
+- `GET /asesor-estilo/barberias` y `POST /barberias/:id/asesor-estilo`: usan el cálculo único de «¿acepta reservas?» (la barbería pausada no sale en «Dónde hacértelo»; `POST /barberias/:id/asesor-estilo` en una pausada responde `BARBERIA_PAUSADA` 409).
+- Criterios: barbería publicada y pausada no aparece en `GET /barberias` ni en `GET /barberias?q=...` ni en `GET /asesor-estilo/barberias`; sí aparece en `GET /barberias?favoritas=true` con `visibleParaClientes: false`, `abierta: false`, `proximoHorarioHoy: null`; `GET /barberias/:id` responde `200` con `visibleParaClientes: false`, `fechaRegresoEn`, `abierta: false`, `cierraA: null`.
+
 ## Referencias
 DERCAS §3.2, §6 (HU-BUS-01 a HU-BUS-03), §9.2, §10.1, §10.2, §11.6, D-07, D-10, D-26, D-32, D-33, D-57, D-58.
