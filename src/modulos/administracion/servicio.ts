@@ -47,6 +47,7 @@ import {
   verificarLimiteMensualBarberia,
 } from '../../compartido/ia-asistida';
 import { ingresosPorDia } from '../../compartido/ingresos';
+import { instanteLocal, minutosLaborables } from '../../compartido/ocupacion';
 import { proveedorIaAsistida } from '../../compartido/proveedores-ia/ia-asistida';
 import {
   esquemaSalidaSugerenciaTexto,
@@ -734,11 +735,6 @@ function verificarDentroDelGeneral(
 }
 
 // Instante (ms UTC) de una hora local HH:mm en el dia local de `dia`.
-function instanteLocal(dia: DateTime, hora: string): number {
-  const [horas, minutos] = hora.split(':').map(Number) as [number, number];
-  return dia.set({ hour: horas, minute: minutos, second: 0, millisecond: 0 }).toMillis();
-}
-
 // La cita cabe si su dia local tiene horario general y propio (D-31), queda dentro de los dos
 // (RN-05) y no toca ninguna de sus pausas: el mismo calculo de jornada de la disponibilidad.
 function citaCabe(
@@ -1447,45 +1443,6 @@ export async function obtenerConfiguracion(
 const MINUTO_MS = 60_000;
 const MAXIMO_PROXIMAS = 5;
 const MS_CIERRE_CITA = 24 * 60 * MINUTO_MS; // RN-20: misma ventana que pendienteDeCierre
-
-type Intervalo = [number, number];
-
-function restarIntervalo(tramos: Intervalo[], quitar: Intervalo): Intervalo[] {
-  const [desde, hasta] = quitar;
-  return tramos.flatMap(([inicio, fin]): Intervalo[] => {
-    if (hasta <= inicio || desde >= fin) return [[inicio, fin]];
-    const restos: Intervalo[] = [];
-    if (desde > inicio) restos.push([inicio, desde]);
-    if (hasta < fin) restos.push([hasta, fin]);
-    return restos;
-  });
-}
-
-// Minutos laborables de un barbero en el dia: su horario propio menos la pausa y los bloqueos.
-function minutosLaborables(
-  dia: DateTime,
-  horario: {
-    horaApertura: string;
-    horaCierre: string;
-    inicioPausa: string | null;
-    finPausa: string | null;
-  },
-  bloqueos: { iniciaEn: Date; terminaEn: Date }[],
-): number {
-  let tramos: Intervalo[] = [
-    [instanteLocal(dia, horario.horaApertura), instanteLocal(dia, horario.horaCierre)],
-  ];
-  if (horario.inicioPausa !== null && horario.finPausa !== null) {
-    tramos = restarIntervalo(tramos, [
-      instanteLocal(dia, horario.inicioPausa),
-      instanteLocal(dia, horario.finPausa),
-    ]);
-  }
-  for (const bloqueo of bloqueos) {
-    tramos = restarIntervalo(tramos, [bloqueo.iniciaEn.getTime(), bloqueo.terminaEn.getTime()]);
-  }
-  return tramos.reduce((suma, [inicio, fin]) => suma + (fin - inicio) / MINUTO_MS, 0);
-}
 
 const DIAS_SERIE_SEMANAL = 7;
 const DIAS_VENTANA_COMPARACION = DIAS_SERIE_SEMANAL * 2;

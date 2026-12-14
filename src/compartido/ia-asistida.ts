@@ -1,6 +1,6 @@
 // IA asistida en portafolio y panel (D-77, I1, S2, RN-27, RN-IA-A):
-// - Unica funcion de acceso al plan Pro (`puedeUsarSugerenciasIa`): hoy siempre permite; cuando
-//   llegue la suscripcion solo se cambia aqui. El aviso de rostro va en todos los planes.
+// - Acceso al plan Pro (`puedeUsarSugerenciasIa`) a traves de `funcionalidadDisponible` (plan.ts,
+//   D-85): hoy siempre permite. El aviso de rostro va en todos los planes.
 // - Limite mensual por barberia (mes calendario de America/Guayaquil) en `UsoIaAsistida`, sin
 //   datos personales (sin usuarioId, sin fotos ni textos generados). Solo cuenta llamadas exitosas.
 // - Plazo maximo de 8 s por defecto (`IA_SUGERENCIA_TIEMPO_MAXIMO_MS`): si el proveedor falla o
@@ -11,19 +11,20 @@ import { TipoUsoIaAsistida } from '../generado/prisma/client';
 import { baseDatos } from './base-datos';
 import { configuracion } from './configuracion';
 import { ErrorNegocio } from './errores';
+import { funcionalidadDisponible } from './plan';
 import { registro } from './registro';
 
 const ZONA_LIMITE = 'America/Guayaquil';
 
 type ReglaAccesoSugerenciasIa = (barberiaId: string) => boolean;
 
-// D-77, S2: las sugerencias de estilo y descripcion seran del plan Pro. Por ahora siempre permite;
-// cuando exista suscripcion se consultara el plan de la barberia desde este unico punto.
-const reglaAccesoPorDefecto: ReglaAccesoSugerenciasIa = () => true;
+// D-77, S2, D-85: las sugerencias de estilo y descripcion son del plan Pro; el plan se consulta en
+// el punto unico funcionalidadDisponible (compartido/plan.ts), que hoy siempre permite.
 let reglaAccesoFijada: ReglaAccesoSugerenciasIa | undefined;
 
 export function puedeUsarSugerenciasIa(barberiaId: string): boolean {
-  return (reglaAccesoFijada ?? reglaAccesoPorDefecto)(barberiaId);
+  if (reglaAccesoFijada) return reglaAccesoFijada(barberiaId);
+  return funcionalidadDisponible(barberiaId, 'SUGERENCIAS_IA');
 }
 
 export function fijarAccesoSugerenciasIa(regla: ReglaAccesoSugerenciasIa): void {

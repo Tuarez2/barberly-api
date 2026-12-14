@@ -1,0 +1,15 @@
+meta {
+  name: Estadisticas con rango invalido (422 DATOS_INVALIDOS)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/estadisticas?periodo=rango&desde=2026-12-10&hasta=2026-12-01
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
