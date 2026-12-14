@@ -315,6 +315,9 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 | Reglas y anticipo | 18:1450, 19:1459 | `/reglas` | `GET /barberias/:id` | `PATCH /barberias/:id/reglas` | E4C.E |
 | Pagos y Corregir pago | 19:1366, 19:1426 | `/pagos`, `/pagos/:id` | — | `GET /barberias/:id/pagos` (T4.5), `PATCH /pagos/:id` (D-47) | E5.C |
 | Estadísticas | 19:1581 | `/estadisticas` | — | estadísticas (T6.2, T6.3) | E5.C |
+| Ficha del cliente | — | `/clientes/:clave` | — | `GET /barberias/:id/clientes/:clave` (D-82) | E4D.G |
+| Enlace público del QR | — | `/b/:barberiaId` | — (pública sin API, DERCAS) | — | E4D.G |
+| Tablero para TV | — | `/tablero` | `GET /barberias/:id/agenda` | — | E4D.G |
 
 ### Detalles por pantalla
 - **Resumen (17:990):**
@@ -352,6 +355,12 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
     - la lista de servicios con `Switch` (todos encendidos; apagar excluye, D-62);
     - la tarjeta "Así lo verá el cliente" con el monto de ejemplo del servicio más caro y más barato;
   - al pie, "Modo de prueba: no se hace ningún cobro real" (D-24).
+- **Conoce a tu cliente (E4D.G, D-82):**
+  - **Agenda y Detalle de cita:** cada cita muestra opcionalmente un chip pequeño con `marcaCliente` (`Primera visita`, `Frecuente`, `Volvió`, `Ausencias` en tono advertencia — nunca el rojo del botón principal) y el detalle ofrece acceso a la ficha del cliente cuando `cliente.clave` está presente.
+  - **Ficha del cliente (`/clientes/:clave`):** abierta desde Detalle de cita o `/clientes-inactivos`; muestra nombre, teléfono, marca, visitas completadas, cancelaciones, ausencias, gasto total y promedio (solo pagos `APROBADO`), última visita, intervalo habitual (D-69), próxima cita y último servicio. Sin correo ni exportar CSV.
+  - **Barbería (`/barberia`) — tarjeta "Comparte tu barbería":** código QR (`qrcode`), botón "Copiar enlace" (`/b/:barberiaId`) y "Descargar QR (PNG)" listo para imprimir.
+  - **Página pública del QR (`/b/:barberiaId`):** sin sesión y sin datos de la barbería (DERCAS); muestra marca Barlis, "Abrir en la app" (`barlis://barberias/:barberiaId`) y botón a Google Play (`VITE_URL_GOOGLE_PLAY`).
+  - **Tablero para TV (`/tablero`):** solo propietario con barbería activa, fuera de `MarcoPanel`, pantalla completa, siempre tema oscuro, sin enlaces al resto del panel (solo "Salir del modo TV" → `/agenda`). Reutiliza `GET /barberias/:id/agenda?fecha=<hoy>`, muestra solo citas activas de hoy (`CONFIRMADA` y `PENDIENTE` vigentes) por barbero con hora, nombre corto formato D-57 (`"Mateo V."`), servicio y estado (`En curso` / `Siguiente` / `Más tarde`), sin teléfonos, notas ni `marcaCliente`. Refresca cada 30 s, tolera cortes de red sin borrar los datos visibles y pide Wake Lock.
 
 ## Cambios en la app (`frontend/`)
 - **E4C.C (T9.9), barbero:**
