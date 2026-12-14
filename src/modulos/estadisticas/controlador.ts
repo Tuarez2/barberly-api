@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 
 import type { ConsultaEstadisticas } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { exportarCsv } from './exportar';
 import * as servicio from './servicio';
 
 function barberiaDe(req: Request): string {
@@ -27,4 +28,12 @@ export async function obtenerDemanda(req: Request, res: Response): Promise<void>
     req.validado as ConsultaEstadisticas,
   );
   res.status(200).json({ datos });
+}
+
+export async function exportar(req: Request, res: Response): Promise<void> {
+  const reporte = await exportarCsv(barberiaDe(req), req.validado as ConsultaEstadisticas);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${reporte.nombreArchivo}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).send(reporte.contenido);
 }

@@ -305,3 +305,157 @@ describe('RN-38, AUT-09: aislamiento y filtro por barbero', () => {
     expect(datos.ocupacion.porBarbero.map((b) => b.barberoId)).toEqual([LUIS]);
   });
 });
+
+describe('EST-07, RN-EST-C (T6.9, D-85): clientes del periodo', () => {
+  const TEL_A = '+593990000001';
+
+  async function clienteNuevo(n: number) {
+    await crearUsuarioDePrueba({
+      id: idPrueba(n),
+      nombre: `Cliente ${n}`,
+      correo: `c${n}@barberly.test`,
+    });
+    return idPrueba(n);
+  }
+
+  it('nuevos, frecuentes y recurrentes con fusión por teléfono (D-82); sin visitas en 45 días es fijo', async () => {
+    await fijarAltaMembresias();
+    // A: recurrente; su cita sin cuenta con el mismo teléfono se fusiona con su cuenta.
+    await baseDatos.usuario.update({
+      where: { id: IDS_PRUEBA.cliente },
+      data: { telefono: TEL_A },
+    });
+    await cita('2026-10-01', '10:00');
+    await cita('2026-12-05', '10:00');
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: null,
+      nombreCliente: 'A sin cuenta',
+      telefonoCliente: TEL_A,
+      iniciaEn: local('2026-12-08', '10:00'),
+      estado: 'COMPLETADA',
+    });
+    // B: nuevo (primera COMPLETADA en diciembre).
+    const b = await clienteNuevo(160);
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: b,
+      iniciaEn: local('2026-12-03', '11:00'),
+      estado: 'COMPLETADA',
+    });
+    // C: frecuente (4 antes + 1 en el periodo = 5).
+    const c = await clienteNuevo(161);
+    for (const fecha of ['2026-09-01', '2026-09-15', '2026-10-01', '2026-10-15', '2026-12-10']) {
+      await crearCitaDePrueba({
+        barberiaId: BARBERIA,
+        perfilBarberoId: CARLOS,
+        servicioId: CORTE,
+        clienteId: c,
+        iniciaEn: local(fecha, '12:00'),
+        estado: 'COMPLETADA',
+      });
+    }
+    // E: última COMPLETADA hace exactamente 45 días (1 de noviembre) → sin visitas en 45 días.
+    const e = await clienteNuevo(162);
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: e,
+      iniciaEn: local('2026-11-01', '15:00'),
+      estado: 'COMPLETADA',
+    });
+    // F: hace 44 días → todavía no.
+    const f = await clienteNuevo(163);
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: f,
+      iniciaEn: local('2026-11-02', '15:00'),
+      estado: 'COMPLETADA',
+    });
+    // G: hace 76 días, pero con una cita futura activa → no.
+    const g = await clienteNuevo(164);
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: g,
+      iniciaEn: local('2026-10-01', '16:00'),
+      estado: 'COMPLETADA',
+    });
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: g,
+      iniciaEn: local('2026-12-20', '16:00'),
+      estado: 'CONFIRMADA',
+    });
+
+    const datos = await demanda({ periodo: 'mes' });
+
+    expect(datos.clientes).toEqual({
+      total: 3,
+      nuevos: 1,
+      frecuentes: 1,
+      recurrentes: 1,
+      sinVisitas45: 1,
+    });
+  });
+
+  it('RN-38: no fusiona con una cuenta que solo tiene historial en otra barbería ni cuenta sus citas', async () => {
+    await fijarAltaMembresias();
+    const TEL = '+593990000077';
+    const x = await clienteNuevo(170);
+    await baseDatos.usuario.update({ where: { id: x }, data: { telefono: TEL } });
+    // Historial de X solo en la otra barbería (también dentro del periodo).
+    for (const fecha of ['2026-10-01', '2026-12-05']) {
+      await crearCitaDePrueba({
+        barberiaId: IDS_PRUEBA.otraBarberia,
+        perfilBarberoId: IDS_PRUEBA.perfilBarberoOtra,
+        servicioId: IDS_PRUEBA.servicioOtra,
+        clienteId: x,
+        iniciaEn: local(fecha, '10:00'),
+        estado: 'COMPLETADA',
+      });
+    }
+    // Aquí X solo tiene una cita futura; la cita sin cuenta con su teléfono es vieja.
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: x,
+      iniciaEn: local('2026-12-20', '10:00'),
+      estado: 'CONFIRMADA',
+    });
+    await crearCitaDePrueba({
+      barberiaId: BARBERIA,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: null,
+      nombreCliente: 'Sin cuenta',
+      telefonoCliente: TEL,
+      iniciaEn: local('2026-10-01', '11:00'),
+      estado: 'COMPLETADA',
+    });
+
+    const datos = await demanda({ periodo: 'mes' });
+
+    // Sin fusionar, la cita sin cuenta es otro cliente sin cita futura: sin visitas en 45 días.
+    // (Si se fusionara con X, la cita futura de X lo sacaría.) Las COMPLETADA de la otra
+    // barbería no cuentan en el periodo.
+    expect(datos.clientes).toEqual({
+      total: 0,
+      nuevos: 0,
+      frecuentes: 0,
+      recurrentes: 0,
+      sinVisitas45: 1,
+    });
+  });
+});

@@ -27,3 +27,13 @@ rutasEstadisticas.get(
   validar(esquemaConsultaEstadisticas, 'query'),
   controlador.obtenerDemanda,
 );
+
+rutasEstadisticas.get(
+  '/:id/estadisticas/exportar',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  exigirFuncionalidad('REPORTES'), // S2: plan Pro
+  validar(esquemaConsultaEstadisticas, 'query'),
+  controlador.exportar,
+);

@@ -7,6 +7,7 @@ import { DateTime } from 'luxon';
 
 import { intervalosActividad, type MembresiaBarbero } from '../../compartido/actividad-barberos';
 import { baseDatos } from '../../compartido/base-datos';
+import { MIN_COMPLETADAS_FRECUENTE } from '../../compartido/clientes-barberia';
 import {
   type ConsultaEstadisticas,
   type DemandaEstadisticas,
@@ -471,6 +472,7 @@ export async function obtenerEstadisticas(
 // GET /barberias/:id/estadisticas/demanda (EST-04 a EST-06, HU-EST-02, RN-EST-B, D-85).
 
 const TOP_SERVICIOS = 5;
+const DIAS_SIN_VISITAS = 45;
 
 function filtroBarberoSql(contexto: ContextoEstadisticas): Prisma.Sql {
   return contexto.barberoId === null
@@ -623,6 +625,71 @@ async function asesorDelPeriodo(contexto: ContextoEstadisticas, rango: RangoLoca
   };
 }
 
+// EST-07, RN-EST-C. Cliente = clienteId; una cita sin cuenta se suma a la cuenta con su mismo
+// telefono si esa cuenta tiene historial en la barberia (D-82), si no cuenta aparte por telefono.
+// Nuevo tiene prioridad sobre frecuente; frecuente = 5 o mas COMPLETADA hasta el fin del periodo.
+async function clientesDelPeriodo(contexto: ContextoEstadisticas, rango: RangoLocal) {
+  const hoy = DateTime.fromJSDate(contexto.instante, { zone: contexto.zona }).startOf('day');
+  // "Hace 45 dias o mas": su ultimo dia local es hoy - 45 o antes.
+  const limiteSinVisitas = hoy.minus({ days: DIAS_SIN_VISITAS - 1 }).toJSDate();
+  const [fila] = await baseDatos.$queryRaw<
+    {
+      total: number;
+      nuevos: number;
+      frecuentes: number;
+      recurrentes: number;
+      sinVisitas45: number;
+    }[]
+  >`
+    WITH tel AS (
+      SELECT DISTINCT ON (u.telefono) u.telefono, u.id
+      FROM citas c
+      JOIN usuarios u ON u.id = c."clienteId"
+      WHERE c."barberiaId" = ${contexto.barberiaId}::uuid
+        AND u.telefono IS NOT NULL
+        AND c.estado IN ('COMPLETADA', 'AUSENTE')
+      ORDER BY u.telefono, u.id
+    ),
+    base AS (
+      SELECT COALESCE(c."clienteId"::text, t.id::text, 'tel:' || c."telefonoCliente") AS clave,
+             c.estado, c."iniciaEn", c."anticipoVenceEn"
+      FROM citas c
+      LEFT JOIN tel t ON c."clienteId" IS NULL AND t.telefono = c."telefonoCliente"
+      WHERE c."barberiaId" = ${contexto.barberiaId}::uuid
+        AND (c."clienteId" IS NOT NULL OR c."telefonoCliente" IS NOT NULL)
+        ${filtroBarberoSql(contexto)}
+    ),
+    por_cliente AS (
+      SELECT clave,
+             MIN("iniciaEn") FILTER (WHERE estado = 'COMPLETADA') AS primera,
+             MAX("iniciaEn") FILTER (WHERE estado = 'COMPLETADA') AS ultima,
+             COUNT(*) FILTER (WHERE estado = 'COMPLETADA' AND "iniciaEn" < ${rango.fin}) AS "hastaFin",
+             COUNT(*) FILTER (WHERE estado = 'COMPLETADA'
+                                AND "iniciaEn" >= ${rango.inicio} AND "iniciaEn" < ${rango.fin}) AS "enPeriodo",
+             BOOL_OR("iniciaEn" > ${contexto.instante}
+                     AND (estado = 'CONFIRMADA'
+                          OR (estado = 'PENDIENTE'
+                              AND ("anticipoVenceEn" IS NULL OR "anticipoVenceEn" >= ${contexto.instante}))))
+               AS futura
+      FROM base
+      GROUP BY clave
+    )
+    SELECT COUNT(*) FILTER (WHERE "enPeriodo" > 0)::int AS total,
+           COUNT(*) FILTER (WHERE "enPeriodo" > 0 AND primera >= ${rango.inicio})::int AS nuevos,
+           COUNT(*) FILTER (WHERE "enPeriodo" > 0 AND primera < ${rango.inicio} AND "hastaFin" >= ${MIN_COMPLETADAS_FRECUENTE})::int AS frecuentes,
+           COUNT(*) FILTER (WHERE "enPeriodo" > 0 AND primera < ${rango.inicio} AND "hastaFin" < ${MIN_COMPLETADAS_FRECUENTE})::int AS recurrentes,
+           COUNT(*) FILTER (WHERE ultima < ${limiteSinVisitas} AND NOT COALESCE(futura, FALSE))::int AS "sinVisitas45"
+    FROM por_cliente
+  `;
+  return {
+    total: fila?.total ?? 0,
+    nuevos: fila?.nuevos ?? 0,
+    frecuentes: fila?.frecuentes ?? 0,
+    recurrentes: fila?.recurrentes ?? 0,
+    sinVisitas45: fila?.sinVisitas45 ?? 0,
+  };
+}
+
 export async function obtenerDemanda(
   barberiaId: string,
   consulta: ConsultaEstadisticas,
@@ -634,14 +701,16 @@ export async function obtenerDemanda(
     rango.inicio,
     rango.fin,
   );
-  const [reservados, disponibles, mapa, cancelaciones, servicios, asesor] = await Promise.all([
-    reservadosPorBarbero(contexto, rango, actividad),
-    minutosDisponibles(contexto, rango, actividad),
-    mapaCalor(contexto, rango),
-    cancelacionesYAusencias(contexto, rango),
-    serviciosDelPeriodo(contexto, rango),
-    asesorDelPeriodo(contexto, rango),
-  ]);
+  const [reservados, disponibles, mapa, cancelaciones, servicios, asesor, clientes] =
+    await Promise.all([
+      reservadosPorBarbero(contexto, rango, actividad),
+      minutosDisponibles(contexto, rango, actividad),
+      mapaCalor(contexto, rango),
+      cancelacionesYAusencias(contexto, rango),
+      serviciosDelPeriodo(contexto, rango),
+      asesorDelPeriodo(contexto, rango),
+      clientesDelPeriodo(contexto, rango),
+    ]);
 
   const porBarbero = contexto.perfiles
     .filter((perfil) => (actividad.get(perfil.id) ?? []).length > 0 || reservados.has(perfil.id))
@@ -666,5 +735,6 @@ export async function obtenerDemanda(
     ...cancelaciones,
     servicios,
     asesor,
+    clientes,
   };
 }
