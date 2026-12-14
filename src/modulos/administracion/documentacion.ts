@@ -20,6 +20,8 @@ import {
   esquemaRespuestaClientesInactivosDoc,
   esquemaRespuestaFichaClienteDoc,
   esquemaEdicionBarberiaDoc,
+  esquemaEntradaVisibilidadBarberiaDoc,
+  esquemaRespuestaVisibilidadBarberiaDoc,
   esquemaEdicionPersonalDoc,
   esquemaInvitacionPersonalDoc,
   esquemaRespuestaElementoPersonalDoc,
@@ -114,6 +116,35 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       404: ERROR_NO_ENCONTRADO,
       422: respuestaError(
         'DATOS_INVALIDOS: cuerpo vacío, campo extra o un campo que no cumple las reglas de POST /barberias',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/visibilidad',
+    tags: ['administracion'],
+    summary: 'Pausar o reactivar la visibilidad para clientes (O4, D-83)',
+    description:
+      'Solo el propietario. Cambia `visibleParaClientes` sin tocar `publicada` (D-07) ni cancelar citas existentes. Con `visibleParaClientes: false` acepta `fechaRegresoEn` opcional (ISO UTC futura, informativa); con `true` limpia `fechaRegresoEn` a null. Audita BARBERIA_VISIBILIDAD_CAMBIADA.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEntradaVisibilidadBarberiaDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Estado de visibilidad actualizado',
+        content: { 'application/json': { schema: esquemaRespuestaVisibilidadBarberiaDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
+      422: respuestaError(
+        'DATOS_INVALIDOS: fechaRegresoEn pasada o enviada al reactivar, o campo extra',
       ),
     },
   });

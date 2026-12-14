@@ -112,6 +112,8 @@ model Barberia {
   diasMaxAnticipacion    Int             @default(30)
   maxCitasActivas        Int             @default(3)
   publicada              Boolean         @default(false)
+  visibleParaClientes    Boolean         @default(true)
+  fechaRegresoEn         DateTime?       @db.Timestamptz(3)
   activo                 Boolean         @default(true)
   anticipoActivo         Boolean         @default(false)
   montoAnticipo          Decimal?        @db.Decimal(10, 2)

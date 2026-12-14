@@ -5,6 +5,7 @@
 // Reclamo atomico previo en `recordatorios_volver` para evitar duplicados en el mismo ciclo.
 import { baseDatos } from '../compartido/base-datos';
 import { esDuplicado } from '../compartido/errores-base-datos';
+import { filtroBarberiaAceptaReservas } from '../compartido/publicacion';
 import { registro } from '../compartido/registro';
 import { ahora } from '../compartido/reloj';
 import {
@@ -62,7 +63,7 @@ export async function recordarVolver(): Promise<ResultadoRecordarVolver> {
   const instante = ahora();
 
   const barberias = await baseDatos.barberia.findMany({
-    where: { activo: true, publicada: true },
+    where: filtroBarberiaAceptaReservas,
     select: { id: true, nombre: true, zonaHoraria: true },
     orderBy: { id: 'asc' },
   });

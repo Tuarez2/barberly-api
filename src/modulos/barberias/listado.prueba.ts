@@ -142,6 +142,8 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           distanciaKm: null,
           proximoHorarioHoy: null,
           precioDesde: '5.00',
+          visibleParaClientes: true,
+          fechaRegresoEn: null,
         },
         {
           id: IDS_PRUEBA.otraBarberia,
@@ -156,6 +158,8 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           distanciaKm: null,
           proximoHorarioHoy: null,
           precioDesde: '8.00',
+          visibleParaClientes: true,
+          fechaRegresoEn: null,
         },
       ],
       meta: { pagina: 1, limite: 10, total: 2 },
@@ -282,12 +286,14 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
         'direccion',
         'distanciaKm',
         'esFavorita',
+        'fechaRegresoEn',
         'id',
         'nombre',
         'precioDesde',
         'proximoHorarioHoy',
         'totalResenas',
         'urlPortada',
+        'visibleParaClientes',
         'zonaHoraria',
       ]);
     }
@@ -447,6 +453,8 @@ describe('BUS-03: abierta ahora (zona America/Guayaquil, horario general)', () =
       distanciaKm: null,
       proximoHorarioHoy: null,
       precioDesde: '5.00',
+      visibleParaClientes: true,
+      fechaRegresoEn: null,
     });
   });
 

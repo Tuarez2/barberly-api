@@ -1,0 +1,32 @@
+meta {
+  name: Cambiar visibilidad para clientes (O4)
+  type: http
+  seq: 30
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/visibilidad
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "visibleParaClientes": false,
+    "fechaRegresoEn": "2027-01-15T05:00:00.000Z"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.visibleParaClientes: eq false
+  res.body.datos.fechaRegresoEn: eq 2027-01-15T05:00:00.000Z
+}
+
+docs {
+  O4 (D-83). Solo el propietario. Pausa o reactiva la visibilidad de la barbería sin modificar `publicada` (D-07) ni cancelar citas existentes. `fechaRegresoEn` es opcional (ISO UTC futura, informativa) cuando `visibleParaClientes` es `false` y se limpia a `null` al reactivar.
+}
