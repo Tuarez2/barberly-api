@@ -137,7 +137,7 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Reglas de reserva y Anticipo (una pantalla) | 18:1450, 19:1459 | `/reglas` | `GET /barberias/:id`, `PATCH /barberias/:id/reglas` (D-61 a D-65) |
 | Pagos | 19:1366 | `/pagos` | `GET /barberias/:id/pagos?desde&hasta&barberoId&metodo` |
 | Corregir pago | 19:1426 | `/pagos/:id` | `PATCH /pagos/:id` (D-47); los datos salen de la lista |
-| Estadísticas | 19:1581 | `/estadisticas` | `GET /barberias/:id/estadisticas`, `GET /barberias/:id/estadisticas/exportar` |
+| Estadísticas | 19:1581 | `/estadisticas` | `GET /barberias/:id/estadisticas`, `GET /barberias/:id/estadisticas/demanda`, `GET /barberias/:id/estadisticas/exportar`, `GET /barberias/:id/estadisticas/resumen-semanal` (D-85) |
 | Perfil | 19:1482 | `/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` |
 | Ficha del cliente (D-82) | — | `/clientes/:clave` | `GET /barberias/:id/clientes/:clave` |
 | Enlace público del QR (D-82) | — | `/b/:barberiaId` | — (pública sin sesión ni API; abre `barlis://barberias/:id` o Google Play) |
