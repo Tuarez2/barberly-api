@@ -199,6 +199,18 @@ Reglas añadidas para O4 («Visible para clientes») y O6 («Cambiar el servicio
 | RN-CS-A | Solo una cita en estado `CONFIRMADA` admite cambio de servicio (`PATCH /citas/:id/servicio`); en `PENDIENTE` (anticipo en cobro, RN-34) o en estados finales se rechaza. El cliente dueño solo cambia dentro del plazo RN-13; el propietario o el barbero asignado en cualquier momento antes de cerrarla (D-83). | TRANSICION_INVALIDA, CANCELACION_TARDIA |
 | RN-CS-B | El cambio de servicio valida que el servicio destino sea activo de la barbería, ofrecido por el barbero asignado (RN-23) y que el anticipo `APROBADO` no supere el precio nuevo (RN-36, sin cobrar otro anticipo). Si aumenta la duración, valida horario, bloqueos y cruces con concurrencia `FOR UPDATE` + `ex_citas_barbero_sin_cruce`; congela precio, duración y `terminaEn` (RN-02, RN-03), conserva notas y foto, audita el cambio, avisa y, si libera tiempo, dispara la lista de espera (D-83). | SERVICIO_NO_OFRECIDO, RECURSO_INACTIVO, ANTICIPO_SUPERA_PRECIO, FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO, CRUCE_DEL_CLIENTE |
 
+## Estadísticas y resumen semanal (E5.C; D-85)
+
+Fórmulas completas en D-85; se suman a RN-37 y RN-38.
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-EST-A | El periodo (`hoy`, `semana` desde el lunes, `mes` desde el día 1 o `rango` de máximo 366 días) se compara con el anterior: ayer, los mismos días de la semana o del mes anterior, o el mismo número de días antes de `desde`; sin base, la variación es `null`. `barberoId` debe ser un barbero de esa barbería (D-85). | DATOS_INVALIDOS, NO_ENCONTRADO |
+| RN-EST-B | Ocupación = minutos reservados (`CONFIRMADA`, `COMPLETADA`, `AUSENTE` y `PENDIENTE` no vencida) / minutos disponibles (horario menos pausas, bloqueos `APROBADO` o `PENDIENTE` y cierres), con tope 100; cada barbero cuenta solo mientras su membresía estuvo `ACTIVO`, según su auditoría (D-85). | — |
+| RN-EST-C | Clientes del periodo: nuevos (primera `COMPLETADA` en el periodo), frecuentes (5 o más `COMPLETADA`, D-82) y recurrentes (el resto); "sin visitas en 45 días" es un umbral fijo distinto de "Por recuperar" (D-69) y no se presentan como lo mismo (D-85). | — |
+| RN-EST-D | El reporte exportado tiene los mismos valores que el panel, solo agregados (sin nombres de clientes ni teléfonos), BOM UTF-8 y un apóstrofo delante de toda celda de texto que empiece con `=`, `+`, `-`, `@`, tabulación o retorno de carro (D-85). | — |
+| RN-EST-E | El resumen semanal se genera el lunes desde las 07:00 locales, solo para los propietarios y con datos agregados; hay como máximo 1 llamada a la IA por barbería y semana, no consume el límite mensual de sugerencias, y si la IA falla o la semana no tuvo citas se guarda un resumen de plantilla sin bloquear nada (I1, I4, D-85). | — |
+
 ## Dudas
 
 1. RN-10: §8.5 no valida un inicio fuera del bloque de 15 minutos; se usa DATOS_INVALIDOS (anotado en RN-10; verificado: el DERCAS no asocia código a RN-10, y RN-26 incluye los cierres de toda la barbería por ADM-07).
