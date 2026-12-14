@@ -12,6 +12,8 @@ Recordar al cliente cuando se cumple su frecuencia habitual de corte (con consen
 | NOT-07 | Trabajo periódico `recordar-volver` y push `TOCA_VOLVER` que abre "Reservar de nuevo" | Debe |
 | ADM-11 | Listado paginado de clientes que no vuelven (`GET /barberias/:id/clientes/inactivos`) con cuenta y sin cuenta | Debe |
 | PNL-02 | Aviso con contador en Resumen, página propia en el panel y mensaje editable de WhatsApp (`wa.me`) | Debe |
+| AGE-01, AGE-02 | Marcas del cliente en la agenda (`marcaCliente`: `AUSENCIAS`, `VOLVIO`, `PRIMERA_VISITA`, `FRECUENTE`) calculadas por barbería sin N+1 (D-82) | Debería |
+| ADM-11, PNL-02 | Ficha del cliente en la barbería (`GET /barberias/:id/clientes/:clave`) con historial, gastos y próxima cita, sin correo ni CSV (D-82) | Debería |
 
 ## Reglas aplicables
 
@@ -52,6 +54,20 @@ Referencia: DERCAS §9.2 y decisiones `D-68` a `D-70`.
    - Incluye clientes con cuenta activa (agrupados por `clienteId`) y clientes sin cuenta con `telefonoCliente` (agrupados por `telefonoCliente`; fusionados con la cuenta si coincide el teléfono dentro de esa barbería).
    - **Barbero habitual**: el barbero con más citas entre las últimas 5 completadas (en empate, el del último corte).
 
+5. **Clave opaca del cliente (`clave`, D-82, SEG-04)**:
+   - Cliente con cuenta: `u:<usuarioId>`.
+   - Cliente sin cuenta (agrupado por `telefonoCliente` en esa barbería): `t:<hmac-sha256(SECRETO_CLAVE_CLIENTE, telefono)[0..32]>`. Usa un secreto propio del servidor (`SECRETO_CLAVE_CLIENTE`, nunca el secreto JWT), obligatorio en producción (≥ 32 caracteres). Se usa tanto en `GET /barberias/:id/clientes/inactivos` como en `cliente.clave` de agenda/detalle y en la ruta `GET /barberias/:id/clientes/:clave` para no exponer teléfonos ni permitir fuerza bruta sobre números locales.
+6. **Marcas del cliente en la agenda (`marcaCliente`, D-82)**:
+   - Se calculan estrictamente con citas previas (`iniciaEn < cita.iniciaEn`) del mismo cliente dentro de esa barbería (fusionando citas sin cuenta con la cuenta si coincide el teléfono en esa barbería; nunca lee otra barbería).
+   - `AUSENCIAS`: ≥ 2 citas `AUSENTE` en las últimas 5 citas cerradas (`COMPLETADA` o `AUSENTE`) previas.
+   - `VOLVIO`: ≥ 1 cita `COMPLETADA` previa y `diasEntreLocal(ultimaCompletadaPrevia, cita.iniciaEn, zona) >= umbralInactivoDias(calcularIntervaloDias(ultimas5CompletadasPrevias, zona))` (reutiliza exactamente D-69).
+   - `PRIMERA_VISITA`: 0 citas `COMPLETADA` previas.
+   - `FRECUENTE`: ≥ 5 citas `COMPLETADA` previas.
+   - Máximo 1 marca por cita con prioridad `AUSENCIAS > VOLVIO > PRIMERA_VISITA > FRECUENTE`. Si no cumple ninguna, `null`. Independiente de `IA-11`/`T6.7` y de anticipos.
+7. **Ficha del cliente (`GET /barberias/:id/clientes/:clave`, D-82)**:
+   - Solo `PROPIETARIO` con membresía `ACTIVO` (barbero → 403 `ACCESO_DENEGADO`; cliente sin citas en esa barbería → 404 `NO_ENCONTRADO`).
+   - Agrega todas las citas del cliente en esa barbería (fusionando cuenta + sin cuenta por teléfono): `visitasCompletadas`, `cancelaciones`, `ausencias`, `gastoTotal` (suma `Decimal` únicamente de `Pago` con `estado = 'APROBADO'` en esa barbería; los `REEMBOLSADO` no cuentan, RN-37), `gastoPromedio` (`gastoTotal / visitasCompletadas` o `"0.00"`), `ultimaVisita`, `intervaloDias` (D-69, `null` si 0 completadas), `proximaCita`, `ultimoServicio` y `marcaCliente`. Nunca devuelve `correo`.
+
 ## API
 
 | Método | Ruta | Rol | Éxito |
@@ -59,6 +75,7 @@ Referencia: DERCAS §9.2 y decisiones `D-68` a `D-70`.
 | GET | `/api/v1/usuarios/yo/preferencias-notificaciones` | Autenticado | 200 |
 | PATCH | `/api/v1/usuarios/yo/preferencias-notificaciones` | Autenticado | 200 |
 | GET | `/api/v1/barberias/:id/clientes/inactivos` | Propietario | 200 |
+| GET | `/api/v1/barberias/:id/clientes/:clave` | Propietario | 200 |
 | GET | `/api/v1/barberias/:id/resumen` | Propietario | 200 |
 
 Detalles clave:
