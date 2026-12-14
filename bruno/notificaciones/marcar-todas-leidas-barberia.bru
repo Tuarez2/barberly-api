@@ -1,0 +1,15 @@
+meta {
+  name: Marcar todas las notificaciones del panel como leidas
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/notificaciones/leidas
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

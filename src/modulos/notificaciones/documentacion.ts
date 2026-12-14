@@ -19,6 +19,7 @@ import {
 } from './esquemas';
 
 const parametroId = z.object({ id: z.uuid() });
+const parametroBarberiaNotificacion = z.object({ id: z.uuid(), notificacionId: z.uuid() });
 
 export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
   registro.registerPath({
@@ -202,7 +203,7 @@ export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
     tags: ['notificaciones'],
     summary: 'Marcar una notificación como leída (E4B.D, D-54)',
     description:
-      'Idempotente: si leidaEn es nulo lo fija en ahora; si ya estaba leída conserva su fecha. Ajena o inexistente responde 404.',
+      'Idempotente: si leidaEn es nulo lo fija en ahora; si ya estaba leída conserva su fecha. Solo aplica a avisos de la app (barberiaId nulo, D-84). Ajena o inexistente responde 404.',
     security: SEGURIDAD_BEARER,
     request: { params: parametroId },
     responses: {
@@ -217,6 +218,76 @@ export const registrarNotificaciones: RegistrarDocumentacion = (registro) => {
       401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
       404: respuestaError('NO_ENCONTRADO: notificación inexistente o ajena'),
       422: respuestaError('DATOS_INVALIDOS: id no es UUID'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/notificaciones',
+    tags: ['notificaciones'],
+    summary: 'Listar bandeja de notificaciones del propietario por barbería (E4D.I, O3, D-84)',
+    description:
+      'Solo PROPIETARIO ACTIVO de la barbería (barbero → 403, otra barbería → 404). Devuelve únicamente avisos del propietario de esa barbería (barberiaId = :id) con paginación por cursor (`antesDe` = `<creadoEn ISO>|<id UUID>`). `meta.noLeidas` se incluye solo en la primera página.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroId, query: esquemaConsultaNotificaciones },
+    responses: {
+      200: {
+        description: 'Página de notificaciones del propietario para esta barbería',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaNotificaciones,
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      403: respuestaError('ACCESO_DENEGADO: solo el propietario puede consultar esta bandeja'),
+      404: respuestaError('NO_ENCONTRADO: barbería inexistente o ajena'),
+      422: respuestaError(
+        'DATOS_INVALIDOS: límite fuera de rango, cursor inválido o parámetro extra',
+      ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/notificaciones/leidas',
+    tags: ['notificaciones'],
+    summary:
+      'Marcar todas las notificaciones del propietario en la barbería como leídas (E4D.I, D-84)',
+    description:
+      'Solo PROPIETARIO ACTIVO de la barbería. Marca leidaEn únicamente en las notificaciones propias de esta barbería sin tocar otras barberías ni la bandeja de la app.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroId },
+    responses: {
+      204: { description: 'Todas las notificaciones de la barbería quedaron leídas' },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      403: respuestaError('ACCESO_DENEGADO: solo el propietario puede marcar esta bandeja'),
+      404: respuestaError('NO_ENCONTRADO: barbería inexistente o ajena'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/notificaciones/{notificacionId}/leida',
+    tags: ['notificaciones'],
+    summary: 'Marcar una notificación del propietario en la barbería como leída (E4D.I, D-84)',
+    description:
+      'Solo PROPIETARIO ACTIVO de la barbería. Idempotente: conserva leidaEn si ya estaba leída. Si pertenece a otra barbería, a otro usuario o a la bandeja de la app responde 404.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroBarberiaNotificacion },
+    responses: {
+      200: {
+        description: 'Notificación actualizada',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaNotificacion,
+          },
+        },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      403: respuestaError('ACCESO_DENEGADO: solo el propietario puede marcar esta bandeja'),
+      404: respuestaError('NO_ENCONTRADO: barbería o notificación inexistente o de otra barbería'),
+      422: respuestaError('DATOS_INVALIDOS: notificacionId no es UUID'),
     },
   });
 
