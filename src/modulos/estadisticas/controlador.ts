@@ -1,0 +1,22 @@
+import type { Request, Response } from 'express';
+
+import type { ConsultaEstadisticas } from '../../compartido/contrato';
+import { ErrorNegocio } from '../../compartido/errores';
+import * as servicio from './servicio';
+
+function barberiaDe(req: Request): string {
+  // autenticar y contextoBarberia van antes en la ruta; esto solo protege si alguien los quita.
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  if (!req.contextoBarberia) {
+    throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
+  }
+  return req.contextoBarberia.barberiaId;
+}
+
+export async function obtenerEstadisticas(req: Request, res: Response): Promise<void> {
+  const datos = await servicio.obtenerEstadisticas(
+    barberiaDe(req),
+    req.validado as ConsultaEstadisticas,
+  );
+  res.status(200).json({ datos });
+}

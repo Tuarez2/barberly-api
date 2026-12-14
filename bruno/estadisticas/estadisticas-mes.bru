@@ -1,0 +1,15 @@
+meta {
+  name: Estadisticas del mes (propietario)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/estadisticas?periodo=mes
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

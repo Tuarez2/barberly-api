@@ -16,6 +16,7 @@ import {
   rutasUsuarios,
 } from './modulos/autenticacion/rutas';
 import { rutasBarberias } from './modulos/barberias/rutas';
+import { rutasEstadisticas } from './modulos/estadisticas/rutas';
 import {
   rutasListaEspera,
   rutasListaEsperaBarberia,
@@ -60,6 +61,7 @@ rutas.use('/barberias', rutasPortafolio);
 rutas.use('/barberias', rutasListaEsperaBarberia);
 rutas.use('/barberias', rutasNotificacionesBarberia);
 rutas.use('/barberias', rutasResenasBarberia);
+rutas.use('/barberias', rutasEstadisticas);
 rutas.use('/lista-espera', rutasListaEspera);
 rutas.use('/notificaciones', rutasNotificaciones);
 rutas.use('/citas', rutasCitas);
