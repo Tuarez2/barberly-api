@@ -92,6 +92,9 @@ const CENTRO_PUBLICA = {
     diasMaxAnticipacion: 30,
     maxCitasActivas: 3,
   },
+  // O4 (D-83): estado de visibilidad temporal.
+  visibleParaClientes: true,
+  fechaRegresoEn: null,
 };
 
 // Miembro ACTIVO: <reglas> completo (anticipo sin pasarela: apagado y no disponible).
@@ -116,6 +119,7 @@ const CLAVES_DETALLE = [
   'descripcion',
   'direccion',
   'esFavorita',
+  'fechaRegresoEn',
   'horarios',
   'id',
   'latitud',
@@ -126,6 +130,7 @@ const CLAVES_DETALLE = [
   'telefono',
   'totalResenas',
   'urlPortada',
+  'visibleParaClientes',
   'zonaHoraria',
 ];
 

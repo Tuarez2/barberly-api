@@ -32,6 +32,11 @@ import {
   type RespuestaBarberiasPorEstilo,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import {
+  barberiaAceptaReservas,
+  errorBarberiaPausada,
+  SQL_BARBERIA_ACEPTA_RESERVAS,
+} from '../../compartido/publicacion';
 import { type ImagenRecibida, tipoPorContenido } from '../../compartido/imagen-subida';
 import {
   type EntradaAsesorEstilo,
@@ -222,7 +227,13 @@ export async function prepararConsultaEstilo(
   const [barberia, usuario, usadasMes] = await Promise.all([
     baseDatos.barberia.findFirst({
       where: { id: barberiaId, activo: true, publicada: true },
-      select: { id: true },
+      select: {
+        id: true,
+        activo: true,
+        publicada: true,
+        visibleParaClientes: true,
+        fechaRegresoEn: true,
+      },
     }),
     baseDatos.usuario.findUnique({
       where: { id: usuarioId },
@@ -231,6 +242,7 @@ export async function prepararConsultaEstilo(
     contarConsultasDelMes(usuarioId, inicio, renuevaEn),
   ]);
   if (!barberia) throw noEncontrada();
+  if (!barberiaAceptaReservas(barberia)) throw errorBarberiaPausada(barberia.fechaRegresoEn);
   if (!usuario?.consentimientoIaEn) throw consentimientoRequerido();
   if (usadasMes >= limite) throw limiteAlcanzado(renuevaEn);
   return { usuarioId, barberiaId, limite, usadasMes, inicioMes: inicio, renuevaEn };
@@ -470,7 +482,7 @@ export async function listarBarberiasPorEstilo(
       ORDER BY s."precio" ASC, s."duracionMinutos" ASC, s."nombre" ASC, s."id" ASC
       LIMIT 1
     ) s
-    WHERE b."activo" AND b."publicada"`;
+    WHERE ${SQL_BARBERIA_ACEPTA_RESERVAS}`;
 
   const [filas, conteo] = await baseDatos.$transaction([
     baseDatos.$queryRaw<FilaBarberiaPorEstilo[]>`

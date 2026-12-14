@@ -103,7 +103,7 @@ Sin RN en el DERCAS (§15.1); reglas añadidas por D-30, D-54 y D-55.
 | RN-NOT-A | Los avisos de cita se envían tras confirmar la transacción y su fallo no afecta la cita. | — |
 | RN-NOT-B | Quien cancela una cita no recibe su propio aviso. | — |
 | RN-NOT-C | Todo aviso generado para un usuario (con su categoría activa, RN-NOT-D) se guarda en `Notificacion` aunque no tenga dispositivos push activos, y se purga automáticamente pasados 60 días (D-54). | — |
-| RN-NOT-D | Los avisos `CITA_CREADA` y `CITA_CANCELADA` siempre llegan y no pueden desactivarse; `recordatorios`, `listaEspera` y `resenas` respetan las preferencias del usuario: si una está apagada, no hay push ni registro en la bandeja (NOT-07, D-55). | — |
+| RN-NOT-D | Los avisos `CITA_CREADA`, `CITA_CANCELADA` y `CITA_SERVICIO_CAMBIADO` siempre llegan y no pueden desactivarse; `recordatorios`, `listaEspera` y `resenas` respetan las preferencias del usuario: si una está apagada, no hay push ni registro en la bandeja (NOT-07, D-55, D-83). | — |
 
 ## Asesor de estilo (D-23, T5.1)
 
@@ -186,6 +186,17 @@ Reglas añadidas al especificar Explorar 2.0 (`docs/especificaciones/busqueda.md
 | --- | --- | --- |
 | RN-BUS-A | Las coordenadas del cliente (`lat`, `lng`) se usan solo durante la consulta (parámetros de SQL) para ordenar y calcular distancia; nunca se almacenan en base de datos, caché, registro ni auditoría (LOPDP, D-58). Van siempre juntas y en rango. | DATOS_INVALIDOS |
 | RN-BUS-B | El orden "Mejor valoradas" solo incluye barberías con al menos 3 reseñas visibles; el orden por cercanía coloca al final las barberías sin coordenadas (D-58). | — |
+
+## Visibilidad temporal y cambio de servicio (E4D.H; D-83)
+
+Reglas añadidas para O4 («Visible para clientes») y O6 («Cambiar el servicio de una cita»).
+
+| Código | Regla | Error |
+| --- | --- | --- |
+| RN-PAU-A | Una barbería pausada (`visibleParaClientes: false`) no aparece en Explorar, búsqueda, asesor ni `recordar-volver`, y nadie puede crear citas nuevas ni inscribirse en su lista de espera; las citas existentes siguen operables (ver, cancelar, completar, ausente, cambiar servicio por personal). Se evalúa mediante un cálculo único de "¿acepta reservas?" reutilizable en S4 (D-83). | BARBERIA_PAUSADA |
+| RN-PAU-B | `fechaRegresoEn` (`timestamptz(3)`, solo cuando `visibleParaClientes` es falso y `> ahora`) es informativa y nunca reactiva la barbería automáticamente; si pasa la fecha y sigue pausada, el Resumen del panel avisa al propietario con botón para reactivar. En Favoritas y detalle directo (`/barberias/:id`), la barbería pausada publicada se muestra como «Cerrada temporalmente» sin acciones de reserva (D-83). | DATOS_INVALIDOS |
+| RN-CS-A | Solo una cita en estado `CONFIRMADA` admite cambio de servicio (`PATCH /citas/:id/servicio`); en `PENDIENTE` (anticipo en cobro, RN-34) o en estados finales se rechaza. El cliente dueño solo cambia dentro del plazo RN-13; el propietario o el barbero asignado en cualquier momento antes de cerrarla (D-83). | TRANSICION_INVALIDA, CANCELACION_TARDIA |
+| RN-CS-B | El cambio de servicio valida que el servicio destino sea activo de la barbería, ofrecido por el barbero asignado (RN-23) y que el anticipo `APROBADO` no supere el precio nuevo (RN-36, sin cobrar otro anticipo). Si aumenta la duración, valida horario, bloqueos y cruces con concurrencia `FOR UPDATE` + `ex_citas_barbero_sin_cruce`; congela precio, duración y `terminaEn` (RN-02, RN-03), conserva notas y foto, audita el cambio, avisa y, si libera tiempo, dispara la lista de espera (D-83). | SERVICIO_NO_OFRECIDO, RECURSO_INACTIVO, ANTICIPO_SUPERA_PRECIO, FUERA_DE_HORARIO, BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO, CRUCE_DEL_CLIENTE |
 
 ## Dudas
 

@@ -138,6 +138,10 @@ export async function ofrecerHorariosLiberados(): Promise<ResultadoHorariosLiber
       });
       horariosLibres = resultado.horarios.length;
     } catch (error) {
+      // O4 (D-83): en pausa temporal no ofrece reservar ni borra las inscripciones del cliente.
+      if (error instanceof ErrorNegocio && error.codigo === 'BARBERIA_PAUSADA') {
+        continue;
+      }
       // D-52: recurso no vigente (barberia no publicada/inactiva, servicio o barbero inactivo o sin
       // ese servicio): borra las inscripciones del grupo sin avisar ni registrar error.
       if (error instanceof ErrorNegocio && ERRORES_RECURSO_NO_VIGENTE.has(error.codigo)) {

@@ -10,6 +10,7 @@ import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion
 import {
   esquemaConsultaDiasDisponibles,
   esquemaConsultaDisponibilidad,
+  esquemaCambiarServicioCitaDoc,
   esquemaCancelarCitaDoc,
   esquemaConsultaMisCitas,
   esquemaCrearCitaDoc,
@@ -286,6 +287,39 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
       401: ERROR_SESION,
       403: ERROR_PERSONAL_FOTO,
       404: ERROR_PROPIEDAD_FOTO,
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/citas/{id}/servicio',
+    tags: ['reservas'],
+    summary: 'Cambiar el servicio de una cita confirmada (O6, D-83)',
+    description:
+      'Solo citas en estado CONFIRMADA (en PENDIENTE o estados finales responde TRANSICION_INVALIDA). El cliente dueño solo puede cambiar dentro del plazo RN-13; el propietario o el barbero asignado pueden hacerlo en cualquier momento antes de cerrarla. Valida que el barbero ofrezca el servicio nuevo, que el anticipo aprobado no supere el nuevo precio (ANTICIPO_SUPERA_PRECIO) y, si aumenta la duración, que quepa sin choque usando FOR UPDATE + ex_citas_barbero_sin_cruce. Congela precio y duración (RN-02, RN-03), conserva notas y foto, audita CITA_SERVICIO_CAMBIADO, dispara lista de espera si libera tiempo y avisa por push.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosCita,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaCambiarServicioCitaDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'La cita con el servicio, precio, duración y terminaEn actualizados',
+        content: { 'application/json': { schema: esquemaRespuestaCitaDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError(
+        'NO_ENCONTRADO: cita inexistente, ajena, de otro barbero o de otra barbería, o servicio inexistente/de otra barbería',
+      ),
+      409: respuestaError(
+        'TRANSICION_INVALIDA (no está CONFIRMADA), CANCELACION_TARDIA (cliente fuera de plazo RN-13), RECURSO_INACTIVO (servicio inactivo), ANTICIPO_SUPERA_PRECIO (anticipo aprobado > nuevo precio), BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO o CRUCE_DEL_CLIENTE',
+      ),
+      422: respuestaError(
+        'DATOS_INVALIDOS (mismo servicio o cuerpo inválido), SERVICIO_NO_OFRECIDO (RN-23) o FUERA_DE_HORARIO',
+      ),
     },
   });
 };

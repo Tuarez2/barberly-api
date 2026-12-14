@@ -529,6 +529,9 @@ export const esquemaBarberiaListada = z.object({
   proximoHorarioHoy: z.iso.datetime().nullable(),
   // Servicio activo mas economico, texto con 2 decimales.
   precioDesde: z.string().regex(/^\d+\.\d{2}$/),
+  // O4 (D-83): siempre true en Explorar/busqueda; puede ser false en favoritas=true.
+  visibleParaClientes: z.boolean(),
+  fechaRegresoEn: z.iso.datetime().nullable(),
 });
 
 export type BarberiaListada = z.infer<typeof esquemaBarberiaListada>;
@@ -737,6 +740,9 @@ export const esquemaDetalleBarberia = z.object({
   zonaHoraria: z.string(),
   // ADM-10: las 4 reglas publicas para cualquier usuario; un miembro ACTIVO recibe el <reglas> completo.
   reglas: z.union([esquemaReglasBarberia, esquemaReglasPublicas]),
+  // O4 (D-83): estado de visibilidad temporal (200 "Cerrada temporalmente" por enlace o QR).
+  visibleParaClientes: z.boolean(),
+  fechaRegresoEn: z.iso.datetime().nullable(),
   // Solo para miembros ACTIVO de la barberia (D-32); nunca para el resto.
   publicada: z.boolean().optional(),
   activo: z.boolean().optional(),
@@ -1463,6 +1469,22 @@ export const esquemaReprogramarCita = z.strictObject(
 );
 
 export type EntradaReprogramarCita = z.infer<typeof esquemaReprogramarCita>;
+
+// Cambiar servicio de cita, PATCH /citas/:id/servicio (O6, E4D.H, D-83). Solo citas CONFIRMADA:
+// cliente duenio dentro del plazo RN-13, o personal (propietario/barbero asignado) antes de cerrar.
+export const esquemaCambiarServicioCita = z.strictObject(
+  {
+    servicioId: z.uuid({ error: 'servicioId debe ser un identificador válido' }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos para cambiar el servicio',
+  },
+);
+
+export type EntradaCambiarServicioCita = z.infer<typeof esquemaCambiarServicioCita>;
 
 export const ESTADOS_CITA = [
   'PENDIENTE',
@@ -2710,6 +2732,7 @@ export const LIMITE_NOTIFICACIONES_MAXIMO = 50;
 export const TIPOS_NOTIFICACION = [
   'CITA_CREADA',
   'CITA_CANCELADA',
+  'CITA_SERVICIO_CAMBIADO',
   'RECORDATORIO_CITA',
   'HORARIO_LIBERADO',
   'RESENA_SOLICITADA',
@@ -2868,6 +2891,8 @@ export const esquemaPasoConfiguracion = z.object({
 
 export const esquemaConfiguracionBarberia = z.object({
   publicada: z.boolean(),
+  visibleParaClientes: z.boolean(),
+  fechaRegresoEn: z.iso.datetime().nullable(),
   activo: z.boolean(),
   progreso: z.object({
     completos: z.number().int().nonnegative(),
@@ -2875,6 +2900,50 @@ export const esquemaConfiguracionBarberia = z.object({
   }),
   pasos: z.array(esquemaPasoConfiguracion),
 });
+
+// O4 (D-83): PATCH /barberias/:id/visibilidad (solo P).
+export const esquemaEntradaVisibilidadBarberia = z
+  .strictObject(
+    {
+      visibleParaClientes: z.boolean({ error: 'Indica si la barbería es visible para clientes' }),
+      fechaRegresoEn: z.iso
+        .datetime({ offset: true, error: 'Indica una fecha de regreso válida' })
+        .nullable()
+        .optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los datos enviados',
+    },
+  )
+  .superRefine((datos, ctx) => {
+    if (datos.visibleParaClientes && datos.fechaRegresoEn) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fechaRegresoEn'],
+        message: 'No indiques fecha de regreso al reactivar la barbería',
+      });
+    }
+  });
+
+export type EntradaVisibilidadBarberia = z.infer<typeof esquemaEntradaVisibilidadBarberia>;
+
+export const esquemaVisibilidadBarberia = z.object({
+  id: z.uuid(),
+  publicada: z.boolean(),
+  visibleParaClientes: z.boolean(),
+  fechaRegresoEn: z.iso.datetime().nullable(),
+});
+
+export type VisibilidadBarberia = z.infer<typeof esquemaVisibilidadBarberia>;
+
+export const esquemaRespuestaVisibilidadBarberia = z.object({
+  datos: esquemaVisibilidadBarberia,
+});
+
+export type RespuestaVisibilidadBarberia = z.infer<typeof esquemaRespuestaVisibilidadBarberia>;
 
 export const esquemaRespuestaConfiguracion = z.object({ datos: esquemaConfiguracionBarberia });
 
@@ -2901,6 +2970,7 @@ export const TIPOS_AVISO_RESUMEN = [
   'INVITACION_PENDIENTE',
   'BARBERO_SIN_HORARIO',
   'CLIENTES_INACTIVOS',
+  'BARBERIA_PAUSADA',
 ] as const;
 
 export const esquemaAvisoResumen = z.object({
