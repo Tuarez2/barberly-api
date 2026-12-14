@@ -1699,9 +1699,35 @@ export const esquemaRespuestaCita = z.object({ datos: esquemaCita });
 
 export type RespuestaCita = z.infer<typeof esquemaRespuestaCita>;
 
-// Cliente de una cita para el personal (AGE-04, AGE-07, RNF-17): solo nombre y telefono, sin correo
-// ni id. Cita manual: nombreCliente y telefonoCliente. telefono nulo si el cliente no lo dio (D-40).
+// Marcas del cliente en la agenda y clave opaca HMAC-SHA256 (E4D.G, D-82, SEG-04).
+// Prioridad: AUSENCIAS > VOLVIO > PRIMERA_VISITA > FRECUENTE. Independiente de IA-11/T6.7.
+export const MARCAS_CLIENTE = ['AUSENCIAS', 'VOLVIO', 'PRIMERA_VISITA', 'FRECUENTE'] as const;
+export type MarcaCliente = (typeof MARCAS_CLIENTE)[number];
+export const esquemaMarcaCliente = z.enum(MARCAS_CLIENTE);
+
+// Clave opaca por barberia: u:<uuid> para clientes con cuenta o t:<hmac-sha256-32hex> sin cuenta.
+export const FORMATO_CLAVE_CLIENTE =
+  /^(?:u:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|t:[0-9a-f]{32})$/i;
+export const esquemaClaveCliente = z
+  .string({ error: 'La clave del cliente debe ser texto' })
+  .regex(FORMATO_CLAVE_CLIENTE, 'La clave del cliente no es válida');
+
+// D-57, D-82: nombre corto sin exponer apellido completo ("Mateo Vera" -> "Mateo V.", "Ana" -> "Ana",
+// vacio o cuenta inactiva -> "Cliente de Barlis"). Reutilizado en resenas y tablero TV.
+export function formatearNombreCorto(nombre: string | null | undefined, activo = true): string {
+  if (!activo || !nombre) return 'Cliente de Barlis';
+  const partes = nombre.trim().split(/\s+/).filter(Boolean);
+  const primero = partes[0];
+  if (!primero) return 'Cliente de Barlis';
+  const segundo = partes[1];
+  if (!segundo) return primero;
+  return `${primero} ${segundo.charAt(0).toUpperCase()}.`;
+}
+
+// Cliente de una cita para el personal (AGE-04, AGE-07, RNF-17, D-82): solo nombre, telefono y clave
+// opaca (u:<uuid> o t:<hmac>), sin correo. Cita manual: nombreCliente y telefonoCliente.
 export const esquemaClienteCita = z.object({
+  clave: esquemaClaveCliente.nullable().optional(),
   nombre: z.string().nullable(),
   telefono: z.string().nullable(),
 });
@@ -1740,6 +1766,7 @@ export type PagoCita = z.infer<typeof esquemaPagoCita>;
 // "0.00", solo en CONFIRMADA (si no, nulo); pago = el FINAL APROBADO de la cita o nulo.
 export const esquemaCitaPersonal = esquemaCitaConFoto.extend({
   cliente: esquemaClienteCita,
+  marcaCliente: esquemaMarcaCliente.nullable().optional(),
   pendienteDeCierre: z.boolean(),
   montoSugerido: z.string().regex(DINERO_RESPUESTA).nullable(),
   pago: esquemaPagoCita.nullable(),
@@ -2134,6 +2161,7 @@ export const esquemaCitaAgenda = z.object({
   terminaEn: z.iso.datetime(),
   pendienteDeCierre: z.boolean(),
   cliente: esquemaClienteCita,
+  marcaCliente: esquemaMarcaCliente.nullable().optional(),
   servicio: z.object({ id: z.uuid(), nombre: z.string() }),
   barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
 });
@@ -2287,6 +2315,45 @@ export const esquemaRespuestaClientesInactivos = z.object({
 });
 
 export type RespuestaClientesInactivos = z.infer<typeof esquemaRespuestaClientesInactivos>;
+
+// GET /barberias/:id/clientes/:clave (E4D.G, T10.28, D-82, ADM-11, PNL-02, SEG-04): ficha del
+// cliente en esta barberia. Solo PROPIETARIO; cliente sin historial en la barberia -> 404.
+// Nunca expone correo; gastoTotal y gastoPromedio cuentan unicamente Pago APROBADO (RN-37).
+export const esquemaFichaCliente = z.object({
+  clave: esquemaClaveCliente,
+  nombre: z.string(),
+  telefono: z.string().nullable(),
+  marcaCliente: esquemaMarcaCliente.nullable(),
+  visitasCompletadas: z.number().int().min(0),
+  cancelaciones: z.number().int().min(0),
+  ausencias: z.number().int().min(0),
+  gastoTotal: z.string().regex(DINERO_RESPUESTA),
+  gastoPromedio: z.string().regex(DINERO_RESPUESTA),
+  ultimaVisita: z
+    .object({
+      fecha: z.iso.datetime(),
+      servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+      barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+    })
+    .nullable(),
+  intervaloDias: z.number().int().min(7).max(90).nullable(),
+  proximaCita: z
+    .object({
+      id: z.uuid(),
+      iniciaEn: z.iso.datetime(),
+      estado: z.enum(ESTADOS_CITA),
+      servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+      barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+    })
+    .nullable(),
+  ultimoServicio: z.object({ id: z.uuid(), nombre: z.string() }).nullable(),
+});
+
+export type FichaCliente = z.infer<typeof esquemaFichaCliente>;
+
+export const esquemaRespuestaFichaCliente = z.object({ datos: esquemaFichaCliente });
+
+export type RespuestaFichaCliente = z.infer<typeof esquemaRespuestaFichaCliente>;
 
 // POST /barberias/:id/citas (RES-16, D-66, D-67): clienteId (de GET clientes) o nombreCliente mas
 // telefonoCliente, nunca ambos ni ninguno. claveIdempotencia (UUID) obligatoria (D2).

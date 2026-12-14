@@ -18,6 +18,7 @@ import {
   esquemaRespuestaCitasBarberiaDoc,
   esquemaRespuestaClientesDoc,
   esquemaRespuestaClientesInactivosDoc,
+  esquemaRespuestaFichaClienteDoc,
   esquemaEdicionBarberiaDoc,
   esquemaEdicionPersonalDoc,
   esquemaInvitacionPersonalDoc,
@@ -608,6 +609,33 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       403: ERROR_ROL,
       404: ERROR_NO_ENCONTRADO,
       422: respuestaError('DATOS_INVALIDOS: página, límite, orden o parámetro extra inválido'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/clientes/{clave}',
+    tags: ['administracion'],
+    summary: 'Ficha del cliente en la barbería (ADM-11, PNL-02, D-82)',
+    description:
+      'Solo el propietario. Devuelve el resumen del cliente en esta barbería (visitas completadas, cancelaciones, ausencias, gasto total y promedio de pagos APROBADO, última visita, intervalo habitual D-69, próxima cita, último servicio y marcaCliente). `clave` es `u:<uuid>` o `t:<hmac-sha256>`. Nunca expone correo; cliente sin historial en esta barbería responde 404.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: z.object({
+        id: z.uuid().meta({ description: 'Identificador de la barbería' }),
+        clave: z
+          .string()
+          .meta({ description: 'Clave opaca del cliente (`u:<uuid>` o `t:<hmac-sha256>`)' }),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'Ficha del cliente',
+        content: { 'application/json': { schema: esquemaRespuestaFichaClienteDoc } },
+      },
+      401: ERROR_SESION,
+      403: ERROR_ROL,
+      404: ERROR_NO_ENCONTRADO,
     },
   });
 
