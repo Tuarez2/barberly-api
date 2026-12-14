@@ -11,6 +11,7 @@ const URL_EXPO = 'https://exp.host/--/api/v2/push/send';
 const ENTORNO_MINIMO = {
   DATABASE_URL: 'postgresql://prueba:prueba@localhost:5432/no_existe',
   JWT_SECRETO: 'secreto-de-prueba-de-al-menos-32-caracteres',
+  SECRETO_CLAVE_CLIENTE: 'secreto-clave-cliente-prueba-de-32-caracteres',
   ALMACEN_TIPO: 'memoria',
   IA_PROVEEDOR: 'simulado',
   ENVIO_PUSH: undefined,
