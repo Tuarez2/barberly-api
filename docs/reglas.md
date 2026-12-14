@@ -94,16 +94,17 @@ Estados: PENDIENTE, CONFIRMADA, COMPLETADA, CANCELADA, AUSENTE. Los tres último
 | CONFIRMADA | AUSENTE | Barbero asignado o propietario | Desde la hora de inicio | RN-18, RN-19 |
 | COMPLETADA, CANCELADA o AUSENTE | cualquiera | Nadie | Estado final: TRANSICION_INVALIDA | RN-16 |
 
-## Notificaciones (D-21, D-30, D-54, D-55)
+## Notificaciones (D-21, D-30, D-54, D-55, D-84)
 
-Sin RN en el DERCAS (§15.1); reglas añadidas por D-30, D-54 y D-55.
+Sin RN en el DERCAS (§15.1); reglas añadidas por D-30, D-54, D-55 y D-84.
 
 | Código | Regla | Error |
 | --- | --- | --- |
 | RN-NOT-A | Los avisos de cita se envían tras confirmar la transacción y su fallo no afecta la cita. | — |
-| RN-NOT-B | Quien cancela una cita no recibe su propio aviso. | — |
+| RN-NOT-B | Quien cancela una cita o reporta una reseña no recibe su propio aviso. | — |
 | RN-NOT-C | Todo aviso generado para un usuario (con su categoría activa, RN-NOT-D) se guarda en `Notificacion` aunque no tenga dispositivos push activos, y se purga automáticamente pasados 60 días (D-54). | — |
-| RN-NOT-D | Los avisos `CITA_CREADA`, `CITA_CANCELADA` y `CITA_SERVICIO_CAMBIADO` siempre llegan y no pueden desactivarse; `recordatorios`, `listaEspera` y `resenas` respetan las preferencias del usuario: si una está apagada, no hay push ni registro en la bandeja (NOT-07, D-55, D-83). | — |
+| RN-NOT-D | Los avisos `CITA_CREADA`, `CITA_CANCELADA`, `CITA_SERVICIO_CAMBIADO` y todos los avisos operativos del propietario en el panel (`BLOQUEO_*`, `NUEVA_RESENA`, `RESENA_REPORTADA`, `CITAS_SIN_CERRAR`, `BARBERIA_PAUSADA`) siempre llegan y no pueden desactivarse; `recordatorios`, `listaEspera`, `resenas` y `volver` respetan las preferencias del usuario: si una está apagada, no hay push ni registro en la bandeja (NOT-07, D-55, D-68, D-83, D-84). | — |
+| RN-NOT-E | Frontera app/panel y aislamiento por barbería (D-10, AUT-09, D-84): las notificaciones del propietario guardan `barberiaId` y solo son visibles y marcables mediante `/barberias/:id/notificaciones` (rol `PROPIETARIO` de esa barbería; otra barbería → `NO_ENCONTRADO` 404). La bandeja de la app (`GET`/`PATCH /notificaciones` y `notificacionesNoLeidas` de `/usuarios/yo`) opera exclusivamente sobre filas con `barberiaId` nulo. | NO_ENCONTRADO, ACCESO_DENEGADO |
 
 ## Asesor de estilo (D-23, T5.1)
 

@@ -142,6 +142,7 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Ficha del cliente (D-82) | — | `/clientes/:clave` | `GET /barberias/:id/clientes/:clave` |
 | Enlace público del QR (D-82) | — | `/b/:barberiaId` | — (pública sin sesión ni API; abre `barlis://barberias/:id` o Google Play) |
 | Tablero para TV (D-82) | — | `/tablero` | `GET /barberias/:id/agenda` (pantalla completa siempre oscura, sin menú lateral) |
+| Notificaciones del panel (O3, D-84) | — | `/notificaciones` | `GET /barberias/:id/notificaciones`, `PATCH /barberias/:id/notificaciones/:notificacionId/leida`, `PATCH /barberias/:id/notificaciones/leidas` |
 
 Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos grupos (Negocio: Resumen, Agenda, Pagos, Estadísticas, Reseñas; Configuración: Barbería, Servicios, Horarios y cierres, Equipo, Reglas y anticipo). Las rutas viejas `/gestion/*` redirigen a las nuevas; `/gestion/personal/:membresiaId/horarios/:dia` y `/gestion/horarios/:dia` pasan a `/horarios?barbero=<id>`.
 
