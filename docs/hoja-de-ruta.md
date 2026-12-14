@@ -173,6 +173,7 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | E4B.P | `funcionalidad/pulido-ux` | T8.57, T8.65, T8.58, T8.59, T8.60, T8.61, T8.62, T8.63, T8.64, T8.66, T8.67 | Pulido UX integral en docs/semilla/IA, ampliación de API de Resumen y Reseñas, app (transversal, cliente, asesor/perfil, barbero), panel (transversal, negocio, configuración) y correcciones tras revisión |
 | E4B.Q | `fix/verificacion-correo` | T8.68, T8.69, T8.70, T8.71 | Verificación de correo confiable (D-81): correos propios desde la API (`EnvioCorreo` SMTP/memoria + `firebase-admin`), página `/accion-cuenta` en el panel y autocomprobación al volver a primer plano/pestaña en app y panel |
 | E4B.R | `funcionalidad/auditoria-ux` | T8.72, T8.73, T8.74, T8.75, T8.76 | Auditoría UX automática (D-25, D-26): revisión estática en Node sin dependencias, lint de accesibilidad en app y panel, capturas y reporte axe del panel con Playwright, flujos de captura Maestro en la app (respetando RN-27), skill `/auditar-ux` y primer informe de diagnóstico |
+| E4B.S | `funcionalidad/correcciones-ux` | T8.77, T8.78, T8.79, T8.80, T8.81 | Correcciones de la auditoría UX (`ux-2026-12-13`): token `colorSobreError`, contraste oscuro y ARIA en panel, detalles visuales del panel, accesibilidad/botones/áreas táctiles y §6 en app, textos y tokens numéricos, ajustes de Playwright/Maestro y versiones exactas |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -252,6 +253,11 @@ Mejoras de navegación, rutas únicas, cumplimiento legal (LOPDP y Google Play),
 | T8.74 | Panel (`pruebas-e2e/`): script `npm run capturas` con Playwright y `@axe-core/playwright` en `1440×900` y `390×844` (claro/oscuro) usando credenciales de entorno y datos reales de la sesión | D-25, PNL-01 | `tarea/auditoria-ux-t3` | T8.73 | hecha |
 | T8.75 | App (`.maestro/capturas/`): flujos de cliente y barbero con `takeScreenshot` contra build de desarrollo (sin cámara ni rostro en Asesor, RN-27) y guía de Maestro/Java/adb en README | D-25, RN-27 | `tarea/auditoria-ux-t4` | T8.73 | hecha |
 | T8.76 | API (`espacio-trabajo` y `docs/`): skill única `auditar-ux/SKILL.md` (comando `/auditar-ux [app|panel|todo]`), `instalar.sh` y primer informe `api/docs/auditorias/ux-AAAA-MM-DD.md` | D-25, D-26, RN-27 | `tarea/auditoria-ux-t5` | T8.72, T8.73, T8.74, T8.75 | hecha |
+| T8.77 | API (`docs/`), panel y app (token): agregar `colorSobreError` a `identidad-visual.md §2` y tema, corregir contraste en modo oscuro (`marco-acceso`, `Button destructive`, enlaces sobre `<Card>`, `selector-fecha`, `text-primario`) y `role="img"` en `editar-perfil`, con pruebas | D-26, PNL-01 | `tarea/correcciones-ux-t1` | E4B.R | hecha |
+| T8.78 | Panel: corte `#D9544F` en `WordmarkBarlis`, quitar doble borde `<Card>` + `<Table>` en Servicios/Equipo/Reseñas, unificar formato USD en Reglas y limpiar `ring-[3px]` / `border-[1.5px]` | D-26, PNL-01 | `tarea/correcciones-ux-t2` | T8.77 | pendiente |
+| T8.79 | App: accesibilidad en `casilla-terminos` y `deslizador-antes-despues`, confirmación destructiva `tipo="peligro"` en `trabajos`, `hitSlop` a ≥ 48 dp y quitar `<CorteDiagonal>` de `legal/[documento]` y `pantalla-asesor` (§6) | D-26, RN-27 | `tarea/correcciones-ux-t3` | T8.77 | pendiente |
+| T8.80 | App y panel: mover los 5 textos literales a `src/textos/` y reemplazar los 5 números sueltos con token exacto en `frontend/` | D-26 | `tarea/correcciones-ux-t4` | T8.78, T8.79 | pendiente |
+| T8.81 | Panel, app y API: corregir carga `/usuarios/yo` para rutas `:id` en `capturas.mjs`, arranque `openLink` en Maestro manteniendo `camera: deny` (RN-27), fijar versiones exactas de devDependencies e informe comparativo `ux-2026-12-13-despues.md` | D-25, RN-27 | `tarea/correcciones-ux-t5` | T8.80 | pendiente |
 
 ## Etapa 4C. Panel del propietario 2.0
 
