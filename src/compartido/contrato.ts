@@ -1470,6 +1470,22 @@ export const esquemaReprogramarCita = z.strictObject(
 
 export type EntradaReprogramarCita = z.infer<typeof esquemaReprogramarCita>;
 
+// Cambiar servicio de cita, PATCH /citas/:id/servicio (O6, E4D.H, D-83). Solo citas CONFIRMADA:
+// cliente duenio dentro del plazo RN-13, o personal (propietario/barbero asignado) antes de cerrar.
+export const esquemaCambiarServicioCita = z.strictObject(
+  {
+    servicioId: z.uuid({ error: 'servicioId debe ser un identificador válido' }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los datos para cambiar el servicio',
+  },
+);
+
+export type EntradaCambiarServicioCita = z.infer<typeof esquemaCambiarServicioCita>;
+
 export const ESTADOS_CITA = [
   'PENDIENTE',
   'CONFIRMADA',
@@ -2716,6 +2732,7 @@ export const LIMITE_NOTIFICACIONES_MAXIMO = 50;
 export const TIPOS_NOTIFICACION = [
   'CITA_CREADA',
   'CITA_CANCELADA',
+  'CITA_SERVICIO_CAMBIADO',
   'RECORDATORIO_CITA',
   'HORARIO_LIBERADO',
   'RESENA_SOLICITADA',

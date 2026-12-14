@@ -6,6 +6,7 @@ import type {
   ConsultaDiasDisponibles,
   ConsultaDisponibilidad,
   ConsultaMisCitas,
+  EntradaCambiarServicioCita,
   EntradaCancelarCita,
   EntradaCrearCita,
   EntradaReprogramarCita,
@@ -96,6 +97,20 @@ export async function reprogramarCita(req: Request, res: Response<RespuestaCita>
     req.usuario.id,
     idRuta(req),
     req.validado as EntradaReprogramarCita,
+  );
+  res.status(200).json({ datos });
+}
+
+// O6 (E4D.H, D-83): cambiar el servicio de una cita CONFIRMADA (cliente en plazo RN-13 o personal).
+export async function cambiarServicioCita(
+  req: Request,
+  res: Response<RespuestaCita>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.cambiarServicioCita(
+    req.usuario.id,
+    idRuta(req),
+    req.validado as EntradaCambiarServicioCita,
   );
   res.status(200).json({ datos });
 }

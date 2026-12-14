@@ -5,6 +5,7 @@ import * as controladorAgenda from '../agenda/controlador';
 import { esquemaCambiarEstadoCita } from '../agenda/esquemas';
 import * as controlador from './controlador';
 import {
+  esquemaCambiarServicioCita,
   esquemaCancelarCita,
   esquemaConsultaDiasDisponibles,
   esquemaConsultaDisponibilidad,
@@ -73,6 +74,15 @@ rutasCitas.patch(
   autenticar,
   validar(esquemaReprogramarCita),
   controlador.reprogramarCita,
+);
+
+// O6 (E4D.H, D-83): cambiar servicio de una cita CONFIRMADA (cliente dentro del plazo RN-13 o
+// personal propietario/barbero asignado antes de cerrar). Otra barberia o no asignado → 404.
+rutasCitas.patch(
+  '/:id/servicio',
+  autenticar,
+  validar(esquemaCambiarServicioCita),
+  controlador.cambiarServicioCita,
 );
 
 // AGE-05, AGE-13, PAG-01 (B asignado y P, T4.3; logica en el modulo agenda): autenticar (401) →
