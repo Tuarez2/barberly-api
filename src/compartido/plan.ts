@@ -1,36 +1,43 @@
-// Punto unico de la suscripcion (S2, D-85): que funcionalidades trae el plan de una barberia.
-// Hoy todo esta disponible; cuando exista la suscripcion solo cambia esta funcion, sin tocar cada
-// endpoint. El codigo de error para cuando devuelva false se decide al activarla.
-// - Basico: estadisticas basicas (GET /barberias/:id/estadisticas: citas e ingresos).
-// - Pro: ESTADISTICAS_AVANZADAS (demanda), REPORTES (exportar), RESUMEN_IA y SUGERENCIAS_IA (D-77).
-
+// D-95: único punto de consulta para funciones de plan y límites de personal.
 import type { RequestHandler } from 'express';
 
+import type { Prisma } from '../generado/prisma/client';
+import { baseDatos } from './base-datos';
+import { type FuncionalidadPlan } from './contrato';
 import { ErrorNegocio } from './errores';
+import { ahora } from './reloj';
+import {
+  estadoSuscripcion,
+  limiteBarberos,
+  planEfectivo,
+  SELECCION_ESTADO_SUSCRIPCION,
+} from './suscripcion';
 
-export const FUNCIONALIDADES_PLAN = [
-  'ESTADISTICAS_AVANZADAS',
-  'REPORTES',
-  'RESUMEN_IA',
-  'SUGERENCIAS_IA',
-  'RIESGO_AUSENCIA',
-] as const;
-
-export type FuncionalidadPlan = (typeof FUNCIONALIDADES_PLAN)[number];
+export { FUNCIONALIDADES_PLAN, type FuncionalidadPlan } from './contrato';
 
 type ReglaPlan = (barberiaId: string, funcionalidad: FuncionalidadPlan) => boolean;
-
-const reglaPorDefecto: ReglaPlan = () => true;
 let reglaFijada: ReglaPlan | undefined;
 
-export function funcionalidadDisponible(
+type LecturaPlan = Pick<Prisma.TransactionClient, 'suscripcion'>;
+
+export async function funcionalidadDisponible(
   barberiaId: string,
   funcionalidad: FuncionalidadPlan,
-): boolean {
-  return (reglaFijada ?? reglaPorDefecto)(barberiaId, funcionalidad);
+  cliente: LecturaPlan = baseDatos,
+  instante = ahora(),
+): Promise<boolean> {
+  if (reglaFijada) return reglaFijada(barberiaId, funcionalidad);
+  const fila = await cliente.suscripcion.findUnique({
+    where: { barberiaId },
+    select: SELECCION_ESTADO_SUSCRIPCION,
+  });
+  return (
+    fila !== null &&
+    estadoSuscripcion(fila, instante) !== 'SUSPENDIDA' &&
+    planEfectivo(fila) === 'PRO'
+  );
 }
 
-// Solo para pruebas.
 export function fijarReglaPlan(regla: ReglaPlan): void {
   reglaFijada = regla;
 }
@@ -39,16 +46,39 @@ export function restaurarReglaPlan(): void {
   reglaFijada = undefined;
 }
 
-// Middleware para las rutas de una funcionalidad de pago, despues de contextoBarberia. Mientras no
-// exista la suscripcion nunca rechaza; si la regla devolviera false responde ACCESO_DENEGADO 403
-// (provisional: el codigo definitivo se decide al activar la suscripcion, D-85).
+export function errorPlanPro() {
+  return new ErrorNegocio('PLAN_PRO_REQUERIDO', 403, 'Disponible en Pro');
+}
+
 export function exigirFuncionalidad(funcionalidad: FuncionalidadPlan): RequestHandler {
-  return (req, _res, next) => {
+  return async (req, _res, next) => {
     const barberiaId = req.contextoBarberia?.barberiaId;
-    if (barberiaId === undefined || !funcionalidadDisponible(barberiaId, funcionalidad)) {
-      next(new ErrorNegocio('ACCESO_DENEGADO', 403, 'Tu plan no incluye esta funcionalidad'));
-      return;
-    }
+    if (!barberiaId) throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
+    if (!(await funcionalidadDisponible(barberiaId, funcionalidad))) throw errorPlanPro();
     next();
   };
+}
+
+export function perfilesQueAtienden(barberiaId: string): Prisma.PerfilBarberoWhereInput {
+  return {
+    barberiaId,
+    atiende: true,
+    membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
+  };
+}
+
+// La mutación que activa una membresía toma primero el bloqueo de la barbería.
+export async function verificarCupoBarbero(tx: Prisma.TransactionClient, barberiaId: string) {
+  const suscripcion = await tx.suscripcion.findUniqueOrThrow({
+    where: { barberiaId },
+    select: SELECCION_ESTADO_SUSCRIPCION,
+  });
+  const limite = limiteBarberos(planEfectivo(suscripcion));
+  if (
+    estadoSuscripcion(suscripcion, ahora()) === 'SUSPENDIDA' ||
+    (await tx.perfilBarbero.count({ where: perfilesQueAtienden(barberiaId) })) >= limite
+  )
+    throw new ErrorNegocio('LIMITE_BARBEROS', 409, 'El plan no permite activar otro barbero', {
+      limite,
+    });
 }

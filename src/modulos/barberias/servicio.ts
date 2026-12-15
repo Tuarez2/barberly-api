@@ -6,7 +6,12 @@ import {
   type MiniaturaPortafolio,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
-import { SQL_BARBERIA_ACEPTA_RESERVAS } from '../../compartido/publicacion';
+import { funcionalidadDisponible } from '../../compartido/plan';
+import { nuevaPrueba } from '../../compartido/suscripcion';
+import {
+  sqlBarberiaAceptaReservas,
+  sqlSuscripcionPermiteReservas,
+} from '../../compartido/publicacion';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
@@ -106,7 +111,7 @@ const SQL_BARBERO_ACTIVO_OFRECE = Prisma.sql`EXISTS (
   JOIN "perfiles_barbero" pb ON pb."id" = sb."perfilBarberoId" AND pb."barberiaId" = sb."barberiaId"
   JOIN "membresias" m ON m."id" = pb."membresiaId"
   JOIN "usuarios" u ON u."id" = m."usuarioId"
-  WHERE sb."barberiaId" = b."id" AND sb."servicioId" = s."id" AND m."estado" = 'ACTIVO' AND u."activo"
+  WHERE sb."barberiaId" = b."id" AND sb."servicioId" = s."id" AND pb."atiende" AND m."estado" = 'ACTIVO' AND u."activo"
 )`;
 
 // Columnas de esquemaBarberiaListada que salen de SQL (el unico origen de las filas del listado) para
@@ -122,11 +127,12 @@ function sqlFilasBase(
 ): Prisma.Sql {
   const filtroBase = incluirPausadas
     ? Prisma.sql`b."activo" AND b."publicada"`
-    : SQL_BARBERIA_ACEPTA_RESERVAS;
+    : sqlBarberiaAceptaReservas(instanteIso);
   return Prisma.sql`
     SELECT b."id", b."nombre", b."direccion", b."archivoPortada", b."zonaHoraria",
-      CASE WHEN b."visibleParaClientes" THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
-      b."visibleParaClientes", b."fechaRegresoEn",
+      CASE WHEN b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
+      (b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)}) AS "visibleParaClientes",
+      CASE WHEN ${sqlSuscripcionPermiteReservas(instanteIso)} THEN b."fechaRegresoEn" END AS "fechaRegresoEn",
       b."calificacionPromedio", b."totalResenas",
       EXISTS (
         SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
@@ -414,8 +420,9 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
   const instanteIso = instante.toISOString();
   const [fila] = await baseDatos.$queryRaw<FilaDetalle[]>`
     SELECT b."id", b."nombre", b."descripcion", b."direccion", b."telefono", b."archivoPortada",
-      b."zonaHoraria", b."publicada", b."visibleParaClientes", b."fechaRegresoEn", b."activo",
-      CASE WHEN b."visibleParaClientes" THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
+      b."zonaHoraria", b."publicada", (b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)}) AS "visibleParaClientes",
+      CASE WHEN ${sqlSuscripcionPermiteReservas(instanteIso)} THEN b."fechaRegresoEn" END AS "fechaRegresoEn", b."activo",
+      CASE WHEN b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
       b."calificacionPromedio", b."totalResenas",
       b."latitud"::float8 AS "latitud", b."longitud"::float8 AS "longitud",
       EXISTS (
@@ -499,7 +506,15 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     })),
     // T3.2: la app muestra las horas de la disponibilidad en la zona de la barberia.
     zonaHoraria: fila.zonaHoraria,
-    ...(filaReglas.anticipoActivo ? { anticipoPosible: true } : {}),
+    ...(fila.visibleParaClientes &&
+    filaReglas.anticipoActivo &&
+    (filaReglas.alcanceAnticipo === 'TODOS' ||
+      (await funcionalidadDisponible(fila.id, 'RIESGO_AUSENCIA')))
+      ? { anticipoPosible: true }
+      : {}),
+    ...(fila.visibleParaClientes && !(await funcionalidadDisponible(fila.id, 'LISTA_ESPERA'))
+      ? { listaEsperaDisponible: false }
+      : {}),
     // ADM-10: publicas para todos; el miembro ACTIVO recibe el <reglas> completo.
     reglas: fila.miembro
       ? reglasCompletas(
@@ -564,6 +579,7 @@ export async function listarBarberos(
   const perfiles = await baseDatos.perfilBarbero.findMany({
     where: {
       barberiaId,
+      atiende: true,
       membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
       servicios: { some: servicioActivo },
     },
@@ -713,6 +729,7 @@ export async function registrar(
         descripcion: entrada.descripcion ?? null,
         direccion: entrada.direccion,
         telefono: entrada.telefono,
+        suscripcion: { create: nuevaPrueba() },
         publicada: false,
         activo: true,
       },

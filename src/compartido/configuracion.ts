@@ -5,6 +5,16 @@ import { exigirClaveGemini, variablesAsesorEstilo } from './proveedores-ia/varia
 export const esquemaConfiguracion = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    SUSCRIPCION_DIAS_PRUEBA: z.coerce.number().int().min(1).max(3650).default(30),
+    SUSCRIPCION_DIAS_GRACIA: z.coerce.number().int().min(1).max(365).default(5),
+    SUSCRIPCION_PRECIO_BASICO: z
+      .string()
+      .regex(/^\d{1,8}\.\d{2}$/)
+      .optional(),
+    SUSCRIPCION_PRECIO_PRO: z
+      .string()
+      .regex(/^\d{1,8}\.\d{2}$/)
+      .optional(),
     PASARELA_PAGOS: z.enum(['desactivada', 'simulada', 'memoria', 'payphone']).optional(),
     PAGOS_URL_PUBLICA: z
       .url({ protocol: /^https?$/ })

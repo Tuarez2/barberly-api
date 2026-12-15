@@ -4,29 +4,72 @@
 // PATCH /invitaciones/:id al aceptar y la desactivacion de la barberia.
 import { Prisma } from '../generado/prisma/client';
 import { ErrorNegocio } from './errores';
+import { ahora } from './reloj';
 
-// D-83 (O4), preparado para S4 (suscripcion): unica fuente de verdad de "¿acepta reservas?".
-// Cuando llegue S4, solo se agrega aqui la condicion de suscripcion distinta de SUSPENDIDA.
+// D-83 y D-96: la misma regla de visibilidad y disponibilidad en memoria, Prisma y SQL.
+type VigenciaReservas = { estado: string; graciaVenceEn: Date };
 export interface EstadoReservasBarberia {
   activo: boolean;
   publicada: boolean;
   visibleParaClientes: boolean;
+  suscripcion: VigenciaReservas | null;
 }
 
-export function barberiaAceptaReservas(barberia: EstadoReservasBarberia): boolean {
-  return barberia.activo && barberia.publicada && barberia.visibleParaClientes;
+export const SELECCION_VIGENCIA_RESERVAS = { estado: true, graciaVenceEn: true } as const;
+
+function vigenciaPermiteReservas(suscripcion: VigenciaReservas | null, instante: Date) {
+  return (
+    suscripcion !== null &&
+    suscripcion.estado !== 'SUSPENDIDA' &&
+    instante < suscripcion.graciaVenceEn
+  );
 }
 
-export const filtroBarberiaAceptaReservas = {
-  activo: true,
-  publicada: true,
-  visibleParaClientes: true,
-} satisfies Prisma.BarberiaWhereInput;
+export function barberiaAceptaReservas(
+  barberia: EstadoReservasBarberia,
+  instante = ahora(),
+): boolean {
+  return (
+    barberia.activo &&
+    barberia.publicada &&
+    barberia.visibleParaClientes &&
+    vigenciaPermiteReservas(barberia.suscripcion, instante)
+  );
+}
 
-// Misma condicion para consultas SQL etiquetadas sobre "barberias" con alias b.
-export const SQL_BARBERIA_ACEPTA_RESERVAS = Prisma.sql`b."activo" AND b."publicada" AND b."visibleParaClientes"`;
+export function filtroSuscripcionVigente(instante = ahora()) {
+  return {
+    is: { estado: { not: 'SUSPENDIDA' }, graciaVenceEn: { gt: instante } },
+  } satisfies Prisma.SuscripcionNullableScalarRelationFilter;
+}
 
-export function errorBarberiaPausada(fechaRegresoEn: Date | null): ErrorNegocio {
+export function filtroBarberiaAceptaReservas(instante = ahora()): Prisma.BarberiaWhereInput {
+  return {
+    activo: true,
+    publicada: true,
+    visibleParaClientes: true,
+    suscripcion: filtroSuscripcionVigente(instante),
+  };
+}
+
+export function sqlSuscripcionPermiteReservas(instanteIso: string) {
+  return Prisma.sql`EXISTS (
+    SELECT 1 FROM suscripciones su WHERE su."barberiaId" = b."id"
+      AND su.estado <> 'SUSPENDIDA' AND su."graciaVenceEn" > ${instanteIso}::timestamptz
+  )`;
+}
+
+export function sqlBarberiaAceptaReservas(instanteIso: string) {
+  return Prisma.sql`b."activo" AND b."publicada" AND b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)}`;
+}
+
+export function errorBarberiaPausada(
+  barberia: { suscripcion: VigenciaReservas | null; fechaRegresoEn: Date | null },
+  instante = ahora(),
+): ErrorNegocio {
+  const fechaRegresoEn = vigenciaPermiteReservas(barberia.suscripcion, instante)
+    ? barberia.fechaRegresoEn
+    : null;
   return new ErrorNegocio(
     'BARBERIA_PAUSADA',
     409,
@@ -54,7 +97,8 @@ type ClienteLectura = Pick<
 // Barbero con membresia ACTIVO y usuario activo (D-33): la base de EQUIPO y de HORARIO_BARBEROS.
 export const filtroBarberoActivo = (barberiaId: string): Prisma.PerfilBarberoWhereInput => ({
   barberiaId,
-  membresia: { barberiaId, rol: 'BARBERO', estado: 'ACTIVO', usuario: { activo: true } },
+  atiende: true,
+  membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
 });
 
 // D-07: una barberia se publica solo si esta activa y tiene al menos un servicio activo, un dia con

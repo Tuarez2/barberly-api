@@ -206,7 +206,7 @@ export async function analizarFotoPortafolio(
 
   await registrarUsoIaAsistida(contexto.barberiaId, 'PORTAFOLIO', instante);
 
-  const permitirSugerencias = puedeUsarSugerenciasIa(contexto.barberiaId);
+  const permitirSugerencias = await puedeUsarSugerenciasIa(contexto.barberiaId);
   if (!permitirSugerencias || validada.data.confianza === 'baja') {
     return {
       estilo: null,

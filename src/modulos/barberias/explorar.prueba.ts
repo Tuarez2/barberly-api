@@ -6,6 +6,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../app';
+import { nuevaPrueba } from '../../compartido/suscripcion';
 import { baseDatos } from '../../compartido/base-datos';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
@@ -667,6 +668,9 @@ describe('E4B.G: proximoHorarioHoy y libreHoy', () => {
         telefono: '042345678',
         publicada: true,
       })),
+    });
+    await baseDatos.suscripcion.createMany({
+      data: rango.map((i) => ({ ...nuevaPrueba(), barberiaId: clave(50_000, i) })),
     });
     await baseDatos.membresia.createMany({
       data: rango.flatMap((i) => [

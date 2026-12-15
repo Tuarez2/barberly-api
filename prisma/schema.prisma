@@ -137,6 +137,7 @@ model Barberia {
   creadoEn               DateTime        @default(now()) @db.Timestamptz(3)
   actualizadoEn          DateTime        @updatedAt @db.Timestamptz(3)
 
+  suscripcion         Suscripcion?
   membresias          Membresia[]
   perfilesBarbero     PerfilBarbero[]
   servicios           Servicio[]
@@ -161,6 +162,53 @@ model Barberia {
 
   @@index([activo, publicada])
   @@map("barberias")
+}
+
+enum PlanSuscripcion {
+  BASICO
+  PRO
+}
+
+enum EstadoSuscripcion {
+  PRUEBA
+  GRACIA
+  SUSPENDIDA
+  ACTIVA
+}
+
+model Suscripcion {
+  barberiaId            String            @id @db.Uuid
+  plan                  PlanSuscripcion
+  estado                EstadoSuscripcion
+  pruebaInicioEn        DateTime          @db.Timestamptz(3)
+  pruebaVenceEn         DateTime          @db.Timestamptz(3)
+  graciaDias            Int
+  graciaVenceEn         DateTime          @db.Timestamptz(3)
+  periodoInicioEn       DateTime?         @db.Timestamptz(3)
+  periodoVenceEn        DateTime?         @db.Timestamptz(3)
+  suspendidaEn          DateTime?         @db.Timestamptz(3)
+  retenerHastaEn        DateTime?         @db.Timestamptz(3)
+  ultimoAvisoPruebaDias Int?
+  barberia              Barberia          @relation(fields: [barberiaId], references: [id], onDelete: Cascade)
+  pagos                 PagoSuscripcion[]
+
+  @@index([estado, graciaVenceEn])
+  @@map("suscripciones")
+}
+
+model PagoSuscripcion {
+  id              String          @id @default(uuid()) @db.Uuid
+  barberiaId      String          @db.Uuid
+  propietarioId   String          @db.Uuid
+  plan            PlanSuscripcion
+  monto           Decimal         @db.Decimal(10, 2)
+  perfilesActivos String[]        @db.Uuid
+  venceEn         DateTime        @db.Timestamptz(3)
+  confirmadoEn    DateTime?       @db.Timestamptz(3)
+  suscripcion     Suscripcion     @relation(fields: [barberiaId], references: [barberiaId], onDelete: Cascade)
+
+  @@index([barberiaId, venceEn])
+  @@map("pagos_suscripcion")
 }
 
 model Membresia {
@@ -189,6 +237,7 @@ model PerfilBarbero {
   nombreVisible      String   @db.VarChar(80)
   archivoFoto        String?  @db.VarChar(255)
   puedeEditarHorario Boolean  @default(false)
+  atiende            Boolean  @default(true)
   creadoEn           DateTime @default(now()) @db.Timestamptz(3)
   actualizadoEn      DateTime @updatedAt @db.Timestamptz(3)
 

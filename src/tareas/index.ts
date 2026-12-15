@@ -3,6 +3,7 @@
 // nunca se arranca: las funciones puras (recordarCitas, vencerAnticipos, limpiarArchivos, etc.) se prueban directamente.
 import { PgBoss } from 'pg-boss';
 
+import { revisarSuscripciones } from '../modulos/suscripcion/servicio';
 import { configuracion } from '../compartido/configuracion';
 import { registro } from '../compartido/registro';
 import { avisarOperacionPanel } from './avisar-operacion-panel';
@@ -15,6 +16,7 @@ import { resumirSemana } from './resumir-semana';
 import { solicitarResenas } from './solicitar-resenas';
 import { vencerAnticipos } from './vencer-anticipos';
 
+export const COLA_REVISAR_SUSCRIPCIONES = 'revisar-suscripciones';
 export const COLA_RECORDAR_CITAS = 'recordar-citas';
 export const COLA_VENCER_ANTICIPOS = 'vencer-anticipos';
 export const COLA_OFRECER_HORARIOS_LIBERADOS = 'ofrecer-horarios-liberados';
@@ -59,6 +61,13 @@ export async function iniciarTareas(): Promise<void> {
 
   try {
     await boss.start();
+    await boss.createQueue(COLA_REVISAR_SUSCRIPCIONES);
+    await boss.work(
+      COLA_REVISAR_SUSCRIPCIONES,
+      { pollingIntervalSeconds: SONDEO_COLA_SEGUNDOS },
+      () => ejecutarTrabajo(COLA_REVISAR_SUSCRIPCIONES, revisarSuscripciones),
+    );
+    await boss.schedule(COLA_REVISAR_SUSCRIPCIONES, CRON_CADA_MINUTO, {}, { tz: 'UTC' });
     await boss.createQueue(COLA_VENCER_ANTICIPOS);
     await boss.createQueue(COLA_RECORDAR_CITAS);
     await boss.createQueue(COLA_OFRECER_HORARIOS_LIBERADOS);

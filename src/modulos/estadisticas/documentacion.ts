@@ -6,6 +6,7 @@ import {
   esquemaRespuestaDemandaEstadisticas,
   esquemaRespuestaResumenSemanal,
   esquemaRespuestaEstadisticas,
+  esquemaEstadisticasBasicas,
 } from '../../compartido/contrato';
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
@@ -15,7 +16,7 @@ const parametroId = z.object({ id: z.uuid() });
 // Funcion (no constante): documentacion.ts importa este modulo antes de definir respuestaError.
 const erroresComunes = () => ({
   401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
-  403: respuestaError('ACCESO_DENEGADO: solo el propietario de la barbería'),
+  403: respuestaError('ACCESO_DENEGADO o PLAN_PRO_REQUERIDO'),
   404: respuestaError('NO_ENCONTRADO: barbería inexistente o ajena, o barberoId de otra barbería'),
   422: respuestaError(
     'DATOS_INVALIDOS: periodo desconocido, rango sin desde/hasta, hasta antes de desde, más de 366 días o parámetro extra',
@@ -35,7 +36,14 @@ export const registrarEstadisticas: RegistrarDocumentacion = (registro) => {
     responses: {
       200: {
         description: 'Estadísticas del periodo y del periodo anterior',
-        content: { 'application/json': { schema: esquemaRespuestaEstadisticas } },
+        content: {
+          'application/json': {
+            schema: z.union([
+              esquemaRespuestaEstadisticas,
+              z.object({ datos: esquemaEstadisticasBasicas }),
+            ]),
+          },
+        },
       },
       ...erroresComunes(),
     },

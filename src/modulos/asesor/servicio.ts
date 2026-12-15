@@ -35,7 +35,8 @@ import { ErrorNegocio } from '../../compartido/errores';
 import {
   barberiaAceptaReservas,
   errorBarberiaPausada,
-  SQL_BARBERIA_ACEPTA_RESERVAS,
+  sqlBarberiaAceptaReservas,
+  SELECCION_VIGENCIA_RESERVAS,
 } from '../../compartido/publicacion';
 import { type ImagenRecibida, tipoPorContenido } from '../../compartido/imagen-subida';
 import {
@@ -232,6 +233,7 @@ export async function prepararConsultaEstilo(
         activo: true,
         publicada: true,
         visibleParaClientes: true,
+        suscripcion: { select: SELECCION_VIGENCIA_RESERVAS },
         fechaRegresoEn: true,
       },
     }),
@@ -242,7 +244,7 @@ export async function prepararConsultaEstilo(
     contarConsultasDelMes(usuarioId, inicio, renuevaEn),
   ]);
   if (!barberia) throw noEncontrada();
-  if (!barberiaAceptaReservas(barberia)) throw errorBarberiaPausada(barberia.fechaRegresoEn);
+  if (!barberiaAceptaReservas(barberia)) throw errorBarberiaPausada(barberia);
   if (!usuario?.consentimientoIaEn) throw consentimientoRequerido();
   if (usadasMes >= limite) throw limiteAlcanzado(renuevaEn);
   return { usuarioId, barberiaId, limite, usadasMes, inicioMes: inicio, renuevaEn };
@@ -476,13 +478,13 @@ export async function listarBarberiasPorEstilo(
           JOIN "usuarios" u ON u."id" = m."usuarioId"
           WHERE sb."barberiaId" = b."id"
             AND sb."servicioId" = s."id"
-            AND m."estado" = 'ACTIVO'
+            AND pb."atiende" AND m."estado" = 'ACTIVO'
             AND u."activo"
         )
       ORDER BY s."precio" ASC, s."duracionMinutos" ASC, s."nombre" ASC, s."id" ASC
       LIMIT 1
     ) s
-    WHERE ${SQL_BARBERIA_ACEPTA_RESERVAS}`;
+    WHERE ${sqlBarberiaAceptaReservas(ahora().toISOString())}`;
 
   const [filas, conteo] = await baseDatos.$transaction([
     baseDatos.$queryRaw<FilaBarberiaPorEstilo[]>`

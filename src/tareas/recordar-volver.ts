@@ -63,7 +63,7 @@ export async function recordarVolver(): Promise<ResultadoRecordarVolver> {
   const instante = ahora();
 
   const barberias = await baseDatos.barberia.findMany({
-    where: filtroBarberiaAceptaReservas,
+    where: filtroBarberiaAceptaReservas(instante),
     select: { id: true, nombre: true, zonaHoraria: true },
     orderBy: { id: 'asc' },
   });

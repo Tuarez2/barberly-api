@@ -10,7 +10,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
-import { barberiaAceptaReservas, filtroBarberiaAceptaReservas } from '../../compartido/publicacion';
+import {
+  barberiaAceptaReservas,
+  filtroBarberiaAceptaReservas,
+  filtroSuscripcionVigente,
+} from '../../compartido/publicacion';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   desinstalarEnvioNotificacionesDePrueba,
@@ -138,12 +142,20 @@ describe('O4 — PATCH /barberias/:id/visibilidad y cálculo único (D-83)', () 
     expect(otroProp.body.error.codigo).toBe('NO_ENCONTRADO');
 
     expect(
-      barberiaAceptaReservas({ activo: true, publicada: true, visibleParaClientes: false }),
+      barberiaAceptaReservas({
+        activo: true,
+        publicada: true,
+        visibleParaClientes: false,
+        suscripcion: null,
+      }),
     ).toBe(false);
-    expect(filtroBarberiaAceptaReservas).toEqual({
+    // D-96: el filtro unico agrega la suscripcion vigente al instante evaluado.
+    const instante = new Date('2026-12-01T15:00:00.000Z');
+    expect(filtroBarberiaAceptaReservas(instante)).toEqual({
       activo: true,
       publicada: true,
       visibleParaClientes: true,
+      suscripcion: filtroSuscripcionVigente(instante),
     });
   });
 });

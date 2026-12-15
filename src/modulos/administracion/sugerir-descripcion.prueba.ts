@@ -197,9 +197,9 @@ describe('POST /barberias/:id/servicios/sugerir-descripcion y /barberias/:id/sug
     const resBarberia = await postJson(rutaBarberia()).send({});
 
     expect(resServicio.status).toBe(403);
-    expect(resServicio.body.error.codigo).toBe('ACCESO_DENEGADO');
+    expect(resServicio.body.error.codigo).toBe('PLAN_PRO_REQUERIDO');
     expect(resBarberia.status).toBe(403);
-    expect(resBarberia.body.error.codigo).toBe('ACCESO_DENEGADO');
+    expect(resBarberia.body.error.codigo).toBe('PLAN_PRO_REQUERIDO');
     expect(llamada).not.toHaveBeenCalled();
     expect(await baseDatos.usoIaAsistida.count()).toBe(0);
   });

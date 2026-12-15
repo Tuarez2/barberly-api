@@ -1,0 +1,19 @@
+meta {
+  name: Consultar suscripción
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/suscripcion
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+}

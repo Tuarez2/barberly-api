@@ -720,6 +720,7 @@ export function calcularMontoAnticipo(
 }
 
 export const esquemaDetalleBarberia = z.object({
+  listaEsperaDisponible: z.boolean().optional(),
   anticipoPosible: z.boolean().optional(),
   id: z.uuid(),
   nombre: z.string(),
@@ -1500,6 +1501,53 @@ export type EstadoCita = (typeof ESTADOS_CITA)[number];
 
 // <cita> (D4): dinero como texto con 2 decimales; instantes en ISO 8601 UTC. puedeCancelar: estado
 // PENDIENTE o CONFIRMADA y faltan al menos minutosMinCancelacion para el inicio (RN-13).
+export const esquemaPlanSuscripcion = z.enum(['BASICO', 'PRO']);
+export const esquemaEstadoSuscripcion = z.enum(['PRUEBA', 'ACTIVA', 'GRACIA', 'SUSPENDIDA']);
+export const FUNCIONALIDADES_PLAN = [
+  'ESTADISTICAS_AVANZADAS',
+  'REPORTES',
+  'RESUMEN_IA',
+  'SUGERENCIAS_IA',
+  'RIESGO_AUSENCIA',
+  'LISTA_ESPERA',
+] as const;
+export type FuncionalidadPlan = (typeof FUNCIONALIDADES_PLAN)[number];
+export const esquemaSeleccionBarberos = z
+  .array(esquemaUuid)
+  .min(1)
+  .max(10)
+  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length);
+export const esquemaPagoSuscripcion = z.strictObject({
+  plan: esquemaPlanSuscripcion,
+  perfilesActivos: esquemaSeleccionBarberos.optional(),
+});
+export type EntradaPagoSuscripcion = z.infer<typeof esquemaPagoSuscripcion>;
+export const esquemaSuscripcion = z.object({
+  plan: esquemaPlanSuscripcion,
+  estado: esquemaEstadoSuscripcion,
+  venceEn: z.iso.datetime().nullable(),
+  graciaVenceEn: z.iso.datetime(),
+  diasRestantes: z.number().int().nonnegative(),
+  funcionalidades: z.array(z.enum(FUNCIONALIDADES_PLAN)),
+  limiteBarberos: z.number().int(),
+  barberos: z.array(
+    z.object({
+      id: esquemaUuid,
+      nombre: z.string(),
+      propietario: z.boolean(),
+      citasFuturas: z.number().int().nonnegative(),
+    }),
+  ),
+  precios: z.object({ BASICO: z.string().nullable(), PRO: z.string().nullable() }),
+  pagoSimulado: z.boolean(),
+});
+export type Suscripcion = z.infer<typeof esquemaSuscripcion>;
+export const esquemaEstadisticasBasicas = z.object({
+  citas: z.number().int(),
+  ingresos: z.string(),
+});
+export type EstadisticasBasicas = z.infer<typeof esquemaEstadisticasBasicas>;
+
 export const esquemaCuentaPagos = z.object({
   proveedor: z.enum(['desactivada', 'simulada', 'memoria', 'payphone']),
   ultimosCuatro: z.string().length(4).nullable(),
@@ -2832,6 +2880,7 @@ export const TIPOS_NOTIFICACION_PANEL = [
   'BARBERIA_PAUSADA',
   'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
   'DEVOLUCION_ANTICIPO', // D-92: solo bandeja del panel
+  'SUSCRIPCION', // D-94 a D-98: solo bandeja del panel
 ] as const;
 export type TipoNotificacionPanel = (typeof TIPOS_NOTIFICACION_PANEL)[number];
 
@@ -2852,6 +2901,7 @@ export const TIPOS_NOTIFICACION = [
   'BARBERIA_PAUSADA',
   'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
   'DEVOLUCION_ANTICIPO', // D-92: solo bandeja del panel
+  'SUSCRIPCION', // D-94 a D-98: solo bandeja del panel
 ] as const;
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 

@@ -6,6 +6,7 @@
 // Funcion pura probada directamente con `fijarAhora` sin arrancar pg-boss (D-22).
 import { DateTime } from 'luxon';
 
+import { SELECCION_VIGENCIA_RESERVAS } from '../compartido/publicacion';
 import { baseDatos } from '../compartido/base-datos';
 import type { AvisoPush } from '../compartido/envio-notificaciones';
 import { registro } from '../compartido/registro';
@@ -74,6 +75,7 @@ export async function avisarOperacionPanel(): Promise<ResultadoAvisarOperacionPa
       id: true,
       zonaHoraria: true,
       publicada: true,
+      suscripcion: { select: SELECCION_VIGENCIA_RESERVAS },
       visibleParaClientes: true,
       fechaRegresoEn: true,
     },
@@ -130,7 +132,11 @@ export async function avisarOperacionPanel(): Promise<ResultadoAvisarOperacionPa
         );
       }
 
+      const suscripcion = barberia.suscripcion;
       const pausaVencida =
+        suscripcion !== null &&
+        suscripcion.estado !== 'SUSPENDIDA' &&
+        instante < suscripcion.graciaVenceEn &&
         barberia.publicada &&
         !barberia.visibleParaClientes &&
         barberia.fechaRegresoEn !== null &&
