@@ -300,9 +300,16 @@ describe('D-97, operación sin cobros reales', () => {
     const respuesta = await pago().send({ plan: 'PRO' }).expect(201);
     const url = new URL(respuesta.body.datos.url);
     const ruta = url.pathname + url.search;
-    await request(app)
+    const vista = await request(app)
       .get(ruta)
-      .expect(200, /MODO DE PRUEBA/);
+      .expect('Content-Type', /html/)
+      .expect('Cache-Control', 'no-store')
+      .expect('Referrer-Policy', 'no-referrer')
+      .expect(200);
+    expect(vista.text).toContain('MODO DE PRUEBA');
+    expect(vista.text).toContain('<form method="post">');
+    expect(vista.text).toContain('<h1>Suscripción Pro</h1>');
+    expect(vista.text).toContain('font-family:"Fraunces"');
     await Promise.all([request(app).post(ruta).expect(200), request(app).post(ruta).expect(200)]);
     expect(await baseDatos.suscripcion.findUniqueOrThrow(tabla)).toMatchObject({
       estado: 'ACTIVA',

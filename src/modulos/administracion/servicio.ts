@@ -2327,7 +2327,7 @@ function avisarCitaRegistrada(citaId: string, actorId: string): void {
     destinos.delete(actorId);
     const aviso = {
       titulo: 'Nueva cita',
-      cuerpo: `Nueva cita: ${cita.servicio.nombre}, ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}`,
+      cuerpo: `${cita.servicio.nombre} · ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}.`,
       datos: { tipo: 'CITA_CREADA' as const, citaId },
     };
     await Promise.all(
@@ -2562,7 +2562,7 @@ function avisarReasignacion(
       avisos.anteriorUsuarioId,
       {
         titulo: 'Cita reasignada',
-        cuerpo: `Cita reasignada a ${nuevoNombre}: ${detalle}`,
+        cuerpo: `${nuevoNombre} atenderá ${detalle}.`,
         datos: { tipo: 'CITA_CANCELADA', citaId },
       },
     ],
@@ -2570,7 +2570,7 @@ function avisarReasignacion(
       avisos.nuevoUsuarioId,
       {
         titulo: 'Nueva cita',
-        cuerpo: `Nueva cita: ${detalle}`,
+        cuerpo: detalle,
         datos: { tipo: 'CITA_CREADA', citaId },
       },
     ],
@@ -2580,7 +2580,7 @@ function avisarReasignacion(
       avisos.clienteId,
       {
         titulo: 'Tu cita cambió de barbero',
-        cuerpo: `Tu cita ahora es con ${nuevoNombre}: ${detalle}`,
+        cuerpo: `${nuevoNombre} te atenderá · ${detalle}.`,
         datos: { tipo: 'CITA_CREADA', citaId },
       },
     ]);

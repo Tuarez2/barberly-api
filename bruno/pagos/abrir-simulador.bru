@@ -1,0 +1,19 @@
+meta {
+  name: Abrir formulario simulado de anticipo
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{urlPruebaAnticipo}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Usa la URL completa que devuelve POST /citas/:id/anticipo en el modo simulado.
+}

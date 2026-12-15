@@ -224,3 +224,5 @@ Ninguna abierta. Decididas (D-30, D-51, D-52, D-54 y D-55):
 
 ## Referencias
 DERCAS §3.10, §8.7, §9.2, §10.2, §14.4, D-10, D-21, D-22, D-29, D-30, D-51, D-52, D-54, D-55, D-57, D-80, D-83, D-84. Interfaz como EnvioCorreo en docs/especificaciones/autenticacion.md.
+
+Los emisores de avisos de cita colocan el evento en el título y el servicio, la hora o el contexto adicional en el cuerpo.

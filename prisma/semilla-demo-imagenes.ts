@@ -104,6 +104,7 @@ export interface ProveedorImagenesDemo {
     subtitulo: string;
     semillaColor?: string;
   }): Promise<Buffer>;
+  obtenerFoto(subcarpeta: string): Promise<Buffer | null>;
   avisos: string[];
 }
 
@@ -126,23 +127,28 @@ export function crearProveedorImagenesDemo(opciones: {
     return encontrados;
   }
 
+  async function obtenerFoto(subcarpeta: string): Promise<Buffer | null> {
+    const archivos = await archivosDe(subcarpeta);
+    if (archivos.length === 0) return null;
+    const inicio = indicesRotacion.get(subcarpeta) ?? 0;
+    indicesRotacion.set(subcarpeta, inicio + 1);
+    const ruta = archivos[inicio % archivos.length]!;
+    try {
+      return await recomprimirImagen(await readFile(ruta), tamano);
+    } catch {
+      avisos.push(
+        `No se pudo leer o procesar la imagen "${subcarpeta}/${ruta.split('/').pop() ?? ''}".`,
+      );
+      return null;
+    }
+  }
+
   return {
     avisos,
+    obtenerFoto,
     async obtener({ subcarpeta, titulo, subtitulo, semillaColor }) {
-      const archivos = await archivosDe(subcarpeta);
-      if (archivos.length > 0) {
-        const inicio = indicesRotacion.get(subcarpeta) ?? 0;
-        indicesRotacion.set(subcarpeta, inicio + 1);
-        const ruta = archivos[inicio % archivos.length]!;
-        try {
-          const contenido = await readFile(ruta);
-          return await recomprimirImagen(contenido, tamano);
-        } catch {
-          avisos.push(
-            `No se pudo leer o procesar la imagen "${subcarpeta}/${ruta.split('/').pop() ?? ''}"; se usó una imagen generada.`,
-          );
-        }
-      }
+      const foto = await obtenerFoto(subcarpeta);
+      if (foto) return foto;
 
       const claveCache = `${tamano}|${titulo}|${subtitulo}|${semillaColor ?? ''}`;
       const generadaPrevia = cacheGeneradas.get(claveCache);
