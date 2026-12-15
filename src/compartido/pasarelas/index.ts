@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
-import { configuracion } from '../configuracion';
+import { configuracion, type Configuracion } from '../configuracion';
 import { ErrorNegocio } from '../errores';
 import { type Credenciales, sinPasarela } from './cuentas';
 
@@ -149,7 +149,20 @@ export class PasarelaPayphone implements PasarelaPagos {
     return (await enviar('Reverse/Client', cuenta.token, { clientId: referencia })) === true;
   }
 }
-const pasarelas = {
+// Modo `desactivada` (produccion sin Payphone): ningun metodo cobra, confirma ni devuelve.
+export class PasarelaDesactivada implements PasarelaPagos {
+  async preparar(): Promise<string> {
+    throw sinPasarela();
+  }
+  async confirmar(): Promise<boolean> {
+    throw sinPasarela();
+  }
+  async devolver(): Promise<boolean> {
+    throw sinPasarela();
+  }
+}
+const pasarelas: Record<Configuracion['PASARELA_PAGOS'] & string, PasarelaPagos> = {
+  desactivada: new PasarelaDesactivada(),
   memoria: new PasarelaMemoria(),
   simulada: new PasarelaSimulada(),
   payphone: new PasarelaPayphone(),

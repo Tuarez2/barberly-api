@@ -5,7 +5,7 @@ import { exigirClaveGemini, variablesAsesorEstilo } from './proveedores-ia/varia
 export const esquemaConfiguracion = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    PASARELA_PAGOS: z.enum(['simulada', 'memoria', 'payphone']).optional(),
+    PASARELA_PAGOS: z.enum(['desactivada', 'simulada', 'memoria', 'payphone']).optional(),
     PAGOS_URL_PUBLICA: z
       .url({ protocol: /^https?$/ })
       .default('http://localhost:3000')
@@ -163,7 +163,13 @@ export const esquemaConfiguracion = z
   })
   .transform((datos) => ({
     ...datos,
-    PASARELA_PAGOS: datos.PASARELA_PAGOS ?? (datos.NODE_ENV === 'test' ? 'memoria' : 'simulada'),
+    PASARELA_PAGOS:
+      datos.PASARELA_PAGOS ??
+      (datos.NODE_ENV === 'production'
+        ? 'desactivada'
+        : datos.NODE_ENV === 'test'
+          ? 'memoria'
+          : 'simulada'),
     SECRETO_CLAVE_CLIENTE:
       datos.SECRETO_CLAVE_CLIENTE ?? 'barberly-dev-secreto-clave-cliente-no-usar-en-produccion-32',
   }));

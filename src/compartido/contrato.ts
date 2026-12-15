@@ -1501,7 +1501,7 @@ export type EstadoCita = (typeof ESTADOS_CITA)[number];
 // <cita> (D4): dinero como texto con 2 decimales; instantes en ISO 8601 UTC. puedeCancelar: estado
 // PENDIENTE o CONFIRMADA y faltan al menos minutosMinCancelacion para el inicio (RN-13).
 export const esquemaCuentaPagos = z.object({
-  proveedor: z.enum(['simulada', 'memoria', 'payphone']),
+  proveedor: z.enum(['desactivada', 'simulada', 'memoria', 'payphone']),
   ultimosCuatro: z.string().length(4).nullable(),
   permitePayphone: z.boolean(),
   terminacionPayphone: z.string().length(4).nullable(),
