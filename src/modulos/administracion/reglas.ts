@@ -1,12 +1,21 @@
+import { configuracion } from '../../compartido/configuracion';
 // Reglas y anticipo de una barberia (T9.11, ADM-10, ADM-15, D-61 a D-65, RN-13). Las usan
 // PATCH /barberias/:id/reglas y GET /barberias/:id (publicas o completas segun quien llama).
 import type { ReglasBarberia, ReglasPublicas } from '../../compartido/contrato';
 import type { Prisma } from '../../generado/prisma/client';
 
-// RN-PNL-A, D-65: unica fuente de `anticipoDisponible`. Mientras no exista la pasarela de pagos es
-// falso; en la E5.B pasara a ser "pasarela configurada en modo de prueba" (D-24).
-export function anticipoDisponible(): boolean {
-  return false;
+export function anticipoDisponible(fila: FilaReglas): boolean {
+  if (
+    configuracion.NODE_ENV !== 'test' &&
+    (!configuracion.PAGOS_CLAVE_CIFRADO ||
+      (configuracion.PASARELA_PAGOS === 'simulada' && !configuracion.PAGOS_SECRETO_WEBHOOK))
+  )
+    return false;
+  return fila.cuentasPagos.some(
+    (cuenta) =>
+      cuenta.proveedor === configuracion.PASARELA_PAGOS &&
+      cuenta.versionClave === configuracion.PAGOS_VERSION_CLAVE,
+  );
 }
 
 export const SELECCION_REGLAS = {
@@ -14,6 +23,7 @@ export const SELECCION_REGLAS = {
   minutosMinAnticipacion: true,
   diasMaxAnticipacion: true,
   maxCitasActivas: true,
+  cuentasPagos: { where: { activa: true }, select: { proveedor: true, versionClave: true } },
   anticipoActivo: true,
   tipoAnticipo: true,
   montoAnticipo: true,
@@ -55,6 +65,6 @@ export function reglasGuardadas(
 export function reglasCompletas(fila: FilaReglas, serviciosSinAnticipo: string[]): ReglasBarberia {
   return {
     ...reglasGuardadas(fila, serviciosSinAnticipo),
-    anticipoDisponible: anticipoDisponible(),
+    anticipoDisponible: anticipoDisponible(fila),
   };
 }

@@ -1,0 +1,23 @@
+meta {
+  name: Conectar cuenta de prueba en simulada
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/cuenta-pagos
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {"proveedor":"simulada"}
+}
+
+assert {
+  res.status: eq 200
+}

@@ -9,10 +9,10 @@ Registrar el pago final al completar una cita, listarlo y corregirlo (etapa 4 y 
 | PAG-01, AGE-13 | Registrar método, monto y fecha del pago al completar la cita, en la misma transacción | Debe |
 | PAG-02 | Listar los pagos de la barbería con filtros por fecha, barbero y método | Debe |
 | PAG-03 | Corregir un pago con motivo, con auditoría | Debería |
-| PAG-04 a PAG-07 | Anticipo en línea, webhook, vencimiento y devolución (esbozo; se detalla en T6.5) | Podría |
+| PAG-04 a PAG-07 | Anticipo en línea, webhook, vencimiento y devolución (T6.5 y D-91) | Podría |
 
 ## Reglas aplicables
-RN-14, RN-16, RN-32, RN-33, RN-36 y RN-PAG-A a RN-PAG-C (nuevas); RN-34 y RN-35 en el esbozo. RN-37 y RN-38 son de estadísticas (EST-03): solo leen los pagos de aquí. Ver docs/reglas.md. SEG-10 (auditoría), SEG-15 y SEG-16 (esbozo), D-24 (pasarela solo en modo de prueba).
+RN-14, RN-16, RN-32, RN-33, RN-36 y RN-PAG-A a RN-PAG-C (nuevas); RN-34 y RN-35 en CU-24. RN-37 y RN-38 son de estadísticas (EST-03): solo leen los pagos de aquí. Ver docs/reglas.md. SEG-10 (auditoría), SEG-15 y SEG-16 (D-86), D-24 (pasarela solo en modo de prueba).
 
 ## Modelo
 Referencia: DERCAS §9.2 (Pago, Cita, RegistroAuditoria).
@@ -43,6 +43,10 @@ Contratos (prefijo /api/v1):
 | GET | /barberias/:id/pagos | P | 200 |
 | PATCH | /pagos/:id | P | 200 |
 | POST | /citas/:id/anticipo (E5.B) | C | 201 |
+| GET y PUT | /barberias/:id/cuenta-pagos | P | 200 |
+| GET y POST | /pagos/prueba | Enlace firmado | 200 |
+| GET | /pagos/abrir | Enlace firmado | 200 |
+| GET | /pagos/retorno | Navegador de Payphone | 200 |
 | POST | /pagos/webhook (E5.B) | Pasarela | 200 |
 
 ## Errores

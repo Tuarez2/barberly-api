@@ -336,16 +336,27 @@ describe('HU-RES-01, RES-06: POST /api/v1/citas crea la cita', () => {
   });
 
   it('RN-12, RN-34 (CU-07 A2): con anticipoActivo nace PENDIENTE con anticipoVenceEn = ahora + 15 min y ocupa el horario', async () => {
-    await actualizarBarberia(CENTRO, { anticipoActivo: true, montoAnticipo: '3.00' });
+    const anterior = configuracion.PASARELA_PAGOS;
+    configuracion.PASARELA_PAGOS = 'simulada';
+    try {
+      await request(app)
+        .put(`/api/v1/barberias/${CENTRO}/cuenta-pagos`)
+        .set(cabeceraDePrueba(tokenDePrueba(IDS_PRUEBA.propietario)))
+        .send({ proveedor: 'simulada' })
+        .expect(200);
+      await actualizarBarberia(CENTRO, { anticipoActivo: true, montoAnticipo: '3.00' });
 
-    const datos = await crear();
+      const datos = await crear();
 
-    expect(datos.estado).toBe('PENDIENTE');
-    expect(datos.anticipoVenceEn).toBe(enMinutos(15).toISOString());
-    const cita = await baseDatos.cita.findUniqueOrThrow({ where: { id: datos.id } });
-    expect(cita.estado).toBe('PENDIENTE');
-    expect(cita.anticipoVenceEn).toEqual(enMinutos(15));
-    esperarError(await reservar(cuerpo(), ANA), 409, 'HORARIO_OCUPADO');
+      expect(datos.estado).toBe('PENDIENTE');
+      expect(datos.anticipoVenceEn).toBe(enMinutos(15).toISOString());
+      const cita = await baseDatos.cita.findUniqueOrThrow({ where: { id: datos.id } });
+      expect(cita.estado).toBe('PENDIENTE');
+      expect(cita.anticipoVenceEn).toEqual(enMinutos(15));
+      esperarError(await reservar(cuerpo(), ANA), 409, 'HORARIO_OCUPADO');
+    } finally {
+      configuracion.PASARELA_PAGOS = anterior;
+    }
   });
 
   it('D4: puedeCancelar es verdadero con 120 min exactos hasta el inicio y falso con menos (hoy 10:30)', async () => {
@@ -473,15 +484,15 @@ describe('PO-02, PO-03, RN-04, RN-11: cruce con otras citas del barbero', () => 
     esperarError(await reservar(), 409, 'HORARIO_OCUPADO');
   });
 
-  it('N4: una PENDIENTE con anticipoVenceEn igual a ahora todavia ocupa y no se cancela', async () => {
+  it('D-89: una PENDIENTE con anticipoVenceEn igual a ahora se cancela y libera el horario', async () => {
     const pendiente = await citaDe(CARLOS, MIERCOLES, '10:00', {
       estado: 'PENDIENTE',
       anticipoVenceEn: local(HOY, '10:00'),
     });
 
-    esperarError(await reservar(), 409, 'HORARIO_OCUPADO');
+    await reservar().expect(201);
     expect((await baseDatos.cita.findUniqueOrThrow({ where: { id: pendiente.id } })).estado).toBe(
-      'PENDIENTE',
+      'CANCELADA',
     );
   });
 

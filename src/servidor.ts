@@ -1,3 +1,4 @@
+import { validarInicioPagos } from './compartido/pasarelas/cuentas';
 import { app } from './app';
 import { baseDatos } from './compartido/base-datos';
 import { configuracion } from './compartido/configuracion';
@@ -5,6 +6,7 @@ import { resumenConfiguracionIa } from './compartido/proveedores-ia/variables';
 import { registro } from './compartido/registro';
 import { detenerTareas, iniciarTareas } from './tareas';
 
+await validarInicioPagos();
 const servidor = app.listen(configuracion.PUERTO, () => {
   registro.info(`API en el puerto ${configuracion.PUERTO}`);
   registro.info(resumenConfiguracionIa(configuracion), 'Configuracion de IA efectiva');

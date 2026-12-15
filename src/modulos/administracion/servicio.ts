@@ -783,8 +783,8 @@ async function citasAfectadas(
         { estado: 'CONFIRMADA' },
         {
           estado: 'PENDIENTE',
-          // Mismo criterio que filtroCitaActiva de reservas: ocupa hasta anticipoVenceEn inclusive.
-          OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: momento } }],
+          // Mismo criterio que filtroCitaActiva de reservas: ocupa hasta el instante anterior a anticipoVenceEn.
+          OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gt: momento } }],
         },
       ],
     },
@@ -1030,7 +1030,7 @@ function filtroCitasFuturas(momento: Date): Prisma.CitaWhereInput {
       { estado: 'CONFIRMADA' },
       {
         estado: 'PENDIENTE',
-        OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: momento } }],
+        OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gt: momento } }],
       },
     ],
   };
@@ -1469,7 +1469,10 @@ export async function obtenerResumen(
     .startOf('day')
     .toJSDate();
 
-  const vencida: Prisma.CitaWhereInput = { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } };
+  const vencida: Prisma.CitaWhereInput = {
+    estado: 'PENDIENTE',
+    anticipoVenceEn: { lte: instante },
+  };
   const [
     porEstado,
     vencidas,
@@ -1907,7 +1910,7 @@ async function calcularClientesInactivos(
       where: {
         barberiaId,
         estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
-        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lte: instante } },
         iniciaEn: { gte: instante },
       },
       select: {
@@ -2220,7 +2223,7 @@ export async function obtenerFichaCliente(
       (c) =>
         (c.estado === 'CONFIRMADA' ||
           (c.estado === 'PENDIENTE' &&
-            (c.anticipoVenceEn === null || c.anticipoVenceEn.getTime() >= instante.getTime()))) &&
+            (c.anticipoVenceEn === null || c.anticipoVenceEn.getTime() > instante.getTime()))) &&
         c.iniciaEn.getTime() >= instante.getTime(),
     )
     .sort((a, b) => a.iniciaEn.getTime() - b.iniciaEn.getTime());
@@ -2678,7 +2681,7 @@ export async function reasignarCita(
       if (
         actual.estado === 'PENDIENTE' &&
         actual.anticipoVenceEn !== null &&
-        actual.anticipoVenceEn.getTime() < instante.getTime()
+        actual.anticipoVenceEn.getTime() <= instante.getTime()
       ) {
         throw transicionInvalida();
       }
@@ -2804,15 +2807,6 @@ export async function actualizarReglas(
   contexto: ContextoAdministracion,
   entrada: EntradaEdicionReglas,
 ): Promise<ReglasBarberia> {
-  // RN-PNL-A: sin pasarela no se puede activar el anticipo; no cambia nada.
-  if (entrada.anticipoActivo === true && !anticipoDisponible()) {
-    throw new ErrorNegocio(
-      'ANTICIPO_NO_DISPONIBLE',
-      409,
-      'El anticipo estará disponible cuando existan los pagos en línea',
-    );
-  }
-
   return baseDatos.$transaction(async (tx) => {
     await bloquearBarberia(tx, contexto.barberiaId);
     const filaAntes = await tx.barberia.findFirst({
@@ -2820,6 +2814,15 @@ export async function actualizarReglas(
       select: SELECCION_REGLAS,
     });
     if (!filaAntes) throw noEncontrado();
+    // RN-PNL-A: sin pasarela no se puede activar el anticipo; no cambia nada.
+    if (entrada.anticipoActivo === true && !anticipoDisponible(filaAntes)) {
+      throw new ErrorNegocio(
+        'ANTICIPO_NO_DISPONIBLE',
+        409,
+        'Conecta una cuenta de prueba para activar el anticipo',
+      );
+    }
+
     const antes = reglasGuardadas(filaAntes, await idsSinAnticipo(tx, contexto.barberiaId));
 
     const cambios: Record<string, unknown> = {};
@@ -2843,6 +2846,15 @@ export async function actualizarReglas(
       throw datosInvalidosReglas('porcentajeAnticipo', 'Define el porcentaje del anticipo');
     }
 
+    const porcentaje = entrada.porcentajeAnticipo ?? filaAntes.porcentajeAnticipo;
+    if (
+      activo &&
+      tipo === 'PORCENTAJE' &&
+      porcentaje !== null &&
+      (porcentaje < 10 || porcentaje > 50)
+    ) {
+      throw datosInvalidosReglas('porcentajeAnticipo', 'Usa un porcentaje entre 10 y 50');
+    }
     // D-62: el conjunto se reemplaza; todo id debe ser de esta barberia (PO-06).
     if (entrada.serviciosSinAnticipo !== undefined) {
       const ids = [...new Set(entrada.serviciosSinAnticipo.map((id) => id.toLowerCase()))];

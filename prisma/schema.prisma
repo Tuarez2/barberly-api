@@ -119,7 +119,7 @@ model Barberia {
   montoAnticipo          Decimal?        @db.Decimal(10, 2)
   tipoAnticipo           TipoAnticipo    @default(FIJO)
   porcentajeAnticipo     Int?
-  minutosPagoAnticipo    Int             @default(30)
+  minutosPagoAnticipo    Int             @default(15)
   alcanceAnticipo        AlcanceAnticipo @default(TODOS)
   // D-80 (O1): AVISAR = el bloqueo del barbero se aplica y avisa; APROBAR = queda PENDIENTE.
   modoBloqueos           ModoBloqueos    @default(AVISAR)
@@ -137,6 +137,7 @@ model Barberia {
   citas               Cita[]
   consultasEstilo     ConsultaEstilo[]
   usosPruebatelo      UsoPruebatelo[]
+  cuentasPagos        CuentaPagos[]
   pagos               Pago[]
   registrosAuditoria  RegistroAuditoria[]
   listasEspera        ListaEspera[]
@@ -301,6 +302,8 @@ model Cita {
   motivoCancelacion        String?    @db.VarChar(200)
   claveIdempotencia        String?    @db.VarChar(64)
   archivoFotoReferencia    String?    @db.VarChar(255)
+  politicaAnticipo         Json?
+  anticipoAceptadoEn       DateTime?  @db.Timestamptz(3)
   anticipoVenceEn          DateTime?  @db.Timestamptz(3)
   recordatorio24hEnviadoEn DateTime?  @db.Timestamptz(3)
   recordatorio1hEnviadoEn  DateTime?  @db.Timestamptz(3)
@@ -375,23 +378,47 @@ model UsoPruebatelo {
   @@map("usos_pruebatelo")
 }
 
+model CuentaPagos {
+  id            String   @id @default(uuid()) @db.Uuid
+  barberiaId    String   @db.Uuid
+  proveedor     String   @db.VarChar(16)
+  cifrado       String
+  versionClave  Int
+  ultimosCuatro String   @db.Char(4)
+  activa        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @db.Timestamptz(3)
+  barberia      Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict)
+  pagos         Pago[]
+
+  @@unique([id, barberiaId])
+  @@unique([barberiaId, proveedor], where: raw("activa"), map: "uq_cuenta_pago_activa")
+  @@map("cuentas_pagos")
+}
+
 model Pago {
-  id                 String     @id @default(uuid()) @db.Uuid
-  citaId             String     @db.Uuid
-  barberiaId         String     @db.Uuid
-  tipo               TipoPago
-  metodo             MetodoPago
-  monto              Decimal    @db.Decimal(10, 2)
-  estado             EstadoPago
-  referenciaPasarela String?    @unique @db.VarChar(120)
-  motivoAjuste       String?    @db.VarChar(200)
-  creadoEn           DateTime   @default(now()) @db.Timestamptz(3)
-  actualizadoEn      DateTime   @updatedAt @db.Timestamptz(3)
+  cuentaPagosId        String?      @db.Uuid
+  cuentaPagos          CuentaPagos? @relation(fields: [cuentaPagosId, barberiaId], references: [id, barberiaId], onDelete: Restrict)
+  transaccionPasarela  String?      @unique @db.VarChar(120)
+  urlPago              String?
+  reembolsoPendienteEn DateTime?    @db.Timestamptz(3)
+  id                   String       @id @default(uuid()) @db.Uuid
+  citaId               String       @db.Uuid
+  barberiaId           String       @db.Uuid
+  tipo                 TipoPago
+  metodo               MetodoPago
+  monto                Decimal      @db.Decimal(10, 2)
+  estado               EstadoPago
+  referenciaPasarela   String?      @unique @db.VarChar(120)
+  motivoAjuste         String?      @db.VarChar(200)
+  creadoEn             DateTime     @default(now()) @db.Timestamptz(3)
+  actualizadoEn        DateTime     @updatedAt @db.Timestamptz(3)
 
   cita     Cita     @relation(fields: [citaId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
   barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([citaId, tipo])
+  @@index([cuentaPagosId, barberiaId])
+  @@index([reembolsoPendienteEn])
   @@index([barberiaId, creadoEn])
   @@map("pagos")
 }

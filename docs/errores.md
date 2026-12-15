@@ -53,4 +53,4 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 
 ## Dudas
 
-1. §10.4 usa 503 también para la pasarela; el Anexo B solo tiene IA_NO_DISPONIBLE.
+1. Para fallos de transporte de la pasarela se reutiliza ANTICIPO_NO_DISPONIBLE con 503 (§10.4).

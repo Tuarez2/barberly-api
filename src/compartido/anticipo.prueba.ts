@@ -19,16 +19,16 @@ describe('ADM-15, D-61, RN-PAG-A: calcularMontoAnticipo', () => {
     expect(porcentaje('10.00', 33)).toBe('3.30');
   });
 
-  it('100 % de "5.00" → "5.00"', () => {
-    expect(porcentaje('5.00', 100)).toBe('5.00');
+  it('50 % de "5.00" → "2.50"', () => {
+    expect(porcentaje('5.00', 50)).toBe('2.50');
   });
 
-  it('1 % de "5.00" → "1.00" por el minimo', () => {
-    expect(porcentaje('5.00', 1)).toBe('1.00');
+  it('10 % de "5.00" → "1.00" por el minimo', () => {
+    expect(porcentaje('5.00', 10)).toBe('1.00');
   });
 
-  it('fijo "12.00" sobre "10.00" → "10.00" (nunca mayor que el precio)', () => {
-    expect(fijo('10.00', '12.00')).toBe('10.00');
+  it('fijo "12.00" sobre "10.00" → "5.00" (D-88)', () => {
+    expect(fijo('10.00', '12.00')).toBe('5.00');
   });
 
   it('fijo "2.00" sobre "10.00" → "2.00"', () => {
@@ -55,9 +55,9 @@ describe('ADM-15, D-61, RN-PAG-A: calcularMontoAnticipo', () => {
     expect(fijo('0.00', '2.00')).toBe('0.00');
   });
 
-  it('precio "1" y "1.5" se aceptan como "1.00" y "1.50"', () => {
-    expect(porcentaje('1', 100)).toBe('1.00');
-    expect(porcentaje('1.5', 100)).toBe('1.50');
+  it('precio "1" y "1.5" respetan el minimo', () => {
+    expect(porcentaje('1', 50)).toBe('1.00');
+    expect(porcentaje('1.5', 50)).toBe('1.00');
   });
 
   it.each([' 1.00', '-1', 'abc', '1.234', ''])('precio %j → lanza error', (precio) => {
@@ -65,7 +65,7 @@ describe('ADM-15, D-61, RN-PAG-A: calcularMontoAnticipo', () => {
     expect(() => fijo(precio, '2.00')).toThrow();
   });
 
-  it.each([0, 101])('porcentaje %s → lanza error', (valor) => {
+  it.each([0, 9, 51, 101])('porcentaje %s → lanza error', (valor) => {
     expect(() => porcentaje('10.00', valor)).toThrow();
   });
 

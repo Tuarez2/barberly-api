@@ -105,7 +105,7 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       creadoEn: new Date(AHORA.getTime() - 20 * MINUTO),
     });
 
-    // Limite exacto (anticipoVenceEn === ahora): aun ocupa y NO se cancela.
+    // D-89: al alcanzar el limite exacto se cancela.
     const limiteExacto = await crearCitaDePrueba({
       barberiaId: CENTRO,
       perfilBarberoId: CARLOS,
@@ -140,7 +140,7 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
 
     const cantidad = await vencerAnticipos();
 
-    expect(cantidad).toBe(2);
+    expect(cantidad).toBe(3);
 
     // Ambas vencidas quedaron CANCELADA como Sistema ("Anticipo vencido") y sin foto.
     const [filaCentro, filaNorte, filaLimite, filaVigente, filaConfirmada] = await Promise.all([
@@ -164,7 +164,7 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       canceladaEn: AHORA,
       motivoCancelacion: 'Anticipo vencido',
     });
-    expect(filaLimite.estado).toBe('PENDIENTE');
+    expect(filaLimite.estado).toBe('CANCELADA');
     expect(filaVigente.estado).toBe('PENDIENTE');
     expect(filaConfirmada.estado).toBe('CONFIRMADA');
 
@@ -173,8 +173,10 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       where: { accion: 'ANTICIPO_VENCIDO' },
       orderBy: { entidadId: 'asc' },
     });
-    expect(auditorias).toHaveLength(2);
-    expect(auditorias.map((a) => a.entidadId)).toEqual([vencidaCentro.id, vencidaNorte.id].sort());
+    expect(auditorias).toHaveLength(3);
+    expect(auditorias.map((a) => a.entidadId)).toEqual(
+      [vencidaCentro.id, vencidaNorte.id, limiteExacto.id].sort(),
+    );
     for (const registro of auditorias) {
       expect(registro.actorId).toBeNull();
       expect(registro.tipoEntidad).toBe('Cita');
@@ -198,16 +200,22 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
         datos: { tipo: 'CITA_CANCELADA', citaId: vencidaCentro.id },
       }),
     ]);
-    expect(avisosA(T_CARLOS)).toEqual([
-      expect.objectContaining({
-        datos: { tipo: 'CITA_CANCELADA', citaId: vencidaCentro.id },
-      }),
-    ]);
-    expect(avisosA(T_ANA)).toEqual([
-      expect.objectContaining({
-        datos: { tipo: 'CITA_CANCELADA', citaId: vencidaNorte.id },
-      }),
-    ]);
+    expect(avisosA(T_CARLOS)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          datos: { tipo: 'CITA_CANCELADA', citaId: vencidaCentro.id },
+        }),
+        expect.objectContaining({ datos: { tipo: 'CITA_CANCELADA', citaId: limiteExacto.id } }),
+      ]),
+    );
+    expect(avisosA(T_ANA)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          datos: { tipo: 'CITA_CANCELADA', citaId: vencidaNorte.id },
+        }),
+        expect.objectContaining({ datos: { tipo: 'CITA_CANCELADA', citaId: limiteExacto.id } }),
+      ]),
+    );
     expect(avisosA(T_ANDRES)).toEqual([
       expect.objectContaining({
         datos: { tipo: 'CITA_CANCELADA', citaId: vencidaNorte.id },

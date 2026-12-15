@@ -59,6 +59,7 @@ export async function limpiarBase(): Promise<void> {
   await baseDatos.reporteResena.deleteMany(); // T8.15 (D-57)
   await baseDatos.resena.deleteMany(); // T8.15 (D-57)
   await baseDatos.pago.deleteMany();
+  await baseDatos.cuentaPagos.deleteMany();
   await baseDatos.consultaEstilo.deleteMany();
   await baseDatos.usoPruebatelo.deleteMany(); // T5.7 (D-36)
   await baseDatos.usoIaAsistida.deleteMany(); // T8.47 (D-77)

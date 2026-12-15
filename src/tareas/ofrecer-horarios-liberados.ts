@@ -76,7 +76,7 @@ export async function ofrecerHorariosLiberados(): Promise<ResultadoHorariosLiber
               { estado: 'CONFIRMADA' },
               {
                 estado: 'PENDIENTE',
-                OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: instante } }],
+                OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gt: instante } }],
               },
             ],
           },

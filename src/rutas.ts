@@ -1,3 +1,4 @@
+import { rutasPagos } from './modulos/pagos/rutas';
 import { Router } from 'express';
 
 import { configuracion } from './compartido/configuracion';
@@ -46,6 +47,7 @@ rutas.get('/documentacion', (_req, res, next) => {
 });
 
 // Cada modulo se registra aqui.
+rutas.use(rutasPagos);
 rutas.use('/autenticacion', rutasAutenticacion);
 rutas.use('/usuarios', rutasUsuarios);
 rutas.use('/usuarios', rutasTokenPush);

@@ -53,6 +53,10 @@ app.use((req, res, next) => {
   });
   next();
 });
+app.post(
+  '/api/v1/pagos/webhook',
+  express.raw({ type: 'application/json', limit: '32kb', inflate: false }),
+);
 app.use(express.json());
 
 app.use('/api/v1', rutas);

@@ -227,7 +227,7 @@ export async function ingresosAgrupados(
 // Citas reservadas: ocupan el horario (CONFIRMADA, COMPLETADA, AUSENTE y PENDIENTE no vencida).
 export function condicionReservada(instante: Date): Prisma.Sql {
   return Prisma.sql`(c.estado IN ('CONFIRMADA', 'COMPLETADA', 'AUSENTE')
-    OR (c.estado = 'PENDIENTE' AND (c."anticipoVenceEn" IS NULL OR c."anticipoVenceEn" >= ${instante})))`;
+    OR (c.estado = 'PENDIENTE' AND (c."anticipoVenceEn" IS NULL OR c."anticipoVenceEn" > ${instante})))`;
 }
 
 // La cita empieza mientras su barbero estaba ACTIVO (D-85).
@@ -670,7 +670,7 @@ async function clientesDelPeriodo(contexto: ContextoEstadisticas, rango: RangoLo
              BOOL_OR("iniciaEn" > ${contexto.instante}
                      AND (estado = 'CONFIRMADA'
                           OR (estado = 'PENDIENTE'
-                              AND ("anticipoVenceEn" IS NULL OR "anticipoVenceEn" >= ${contexto.instante}))))
+                              AND ("anticipoVenceEn" IS NULL OR "anticipoVenceEn" > ${contexto.instante}))))
                AS futura
       FROM base
       GROUP BY clave

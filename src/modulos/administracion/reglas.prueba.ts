@@ -186,11 +186,12 @@ describe('ADM-10: PATCH /api/v1/barberias/:id/reglas', () => {
     expect(await patchBien({ montoAnticipo: '999.99' })).toMatchObject({ montoAnticipo: '999.99' });
   });
 
-  it('D-61: porcentajeAnticipo 0 y 101 → 422 DATOS_INVALIDOS; 1 y 100 son validos', async () => {
-    await esperarInvalido({ porcentajeAnticipo: 0 });
-    await esperarInvalido({ porcentajeAnticipo: 101 });
-    expect(await patchBien({ porcentajeAnticipo: 1 })).toMatchObject({ porcentajeAnticipo: 1 });
-    expect(await patchBien({ porcentajeAnticipo: 100 })).toMatchObject({ porcentajeAnticipo: 100 });
+  it('D-88: porcentaje de 10 a 50 inclusive', async () => {
+    await esperarInvalido({ porcentajeAnticipo: 9 });
+    await esperarInvalido({ porcentajeAnticipo: 51 });
+    for (const porcentajeAnticipo of [10, 50]) {
+      expect(await patchBien({ porcentajeAnticipo })).toMatchObject({ porcentajeAnticipo });
+    }
   });
 
   it('D-63: minutosPagoAnticipo 20 → 422 DATOS_INVALIDOS; 15, 30 y 60 son validos', async () => {
