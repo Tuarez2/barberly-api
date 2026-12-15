@@ -12,6 +12,11 @@ export const VENTANA_CERRADAS_AUSENCIAS = 5;
 export const MIN_AUSENCIAS_MARCA = 2;
 export const MIN_COMPLETADAS_FRECUENTE = 5;
 
+export function contarAusenciasRecientes(cerradas: readonly { estado: string }[]): number {
+  return cerradas.slice(0, VENTANA_CERRADAS_AUSENCIAS).filter((cita) => cita.estado === 'AUSENTE')
+    .length;
+}
+
 const LONGITUD_HMAC_HEX = 32;
 
 // D-82, SEG-04: clave opaca HMAC-SHA256 con secreto propio (nunca JWT_SECRETO ni sha256 sin secreto).
@@ -53,8 +58,7 @@ export function calcularMarcaCliente(
   const cerradas = historialPrevioDesc.filter(
     (c) => c.estado === 'COMPLETADA' || c.estado === 'AUSENTE',
   );
-  const ultimasCerradas = cerradas.slice(0, VENTANA_CERRADAS_AUSENCIAS);
-  const ausentesRecientes = ultimasCerradas.filter((c) => c.estado === 'AUSENTE').length;
+  const ausentesRecientes = contarAusenciasRecientes(cerradas);
   if (ausentesRecientes >= MIN_AUSENCIAS_MARCA) return 'AUSENCIAS';
 
   const completadas = cerradas.filter((c) => c.estado === 'COMPLETADA');

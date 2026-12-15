@@ -36,6 +36,7 @@ import {
 import { Prisma } from '../../generado/prisma/client';
 import { contarConsultasDelMes, contarUsosPruebatelo, mesLimite } from '../asesor/servicio';
 import { avisarCita, contarNotificacionesNoLeidas } from '../notificaciones/servicio';
+import { procesarReversoPendiente } from '../pagos/devoluciones';
 import { cancelarCitasFuturasDeClienteEnTx } from '../reservas/servicio';
 import type {
   DatosRecuperacionSolicitada,
@@ -686,6 +687,7 @@ async function verificarReautenticacionReciente(idToken: string): Promise<Identi
 }
 
 interface ResultadoEliminacionTx {
+  devoluciones: { id: string; barberiaId: string }[];
   citaIdsCanceladas: string[];
   archivosAEliminar: string[];
 }
@@ -852,7 +854,11 @@ async function eliminarCuentaEnTx(
     ...clavesPortafolio,
     ...citasCanceladas.fotosReferencia,
   ];
-  return { citaIdsCanceladas: citasCanceladas.citaIds, archivosAEliminar };
+  return {
+    citaIdsCanceladas: citasCanceladas.citaIds,
+    archivosAEliminar,
+    devoluciones: citasCanceladas.devoluciones,
+  };
 }
 
 export async function eliminarCuenta(
@@ -883,6 +889,8 @@ export async function eliminarCuenta(
   for (const citaId of resultado.citaIdsCanceladas) {
     avisarCita('CITA_CANCELADA', citaId);
   }
+  for (const { id, barberiaId } of resultado.devoluciones)
+    await procesarReversoPendiente(id, barberiaId);
   if (resultado.archivosAEliminar.length > 0) {
     await eliminarArchivosSilencioso(resultado.archivosAEliminar);
   }

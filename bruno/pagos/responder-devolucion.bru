@@ -1,0 +1,23 @@
+meta {
+  name: Confirmar la recepción de la devolución
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaId}}/devolucion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {"version":3,"recibido":true}
+}
+
+assert {
+  res.status: eq 200
+}

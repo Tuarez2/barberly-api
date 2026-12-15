@@ -1,9 +1,15 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
-import type { EntradaCuentaPagos } from '../../compartido/contrato';
+import type {
+  ConsultaDevoluciones,
+  EntradaCuentaPagos,
+  EntradaMarcarDevolucion,
+  EntradaResponderDevolucion,
+} from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esquemaDecision, esquemaPagina, esquemaRetorno } from './esquemas';
+import * as devolucionServicio from './devoluciones';
 import * as servicio from './servicio';
 
 export async function cuenta(req: Request, res: Response) {
@@ -24,6 +30,50 @@ export async function anticipo(req: Request, res: Response) {
   const datos = await servicio.iniciarCobro(req.usuario!.id, id.data);
   res.set('Cache-Control', 'no-store').status(201).json({ datos });
 }
+function idDevolucion(valor: unknown) {
+  const id = z.uuid().safeParse(valor);
+  if (!id.success) throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa devolución');
+  return id.data.toLowerCase();
+}
+
+export async function devoluciones(req: Request, res: Response) {
+  res
+    .set('Cache-Control', 'no-store')
+    .json(
+      await devolucionServicio.listarDevoluciones(
+        req.contextoBarberia!.barberiaId,
+        req.validado as ConsultaDevoluciones,
+      ),
+    );
+}
+
+export async function marcarDevolucion(req: Request, res: Response) {
+  const datos = await devolucionServicio.marcarDevolucion(
+    req.contextoBarberia!.barberiaId,
+    idDevolucion(req.params.pagoId),
+    req.usuario!.id,
+    req.validado as EntradaMarcarDevolucion,
+  );
+  res.set('Cache-Control', 'no-store').json({ datos });
+}
+
+export async function devolucion(req: Request, res: Response) {
+  const datos = await devolucionServicio.consultarDevolucion(
+    req.usuario!.id,
+    idDevolucion(req.params.id),
+  );
+  res.set('Cache-Control', 'no-store').json({ datos });
+}
+
+export async function responderDevolucion(req: Request, res: Response) {
+  const datos = await devolucionServicio.responderDevolucion(
+    req.usuario!.id,
+    idDevolucion(req.params.id),
+    req.validado as EntradaResponderDevolucion,
+  );
+  res.set('Cache-Control', 'no-store').json({ datos });
+}
+
 export async function webhook(req: Request, res: Response) {
   const cuerpo = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   res.json(await servicio.webhook(cuerpo, req.get('X-Firma') ?? ''));

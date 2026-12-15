@@ -7,15 +7,17 @@ import { baseDatos } from '../../compartido/base-datos';
 import { configuracion, esquemaConfiguracion } from '../../compartido/configuracion';
 import { esquemaCuentaPagos, type Cita } from '../../compartido/contrato';
 import { sumarIngresos } from '../../compartido/ingresos';
-import { firmarAviso, PasarelaMemoria } from '../../compartido/pasarelas';
+import { firmarAviso, PasarelaMemoria, PasarelaSimulada } from '../../compartido/pasarelas';
 import {
   descifrar,
   validarEntornoPagos,
   validarInicioPagos,
 } from '../../compartido/pasarelas/cuentas';
+import { fijarReglaPlan, restaurarReglaPlan } from '../../compartido/plan';
 import { registro } from '../../compartido/registro';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
+  crearCitaDePrueba,
   crearHorarioDePrueba,
   crearUsuarioDePrueba,
   escenarioBase,
@@ -57,12 +59,18 @@ afterEach(() => {
   Object.assign(configuracion, original);
   configuracion.PAGOS_CLAVE_CIFRADO = original.PAGOS_CLAVE_CIFRADO;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  restaurarReglaPlan();
   restaurarAhora();
 });
 
 const conectar = (datos: object = simulada) =>
   request(app).put(cuenta).set(propietario()).send(datos);
-async function reservar(minutosPagoAnticipo = 15, inicio = iniciaEn): Promise<Cita> {
+async function reservar(
+  minutosPagoAnticipo = 15,
+  inicio = iniciaEn,
+  alcanceAnticipo: 'TODOS' | 'CON_AUSENCIAS' = 'TODOS',
+): Promise<Cita> {
   await conectar(configuracion.PASARELA_PAGOS === 'payphone' ? payphone : simulada).expect(200);
   await request(app)
     .patch(ruta + '/reglas')
@@ -72,6 +80,7 @@ async function reservar(minutosPagoAnticipo = 15, inicio = iniciaEn): Promise<Ci
       tipoAnticipo: 'FIJO',
       montoAnticipo: '6.00',
       minutosPagoAnticipo,
+      alcanceAnticipo,
     })
     .expect(200);
   const respuesta = await request(app)
@@ -392,10 +401,9 @@ describe('P2, SEG-04, SEG-16 y D-24', () => {
     await expect(
       validarInicioPagos(async () => [{ address: '192.168.1.7', family: 4 }]),
     ).rejects.toThrow(/públicas/);
-    configuracion.PAGOS_CLAVE_CIFRADO = Buffer.alloc(32, 8).toString('base64');
     await expect(
       validarInicioPagos(async () => [{ address: '8.8.8.8', family: 4 }]),
-    ).rejects.toMatchObject({ codigo: 'ANTICIPO_NO_DISPONIBLE' });
+    ).resolves.toBeUndefined();
   });
   it('memoria permite inspeccionar los reversos por referencia', async () => {
     const memoria = new PasarelaMemoria();
@@ -514,4 +522,429 @@ describe('P2, SEG-04, SEG-16 y D-24', () => {
     ).toBe(1);
     expect(url).not.toContain(payphone.token);
   });
+});
+
+const rutaDevoluciones = ruta + '/devoluciones';
+const rutaDevolucion = (id: string) => `${citas}/${id}/devolucion`;
+const leerDevolucion = (id: string) =>
+  request(app).get(rutaDevolucion(id)).set(cabecera(ids.cliente));
+const cancelar = (id: string, actor = ids.cliente) =>
+  request(app)
+    .patch(`${citas}/${id}/cancelar`)
+    .set(cabecera(actor))
+    .send(actor === ids.cliente ? {} : { motivo: 'No habrá atención' });
+const marcar = (id: string, version: number, comprobante = 'COMP-001') =>
+  request(app).patch(`${rutaDevoluciones}/${id}`).set(propietario()).send({ version, comprobante });
+const responder = (id: string, version: number, recibido: boolean) =>
+  request(app).patch(rutaDevolucion(id)).set(cabecera(ids.cliente)).send({ version, recibido });
+const abiertas = () => request(app).get(rutaDevoluciones).set(propietario());
+
+async function anticipoAprobado(inicio = iniciaEn) {
+  const cita = await reservar(15, inicio);
+  await abrir(cita.id);
+  const fila = await baseDatos.pago.findFirstOrThrow({
+    where: { citaId: cita.id, barberiaId, tipo: 'ANTICIPO' },
+  });
+  await notificar(fila.referenciaPasarela!).expect(200);
+  return { cita, fila };
+}
+
+describe('D-91 y D-92, devoluciones y pausa', () => {
+  it.each([ids.cliente, ids.propietario])(
+    'devuelve el total el mismo día tras cancelar con %s',
+    async (actor) => {
+      const reverso = vi.spyOn(PasarelaSimulada.prototype, 'devolver');
+      const { cita, fila } = await anticipoAprobado();
+      await cancelar(cita.id, actor).expect(200);
+      expect(reverso).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          referencia: fila.referenciaPasarela,
+          monto: '4.00',
+        }),
+      );
+      const evidencia = (await leerDevolucion(cita.id).expect(200)).body.datos;
+      expect(evidencia).toMatchObject({
+        estado: 'REVERTIDA',
+        aceptadaEn: momento.toISOString(),
+        monto: '4.00',
+        historial: [{ estado: 'EN_REVERSO' }, { estado: 'REVERTIDA' }],
+      });
+      expect((await pago()).estado).toBe('REEMBOLSADO');
+    },
+  );
+
+  it('conserva el anticipo al reprogramar en plazo y al intentar cancelar fuera de plazo', async () => {
+    const { cita } = await anticipoAprobado();
+    await request(app)
+      .patch(`${citas}/${cita.id}/reprogramar`)
+      .set(cabecera(ids.cliente))
+      .send({ iniciaEn: '2026-12-02T16:00:00.000Z' })
+      .expect(200);
+    fijarAhora(new Date('2026-12-02T15:59:00Z'));
+    await cancelar(cita.id).expect(409);
+    expect((await pago()).estado).toBe('APROBADO');
+    expect((await leerDevolucion(cita.id).expect(200)).body.datos).toBeNull();
+  });
+
+  it('P6 conserva el anticipo por ausencia', async () => {
+    const { cita } = await anticipoAprobado();
+    fijarAhora(new Date(iniciaEn));
+    await request(app)
+      .patch(`${citas}/${cita.id}/estado`)
+      .set(cabecera(ids.barbero))
+      .send({ estado: 'AUSENTE' })
+      .expect(200);
+    expect((await pago()).estado).toBe('APROBADO');
+    expect((await leerDevolucion(cita.id).expect(200)).body.datos).toBeNull();
+  });
+
+  it('vence al final del quinto día hábil, excluye el ingreso y pausa las reservas nuevas', async () => {
+    const reverso = vi.spyOn(PasarelaSimulada.prototype, 'devolver');
+    const { cita, fila } = await anticipoAprobado('2026-12-08T15:00:00.000Z');
+    fijarAhora(new Date('2026-12-04T19:00:00Z'));
+    await cancelar(cita.id).expect(200);
+    expect(reverso).not.toHaveBeenCalled();
+    const pendiente = (await leerDevolucion(cita.id).expect(200)).body.datos;
+    expect(pendiente).toMatchObject({ estado: 'PENDIENTE', venceEn: '2026-12-12T04:59:59.999Z' });
+    expect(
+      (await sumarIngresos(baseDatos, barberiaId, momento, new Date('2026-12-31'))).toFixed(2),
+    ).toBe('0.00');
+    const estadisticas = await request(app)
+      .get(`${ruta}/estadisticas`)
+      .query({ periodo: 'rango', desde: '2026-12-01', hasta: '2026-12-10' })
+      .set(propietario())
+      .expect(200);
+    expect(estadisticas.body.datos.ingresos.total).toBe('0.00');
+    fijarAhora(new Date('2026-12-12T04:59:59.999Z'));
+    expect((await abiertas().expect(200)).body.datos.anticipoPausado).toBe(false);
+    const reservaExistente = await reservar(15, '2026-12-13T15:00:00.000Z');
+    expect(reservaExistente.estado).toBe('PENDIENTE');
+    fijarAhora(new Date('2026-12-12T05:00:00.000Z'));
+    expect((await abiertas().expect(200)).body.datos).toMatchObject({
+      anticipoPausado: true,
+      casos: [{ id: fila.id, estado: 'VENCIDA' }],
+    });
+    const nueva = await reservar(15, '2026-12-14T15:00:00.000Z');
+    expect(nueva.estado).toBe('CONFIRMADA');
+    expect(nueva.politicaAnticipo).toBeUndefined();
+    expect(await baseDatos.cita.findUnique({ where: { id: reservaExistente.id } })).toMatchObject({
+      estado: 'PENDIENTE',
+    });
+    await vencerAnticipos();
+    await vencerAnticipos();
+    const notificaciones = await baseDatos.notificacion.findMany({
+      where: { barberiaId, usuarioId: ids.propietario, tipo: 'DEVOLUCION_ANTICIPO' },
+    });
+    expect(notificaciones.filter((aviso) => aviso.titulo.includes('vencida'))).toHaveLength(1);
+    const caso = (await leerDevolucion(cita.id).expect(200)).body.datos;
+    await marcar(fila.id, caso.version).expect(200);
+    expect((await abiertas().expect(200)).body.datos.anticipoPausado).toBe(false);
+    expect((await reservar(15, '2026-12-15T15:00:00.000Z')).estado).toBe('PENDIENTE');
+  });
+
+  it('reclamo, comprobante nuevo, rechazo de una versión anterior y confirmación', async () => {
+    vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockResolvedValue(false);
+    const { cita, fila } = await anticipoAprobado();
+    await cancelar(cita.id).expect(200);
+    const pendiente = (await leerDevolucion(cita.id).expect(200)).body.datos;
+    const marcada = (await marcar(fila.id, pendiente.version).expect(200)).body.datos;
+    expect(marcada).toMatchObject({
+      estado: 'MARCADA',
+      responderHastaEn: '2026-12-08T15:00:00.000Z',
+    });
+    const reclamada = (await responder(cita.id, marcada.version, false).expect(200)).body.datos;
+    expect(reclamada.estado).toBe('RECLAMADA');
+    expect((await abiertas().expect(200)).body.datos.anticipoPausado).toBe(true);
+    await marcar(fila.id, reclamada.version).expect(409);
+    const corregida = (await marcar(fila.id, reclamada.version, 'COMP-002').expect(200)).body.datos;
+    expect((await abiertas().expect(200)).body.datos.anticipoPausado).toBe(false);
+    await responder(cita.id, marcada.version, true).expect(409);
+    expect(
+      (await responder(cita.id, corregida.version, true).expect(200)).body.datos,
+    ).toMatchObject({
+      estado: 'RECIBIDA',
+      historial: expect.arrayContaining([
+        expect.objectContaining({ comprobante: 'COMP-001' }),
+        expect.objectContaining({ comprobante: 'COMP-002' }),
+      ]),
+    });
+  });
+
+  it('mantiene la pausa hasta resolver todos los casos de esa barbería', async () => {
+    vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockResolvedValue(false);
+    const primero = await anticipoAprobado();
+    const segundo = await anticipoAprobado('2026-12-03T15:00:00.000Z');
+    for (const { cita, fila } of [primero, segundo]) {
+      await cancelar(cita.id).expect(200);
+      const marcada = (await marcar(fila.id, 2).expect(200)).body.datos;
+      await responder(cita.id, marcada.version, false).expect(200);
+    }
+    const otra = await request(app)
+      .get(`/api/v1/barberias/${ids.otraBarberia}/devoluciones`)
+      .set(cabecera(ids.propietarioOtra))
+      .expect(200);
+    expect(otra.body.datos).toEqual({ anticipoPausado: false, casos: [] });
+    await marcar(primero.fila.id, 4, 'COMP-002').expect(200);
+    expect((await abiertas().expect(200)).body.datos.anticipoPausado).toBe(true);
+    await marcar(segundo.fila.id, 4, 'COMP-003').expect(200);
+    expect((await abiertas().expect(200)).body.datos.anticipoPausado).toBe(false);
+  });
+
+  it('cierra sin respuesta exactamente a los siete días corridos y audita una sola vez', async () => {
+    vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockResolvedValue(false);
+    const { cita, fila } = await anticipoAprobado();
+    await cancelar(cita.id).expect(200);
+    const pendiente = (await leerDevolucion(cita.id).expect(200)).body.datos;
+    const marcada = (await marcar(fila.id, pendiente.version).expect(200)).body.datos;
+    fijarAhora(new Date('2026-12-08T14:59:59.999Z'));
+    await vencerAnticipos();
+    expect((await leerDevolucion(cita.id).expect(200)).body.datos.estado).toBe('MARCADA');
+    fijarAhora(new Date('2026-12-08T15:00:00.000Z'));
+    await responder(cita.id, marcada.version, false).expect(409);
+    await Promise.all([vencerAnticipos(), vencerAnticipos()]);
+    const recibida = (await leerDevolucion(cita.id).expect(200)).body.datos;
+    expect(recibida.estado).toBe('RECIBIDA');
+    expect(
+      recibida.historial.filter(
+        (evento: { cierreAutomatico?: boolean }) => evento.cierreAutomatico,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('T6.14: un segundo intento termina mientras la pasarela responde y se audita un solo reverso', async () => {
+    let avisarInicio!: () => void;
+    const inicio = new Promise<void>((resolver) => {
+      avisarInicio = resolver;
+    });
+    let liberar!: (resultado: boolean) => void;
+    const respuestaPasarela = new Promise<boolean>((resolver) => {
+      liberar = resolver;
+    });
+    const reverso = vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockImplementation(() => {
+      avisarInicio();
+      return respuestaPasarela;
+    });
+    const { cita, fila } = await anticipoAprobado();
+
+    // La tarea ve el caso con 30 segundos de antigüedad. El intento acaba de reservarse.
+    const cancelacion = cancelar(cita.id)
+      .expect(200)
+      .then(() => undefined);
+    try {
+      await inicio;
+      // Un bloqueo de fila retenido por la llamada externa haría fallar este acceso sin espera.
+      await baseDatos.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM pagos WHERE id = ${fila.id}::uuid FOR UPDATE NOWAIT`;
+        await tx.pago.update({
+          where: { id: fila.id },
+          data: { reembolsoPendienteEn: new Date(momento.getTime() - 30_000) },
+        });
+      });
+      await vencerAnticipos();
+      expect(reverso).toHaveBeenCalledTimes(1);
+    } finally {
+      liberar(true);
+      await cancelacion;
+    }
+    expect(await pago()).toMatchObject({
+      devolucionEstado: 'REVERTIDA',
+      estado: 'REEMBOLSADO',
+      reversoIniciadoEn: null,
+    });
+    expect(
+      await baseDatos.registroAuditoria.count({
+        where: { entidadId: fila.id, accion: 'ANTICIPO_REEMBOLSADO' },
+      }),
+    ).toBe(1);
+  });
+
+  it('T6.14: si falla guardar un reverso exitoso, la tarea lo deriva a revisión manual sin repetirlo', async () => {
+    const { cita, fila } = await anticipoAprobado();
+    const reverso = vi
+      .spyOn(PasarelaSimulada.prototype, 'devolver')
+      .mockImplementationOnce(async () => {
+        vi.spyOn(baseDatos, '$transaction').mockRejectedValueOnce(
+          new Error('Fallo al guardar el resultado'),
+        );
+        return true;
+      });
+    const captura = capturarRegistro();
+    try {
+      await cancelar(cita.id).expect(200);
+      expect(await pago()).toMatchObject({
+        devolucionEstado: 'EN_REVERSO',
+        reversoIniciadoEn: momento,
+      });
+      expect(captura.lineas.join(' ')).toContain('no se pudo guardar el resultado');
+      expect(captura.lineas.join(' ')).toContain(fila.id);
+      fijarAhora(new Date(momento.getTime() + 30_000));
+      await vencerAnticipos();
+      expect(await pago()).toMatchObject({
+        devolucionEstado: 'PENDIENTE',
+        reversoIniciadoEn: null,
+      });
+      expect(captura.lineas.join(' ')).toContain('intento sin resultado guardado');
+      expect(reverso).toHaveBeenCalledTimes(1);
+      expect(
+        await baseDatos.registroAuditoria.count({
+          where: { entidadId: fila.id, accion: 'ANTICIPO_REEMBOLSADO' },
+        }),
+      ).toBe(0);
+    } finally {
+      captura.restaurar();
+    }
+  });
+
+  it('concurrencia entre webhook, cancelación y registro de comprobante: un caso y un registro', async () => {
+    const reverso = vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockResolvedValue(false);
+    const cita = await reservar();
+    await abrir(cita.id);
+    const fila = await pago();
+    const resultados = await Promise.all([
+      notificar(fila.referenciaPasarela!).expect(200),
+      cancelar(cita.id).expect(200),
+      marcar(fila.id, 2),
+    ]);
+    expect([200, 404, 409]).toContain(resultados[2].status);
+    const caso = (await leerDevolucion(cita.id).expect(200)).body.datos;
+    if (caso.estado === 'PENDIENTE') {
+      const marcas = await Promise.all([
+        marcar(fila.id, caso.version),
+        marcar(fila.id, caso.version),
+      ]);
+      expect(marcas.map((r) => r.status).sort()).toEqual([200, 409]);
+    }
+    expect((await pago()).devolucionEstado).toBe('MARCADA');
+    expect(reverso).toHaveBeenCalledTimes(1);
+    const marcada = (await leerDevolucion(cita.id).expect(200)).body.datos;
+    expect(
+      marcada.historial.filter((evento: { estado: string }) => evento.estado === 'MARCADA'),
+    ).toHaveLength(1);
+  });
+
+  it('devuelve 404 por pertenencia, 403 al barbero y valida el cuerpo', async () => {
+    vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockResolvedValue(false);
+    const { cita, fila } = await anticipoAprobado();
+    await cancelar(cita.id).expect(200);
+    await request(app).get(rutaDevoluciones).expect(401);
+    await request(app).get(rutaDevoluciones).set(cabecera(ids.propietarioOtra)).expect(404);
+    await request(app).get(rutaDevoluciones).set(cabecera(ids.barbero)).expect(403);
+    await request(app)
+      .patch(`/api/v1/barberias/${ids.otraBarberia}/devoluciones/${fila.id}`)
+      .set(cabecera(ids.propietarioOtra))
+      .send({ version: 2, comprobante: 'COMP-010' })
+      .expect(404);
+    await request(app)
+      .patch(`${rutaDevoluciones}/${fila.id}`)
+      .set(cabecera(ids.barbero))
+      .send({ version: 2, comprobante: 'COMP-010' })
+      .expect(403);
+    await request(app).get(rutaDevolucion(cita.id)).set(cabecera(ids.propietarioOtra)).expect(404);
+    await request(app)
+      .patch(rutaDevolucion(cita.id))
+      .set(cabecera(ids.propietarioOtra))
+      .send({ version: 2, recibido: true })
+      .expect(404);
+    await marcar(fila.id, 2, ' ').expect(422);
+  });
+});
+
+describe('D-93, riesgo de ausencia', () => {
+  async function historial(estados: ('AUSENTE' | 'COMPLETADA' | 'CANCELADA')[], otra = false) {
+    for (const [posicion, estado] of estados.entries()) {
+      await crearCitaDePrueba({
+        barberiaId: otra ? ids.otraBarberia : barberiaId,
+        servicioId: otra ? ids.servicioOtra : ids.servicioCorte,
+        perfilBarberoId: otra ? ids.perfilBarberoOtra : ids.perfilBarbero,
+        iniciaEn: new Date(momento.getTime() - (posicion + 1) * 86_400_000),
+        estado,
+      });
+    }
+  }
+
+  it.each([
+    { estados: ['AUSENTE', 'AUSENTE'], minuto: 0, estado: 'PENDIENTE' },
+    { estados: ['AUSENTE'], minuto: 0, estado: 'CONFIRMADA' },
+    { estados: ['AUSENTE'], minuto: 1, estado: 'PENDIENTE' },
+    {
+      estados: ['COMPLETADA', 'COMPLETADA', 'COMPLETADA', 'COMPLETADA', 'AUSENTE', 'AUSENTE'],
+      minuto: 0,
+      estado: 'CONFIRMADA',
+    },
+    { estados: ['CANCELADA', 'AUSENTE', 'AUSENTE'], minuto: 0, estado: 'PENDIENTE' },
+    { estados: [], minuto: 1, estado: 'CONFIRMADA' },
+  ] as const)(
+    'usa las últimas cinco cerradas y el límite estricto de dos horas ($estado)',
+    async ({ estados, minuto, estado }) => {
+      await historial([...estados]);
+      fijarAhora(new Date(momento.getTime() + minuto * 60_000));
+      const cita = await reservar(15, '2026-12-01T17:00:00.000Z', 'CON_AUSENCIAS');
+      expect(cita.estado).toBe(estado);
+      expect(cita).not.toHaveProperty('riesgoAusencia');
+    },
+  );
+
+  it('ignora historial ajeno y consulta el plan cuando corresponde', async () => {
+    await historial(['AUSENTE', 'AUSENTE'], true);
+    expect((await reservar(15, iniciaEn, 'CON_AUSENCIAS')).estado).toBe('CONFIRMADA');
+    await historial(['AUSENTE', 'AUSENTE']);
+    const plan = vi.fn(() => false);
+    fijarReglaPlan(plan);
+    expect((await reservar(15, '2026-12-03T15:00:00.000Z', 'CON_AUSENCIAS')).estado).toBe(
+      'CONFIRMADA',
+    );
+    expect(plan).toHaveBeenCalledWith(barberiaId, 'RIESGO_AUSENCIA');
+    const manual = await request(app)
+      .post(`${ruta}/citas`)
+      .set(propietario())
+      .send({
+        servicioId: ids.servicioCorte,
+        barberoId: ids.perfilBarbero,
+        iniciaEn: '2026-12-04T15:00:00.000Z',
+        claveIdempotencia: randomUUID(),
+        nombreCliente: 'Cliente manual',
+        telefonoCliente: '+593991234567',
+      })
+      .expect(201);
+    expect(manual.body.datos).toMatchObject({ estado: 'CONFIRMADA', anticipoVenceEn: null });
+  });
+});
+
+describe('arranque con cuentas Payphone dañadas', () => {
+  it.each([{ cifrado: 'ilegible' }, { versionClave: 99 }])(
+    'aísla solo la cuenta con %o',
+    async (cambio) => {
+      configuracion.PASARELA_PAGOS = 'payphone';
+      configuracion.PAGOS_URL_PUBLICA = 'https://api.example.org';
+      await conectar(payphone).expect(200);
+      const otraCuenta = `/api/v1/barberias/${ids.otraBarberia}/cuenta-pagos`;
+      await request(app)
+        .put(otraCuenta)
+        .set(cabecera(ids.propietarioOtra))
+        .send(payphone)
+        .expect(200);
+      await baseDatos.cuentaPagos.updateMany({ where: { barberiaId }, data: cambio });
+      const captura = capturarRegistro();
+      try {
+        await expect(
+          validarInicioPagos(async () => [{ address: '8.8.8.8', family: 4 }]),
+        ).resolves.toBeUndefined();
+        expect(captura.lineas.join(' ')).toContain('Cuenta Payphone desactivada');
+        expect(captura.lineas.join(' ')).not.toContain(payphone.token);
+      } finally {
+        captura.restaurar();
+      }
+      expect(
+        (await request(app).get(cuenta).set(propietario()).expect(200)).body.datos.ultimosCuatro,
+      ).toBeNull();
+      expect(
+        (await request(app).get(otraCuenta).set(cabecera(ids.propietarioOtra)).expect(200)).body
+          .datos.ultimosCuatro,
+      ).toBe('0123');
+      await conectar(payphone).expect(200);
+      expect(
+        (await request(app).get(cuenta).set(propietario()).expect(200)).body.datos.ultimosCuatro,
+      ).toBe('0123');
+    },
+  );
 });

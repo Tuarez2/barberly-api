@@ -1,0 +1,19 @@
+meta {
+  name: Consultar devolución de una cita propia
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{urlBase}}/citas/{{citaId}}/devolucion
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+}

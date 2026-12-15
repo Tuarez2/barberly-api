@@ -1,3 +1,4 @@
+import { procesarReversoPendiente, solicitarDevolucion } from '../pagos/devoluciones';
 import { prepararAnticipo } from '../pagos/servicio';
 import { esquemaPoliticaAnticipo } from '../../compartido/contrato';
 // Reservas: disponibilidad (T3.2) y creacion de citas (T3.3).
@@ -1557,6 +1558,7 @@ interface CitaCancelada {
   fila: FilaCita;
   instante: Date;
   fotoReferencia: string | null;
+  devolucionId: string | null;
 }
 
 async function cancelarEnTransaccion(
@@ -1624,7 +1626,8 @@ async function cancelarEnTransaccion(
   });
 
   const fila = await tx.cita.findFirstOrThrow({ where: { id }, select: SELECCION_CITA });
-  return { fila, instante, fotoReferencia: actual.archivoFotoReferencia };
+  const devolucionId = await solicitarDevolucion(tx, id, actual.barberiaId, instante);
+  return { fila, instante, fotoReferencia: actual.archivoFotoReferencia, devolucionId };
 }
 
 // RES-10, AGE-05. Libera el horario al instante (RN-15): la cita CANCELADA ya no ocupa
@@ -1649,7 +1652,9 @@ export async function cancelarCita(
   eliminarFotosReferencia(cancelada.fotoReferencia === null ? [] : [cancelada.fotoReferencia]);
   // NOT-02, RN-NOT-B, D-30: tras el commit y sin esperar; no avisa a quien cancelo (si cancela el
   // propietario, avisa al cliente y al barbero).
-  avisarCita('CITA_CANCELADA', cancelada.fila.id);
+  avisarCita('CITA_CANCELADA', cancelada.fila.id, cancelada.devolucionId !== null);
+  if (cancelada.devolucionId)
+    await procesarReversoPendiente(cancelada.devolucionId, cancelada.fila.barberia.id);
   return aCita(cancelada.fila, cancelada.instante);
 }
 
@@ -2420,6 +2425,7 @@ export async function cambiarServicioCita(
 export interface CitasClienteCanceladas {
   citaIds: string[];
   fotosReferencia: string[];
+  devoluciones: { id: string; barberiaId: string }[];
 }
 
 // E4B.E (D-56, RN-CTA-C): cancela todas las citas futuras activas del cliente dentro de la
@@ -2438,7 +2444,7 @@ export async function cancelarCitasFuturasDeClienteEnTx(
     ORDER BY id ASC
     FOR UPDATE
   `;
-  if (bloqueadas.length === 0) return { citaIds: [], fotosReferencia: [] };
+  if (bloqueadas.length === 0) return { citaIds: [], fotosReferencia: [], devoluciones: [] };
 
   const ids = bloqueadas.map((fila) => fila.id);
   const citas = await tx.cita.findMany({
@@ -2450,9 +2456,11 @@ export async function cancelarCitasFuturasDeClienteEnTx(
       estado: true,
       iniciaEn: true,
       archivoFotoReferencia: true,
+      politicaAnticipo: true,
+      barberia: { select: { minutosMinCancelacion: true } },
     },
   });
-  if (citas.length === 0) return { citaIds: [], fotosReferencia: [] };
+  if (citas.length === 0) return { citaIds: [], fotosReferencia: [], devoluciones: [] };
 
   const citaIds = citas.map((cita) => cita.id);
   await tx.cita.updateMany({
@@ -2482,7 +2490,13 @@ export async function cancelarCitasFuturasDeClienteEnTx(
     .map((cita) => cita.archivoFotoReferencia)
     .filter((clave): clave is string => clave !== null);
 
-  return { citaIds, fotosReferencia };
+  const devoluciones: CitasClienteCanceladas['devoluciones'] = [];
+  for (const cita of citas) {
+    if (instante.getTime() > cita.iniciaEn.getTime() - plazoCancelacion(cita) * MS_MINUTO) continue;
+    const id = await solicitarDevolucion(tx, cita.id, cita.barberiaId, instante);
+    if (id) devoluciones.push({ id, barberiaId: cita.barberiaId });
+  }
+  return { citaIds, fotosReferencia, devoluciones };
 }
 
 // ---------------------------------------------------------------------------------------------

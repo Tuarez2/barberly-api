@@ -214,7 +214,7 @@ export async function ingresosAgrupados(
       AND p.estado = 'APROBADO'
       AND c."iniciaEn" >= ${rango.inicio} AND c."iniciaEn" < ${rango.fin}
       AND (p.tipo = 'FINAL'
-           OR (p.tipo = 'ANTICIPO' AND c.estado IN ('COMPLETADA', 'CANCELADA', 'AUSENTE')))
+           OR (p.tipo = 'ANTICIPO' AND p."devolucionEstado" IS NULL AND c.estado IN ('COMPLETADA', 'CANCELADA', 'AUSENTE')))
       ${filtroBarbero}
     GROUP BY 1, 2, 3, 4
   `;
@@ -573,7 +573,7 @@ async function serviciosDelPeriodo(contexto: ContextoEstadisticas, rango: RangoL
         AND p.estado = 'APROBADO'
         AND c."iniciaEn" >= ${rango.inicio} AND c."iniciaEn" < ${rango.fin}
         AND (p.tipo = 'FINAL'
-             OR (p.tipo = 'ANTICIPO' AND c.estado IN ('COMPLETADA', 'CANCELADA', 'AUSENTE')))
+             OR (p.tipo = 'ANTICIPO' AND p."devolucionEstado" IS NULL AND c.estado IN ('COMPLETADA', 'CANCELADA', 'AUSENTE')))
         ${filtroBarberoSql(contexto)}
       GROUP BY s.id, s.nombre
       ORDER BY SUM(p.monto) DESC, s.nombre ASC

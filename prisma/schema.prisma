@@ -56,6 +56,15 @@ enum EstadoPago {
   FALLIDO
 }
 
+enum EstadoDevolucion {
+  EN_REVERSO
+  PENDIENTE
+  MARCADA
+  RECIBIDA
+  RECLAMADA
+  REVERTIDA
+}
+
 enum EstadoReporteResena {
   PENDIENTE
   REVISADO
@@ -396,22 +405,30 @@ model CuentaPagos {
 }
 
 model Pago {
-  cuentaPagosId        String?      @db.Uuid
-  cuentaPagos          CuentaPagos? @relation(fields: [cuentaPagosId, barberiaId], references: [id, barberiaId], onDelete: Restrict)
-  transaccionPasarela  String?      @unique @db.VarChar(120)
-  urlPago              String?
-  reembolsoPendienteEn DateTime?    @db.Timestamptz(3)
-  id                   String       @id @default(uuid()) @db.Uuid
-  citaId               String       @db.Uuid
-  barberiaId           String       @db.Uuid
-  tipo                 TipoPago
-  metodo               MetodoPago
-  monto                Decimal      @db.Decimal(10, 2)
-  estado               EstadoPago
-  referenciaPasarela   String?      @unique @db.VarChar(120)
-  motivoAjuste         String?      @db.VarChar(200)
-  creadoEn             DateTime     @default(now()) @db.Timestamptz(3)
-  actualizadoEn        DateTime     @updatedAt @db.Timestamptz(3)
+  cuentaPagosId              String?           @db.Uuid
+  cuentaPagos                CuentaPagos?      @relation(fields: [cuentaPagosId, barberiaId], references: [id, barberiaId], onDelete: Restrict)
+  transaccionPasarela        String?           @unique @db.VarChar(120)
+  urlPago                    String?
+  reembolsoPendienteEn       DateTime?         @db.Timestamptz(3)
+  reversoIniciadoEn          DateTime?         @db.Timestamptz(3)
+  anticipoCobradoEn          DateTime?         @db.Timestamptz(3)
+  devolucionEstado           EstadoDevolucion?
+  devolucionVenceEn          DateTime?         @db.Timestamptz(3)
+  devolucionMarcadaEn        DateTime?         @db.Timestamptz(3)
+  devolucionVersion          Int               @default(0)
+  devolucionRecordadaEn      DateTime?         @db.Timestamptz(3)
+  devolucionVencidaAvisadaEn DateTime?         @db.Timestamptz(3)
+  id                         String            @id @default(uuid()) @db.Uuid
+  citaId                     String            @db.Uuid
+  barberiaId                 String            @db.Uuid
+  tipo                       TipoPago
+  metodo                     MetodoPago
+  monto                      Decimal           @db.Decimal(10, 2)
+  estado                     EstadoPago
+  referenciaPasarela         String?           @unique @db.VarChar(120)
+  motivoAjuste               String?           @db.VarChar(200)
+  creadoEn                   DateTime          @default(now()) @db.Timestamptz(3)
+  actualizadoEn              DateTime          @updatedAt @db.Timestamptz(3)
 
   cita     Cita     @relation(fields: [citaId, barberiaId], references: [id, barberiaId], onDelete: Restrict, onUpdate: Restrict)
   barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -419,6 +436,8 @@ model Pago {
   @@unique([citaId, tipo])
   @@index([cuentaPagosId, barberiaId])
   @@index([reembolsoPendienteEn])
+  @@index([barberiaId, devolucionEstado, devolucionVenceEn])
+  @@index([devolucionEstado, devolucionVenceEn])
   @@index([barberiaId, creadoEn])
   @@map("pagos")
 }
@@ -458,6 +477,7 @@ model RegistroAuditoria {
 
   @@index([barberiaId, creadoEn])
   @@index([actorId])
+  @@index([barberiaId, entidadId, tipoEntidad])
   @@map("registros_auditoria")
 }
 
