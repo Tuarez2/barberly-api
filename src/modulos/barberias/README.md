@@ -124,6 +124,8 @@ Responden 204 sin cuerpo y son idempotentes. `PUT` hace upsert de `(usuarioId, b
 
 ### GET /barberias/:id/servicios (BUS-06, HU-BUS-02, RN-21)
 
+`urlMiniatura` aparece cuando hay una foto pública del portafolio que coincide con una etiqueta del servicio (D-74, D-99).
+
 Respuesta 200: `{ "datos": [{ "id", "nombre", "descripcion", "precio": "25.00", "duracionMinutos": 30 }], "meta": { "total": 1 } }`.
 
 - Solo servicios `activo`, por nombre (y luego `id`), sin paginar. El propietario tampoco ve los inactivos (son de Gestión). `precio` es texto con 2 decimales (`Decimal.toFixed(2)`); `descripcion` `null` si no hay; no expone `etiquetasEstilo`.
