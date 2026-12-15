@@ -37,3 +37,12 @@ rutasEstadisticas.get(
   validar(esquemaConsultaEstadisticas, 'query'),
   controlador.exportar,
 );
+
+rutasEstadisticas.get(
+  '/:id/estadisticas/resumen-semanal',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO'),
+  exigirFuncionalidad('RESUMEN_IA'), // S2: plan Pro
+  controlador.obtenerResumenSemanal,
+);

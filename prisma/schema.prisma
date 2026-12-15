@@ -147,6 +147,7 @@ model Barberia {
   fotosPortafolio     FotoPortafolio[]
   usosIaAsistida      UsoIaAsistida[]
   notificaciones      Notificacion[]
+  resumenesSemanales  ResumenSemanal[]
 
   @@index([activo, publicada])
   @@map("barberias")
@@ -659,4 +660,34 @@ model UsoIaAsistida {
 
   @@index([barberiaId, creadoEn])
   @@map("usos_ia_asistida")
+}
+
+// D-85 (E5.C, IA-12, RN-EST-E): resumen semanal del propietario. La fila GENERANDO reclama la semana
+// (unico barberiaId + semanaInicio): como maximo 1 llamada a la IA por barberia y semana.
+enum EstadoResumenSemanal {
+  GENERANDO
+  LISTO
+}
+
+enum OrigenResumenSemanal {
+  IA
+  PLANTILLA
+}
+
+model ResumenSemanal {
+  id            String                @id @default(uuid()) @db.Uuid
+  barberiaId    String                @db.Uuid
+  semanaInicio  DateTime              @db.Date // lunes local
+  estado        EstadoResumenSemanal  @default(GENERANDO)
+  origen        OrigenResumenSemanal?
+  texto         String?               @db.VarChar(600)
+  recomendacion String?               @db.VarChar(200)
+  datos         Json?
+  creadoEn      DateTime              @default(now()) @db.Timestamptz(3)
+  actualizadoEn DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+
+  barberia Barberia @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([barberiaId, semanaInicio])
+  @@map("resumenes_semanales")
 }

@@ -51,6 +51,9 @@ function postJson(ruta: string, usuarioId: string | null = PROPIETARIO) {
 
 function proveedorCon(parcial: Partial<ProveedorIaAsistida>): ProveedorIaAsistida {
   return {
+    resumirSemana:
+      parcial.resumirSemana ??
+      (async () => ({ texto: 'Resumen.', recomendacion: 'Recomendacion.' })),
     analizarPortafolio:
       parcial.analizarPortafolio ??
       (async () => ({

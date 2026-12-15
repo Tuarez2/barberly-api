@@ -2738,6 +2738,7 @@ export const TIPOS_NOTIFICACION_PANEL = [
   'RESENA_REPORTADA',
   'CITAS_SIN_CERRAR',
   'BARBERIA_PAUSADA',
+  'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
 ] as const;
 export type TipoNotificacionPanel = (typeof TIPOS_NOTIFICACION_PANEL)[number];
 
@@ -2756,6 +2757,7 @@ export const TIPOS_NOTIFICACION = [
   'RESENA_REPORTADA',
   'CITAS_SIN_CERRAR',
   'BARBERIA_PAUSADA',
+  'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
 ] as const;
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 
@@ -3387,3 +3389,26 @@ export type DemandaEstadisticas = z.infer<typeof esquemaDemandaEstadisticas>;
 export const esquemaRespuestaDemandaEstadisticas = z.object({ datos: esquemaDemandaEstadisticas });
 
 export type RespuestaDemandaEstadisticas = z.infer<typeof esquemaRespuestaDemandaEstadisticas>;
+
+// GET /barberias/:id/estadisticas/resumen-semanal (IA-12, RN-EST-E, D-85): el ultimo resumen LISTO
+// de la barberia, o null si aun no hay ninguno.
+export const ORIGENES_RESUMEN_SEMANAL = ['IA', 'PLANTILLA'] as const;
+export const MAXIMO_TEXTO_RESUMEN_SEMANAL = 600;
+export const MAXIMO_RECOMENDACION_RESUMEN_SEMANAL = 200;
+
+export const esquemaResumenSemanal = z.object({
+  semanaInicio: z.string().regex(FORMATO_FECHA_LOCAL), // lunes local
+  semanaFin: z.string().regex(FORMATO_FECHA_LOCAL), // domingo local
+  origen: z.enum(ORIGENES_RESUMEN_SEMANAL),
+  texto: z.string().max(MAXIMO_TEXTO_RESUMEN_SEMANAL),
+  recomendacion: z.string().max(MAXIMO_RECOMENDACION_RESUMEN_SEMANAL),
+  generadoEn: z.iso.datetime(),
+});
+
+export type ResumenSemanal = z.infer<typeof esquemaResumenSemanal>;
+
+export const esquemaRespuestaResumenSemanal = z.object({
+  datos: esquemaResumenSemanal.nullable(),
+});
+
+export type RespuestaResumenSemanal = z.infer<typeof esquemaRespuestaResumenSemanal>;
