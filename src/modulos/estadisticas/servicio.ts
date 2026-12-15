@@ -15,6 +15,7 @@ import {
   METODOS_PAGO,
   type PeriodoEstadisticas,
   type PeriodoEstadisticasRespuesta,
+  type ResumenSemanal,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import {
@@ -736,5 +737,35 @@ export async function obtenerDemanda(
     servicios,
     asesor,
     clientes,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /barberias/:id/estadisticas/resumen-semanal (IA-12, RN-EST-E, D-85): el ultimo LISTO o null.
+
+export async function obtenerResumenSemanal(barberiaId: string): Promise<ResumenSemanal | null> {
+  const fila = await baseDatos.resumenSemanal.findFirst({
+    where: { barberiaId, estado: 'LISTO' },
+    orderBy: { semanaInicio: 'desc' },
+    select: {
+      semanaInicio: true,
+      origen: true,
+      texto: true,
+      recomendacion: true,
+      actualizadoEn: true,
+    },
+  });
+  // La restriccion ck_resumenes_semanales_listo_completo garantiza los tres campos en LISTO.
+  if (!fila || fila.origen === null || fila.texto === null || fila.recomendacion === null) {
+    return null;
+  }
+  const inicio = DateTime.fromJSDate(fila.semanaInicio, { zone: 'utc' });
+  return {
+    semanaInicio: inicio.toISODate()!,
+    semanaFin: inicio.plus({ days: 6 }).toISODate()!,
+    origen: fila.origen,
+    texto: fila.texto,
+    recomendacion: fila.recomendacion,
+    generadoEn: fila.actualizadoEn.toISOString(),
   };
 }

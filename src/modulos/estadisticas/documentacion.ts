@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   esquemaConsultaEstadisticas,
   esquemaRespuestaDemandaEstadisticas,
+  esquemaRespuestaResumenSemanal,
   esquemaRespuestaEstadisticas,
 } from '../../compartido/contrato';
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
@@ -72,6 +73,24 @@ export const registrarEstadisticas: RegistrarDocumentacion = (registro) => {
       200: {
         description: 'CSV del periodo',
         content: { 'text/csv': { schema: z.string() } },
+      },
+      ...erroresComunes(),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/estadisticas/resumen-semanal',
+    tags: ['estadisticas'],
+    summary: 'Último resumen semanal del propietario (IA-12, RN-EST-E, D-85)',
+    description:
+      'Solo PROPIETARIO; funcionalidad RESUMEN_IA (hoy siempre disponible). Devuelve el último resumen LISTO de la barbería (semana lunes a domingo local) o `datos: null` si aún no hay. Lo genera el trabajo `resumir-semana` el lunes desde las 07:00 locales: 1 llamada a la IA por barbería y semana (no consume el límite mensual de sugerencias), solo con agregados y nombres limpios de barberos y servicios; `origen` es PLANTILLA si la IA falla, vence el plazo o la semana no tuvo citas.',
+    security: SEGURIDAD_BEARER,
+    request: { params: parametroId },
+    responses: {
+      200: {
+        description: 'Último resumen semanal o null',
+        content: { 'application/json': { schema: esquemaRespuestaResumenSemanal } },
       },
       ...erroresComunes(),
     },

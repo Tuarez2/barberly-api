@@ -82,6 +82,9 @@ function peticion(
 
 function proveedorCon(parcial: Partial<ProveedorIaAsistida>): ProveedorIaAsistida {
   return {
+    resumirSemana:
+      parcial.resumirSemana ??
+      (async () => ({ texto: 'Resumen.', recomendacion: 'Recomendacion.' })),
     analizarPortafolio:
       parcial.analizarPortafolio ??
       (async () => ({

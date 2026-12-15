@@ -4,9 +4,12 @@ Estadísticas del propietario en el panel (E5.C, EST-01 a EST-08, RN-37, RN-38, 
 
 ## Endpoints
 
-| Método | Ruta                               | Rol | Éxito | Errores                                                                                                     | Tarea |
-| ------ | ---------------------------------- | --- | ----- | ----------------------------------------------------------------------------------------------------------- | ----- |
-| GET    | /api/v1/barberias/:id/estadisticas | P   | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401, ACCESO_DENEGADO 403, NO_ENCONTRADO 404 | T6.2  |
+| Método | Ruta                                               | Rol | Éxito     | Errores                                                                                                     | Tarea |
+| ------ | -------------------------------------------------- | --- | --------- | ----------------------------------------------------------------------------------------------------------- | ----- |
+| GET    | /api/v1/barberias/:id/estadisticas                 | P   | 200       | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401, ACCESO_DENEGADO 403, NO_ENCONTRADO 404 | T6.2  |
+| GET    | /api/v1/barberias/:id/estadisticas/demanda         | P   | 200       | Los mismos                                                                                                  | T6.3  |
+| GET    | /api/v1/barberias/:id/estadisticas/exportar        | P   | 200 (CSV) | Los mismos                                                                                                  | T6.9  |
+| GET    | /api/v1/barberias/:id/estadisticas/resumen-semanal | P   | 200       | AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401, ACCESO_DENEGADO 403, NO_ENCONTRADO 404                      | T6.6  |
 
 Las rutas se montan en `/barberias` con `autenticar → contextoBarberia → exigirRol('PROPIETARIO')`.
 
@@ -23,6 +26,7 @@ Las rutas se montan en `/barberias` con `autenticar → contextoBarberia → exi
 - **Asesor (RN-27, solo lo guardado):** consultas de la barbería o del asesor general que terminaron en una cita suya; `conReserva` = con cita no cancelada; `cortesMasRecomendados` = top 5 de los `servicioId` de `recomendaciones` en las consultas de la barbería. No se filtra por barbero. Índice `consultas_estilo (barberiaId, creadoEn)`.
 - **Clientes (RN-EST-C):** clientes con al menos una `COMPLETADA` en el periodo, por `clienteId`; una cita sin cuenta se suma a la cuenta con su mismo teléfono si esa cuenta tiene historial en la barbería (D-82), si no cuenta aparte por teléfono. `nuevos` (primera `COMPLETADA` en el periodo; tiene prioridad), `frecuentes` (5 o más hasta el fin del periodo), `recurrentes` (el resto). `sinVisitas45`: última `COMPLETADA` hace 45 días locales o más respecto a hoy, sin cita futura activa; no es "Por recuperar" (D-69).
 - **Exportar (RN-EST-D):** `exportar.ts` arma el CSV con `obtenerEstadisticas` y `obtenerDemanda` (mismos valores). BOM UTF-8, CRLF, `seccion,concepto,valor`, todo texto entre comillas RFC 4180 (un Excel en español separa por `;`) y apóstrofo delante del texto que empiece con `=`, `+`, `-`, `@` (también tras espacios o en ancho completo), tabulación o retorno de carro; números y dinero sin apóstrofo ni comillas. Variación `null` = celda vacía. Pasa por `exigirFuncionalidad('REPORTES')`.
+- **Resumen semanal (IA-12, RN-EST-E):** el trabajo `src/tareas/resumir-semana.ts` corre cada hora y, el lunes desde las 07:00 locales, resume la semana anterior con `obtenerEstadisticas` y `obtenerDemanda`. Reclama la semana con la fila `GENERANDO` (único `barberiaId` + `semanaInicio`): 1 llamada a `ProveedorIaAsistida.resumirSemana` por barbería y semana, sin `UsoIaAsistida` ni límite mensual. Al prompt van solo agregados con nombres pasados por `limpiarTextoPlanoIa`. Plantilla si la IA falla, vence el plazo, la salida no valida, la semana no tuvo citas o una fila `GENERANDO` lleva más de 15 min (se recupera cualquier día). Al quedar `LISTO` avisa `RESUMEN_SEMANAL` a los propietarios `ACTIVO` solo en la bandeja del panel. `GET /resumen-semanal` devuelve el último `LISTO` o `null` y pasa por `exigirFuncionalidad('RESUMEN_IA')`.
 - **Variación:** `(actual − anterior) / anterior × 100` con 1 decimal, `null` si el anterior es 0.
 
 ## Rendimiento (RNF-02)

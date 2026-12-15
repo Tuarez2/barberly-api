@@ -37,3 +37,8 @@ export async function exportar(req: Request, res: Response): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).send(reporte.contenido);
 }
+
+export async function obtenerResumenSemanal(req: Request, res: Response): Promise<void> {
+  const datos = await servicio.obtenerResumenSemanal(barberiaDe(req));
+  res.status(200).json({ datos });
+}

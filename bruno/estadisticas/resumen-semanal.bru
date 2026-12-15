@@ -1,0 +1,15 @@
+meta {
+  name: Resumen semanal (propietario)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/estadisticas/resumen-semanal
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
