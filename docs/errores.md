@@ -9,6 +9,8 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | TOKEN_VENCIDO | 401 | El token de acceso venció |
 | REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta) sin un ID token de Firebase emitido recientemente (D-56) |
 | ACCESO_DENEGADO | 403 | El rol no permite la acción |
+| PLAN_PRO_REQUERIDO | 403 | La función está disponible en Pro (D-95) |
+| LIMITE_BARBEROS | 409 | El plan no admite otra activación de barbero (D-96) |
 | TERMINOS_PENDIENTES | 403 | El usuario no ha aceptado la versión vigente de Términos y Política de privacidad (D-53) |
 | NO_ENCONTRADO | 404 | Recurso inexistente o de otra barbería |
 | CORREO_REGISTRADO | 409 | El correo ya está vinculado con otra cuenta de Firebase (D-40) |

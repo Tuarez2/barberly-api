@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import type { ConsultaEstadisticas } from '../../compartido/contrato';
+import { errorPlanPro, funcionalidadDisponible } from '../../compartido/plan';
 import { ErrorNegocio } from '../../compartido/errores';
 import { exportarCsv } from './exportar';
 import * as servicio from './servicio';
@@ -15,10 +16,14 @@ function barberiaDe(req: Request): string {
 }
 
 export async function obtenerEstadisticas(req: Request, res: Response): Promise<void> {
-  const datos = await servicio.obtenerEstadisticas(
-    barberiaDe(req),
-    req.validado as ConsultaEstadisticas,
-  );
+  const barberiaId = barberiaDe(req);
+  const consulta = req.validado as ConsultaEstadisticas;
+  if (!(await funcionalidadDisponible(barberiaId, 'ESTADISTICAS_AVANZADAS'))) {
+    if (consulta.periodo !== 'mes' || consulta.barberoId) throw errorPlanPro();
+    res.status(200).json({ datos: await servicio.obtenerEstadisticasBasicas(barberiaId) });
+    return;
+  }
+  const datos = await servicio.obtenerEstadisticas(barberiaId, consulta);
   res.status(200).json({ datos });
 }
 

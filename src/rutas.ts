@@ -29,6 +29,8 @@ import { rutasPortafolio } from './modulos/portafolio/rutas';
 import { rutasResenas, rutasResenasBarberia, rutasResenasCita } from './modulos/resenas/rutas';
 import { rutasCitas, rutasDisponibilidad } from './modulos/reservas/rutas';
 
+import { rutasSuscripcion } from './modulos/suscripcion/rutas';
+
 export const rutas = Router();
 
 rutas.get('/salud', (_req, res) => {
@@ -48,6 +50,7 @@ rutas.get('/documentacion', (_req, res, next) => {
 
 // Cada modulo se registra aqui.
 rutas.use(rutasPagos);
+rutas.use(rutasSuscripcion);
 rutas.use('/autenticacion', rutasAutenticacion);
 rutas.use('/usuarios', rutasUsuarios);
 rutas.use('/usuarios', rutasTokenPush);

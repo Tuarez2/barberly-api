@@ -282,7 +282,7 @@ describe('RN-38, AUT-09: aislamiento y filtro por barbero', () => {
       .query({ periodo: 'mes' })
       .set(auth(IDS_PRUEBA.propietario));
     expect(avanzada.status).toBe(403);
-    expect(avanzada.body.error.codigo).toBe('ACCESO_DENEGADO');
+    expect(avanzada.body.error.codigo).toBe('PLAN_PRO_REQUERIDO');
     const basica = await request(app)
       .get(`/api/v1/barberias/${BARBERIA}/estadisticas`)
       .query({ periodo: 'mes' })

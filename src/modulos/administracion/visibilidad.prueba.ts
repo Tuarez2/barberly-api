@@ -138,7 +138,12 @@ describe('O4 — PATCH /barberias/:id/visibilidad y cálculo único (D-83)', () 
     expect(otroProp.body.error.codigo).toBe('NO_ENCONTRADO');
 
     expect(
-      barberiaAceptaReservas({ activo: true, publicada: true, visibleParaClientes: false }),
+      barberiaAceptaReservas({
+        activo: true,
+        publicada: true,
+        visibleParaClientes: false,
+        suscripcion: null,
+      }),
     ).toBe(false);
     expect(filtroBarberiaAceptaReservas).toEqual({
       activo: true,

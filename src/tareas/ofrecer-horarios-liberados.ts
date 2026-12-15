@@ -6,6 +6,7 @@
 // Si hay al menos un horario libre, borra atomicamente cada inscripcion antes de enviar el push.
 import { DateTime } from 'luxon';
 
+import { funcionalidadDisponible } from '../compartido/plan';
 import { baseDatos } from '../compartido/base-datos';
 import type { AvisoPush } from '../compartido/envio-notificaciones';
 import { ErrorNegocio } from '../compartido/errores';
@@ -45,8 +46,14 @@ export async function ofrecerHorariosLiberados(): Promise<ResultadoHorariosLiber
     },
   });
 
+  const permitidas = new Set<string>();
+  for (const id of new Set(filas.map((fila) => fila.barberiaId))) {
+    if (await funcionalidadDisponible(id, 'LISTA_ESPERA')) permitidas.add(id);
+  }
   const vigentes = filas.filter(
-    (fila) => fila.fecha >= hoyLocalDe(instante, fila.barberia.zonaHoraria),
+    (fila) =>
+      permitidas.has(fila.barberiaId) &&
+      fila.fecha >= hoyLocalDe(instante, fila.barberia.zonaHoraria),
   );
   if (vigentes.length === 0) return { avisados: 0, descartados: 0 };
 
@@ -163,7 +170,8 @@ export async function ofrecerHorariosLiberados(): Promise<ResultadoHorariosLiber
       continue;
     }
 
-    if (horariosLibres === 0) continue;
+    if (horariosLibres === 0 || !(await funcionalidadDisponible(grupo.barberiaId, 'LISTA_ESPERA')))
+      continue;
 
     for (const fila of grupo.filas) {
       try {

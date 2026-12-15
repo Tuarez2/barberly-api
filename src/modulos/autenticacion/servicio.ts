@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import sharp from 'sharp';
 
 import { almacenArchivos } from '../../compartido/almacen-archivos';
+import { verificarCupoBarbero } from '../../compartido/plan';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import {
@@ -514,6 +515,7 @@ export async function responderInvitacion(
         },
       });
       if (!actual) throw invitacionNoEncontrada();
+      if (aceptar) await verificarCupoBarbero(tx, actual.barberiaId);
 
       const fila = await tx.membresia.update({
         where: { id: actual.id },
@@ -535,6 +537,9 @@ export async function responderInvitacion(
               select: { id: true },
             })
           ).id;
+        if (actual.perfilBarbero) {
+          await tx.perfilBarbero.update({ where: { id: barberoId }, data: { atiende: true } });
+        }
         await recalcularPublicada(tx, actual.barberiaId);
       }
       await tx.registroAuditoria.create({

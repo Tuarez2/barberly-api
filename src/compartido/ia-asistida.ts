@@ -19,10 +19,10 @@ const ZONA_LIMITE = 'America/Guayaquil';
 type ReglaAccesoSugerenciasIa = (barberiaId: string) => boolean;
 
 // D-77, S2, D-85: las sugerencias de estilo y descripcion son del plan Pro; el plan se consulta en
-// el punto unico funcionalidadDisponible (compartido/plan.ts), que hoy siempre permite.
+// el punto unico funcionalidadDisponible (compartido/plan.ts), que ahora verifica la suscripción.
 let reglaAccesoFijada: ReglaAccesoSugerenciasIa | undefined;
 
-export function puedeUsarSugerenciasIa(barberiaId: string): boolean {
+export async function puedeUsarSugerenciasIa(barberiaId: string): Promise<boolean> {
   if (reglaAccesoFijada) return reglaAccesoFijada(barberiaId);
   return funcionalidadDisponible(barberiaId, 'SUGERENCIAS_IA');
 }

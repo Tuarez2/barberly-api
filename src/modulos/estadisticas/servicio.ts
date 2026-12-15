@@ -1,3 +1,4 @@
+import { sumarIngresos } from '../../compartido/ingresos';
 // Estadisticas del propietario (E5.C, EST-01 a EST-03, RN-37, RN-38, RN-EST-A, RN-EST-B, D-85).
 // - Todo en la zona horaria de la barberia; las sumas y conteos van en SQL ($queryRaw parametrizado,
 //   AT TIME ZONE), sin traer las citas a memoria (RNF-02). En memoria solo quedan horarios, bloqueos
@@ -392,6 +393,22 @@ export function periodoRespuesta(contexto: ContextoEstadisticas): PeriodoEstadis
 
 // ---------------------------------------------------------------------------------------------
 // GET /barberias/:id/estadisticas (EST-01 a EST-03, HU-EST-01).
+
+export async function obtenerEstadisticasBasicas(barberiaId: string) {
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: barberiaId },
+    select: { id: true, zonaHoraria: true },
+  });
+  if (!barberia) throw noEncontrado();
+  const actual = calcularPeriodo({ periodo: 'mes' }, zonaValida(barberia), ahora()).actual;
+  const [ingresos, citas] = await Promise.all([
+    sumarIngresos(baseDatos, barberiaId, actual.inicio, actual.fin),
+    baseDatos.cita.count({
+      where: { barberiaId, estado: 'COMPLETADA', iniciaEn: { gte: actual.inicio, lt: actual.fin } },
+    }),
+  ]);
+  return { citas, ingresos: ingresos.toFixed(2) };
+}
 
 export async function obtenerEstadisticas(
   barberiaId: string,

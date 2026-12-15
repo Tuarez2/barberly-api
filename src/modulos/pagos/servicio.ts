@@ -131,7 +131,7 @@ export async function prepararAnticipo(
   });
   if (!reglas.anticipoActivo || reglas.servicios[0]?.sinAnticipo || precio.isZero()) return null;
   if (reglas.alcanceAnticipo === 'CON_AUSENCIAS') {
-    if (!funcionalidadDisponible(barberiaId, 'RIESGO_AUSENCIA')) return null;
+    if (!(await funcionalidadDisponible(barberiaId, 'RIESGO_AUSENCIA', tx, instante))) return null;
     const cliente = await tx.usuario.findUniqueOrThrow({
       where: { id: clienteId },
       select: { telefono: true },

@@ -29,7 +29,11 @@ import {
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { esCruceDeCitas, esDuplicado, esReintentable } from '../../compartido/errores-base-datos';
-import { barberiaAceptaReservas, errorBarberiaPausada } from '../../compartido/publicacion';
+import {
+  barberiaAceptaReservas,
+  errorBarberiaPausada,
+  SELECCION_VIGENCIA_RESERVAS,
+} from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
@@ -138,6 +142,7 @@ export async function preparar(
         activo: true,
         publicada: true,
         visibleParaClientes: true,
+        suscripcion: { select: SELECCION_VIGENCIA_RESERVAS },
         fechaRegresoEn: true,
         zonaHoraria: true,
         minutosMinAnticipacion: true,
@@ -158,6 +163,7 @@ export async function preparar(
           where: {
             id: barberoId,
             barberiaId,
+            atiende: true,
             membresia: { barberiaId, estado: { not: 'INVITADO' }, usuario: { activo: true } },
           },
           select: {
@@ -172,6 +178,7 @@ export async function preparar(
       : cliente.perfilBarbero.findMany({
           where: {
             barberiaId,
+            atiende: true,
             membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
             servicios: { some: { servicioId, barberiaId } },
           },
@@ -193,7 +200,7 @@ export async function preparar(
       ? !barberiaAceptaReservas(barberia)
       : !barberiaAceptaReservas({ ...barberia, publicada: true })
   ) {
-    throw errorBarberiaPausada(barberia.fechaRegresoEn);
+    throw errorBarberiaPausada(barberia);
   }
   if (!servicio) throw noEncontrado('No encontramos ese servicio');
   if (barberoId !== undefined && !barbero) throw noEncontrado('No encontramos ese barbero');
@@ -1840,6 +1847,7 @@ export async function reprogramarCita(
               activo: true,
               publicada: true,
               visibleParaClientes: true,
+              suscripcion: { select: SELECCION_VIGENCIA_RESERVAS },
               fechaRegresoEn: true,
               zonaHoraria: true,
               telefono: true,
@@ -1890,7 +1898,7 @@ export async function reprogramarCita(
         throw noEncontrado('No encontramos esa barbería');
       }
       if (!barberiaAceptaReservas(actual.barberia)) {
-        throw errorBarberiaPausada(actual.barberia.fechaRegresoEn);
+        throw errorBarberiaPausada(actual.barberia, instante);
       }
       if (!IANAZone.isValidZone(actual.barberia.zonaHoraria)) {
         throw new Error(`Zona horaria no valida en la barberia ${actual.barberia.id}`);
@@ -1900,6 +1908,7 @@ export async function reprogramarCita(
         where: {
           id: destinoId,
           barberiaId: actual.barberiaId,
+          atiende: true,
           membresia: {
             barberiaId: actual.barberiaId,
             estado: { not: 'INVITADO' },
