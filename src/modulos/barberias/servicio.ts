@@ -130,7 +130,7 @@ function sqlFilasBase(
     : sqlBarberiaAceptaReservas(instanteIso);
   return Prisma.sql`
     SELECT b."id", b."nombre", b."direccion", b."archivoPortada", b."zonaHoraria",
-      CASE WHEN ${sqlBarberiaAceptaReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
+      CASE WHEN b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
       (b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)}) AS "visibleParaClientes",
       CASE WHEN ${sqlSuscripcionPermiteReservas(instanteIso)} THEN b."fechaRegresoEn" END AS "fechaRegresoEn",
       b."calificacionPromedio", b."totalResenas",
@@ -422,7 +422,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     SELECT b."id", b."nombre", b."descripcion", b."direccion", b."telefono", b."archivoPortada",
       b."zonaHoraria", b."publicada", (b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)}) AS "visibleParaClientes",
       CASE WHEN ${sqlSuscripcionPermiteReservas(instanteIso)} THEN b."fechaRegresoEn" END AS "fechaRegresoEn", b."activo",
-      CASE WHEN ${sqlBarberiaAceptaReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
+      CASE WHEN b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
       b."calificacionPromedio", b."totalResenas",
       b."latitud"::float8 AS "latitud", b."longitud"::float8 AS "longitud",
       EXISTS (

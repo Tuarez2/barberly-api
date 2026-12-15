@@ -258,6 +258,17 @@ describe('RN-EST-A (D-85): periodo y periodo anterior', () => {
 
   it('el mes anterior mas corto termina en su ultimo dia, y sin base la variacion es null', async () => {
     fijarAhora(new Date('2027-03-31T17:00:00.000Z'));
+    // D-94: para esa fecha la prueba gratuita ya venció; se fija un periodo Pro pagado vigente.
+    await baseDatos.suscripcion.update({
+      where: { barberiaId: BARBERIA },
+      data: {
+        plan: 'PRO',
+        estado: 'ACTIVA',
+        periodoInicioEn: new Date('2027-03-01T05:00:00.000Z'),
+        periodoVenceEn: new Date('2027-04-30T05:00:00.000Z'),
+        graciaVenceEn: new Date('2027-05-05T05:00:00.000Z'),
+      },
+    });
     const datos = await estadisticas({ periodo: 'mes' });
     expect(datos.periodo).toMatchObject({
       desde: '2027-03-01',
