@@ -13,6 +13,7 @@ export const FUNCIONALIDADES_PLAN = [
   'REPORTES',
   'RESUMEN_IA',
   'SUGERENCIAS_IA',
+  'RIESGO_AUSENCIA',
 ] as const;
 
 export type FuncionalidadPlan = (typeof FUNCIONALIDADES_PLAN)[number];

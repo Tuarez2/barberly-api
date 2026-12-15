@@ -1527,6 +1527,66 @@ export const esquemaPoliticaAnticipo = z.object({
   condiciones: z.string(),
   minutosMinCancelacion: z.number().int(),
 });
+export const ESTADOS_DEVOLUCION = [
+  'EN_REVERSO',
+  'PENDIENTE',
+  'MARCADA',
+  'RECIBIDA',
+  'RECLAMADA',
+  'REVERTIDA',
+  'VENCIDA',
+] as const;
+export const esquemaEstadoDevolucion = z.enum(ESTADOS_DEVOLUCION);
+export const esquemaEventoDevolucion = z.object({
+  estado: esquemaEstadoDevolucion,
+  version: z.number().int().positive(),
+  fecha: z.iso.datetime(),
+  comprobante: z.string().optional(),
+  cierreAutomatico: z.boolean().optional(),
+});
+export const esquemaDevolucion = z.object({
+  id: esquemaUuid,
+  citaId: esquemaUuid,
+  iniciaEn: z.iso.datetime(),
+  canceladaEn: z.iso.datetime().nullable(),
+  monto: z.string().regex(/^\d+\.\d{2}$/),
+  estado: esquemaEstadoDevolucion,
+  version: z.number().int().nonnegative(),
+  cobradoEn: z.iso.datetime().nullable(),
+  venceEn: z.iso.datetime().nullable(),
+  responderHastaEn: z.iso.datetime().nullable(),
+  politica: esquemaPoliticaAnticipo.nullable(),
+  aceptadaEn: z.iso.datetime().nullable(),
+  historial: z.array(esquemaEventoDevolucion),
+});
+export type Devolucion = z.infer<typeof esquemaDevolucion>;
+export const esquemaRespuestaDevolucion = z.object({ datos: esquemaDevolucion.nullable() });
+export const esquemaListaDevoluciones = z.object({
+  datos: z.object({ casos: z.array(esquemaDevolucion), anticipoPausado: z.boolean() }),
+  meta: z.object({ total: z.number().int().nonnegative() }),
+});
+export const esquemaConsultaDevoluciones = z.strictObject({
+  pagina: z.coerce.number().int().min(1).max(10000).default(1),
+  limite: z.coerce.number().int().min(1).max(50).default(20),
+  abiertas: z.enum(['true', 'false']).default('true'),
+});
+export const esquemaMarcarDevolucion = z.strictObject({
+  comprobante: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[^\p{Cc}\p{Cf}]+$/u),
+  version: z.number().int().nonnegative(),
+});
+export const esquemaResponderDevolucion = z.strictObject({
+  recibido: z.boolean(),
+  version: z.number().int().nonnegative(),
+});
+export type ConsultaDevoluciones = z.output<typeof esquemaConsultaDevoluciones>;
+export type EntradaMarcarDevolucion = z.infer<typeof esquemaMarcarDevolucion>;
+export type EntradaResponderDevolucion = z.infer<typeof esquemaResponderDevolucion>;
+
 export const esquemaCita = z.object({
   politicaAnticipo: esquemaPoliticaAnticipo.optional(),
   anticipoAceptadoEn: z.iso.datetime().nullable().optional(),
@@ -2771,6 +2831,7 @@ export const TIPOS_NOTIFICACION_PANEL = [
   'CITAS_SIN_CERRAR',
   'BARBERIA_PAUSADA',
   'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
+  'DEVOLUCION_ANTICIPO', // D-92: solo bandeja del panel
 ] as const;
 export type TipoNotificacionPanel = (typeof TIPOS_NOTIFICACION_PANEL)[number];
 
@@ -2790,6 +2851,7 @@ export const TIPOS_NOTIFICACION = [
   'CITAS_SIN_CERRAR',
   'BARBERIA_PAUSADA',
   'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
+  'DEVOLUCION_ANTICIPO', // D-92: solo bandeja del panel
 ] as const;
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 

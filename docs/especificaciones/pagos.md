@@ -36,6 +36,21 @@ Contratos (prefijo /api/v1):
 - El cliente nunca envía tarjeta a Barlis. El cobro conserva su relación con la cuenta original. Las notificaciones, la auditoría y los ingresos respetan la transición efectiva. El flujo manual de reembolsos y riesgo corresponde a B (D-91 a D-93).
 - Pruebas CU-24 A1 a A5, carrera entre duplicados y vencimiento exacto, aislamiento, exposición de secretos y PO-13. El pago simulado permite probar ambos desenlaces. Payphone se valida con dobles HTTP hasta contar con tienda de prueba y dominio registrados.
 
+### Devoluciones y pausa (T6.12, D-91 y D-92)
+
+- Cancelar en plazo, cancelar por la barbería o aprobar un anticipo tarde genera un caso por pago. Al cancelar se registra antes de confirmar la transacción. La devolución automática usa la cuenta original, por el monto total y el mismo día del cobro en America/Guayaquil. Si falla o el día cambió, el caso queda PENDIENTE con plazo hasta el final del quinto día hábil siguiente a la solicitud. Un caso vencido se presenta como VENCIDA.
+- El propietario registra un número de comprobante para marcar el reembolso. El cliente responde a esa versión del caso. El reclamo requiere un comprobante nuevo. A los siete días corridos de quedar MARCADA sin respuesta, pasa a RECIBIDA con un evento de cierre automático.
+- La pausa se deriva de cualquier caso VENCIDA o RECLAMADA de esa barbería. Solo afecta a reservas nuevas. D-84 emite avisos al quedar pendiente, cerca del plazo, al vencer y al recibir un reclamo. Los anticipos en devolución quedan fuera de ingresos desde que se solicita la devolución.
+- El detalle entrega evidencia al titular de la cita y al propietario activo de esa barbería. Incluye monto, fechas, política aceptada, comprobantes y transiciones. Barlis conserva el historial y no arbitra.
+- `GET /barberias/:id/devoluciones` (P) admite `pagina` y `limite` y devuelve los casos abiertos primero y el indicador `anticipoPausado`. `PATCH /barberias/:id/devoluciones/:pagoId` (P) recibe `{ comprobante, version }`.
+- `GET /citas/:id/devolucion` (C titular) devuelve el caso o nulo. `PATCH /citas/:id/devolucion` (C titular) recibe `{ recibido, version }`. Roles y propiedad se validan como en D-18. Una transición inválida o una versión anterior responde TRANSICION_INVALIDA.
+
+### Riesgo y disponibilidad de cuentas (T6.7 y T6.13)
+
+- En CON_AUSENCIAS, evaluar I5 dentro de la reserva del cliente, con las últimas cinco citas COMPLETADA o AUSENTE de esa barbería y el criterio D-82. Con dos o más ausencias se exige anticipo. Con una se exige si el inicio es en menos de dos horas. El cliente solo ve el requisito.
+- El punto único de suscripción es `funcionalidadDisponible(barberiaId, 'RIESGO_AUSENCIA')`, habilitado por defecto. La configuración TODOS y las excepciones de servicio siguen vigentes.
+- Una cuenta Payphone ilegible al arrancar se registra y se desactiva de forma aislada. El propietario puede volver a conectar una cuenta de prueba.
+
 ## API
 | Método | Ruta | Rol | Éxito |
 | --- | --- | --- | --- |
@@ -77,6 +92,9 @@ Tomadas de docs/pantallas.md. Variantes: estados de la misma ruta.
 - PAG-03: Dado un FINAL de "25.00", cuando P hace PATCH `{ monto: "20.00", motivo: "Cobré de menos" }`, entonces 200, `motivoAjuste` "Cobré de menos", un RegistroAuditoria con `antes` y `despues` y la cita sigue COMPLETADA; sin `motivo`, vacío o de 201 caracteres: DATOS_INVALIDOS; un barbero: ACCESO_DENEGADO; pago de otra barbería: NO_ENCONTRADO; un anticipo, o un FINAL no APROBADO: TRANSICION_INVALIDA y nada cambia (D-47); sin `metodo` ni `monto`: DATOS_INVALIDOS.
 
 ## Pruebas
+
+- B: reverso el día del cobro, reembolso manual, vencimiento en Guayaquil, nuevo comprobante tras reclamo, cierre por respuesta y por siete días sin respuesta. Dos devoluciones de una barbería sostienen la pausa hasta resolver ambas. Otra barbería devuelve 404 y un barbero 403 en las operaciones del propietario.
+- B: webhook, cancelación y registro manual concurrentes sin duplicar devolución. Reprogramar y marcar ausencia conservan el anticipo. Ingresos y estadísticas excluyen los casos abiertos. Probar cinco citas cerradas, dos horas exactas, otra barbería y cuenta Payphone ilegible entre cuentas válidas.
 - Casos PO: PO-06, PO-07, PO-09, PO-13; E5.B: webhook duplicado o con firma inválida y anticipo vencido que libera el horario.
 - Por regla: RN-32 (sugerido con y sin anticipo, motivo), RN-33 (métodos), RN-PAG-A (Decimal sin redondeo flotante), RN-PAG-B (transacción), RN-PAG-C (auditoría); también con otra barbería.
 

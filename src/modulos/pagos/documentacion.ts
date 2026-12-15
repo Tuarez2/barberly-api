@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { esquemaCuentaPagos, esquemaInicioAnticipo } from '../../compartido/contrato';
+import {
+  esquemaConsultaDevoluciones,
+  esquemaCuentaPagos,
+  esquemaInicioAnticipo,
+  esquemaListaDevoluciones,
+  esquemaMarcarDevolucion,
+  esquemaResponderDevolucion,
+  esquemaRespuestaDevolucion,
+} from '../../compartido/contrato';
 import {
   respuestaError,
   SEGURIDAD_BEARER,
@@ -67,6 +75,60 @@ export const registrarPagos: RegistrarDocumentacion = (registro) => {
       503: respuestaError('Pasarela no disponible'),
     },
   });
+  const respuestasDevolucion = {
+    200: {
+      description: 'Estado y evidencia de la devolución',
+      content: json(esquemaRespuestaDevolucion),
+    },
+    ...errores,
+    403: respuestaError('ACCESO_DENEGADO'),
+  };
+  registro.registerPath({
+    method: 'get',
+    tags,
+    path: '/barberias/{id}/devoluciones',
+    security: SEGURIDAD_BEARER,
+    summary: 'Consultar devoluciones y pausa de anticipos como propietario',
+    request: { params, query: esquemaConsultaDevoluciones },
+    responses: {
+      ...respuestasDevolucion,
+      200: {
+        description: 'Casos paginados y estado de la pausa',
+        content: json(esquemaListaDevoluciones),
+      },
+    },
+  });
+  registro.registerPath({
+    method: 'patch',
+    tags,
+    path: '/barberias/{id}/devoluciones/{pagoId}',
+    security: SEGURIDAD_BEARER,
+    summary: 'Registrar un comprobante como propietario de la barbería',
+    request: {
+      params: params.extend({ pagoId: z.uuid() }),
+      body: { required: true, content: json(esquemaMarcarDevolucion) },
+    },
+    responses: respuestasDevolucion,
+  });
+  for (const method of ['get', 'patch'] as const) {
+    registro.registerPath({
+      method,
+      tags,
+      path: '/citas/{id}/devolucion',
+      security: SEGURIDAD_BEARER,
+      summary:
+        method === 'get'
+          ? 'Consultar el caso de una cita propia'
+          : 'Confirmar o reclamar la devolución de una cita propia',
+      request: {
+        params,
+        ...(method === 'patch'
+          ? { body: { required: true, content: json(esquemaResponderDevolucion) } }
+          : {}),
+      },
+      responses: respuestasDevolucion,
+    });
+  }
   registro.registerPath({
     method: 'post',
     tags,

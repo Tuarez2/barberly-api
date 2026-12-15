@@ -1,0 +1,19 @@
+meta {
+  name: Listar devoluciones de la barbería
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/devoluciones
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+}
