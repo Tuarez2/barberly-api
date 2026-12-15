@@ -519,6 +519,61 @@ describe('D-74: listado paginado, filtro por estilo y visibilidad (GET)', () => 
 });
 
 // ---------------------------------------------------------------------------------------------
+describe('D-99: miniaturas del catálogo con la visibilidad de la galería', () => {
+  async function miniatura(usuarioId = CLIENTE) {
+    const respuesta = await request(app)
+      .get(`${RUTA}/${CENTRO}/servicios`)
+      .set(cabeceraDePrueba(tokenDePrueba(usuarioId)))
+      .expect(200);
+    return respuesta.body.datos.find((servicio: { id: string }) => servicio.id === CORTE)
+      .urlMiniatura;
+  }
+
+  beforeEach(async () => {
+    await baseDatos.servicio.update({
+      where: { id: CORTE },
+      data: { etiquetasEstilo: ['fade', 'taper'] },
+    });
+  });
+
+  it('selecciona por fecha y desempata por id entre todas las etiquetas de esa barbería', async () => {
+    await crearFotoDirecta({ id: idPrueba(401), estilo: 'fade' });
+    const esperada = await crearFotoDirecta({ id: idPrueba(403), estilo: 'taper' });
+    const posterior = new Date(AHORA.getTime() + 1000);
+    await crearFotoDirecta({ estilo: 'mullet', creadaEn: posterior });
+    await crearFotoDirecta({
+      estilo: 'fade',
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      consentimientoPor: USUARIO_ANDRES,
+      creadaEn: posterior,
+    });
+
+    expect(await miniatura()).toBe(almacen.urlPublica(esperada.clave));
+  });
+
+  it('omite la foto retirada por el propietario y las del barbero inactivo', async () => {
+    const moderada = await crearFotoDirecta({ estilo: 'taper' });
+    const anterior = await crearFotoDirecta({
+      estilo: 'fade',
+      creadaEn: new Date(AHORA.getTime() - 1000),
+    });
+    expect(await miniatura()).toBe(almacen.urlPublica(moderada.clave));
+    await request(app)
+      .delete(rutaBorrarFoto(CENTRO, moderada.id))
+      .set(cabeceraDePrueba(tokenDePrueba(PROPIETARIO)))
+      .expect(204);
+    expect(await miniatura()).toBe(almacen.urlPublica(anterior.clave));
+
+    await baseDatos.membresia.updateMany({
+      where: { usuarioId: USUARIO_CARLOS, barberiaId: CENTRO },
+      data: { estado: 'INACTIVO' },
+    });
+    expect(await miniatura()).toBeUndefined();
+    expect(await miniatura(PROPIETARIO)).toBeUndefined();
+  });
+});
+
 // DELETE /barberias/:id/portafolio/:fotoId
 
 describe('D-74: borrado de fotos (DELETE), auditoria y resiliencia del almacen', () => {

@@ -304,6 +304,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.H | `funcionalidad/pausar-cambiar-servicio` | T10.34, T10.35, T10.36, T10.37, T10.38, T10.39, T10.40, T10.41 | O4 «Visible para clientes» (pausar barbería con fecha de regreso informativa en `timestamptz`, cálculo único listo para S4) y O6 «Cambiar el servicio de una cita» (`CONFIRMADA`, concurrencia `FOR UPDATE`, RN-36, lista de espera y avisos) (D-83) |
 | E4D.I | `funcionalidad/notificaciones-panel` | T10.42, T10.43, T10.44, T10.45, T10.46, T10.47, T10.48 | Notificaciones en el panel del propietario (O3, D-84): reutilización de `Notificacion` con `barberiaId`, frontera app/panel (D-10), emisores y tarea diaria, campana + página `/notificaciones` con sondeo 60 s visible y arreglo de prueba intermitente en app |
 | E4D.J | `funcionalidad/correcciones-visibles` | T10.50, T10.51, T10.52 | Barlis Premium · Fase 1 A. Correcciones visibles en API, panel y apps |
+| E4D.K | `funcionalidad/golpe-visual` | T10.53, T10.54 | Barlis Premium · Fase 1 B. Ticket, portada, catálogo, selección de barbero y agenda móvil |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -359,6 +360,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.50 | API: plantilla de pagos simulados, textos de avisos nuevos y portafolio de demostración con fotos disponibles | PAG-04, NOT-02, D-74, D-97 | `tarea/correcciones-visibles-api` | E5.H | hecha |
 | T10.51 | Panel: acceso, gestión de barbería, agenda, controles, navegación, tema y bandeja | ADM-01, AUT-02, PNL-01, NOT-02 | `tarea/correcciones-visibles-panel` | E5.H | hecha |
 | T10.52 | App: bandeja, detalle, reserva, asesor, anticipo y agenda del barbero | BUS-05, RES-06, NOT-02, AGE-01, AGE-02, IA-05 | `tarea/correcciones-visibles-app` | T10.50 | hecha |
+| T10.53 | API y contrato: miniatura de servicio con visibilidad compartida D-74, pruebas y decisión D-99 | BUS-06, D-74, D-99 | `tarea/golpe-visual-servicios` | E4D.J | hecha |
+| T10.54 | App: ticket, portada, tarjetas con foto, Hoy y movimiento accesible | BUS-05, BUS-06, BUS-07, RES-06, AGE-01, D-26, D-99 | `tarea/golpe-visual-app` | T10.53 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

@@ -6,6 +6,7 @@ import {
   type MiniaturaPortafolio,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { perfilDePortafolioPublico } from '../../compartido/portafolio-publico';
 import { funcionalidadDisponible } from '../../compartido/plan';
 import { nuevaPrueba } from '../../compartido/suscripcion';
 import {
@@ -559,9 +560,34 @@ export async function listarServicios(
   const servicios = await baseDatos.servicio.findMany({
     where: { barberiaId, activo: true },
     orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
-    select: { id: true, nombre: true, descripcion: true, precio: true, duracionMinutos: true },
+    select: {
+      id: true,
+      nombre: true,
+      descripcion: true,
+      precio: true,
+      duracionMinutos: true,
+      etiquetasEstilo: true,
+    },
   });
-  const datos = servicios.map((servicio) => ({ ...servicio, precio: servicio.precio.toFixed(2) }));
+  const etiquetas = [...new Set(servicios.flatMap((servicio) => servicio.etiquetasEstilo))];
+  const fotos =
+    etiquetas.length === 0
+      ? []
+      : await baseDatos.fotoPortafolio.findMany({
+          where: {
+            barberiaId,
+            perfilBarbero: perfilDePortafolioPublico(barberiaId),
+            estilo: { in: etiquetas },
+          },
+          orderBy: [{ creadaEn: 'desc' }, { id: 'desc' }],
+          distinct: ['estilo'],
+          select: { estilo: true, clave: true },
+        });
+  const datos = servicios.map(({ etiquetasEstilo, precio, ...servicio }) => {
+    const foto = fotos.find(({ estilo }) => etiquetasEstilo.includes(estilo));
+    const urlMiniatura = foto ? urlPublicaArchivo(foto.clave) : null;
+    return { ...servicio, precio: precio.toFixed(2), ...(urlMiniatura ? { urlMiniatura } : {}) };
+  });
   return { datos, meta: { total: datos.length } };
 }
 

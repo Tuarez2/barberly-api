@@ -57,7 +57,7 @@ Detalle, GET /barberias/:id (BUS-05, BUS-08, D-58):
 - No incluye servicios, barberos ni reseñas: la app los pide en sus rutas (`/servicios`, `/barberos`, `/resenas`, como en docs/pantallas.md).
 
 Servicios, GET /barberias/:id/servicios (BUS-06):
-- 200 `{ datos: [{ id, nombre, descripcion, precio, duracionMinutos }], meta: { total } }`: solo `activo` verdadero, por nombre, sin paginar. `precio` es texto con dos decimales ("25.00"); `descripcion` null si no hay. No expone `etiquetasEstilo`. Misma visibilidad y NO_ENCONTRADO que el detalle.
+- 200 `{ datos: [{ id, nombre, descripcion, precio, duracionMinutos }], meta: { total } }`: solo `activo` verdadero, por nombre, sin paginar. `precio` es texto con dos decimales ("25.00"); `descripcion` null si no hay. No expone `etiquetasEstilo`. Si hay una foto pública cuyo estilo coincide con alguna de sus etiquetas, incluye `urlMiniatura` con la coincidencia más reciente. Aplica el filtro de la galería pública del portafolio (D-74, D-99). Misma visibilidad y NO_ENCONTRADO que el detalle.
 
 Barberos, GET /barberias/:id/barberos (BUS-07):
 - 200 `{ datos: [{ id, nombreVisible, urlFoto, servicios: [servicioId] }], meta: { total } }`: `id` es el PerfilBarbero (§10.1); solo membresía ACTIVO, con el Usuario `activo` verdadero (D-33: la cuenta desactivada, D-05, se oculta aunque la membresía sea ACTIVO) y con al menos un servicio activo asignado; `servicios` solo trae ids de servicios activos. Por `nombreVisible`, sin paginar. Nunca expone correo ni teléfono del barbero. Misma visibilidad que el detalle.

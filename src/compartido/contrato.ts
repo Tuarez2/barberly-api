@@ -767,6 +767,7 @@ export const esquemaServicioBarberia = z.object({
   descripcion: z.string().nullable(),
   precio: z.string().regex(/^\d+\.\d{2}$/), // dinero como texto con 2 decimales ("25.00")
   duracionMinutos: z.number().int(),
+  urlMiniatura: z.string().optional(),
 });
 
 export type ServicioBarberia = z.infer<typeof esquemaServicioBarberia>;
