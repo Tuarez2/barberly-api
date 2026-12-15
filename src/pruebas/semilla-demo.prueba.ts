@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import sharp from 'sharp';
 import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 
 import { sembrarDemo, verificarEntornoDemo } from '../../prisma/semilla-demo';
 import { app } from '../app';
@@ -17,7 +17,7 @@ import {
   restaurarAlmacenArchivos,
 } from '../compartido/almacen-archivos';
 import { baseDatos } from '../compartido/base-datos';
-import { VERSION_TERMINOS_VIGENTE } from '../compartido/contrato';
+import { ESTILOS_CORTE, VERSION_TERMINOS_VIGENTE } from '../compartido/contrato';
 import { AlmacenArchivosDePrueba } from './almacen-archivos';
 import { crearSesionDePrueba } from './fabricas';
 
@@ -25,6 +25,26 @@ import { crearSesionDePrueba } from './fabricas';
 const LUNES_EN_JORNADA = new Date('2026-12-07T15:30:00.000Z');
 // Domingo 2026-12-06 07:15 America/Guayaquil (12:15 UTC): antes de apertura en domingo.
 const DOMINGO_ANTES_APERTURA = new Date('2026-12-06T12:15:00.000Z');
+
+// La semilla solo usa fotos reales del portafolio (no genera recuadros, A12). Las fotos locales de
+// prisma/semilla-imagenes no se versionan, asi que las pruebas crean su propia carpeta temporal.
+async function jpgDePrueba() {
+  return sharp({
+    create: { width: 32, height: 32, channels: 3, background: { r: 20, g: 30, b: 40 } },
+  })
+    .jpeg()
+    .toBuffer();
+}
+
+async function carpetaConPortafolio(): Promise<string> {
+  const carpeta = await mkdtemp(join(tmpdir(), 'barberly-semilla-fotos-'));
+  const jpg = await jpgDePrueba();
+  for (const estilo of ESTILOS_CORTE) {
+    await mkdir(join(carpeta, 'portafolio', estilo.codigo), { recursive: true });
+    await writeFile(join(carpeta, 'portafolio', estilo.codigo, '01.jpg'), jpg);
+  }
+  return carpeta;
+}
 
 describe('Semilla de demostración (chore/semilla-demo)', () => {
   afterEach(() => {
@@ -49,9 +69,12 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
   it('siembra 5 barberías, servicios, barberos, portafolios, citas, pagos, reseñas, inactivos y cuentas vinculadas', async () => {
     const almacen = new AlmacenArchivosDePrueba();
     fijarAlmacenArchivos(almacen);
+    const carpetaImagenes = await carpetaConPortafolio();
+    onTestFinished(() => rm(carpetaImagenes, { recursive: true, force: true }));
 
     const resultado = await sembrarDemo({
       tamanoImagen: 64,
+      carpetaImagenes,
       ahora: LUNES_EN_JORNADA,
       correosPropietarios: ['dueno.real@correo.com', 'dueno2.real@correo.com'],
       correosBarberos: ['dueno.real@correo.com', 'barbero.real@correo.com'],
@@ -203,11 +226,7 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
       await mkdir(join(carpetaImagenes, 'portadas'), { recursive: true });
       await mkdir(join(carpetaImagenes, 'portafolio', 'fade'), { recursive: true });
 
-      const jpgValido = await sharp({
-        create: { width: 32, height: 32, channels: 3, background: { r: 20, g: 30, b: 40 } },
-      })
-        .jpeg()
-        .toBuffer();
+      const jpgValido = await jpgDePrueba();
 
       await writeFile(join(carpetaImagenes, 'portadas', '01-local.jpg'), jpgValido);
       await writeFile(join(carpetaImagenes, 'portadas', 'ignorar.txt'), 'no es imagen');
@@ -228,12 +247,14 @@ describe('Semilla de demostración (chore/semilla-demo)', () => {
       // Fuera de horario: cita en curso omitida con aviso claro
       expect(resultado.citaEnCursoCreada).toBe(false);
       expect(resultado.avisos.some((a) => a.includes('Cita "en curso" omitida'))).toBe(true);
-      // Archivo corrupto generó aviso y usó fallback sin fallar
+      // Archivo corrupto generó aviso sin abortar, y sin fotos válidas no se siembran recuadros (A12)
       expect(resultado.avisos.some((a) => a.includes('corrupta.jpg'))).toBe(true);
+      expect(resultado.conteos.fotosPortafolio).toBe(0);
       // El almacén local fue limpiado antes de sembrar (la huérfana ya no existe)
       const clavesFinales = await almacenLocal.listar('');
       expect(clavesFinales).not.toContain('barberias/huerfana/portada-vieja.jpg');
-      expect(clavesFinales.length).toBeGreaterThan(50);
+      expect(clavesFinales.some((clave) => clave.includes('/portafolio-'))).toBe(false);
+      expect(clavesFinales.some((clave) => clave.startsWith('barberias/'))).toBe(true);
     } finally {
       await rm(carpetaTemp, { recursive: true, force: true });
     }
