@@ -357,11 +357,11 @@ describe('GET /barberias/:id/estadisticas/resumen-semanal (T6.6)', () => {
     expect(datos?.texto).toContain('2 citas completadas');
   });
 
-  it('S2: sin RESUMEN_IA en el plan → 403 ACCESO_DENEGADO', async () => {
+  it('S2, D-95: sin RESUMEN_IA en el plan → 403 PLAN_PRO_REQUERIDO', async () => {
     fijarReglaPlan((_barberiaId, funcionalidad) => funcionalidad !== 'RESUMEN_IA');
     const respuesta = await request(app).get(ruta).set(auth(IDS_PRUEBA.propietario));
     expect(respuesta.status).toBe(403);
-    expect(respuesta.body.error.codigo).toBe('ACCESO_DENEGADO');
+    expect(respuesta.body.error.codigo).toBe('PLAN_PRO_REQUERIDO');
   });
 
   it('otra barbería → 404, barbero → 403, sin token → 401', async () => {
