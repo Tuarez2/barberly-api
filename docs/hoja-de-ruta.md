@@ -361,7 +361,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.51 | Panel: acceso, gestión de barbería, agenda, controles, navegación, tema y bandeja | ADM-01, AUT-02, PNL-01, NOT-02 | `tarea/correcciones-visibles-panel` | E5.H | hecha |
 | T10.52 | App: bandeja, detalle, reserva, asesor, anticipo y agenda del barbero | BUS-05, RES-06, NOT-02, AGE-01, AGE-02, IA-05 | `tarea/correcciones-visibles-app` | T10.50 | hecha |
 | T10.53 | API y contrato: miniatura de servicio con visibilidad compartida D-74, pruebas y decisión D-99 | BUS-06, D-74, D-99 | `tarea/golpe-visual-servicios` | E4D.J | hecha |
-| T10.54 | App: ticket, portada, tarjetas con foto, Hoy y movimiento accesible | BUS-05, BUS-06, BUS-07, RES-06, AGE-01, D-26, D-99 | `tarea/golpe-visual-app` | T10.53 | pendiente |
+| T10.54 | App: ticket, portada, tarjetas con foto, Hoy y movimiento accesible | BUS-05, BUS-06, BUS-07, RES-06, AGE-01, D-26, D-99 | `tarea/golpe-visual-app` | T10.53 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
