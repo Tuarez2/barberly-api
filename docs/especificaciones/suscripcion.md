@@ -11,3 +11,5 @@ D-94 a D-98 sustituyen la definición anterior de planes y pasarela de suscripci
 - El aviso de descenso con anticipo por riesgo se emite al cambiar de Pro a Básico y se muestra en Reglas y anticipo mientras siga configurado ese alcance.
 - Cuando el cobro está desactivado, el propietario puede compartir los IDs de su selección de barberos con el administrador para el cambio manual.
 - El comando de servidor exige motivo e identidad del operador. La fecha `--hasta YYYY-MM-DD` incluye el día completo en la zona horaria de la barbería. Un período pagado vigente se conserva al cambiar el plan por comando.
+
+La página del simulador usa la misma plantilla visual que el anticipo de prueba.

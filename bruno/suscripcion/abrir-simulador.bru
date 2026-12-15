@@ -1,0 +1,19 @@
+meta {
+  name: Abrir formulario simulado de suscripción
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{urlPruebaSuscripcion}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Usa la URL completa que devuelve POST /barberias/:id/suscripcion/pago en el modo simulado.
+}

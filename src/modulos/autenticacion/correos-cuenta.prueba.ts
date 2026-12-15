@@ -22,7 +22,7 @@ import {
   instalarVerificadorFirebaseDePrueba,
   verificadorFirebaseDePrueba,
 } from '../../pruebas/verificador-firebase';
-import { escaparHtml } from './plantillas-correo';
+import { escaparHtml } from '../../compartido/escapar-html';
 import { esperarEnviosCorreoPendientes } from './servicio';
 
 const BASE_HORA = new Date('2026-12-13T15:00:00.000Z');

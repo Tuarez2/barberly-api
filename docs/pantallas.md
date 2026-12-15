@@ -146,6 +146,13 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 
 Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos grupos (Negocio: Resumen, Agenda, Pagos, Estadísticas, Reseñas; Configuración: Barbería, Servicios, Horarios y cierres, Equipo, Reglas y anticipo). Las rutas viejas `/gestion/*` redirigen a las nuevas; `/gestion/personal/:membresiaId/horarios/:dia` y `/gestion/horarios/:dia` pasan a `/horarios?barbero=<id>`.
 
+### Barlis Premium · Fase 1 A
+
+- **Panel.** Barbería muestra el título arriba y, desde `lg`, el formulario a dos tercios con vista previa fija a un tercio. El acceso identifica el panel en Iniciar sesión y Registro. Recuperar clave y Acción de cuenta comparten la marca Barlis. El menú lateral recuerda el tema y los grupos plegados, con Perfil y Cerrar sesión al pie.
+- **Notificaciones.** En las tres bandejas, el punto rojo y el título en negrita indican que un aviso está sin leer. El cuerpo de los nuevos avisos aporta los datos de la cita.
+- **Cliente.** El acceso a Descubre tu estilo está encima de las pestañas. La acción para adjuntar una foto aparece en Revisa tu cita y, cuando falta la foto, en el detalle de cita. Dónde hacértelo muestra las fotos disponibles. El anticipo pendiente resume el importe, el saldo y el plazo de devolución, con las condiciones desplegables y un estado visible mientras abre el pago.
+- **Barbero.** Hoy protege la zona segura superior y ofrece una acción compacta por hueco libre. Semana da el mismo formato a los siete días y usa tinta para la cifra de ocupación.
+
 ## Estados
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |

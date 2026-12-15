@@ -138,9 +138,16 @@ describe('CU-24, anticipo de prueba', () => {
     expect((await pago()).cita.anticipoAceptadoEn).toBeNull();
     const pagina = await abrir(cita.id);
     expect(await abrir(cita.id)).toBe(pagina);
-    await request(app)
+    const vista = await request(app)
       .get(pagina)
-      .expect(200, /MODO DE PRUEBA/);
+      .expect('Content-Type', /html/)
+      .expect('Cache-Control', 'no-store')
+      .expect('Referrer-Policy', 'no-referrer')
+      .expect(200);
+    expect(vista.text).toContain('MODO DE PRUEBA');
+    expect(vista.text).toContain('<form method="post">');
+    expect(vista.text).toContain('name="accion" value="aprobar"');
+    expect(vista.text).toContain('name="accion" value="rechazar"');
     await request(app).post(pagina).type('form').send({ accion: 'aprobar' }).expect(200);
     await baseDatos.barberia.update({
       where: { id: barberiaId },

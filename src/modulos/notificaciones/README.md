@@ -36,6 +36,8 @@ Cuerpo `{ "token": "ExponentPushToken[abc]" }`. Borra la fila si es del usuario;
 
 ## Avisos (NOT-02)
 
+Los nuevos avisos de cita llevan el evento en el título y los datos de la reserva en el cuerpo. Las notificaciones guardadas conservan el texto que recibieron y siguen la retención de 60 días.
+
 `avisarCita(tipo, citaId)` de `servicio.ts`, llamado por `reservas` después del commit y sin esperar (RN-NOT-A):
 
 - `CITA_CREADA` (POST /citas): al barbero (PerfilBarbero → Membresia → Usuario) y al cliente.

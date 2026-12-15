@@ -314,15 +314,15 @@ describe('ADM-09, RN-PNL-B, D-64: PATCH /api/v1/citas/:id/reasignar', () => {
     );
     expect(avisosA(T_LUIS)).toEqual([
       {
-        titulo: expect.any(String),
-        cuerpo: expect.stringContaining('reasignada'),
+        titulo: 'Cita reasignada',
+        cuerpo: expect.stringContaining('Diego atenderá'),
         datos: { tipo: 'CITA_CANCELADA', citaId: id },
       },
     ]);
     expect(avisosA(T_DIEGO)).toEqual([
       {
-        titulo: expect.any(String),
-        cuerpo: expect.stringContaining('Nueva cita'),
+        titulo: 'Nueva cita',
+        cuerpo: expect.stringMatching(/^Corte.+, /),
         datos: { tipo: 'CITA_CREADA', citaId: id },
       },
     ]);
