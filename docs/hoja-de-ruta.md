@@ -365,7 +365,7 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 | E5.A | `funcionalidad/anticipo` | T6.11 | Especificación del flujo de pago del anticipo (la configuración ya está en `panel-2.md`); la de estadísticas pasó a E5.C (T6.1) |
 | E5.B | `funcionalidad/anticipo` | T6.5 | PAG-04 a PAG-07, D-24, D-61 a D-65; desbloquea el interruptor del anticipo |
 | E5.C | `funcionalidad/panel-estadisticas` | T6.1, T6.2, T6.3, T6.9, T6.4, T6.10, T6.6 | EST-01 a EST-08, HU-ADM-04, HU-EST-01 a HU-EST-03, IA-12, D-85; Estadísticas en el menú del panel 2.0, exportar CSV y resumen semanal con IA en la bandeja del panel |
-| E5.G | `funcionalidad/devoluciones-riesgo` | T6.12, T6.7, T6.13 | Devoluciones, pausa de anticipos y riesgo de ausencia (D-91 a D-93) |
+| E5.G | `funcionalidad/devoluciones-riesgo` | T6.12, T6.7, T6.13, T6.14 | Devoluciones, pausa de anticipos y riesgo de ausencia (D-91 a D-93) |
 | E5.F | `funcionalidad/pagos-local-riesgo` | T4.5, T9.14 | PAG-02, PAG-03; Pagos en el menú del panel 2.0 (salió de E5.C) |
 | E5.D | `chore/prueba-cerrada` | T6.13 | API: aislar cuentas Payphone con credenciales ilegibles al arrancar | D-24, D-87 | `fix/cuentas-payphone-arranque` | T6.5 | pendiente |
 | T6.8 | Prueba cerrada de Google Play |
@@ -385,6 +385,7 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 | T6.10 | Panel: ocupación, mapa de calor (cuadrícula con tabla accesible), cancelaciones, servicios, asesor, clientes ("Sin visitas en 45 días" distinto de "Por recuperar") y botón Exportar CSV | EST-04 a EST-08, HU-EST-02, HU-EST-03, D-85 | `tarea/panel-estadisticas-t6` | T6.9, T6.4 | hecha |
 | T6.6 | API y panel: resumen semanal con IA (trabajo `resumir-semana`, `ResumenSemanal`, plantilla sin IA, aviso `RESUMEN_SEMANAL` en la bandeja del panel y tarjeta en `/estadisticas`) | IA-12, RN-EST-E, D-23, D-84, D-85 | `tarea/panel-estadisticas-t7` | T6.3, T6.4 | hecha |
 | T6.12 | API, app y panel: devolución del anticipo, evidencia, bandeja y pausa por vencimiento o reclamo | PAG-07, RN-35, D-91, D-92 | `feat/devoluciones-anticipo` | T6.5 | pendiente |
+| T6.14 | API: reservar el intento de reverso, llamar a la pasarela fuera de la transacción y recuperar resultados inciertos | PAG-07, D-91, SEG-16 | `fix/reverso-fuera-transaccion` | T6.12 | pendiente |
 | T6.7 | API y app: riesgo de ausencia (reglas) y anticipo solo cuando hay riesgo | IA-11, D-23 | `feat/riesgo-ausencia` | T6.5 | pendiente |
 | T6.8 | EAS Build de producción, ficha interna e inicio de la prueba cerrada | §13.2, D-25 | `chore/prueba-cerrada` | Etapa 4 | pendiente |
 | T5.10 | Especificación del asesor mixto, lista fija de estilos y Pruébatelo por estilo | IA-03, IA-04, IA-10, D-48, D-49, D-50 | `docs/asesor-de-la-app` | T5.7 | hecha |

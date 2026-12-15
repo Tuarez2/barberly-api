@@ -711,6 +711,90 @@ describe('D-91 y D-92, devoluciones y pausa', () => {
     ).toHaveLength(1);
   });
 
+  it('T6.14: un segundo intento termina mientras la pasarela responde y se audita un solo reverso', async () => {
+    let avisarInicio!: () => void;
+    const inicio = new Promise<void>((resolver) => {
+      avisarInicio = resolver;
+    });
+    let liberar!: (resultado: boolean) => void;
+    const respuestaPasarela = new Promise<boolean>((resolver) => {
+      liberar = resolver;
+    });
+    const reverso = vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockImplementation(() => {
+      avisarInicio();
+      return respuestaPasarela;
+    });
+    const { cita, fila } = await anticipoAprobado();
+
+    // La tarea ve el caso con 30 segundos de antigüedad. El intento acaba de reservarse.
+    const cancelacion = cancelar(cita.id)
+      .expect(200)
+      .then(() => undefined);
+    try {
+      await inicio;
+      // Un bloqueo de fila retenido por la llamada externa haría fallar este acceso sin espera.
+      await baseDatos.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM pagos WHERE id = ${fila.id}::uuid FOR UPDATE NOWAIT`;
+        await tx.pago.update({
+          where: { id: fila.id },
+          data: { reembolsoPendienteEn: new Date(momento.getTime() - 30_000) },
+        });
+      });
+      await vencerAnticipos();
+      expect(reverso).toHaveBeenCalledTimes(1);
+    } finally {
+      liberar(true);
+      await cancelacion;
+    }
+    expect(await pago()).toMatchObject({
+      devolucionEstado: 'REVERTIDA',
+      estado: 'REEMBOLSADO',
+      reversoIniciadoEn: null,
+    });
+    expect(
+      await baseDatos.registroAuditoria.count({
+        where: { entidadId: fila.id, accion: 'ANTICIPO_REEMBOLSADO' },
+      }),
+    ).toBe(1);
+  });
+
+  it('T6.14: si falla guardar un reverso exitoso, la tarea lo deriva a revisión manual sin repetirlo', async () => {
+    const { cita, fila } = await anticipoAprobado();
+    const reverso = vi
+      .spyOn(PasarelaSimulada.prototype, 'devolver')
+      .mockImplementationOnce(async () => {
+        vi.spyOn(baseDatos, '$transaction').mockRejectedValueOnce(
+          new Error('Fallo al guardar el resultado'),
+        );
+        return true;
+      });
+    const captura = capturarRegistro();
+    try {
+      await cancelar(cita.id).expect(200);
+      expect(await pago()).toMatchObject({
+        devolucionEstado: 'EN_REVERSO',
+        reversoIniciadoEn: momento,
+      });
+      expect(captura.lineas.join(' ')).toContain('no se pudo guardar el resultado');
+      expect(captura.lineas.join(' ')).toContain(fila.id);
+      fijarAhora(new Date(momento.getTime() + 30_000));
+      await vencerAnticipos();
+      expect(await pago()).toMatchObject({
+        devolucionEstado: 'PENDIENTE',
+        reversoIniciadoEn: null,
+      });
+      expect(captura.lineas.join(' ')).toContain('intento sin resultado guardado');
+      expect(reverso).toHaveBeenCalledTimes(1);
+      expect(
+        await baseDatos.registroAuditoria.count({
+          where: { entidadId: fila.id, accion: 'ANTICIPO_REEMBOLSADO' },
+        }),
+      ).toBe(0);
+    } finally {
+      captura.restaurar();
+    }
+  });
+
   it('concurrencia entre webhook, cancelación y registro de comprobante: un caso y un registro', async () => {
     const reverso = vi.spyOn(PasarelaSimulada.prototype, 'devolver').mockResolvedValue(false);
     const cita = await reservar();

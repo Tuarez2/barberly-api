@@ -175,68 +175,157 @@ async function bloquearPago(tx: Prisma.TransactionClient, id: string, barberiaId
     WHERE id = ${id}::uuid AND "barberiaId" = ${barberiaId}::uuid FOR UPDATE`;
 }
 
-async function intentarReverso(id: string, barberiaId: string) {
-  await baseDatos.$transaction(async (tx) => {
+async function guardarResultadoReverso(
+  tx: Prisma.TransactionClient,
+  pago: IdentidadPago,
+  revertido: boolean,
+) {
+  const estado = revertido ? 'REVERTIDA' : 'PENDIENTE';
+  const caso = await tx.pago.update({
+    where: { id: pago.id, barberiaId: pago.barberiaId },
+    data: {
+      devolucionEstado: estado,
+      devolucionVersion: { increment: 1 },
+      reversoIniciadoEn: null,
+      ...(revertido ? { estado: 'REEMBOLSADO', reembolsoPendienteEn: null } : {}),
+    },
+  });
+  const fecha = ahora();
+  await auditar(tx, caso, estado, fecha);
+  if (!revertido) await avisar(tx, caso, 'pendiente', fecha);
+}
+
+async function reservarIntentoReverso(id: string, barberiaId: string) {
+  return baseDatos.$transaction(async (tx) => {
     await bloquearPago(tx, id, barberiaId);
     const pago = await tx.pago.findFirst({
       where: { id, barberiaId, tipo: 'ANTICIPO', devolucionEstado: 'EN_REVERSO' },
-      include: { cuentaPagos: true },
-    });
-    if (!pago) return;
-    const instante = ahora();
-    const hoy = DateTime.fromJSDate(instante, { zone: ZONA });
-    const cuenta = pago.cuentaPagos;
-    let revertido = false;
-    if (
-      cuenta &&
-      cuenta.proveedor === configuracion.PASARELA_PAGOS &&
-      pago.referenciaPasarela &&
-      pago.anticipoCobradoEn &&
-      hoy.hasSame(DateTime.fromJSDate(pago.anticipoCobradoEn, { zone: ZONA }), 'day') &&
-      pago.reembolsoPendienteEn &&
-      instante.getTime() - pago.reembolsoPendienteEn.getTime() < VENTANA_REVERSO_MS
-    ) {
-      let credenciales;
-      try {
-        credenciales = descifrar(cuenta);
-      } catch {
-        // Sin acceso a la cuenta original el caso pasa al flujo manual.
-      }
-      if (credenciales) {
-        try {
-          revertido = await pasarelaActual().devolver({
-            referencia: pago.referenciaPasarela,
-            monto: pago.monto.toFixed(2),
-            cuenta: credenciales,
-          });
-        } catch {
-          // El trabajo de vencimiento reintenta por la misma referencia dentro de la ventana.
-          return;
-        }
-      }
-    }
-    const estado = revertido ? 'REVERTIDA' : 'PENDIENTE';
-    const caso = await tx.pago.update({
-      where: { id },
-      data: {
-        estado: revertido ? 'REEMBOLSADO' : pago.estado,
-        devolucionEstado: estado,
-        devolucionVersion: { increment: 1 },
-        ...(revertido ? { reembolsoPendienteEn: null } : {}),
+      select: {
+        id: true,
+        citaId: true,
+        barberiaId: true,
+        devolucionVersion: true,
+        reversoIniciadoEn: true,
+        reembolsoPendienteEn: true,
+        anticipoCobradoEn: true,
+        referenciaPasarela: true,
+        monto: true,
+        cuentaPagos: {
+          select: {
+            id: true,
+            barberiaId: true,
+            proveedor: true,
+            versionClave: true,
+            cifrado: true,
+          },
+        },
       },
     });
-    const fecha = ahora();
-    await auditar(tx, caso, estado, fecha);
-    if (!revertido) await avisar(tx, caso, 'pendiente', fecha);
+    if (!pago) return null;
+    const instante = ahora();
+    if (pago.reversoIniciadoEn) {
+      if (instante.getTime() - pago.reversoIniciadoEn.getTime() < REINTENTO_REVERSO_MS) return null;
+      registro.warn(
+        { pagoId: id, barberiaId },
+        'Posible reverso hecho: intento sin resultado guardado',
+      );
+      await guardarResultadoReverso(tx, pago, false);
+      return null;
+    }
+
+    const cuenta = pago.cuentaPagos;
+    const venceEn =
+      pago.anticipoCobradoEn && pago.reembolsoPendienteEn
+        ? Math.min(
+            DateTime.fromJSDate(pago.anticipoCobradoEn, { zone: ZONA })
+              .plus({ days: 1 })
+              .startOf('day')
+              .toMillis(),
+            pago.reembolsoPendienteEn.getTime() + VENTANA_REVERSO_MS,
+          )
+        : 0;
+    if (
+      !cuenta ||
+      cuenta.proveedor !== configuracion.PASARELA_PAGOS ||
+      !pago.referenciaPasarela ||
+      !pago.anticipoCobradoEn ||
+      instante < pago.anticipoCobradoEn ||
+      instante.getTime() >= venceEn
+    ) {
+      await guardarResultadoReverso(tx, pago, false);
+      return null;
+    }
+    await tx.pago.update({
+      where: { id, barberiaId },
+      data: { reversoIniciadoEn: instante },
+    });
+    return {
+      version: pago.devolucionVersion,
+      iniciadoEn: instante,
+      venceEn,
+      cuenta,
+      referencia: pago.referenciaPasarela,
+      monto: pago.monto.toFixed(2),
+    };
   }, transaccion);
 }
 
-// La cita y la obligación ya están confirmadas. Un error de persistencia se recupera en la tarea.
-export async function procesarReversoPendiente(id: string, barberiaId: string) {
+type IntentoReverso = NonNullable<Awaited<ReturnType<typeof reservarIntentoReverso>>>;
+
+// null permite reintentar un error de transporte dentro de la ventana existente.
+async function ejecutarReverso(intento: IntentoReverso): Promise<boolean | null> {
+  let credenciales;
   try {
-    await intentarReverso(id, barberiaId);
+    credenciales = descifrar(intento.cuenta);
   } catch {
-    registro.error({ pagoId: id, barberiaId }, 'No se pudo procesar el reverso pendiente');
+    return false;
+  }
+  if (ahora().getTime() >= intento.venceEn) return false;
+  try {
+    return await pasarelaActual().devolver({
+      referencia: intento.referencia,
+      monto: intento.monto,
+      cuenta: credenciales,
+    });
+  } catch {
+    return null;
+  }
+}
+
+// La cita y la obligación ya están confirmadas. La reserva del intento persiste si falla el guardado.
+export async function procesarReversoPendiente(id: string, barberiaId: string) {
+  let revertido: boolean | null = null;
+  try {
+    const intento = await reservarIntentoReverso(id, barberiaId);
+    if (!intento) return;
+    revertido = await ejecutarReverso(intento);
+    await baseDatos.$transaction(async (tx) => {
+      await bloquearPago(tx, id, barberiaId);
+      const pago = await tx.pago.findFirst({
+        where: {
+          id,
+          barberiaId,
+          tipo: 'ANTICIPO',
+          devolucionEstado: 'EN_REVERSO',
+          devolucionVersion: intento.version,
+          reversoIniciadoEn: intento.iniciadoEn,
+        },
+        select: { id: true, barberiaId: true, citaId: true, devolucionVersion: true },
+      });
+      if (!pago) return;
+      if (revertido === null) {
+        await tx.pago.update({ where: { id, barberiaId }, data: { reversoIniciadoEn: null } });
+      } else {
+        await guardarResultadoReverso(tx, pago, revertido);
+      }
+    }, transaccion);
+  } catch {
+    registro.error(
+      { pagoId: id, barberiaId },
+      revertido === true
+        ? 'Posible reverso hecho: no se pudo guardar el resultado de Payphone'
+        : 'No se pudo procesar el reverso pendiente',
+    );
   }
 }
 
@@ -536,6 +625,10 @@ export async function revisarDevoluciones(instante: Date) {
       where: {
         devolucionEstado: 'EN_REVERSO',
         reembolsoPendienteEn: { lte: new Date(instante.getTime() - REINTENTO_REVERSO_MS) },
+        OR: [
+          { reversoIniciadoEn: null },
+          { reversoIniciadoEn: { lte: new Date(instante.getTime() - REINTENTO_REVERSO_MS) } },
+        ],
       },
       select: { id: true, barberiaId: true },
       orderBy: { reembolsoPendienteEn: 'asc' },
