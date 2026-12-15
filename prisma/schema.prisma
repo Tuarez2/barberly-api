@@ -410,6 +410,7 @@ model Pago {
   transaccionPasarela        String?           @unique @db.VarChar(120)
   urlPago                    String?
   reembolsoPendienteEn       DateTime?         @db.Timestamptz(3)
+  reversoIniciadoEn          DateTime?         @db.Timestamptz(3)
   anticipoCobradoEn          DateTime?         @db.Timestamptz(3)
   devolucionEstado           EstadoDevolucion?
   devolucionVenceEn          DateTime?         @db.Timestamptz(3)
