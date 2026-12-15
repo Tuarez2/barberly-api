@@ -1,6 +1,7 @@
 // Fabricas de datos para pruebas y semillas (skill pruebas-api, DERCAS §7.1).
 // UUID fijos para que los fallos se puedan reproducir: los ids que no se pasan salen de un contador
 // que se reinicia en limpiarBase, asi cada prueba genera la misma secuencia.
+import { nuevaPrueba } from '../compartido/suscripcion';
 import { createHash, randomBytes } from 'node:crypto';
 
 import bcrypt from 'bcryptjs';
@@ -196,6 +197,7 @@ interface DatosBarberia {
 export async function crearBarberiaDePrueba(datos: DatosBarberia) {
   const barberia = await baseDatos.barberia.create({
     data: {
+      suscripcion: { create: nuevaPrueba() },
       id: datos.id ?? siguienteId(),
       nombre: datos.nombre ?? 'Barberia de prueba',
       direccion: 'Av. 9 de Octubre 100, Guayaquil',

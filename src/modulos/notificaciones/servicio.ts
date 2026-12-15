@@ -6,6 +6,7 @@
 // Lista de espera: POST /barberias/:id/lista-espera, GET /lista-espera/mias y DELETE /lista-espera/:id.
 import { DateTime } from 'luxon';
 
+import { errorPlanPro, funcionalidadDisponible } from '../../compartido/plan';
 import { baseDatos } from '../../compartido/base-datos';
 import { esCancelacionTardia } from '../../compartido/cancelacion-tardia';
 import {
@@ -820,6 +821,9 @@ export async function crearListaEspera(
         if (repetida) return { inscripcion: aInscripcionEspera(repetida), creada: false };
 
         const momento = ahora();
+        await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${barberia.id}::uuid FOR NO KEY UPDATE`;
+        if (!(await funcionalidadDisponible(barberia.id, 'LISTA_ESPERA', tx, momento)))
+          throw errorPlanPro();
         const filasCliente = await tx.listaEspera.findMany({
           where: { clienteId },
           select: { fecha: true, barberia: { select: { zonaHoraria: true } } },

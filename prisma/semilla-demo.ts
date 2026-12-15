@@ -3,6 +3,7 @@
 // servicios, barberos, portafolios, citas pasadas/hoy/futuras, pagos, reseñas, bloqueos,
 // lista de espera, notificaciones, favoritos y clientes inactivos (D-69).
 // Nunca modifica seed.ts ni las pruebas; no crea ConsultaEstilo, UsoPruebatelo ni fotos en citas.
+import { nuevaPrueba } from '../src/compartido/suscripcion';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
@@ -393,6 +394,7 @@ export async function sembrarDemo(
     const propietario = propietarios[def.indicePropietario]!;
     const barberia = await baseDatos.barberia.create({
       data: {
+        suscripcion: { create: nuevaPrueba(instanteAhora) },
         nombre: def.nombre,
         descripcion: def.descripcion,
         direccion: def.direccion,

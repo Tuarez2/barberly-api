@@ -1,0 +1,23 @@
+meta {
+  name: Preparar pago de prueba de suscripción
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/suscripcion/pago
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {"plan":"PRO"}
+}
+
+assert {
+  res.status: eq 201
+}

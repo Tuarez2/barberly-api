@@ -35,4 +35,4 @@ Sumas y conteos en SQL (`$queryRaw` parametrizado, `AT TIME ZONE` con la zona de
 
 ## Suscripción (S2)
 
-`src/compartido/plan.ts`: `funcionalidadDisponible(barberiaId, clave)` es el único punto; hoy siempre `true`. `/estadisticas` es del plan Básico; `/demanda` pasa por `exigirFuncionalidad('ESTADISTICAS_AVANZADAS')` (403 `ACCESO_DENEGADO` si la regla dijera que no).
+`src/compartido/plan.ts`: `funcionalidadDisponible(barberiaId, clave)` es el punto único de permisos (D-95). En Básico, `/estadisticas` devuelve citas e ingresos del mes. Los filtros, el comparativo, `/demanda`, la exportación y el resumen semanal requieren Pro (403 `PLAN_PRO_REQUERIDO`).

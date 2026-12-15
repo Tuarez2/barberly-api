@@ -99,3 +99,18 @@ bash .claude/scripts/verificar.sh api
 ```
 
 También puedes correr en `api/`: `npm run formato && npx prettier --check .`, `npm run lint`, `npm run typecheck` y `npm run test` (usa la base `barberly_prueba`).
+
+## Administración de suscripciones en el servidor
+
+Desde la carpeta `api` del despliegue, ejecuta el comando con el mismo entorno de la API y sus dependencias instaladas. En un despliegue con contenedor, abre una sesión en la instancia de la API y ejecuta el comando allí. La conexión disponible debe ser la de ese despliegue. Aplica primero las migraciones con `npx prisma migrate deploy`. El comando requiere acceso al servidor y a su base de datos.
+
+Los cambios se simulan por defecto y se muestran con su estado anterior y posterior. Agrega `--confirmar` para aplicarlos y escribir la auditoría en la misma transacción. Indica siempre `--operador` y `--motivo`. Puedes repetir `--barberia UUID` para operar sobre varios IDs. `--demo` selecciona las barberías de la semilla demo por nombre y dirección.
+
+```sh
+npm run admin:suscripcion -- extender --demo --hasta 2027-02-28 --operador tuarez --motivo "Prueba hasta la defensa"
+npm run admin:suscripcion -- extender --demo --hasta 2027-02-28 --operador tuarez --motivo "Prueba hasta la defensa" --confirmar
+npm run admin:suscripcion -- activar --barberia UUID --plan PRO --operador operador --motivo "Activación manual autorizada" --confirmar
+npm run admin:suscripcion -- cambiar-plan --barberia UUID --plan BASICO --barbero ID_PERFIL_1 --barbero ID_PERFIL_2 --operador operador --motivo "Cambio solicitado por el propietario" --confirmar
+```
+
+`--hasta` incluye el día indicado en la zona de cada barbería. `--barbero` identifica el perfil que seguirá atendiendo y se puede repetir. El pago simulado no usa la cuenta de anticipo de la barbería y solo está disponible fuera de producción. Configura los precios con `SUSCRIPCION_PRECIO_BASICO` y `SUSCRIPCION_PRECIO_PRO`, y los plazos de las nuevas pruebas con `SUSCRIPCION_DIAS_PRUEBA` y `SUSCRIPCION_DIAS_GRACIA`.

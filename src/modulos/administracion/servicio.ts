@@ -1,3 +1,4 @@
+import { errorPlanPro, verificarCupoBarbero } from '../../compartido/plan';
 // Logica de administracion (T2.2: ADM-01, PO-06, PO-07, D-18, D-41; T2.3: ADM-02, ADM-14, RN-21,
 // RN-22, D-49; T2.4: ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44; T2.5: ADM-04, ADM-12, RN-25,
 // RN-ADM-D, D-06, D-08, D-45; T2.6: ADM-03, RN-23; T2.7: ADM-13, D-07, RN-ADM-B). La barberia y el
@@ -1309,6 +1310,10 @@ async function editarPersonalEnTransaccion(
       'Solo se reactiva a quien ya fue barbero aquí; a los demás invítalos de nuevo',
     );
   }
+  if (entrada.estado === 'ACTIVO' && perfil) {
+    await verificarCupoBarbero(tx, contexto.barberiaId);
+    await tx.perfilBarbero.update({ where: { id: perfil.id }, data: { atiende: true } });
+  }
   if (entrada.estado === 'INACTIVO' && antes.estado === 'ACTIVO') {
     await verificarDesactivacion(tx, antes, contexto.barberiaId);
   }
@@ -2507,6 +2512,7 @@ function leerDestino(
     },
     select: {
       id: true,
+      atiende: true,
       nombreVisible: true,
       membresia: { select: { estado: true, usuarioId: true } },
       servicios: { where: { servicioId }, select: { servicioId: true } },
@@ -2517,7 +2523,7 @@ function leerDestino(
 type Destino = NonNullable<Awaited<ReturnType<typeof leerDestino>>>;
 
 function validarDestino(destino: Destino): void {
-  if (destino.membresia.estado !== 'ACTIVO') {
+  if (!destino.atiende || destino.membresia.estado !== 'ACTIVO') {
     throw new ErrorNegocio('RECURSO_INACTIVO', 409, 'Ese barbero ya no está disponible');
   }
   if (destino.servicios.length === 0) {
@@ -2925,9 +2931,6 @@ const ESTILOS_POR_CODIGO_ADM = new Map<string, EstiloCorte>(
   ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo]),
 );
 
-const errorPlanProSugerencias = () =>
-  new ErrorNegocio('ACCESO_DENEGADO', 403, 'Las sugerencias con IA requieren el plan Pro');
-
 // POST /barberias/:id/servicios/sugerir-descripcion (D-77, I1, S2, RN-IA-A).
 // Solo PROPIETARIO. Propone texto plano <= 300 chars sin HTML ni enlaces; nunca guarda el servicio.
 export async function sugerirDescripcionServicio(
@@ -2939,9 +2942,7 @@ export async function sugerirDescripcionServicio(
     etiquetasEstilo: readonly string[];
   },
 ): Promise<SugerenciaDescripcion> {
-  if (!puedeUsarSugerenciasIa(contexto.barberiaId)) {
-    throw errorPlanProSugerencias();
-  }
+  if (!(await puedeUsarSugerenciasIa(contexto.barberiaId))) throw errorPlanPro();
   const instante = ahora();
   await verificarLimiteMensualBarberia(contexto.barberiaId, instante);
 
@@ -2975,9 +2976,7 @@ export async function sugerirDescripcionBarberia(
   contexto: ContextoAdministracion,
   entrada: { nombre?: string | undefined; direccion?: string | undefined },
 ): Promise<SugerenciaDescripcion> {
-  if (!puedeUsarSugerenciasIa(contexto.barberiaId)) {
-    throw errorPlanProSugerencias();
-  }
+  if (!(await puedeUsarSugerenciasIa(contexto.barberiaId))) throw errorPlanPro();
   const instante = ahora();
   await verificarLimiteMensualBarberia(contexto.barberiaId, instante);
 

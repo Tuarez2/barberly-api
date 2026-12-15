@@ -315,7 +315,7 @@ export async function resumirSemana(): Promise<ResultadoResumirSemana> {
 
   for (const barberia of barberias) {
     try {
-      if (!funcionalidadDisponible(barberia.id, 'RESUMEN_IA')) continue;
+      if (!(await funcionalidadDisponible(barberia.id, 'RESUMEN_IA'))) continue;
       await recuperarVencidas(barberia.id, resultado);
 
       const local = DateTime.fromJSDate(ahora(), { zone: barberia.zonaHoraria });
