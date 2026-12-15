@@ -250,6 +250,41 @@ describe('IA-12, RN-EST-E (T6.6): resumir-semana', () => {
     expect(await avisos()).toHaveLength(1);
   });
 
+  it('D-85: la IA simulada y las plantillas usan $ con dos decimales y tildes', async () => {
+    // Montos de dos decimales sin $ delante (p. ej. "20.00" suelto) no deben aparecer.
+    const montoSinSigno = /(?<![$\d.])\d+\.\d{2}\b/;
+    await semanaConCitas();
+
+    proveedorEspia();
+    fijarAhora(LUNES_0700);
+    await resumirSemana();
+    const conIa = (await resumenes()).find((fila) => fila.barberiaId === BARBERIA);
+    expect(conIa?.origen).toBe('IA');
+    expect(conIa?.texto).toContain('$20.00');
+    expect(conIa?.texto).not.toMatch(montoSinSigno);
+    expect(conIa?.recomendacion).toContain('más');
+
+    // Semana sin citas (otra barbería): plantilla con tildes.
+    const sinCitas = (await resumenes()).find(
+      (fila) => fila.barberiaId === IDS_PRUEBA.otraBarberia,
+    );
+    expect(sinCitas?.origen).toBe('PLANTILLA');
+    expect(sinCitas?.recomendacion).toMatch(/estén publicados.*barbería/);
+
+    // IA caída: plantilla con cifras.
+    await baseDatos.resumenSemanal.deleteMany();
+    proveedorEspia(() => Promise.reject(new Error('caída')));
+    await resumirSemana();
+    const plantilla = (await resumenes()).find((fila) => fila.barberiaId === BARBERIA);
+    expect(plantilla?.origen).toBe('PLANTILLA');
+    expect(plantilla?.texto).toContain('cerró con 2 citas completadas');
+    expect(plantilla?.texto).toContain('ingresos de $20.00');
+    expect(plantilla?.texto).toContain('La ocupación fue de');
+    expect(plantilla?.texto).toMatch(/\d %/);
+    expect(plantilla?.texto).toContain('Hubo 0 cancelaciones y 1 ausencia.');
+    expect(plantilla?.texto).not.toMatch(montoSinSigno);
+  });
+
   it('dos vueltas a la vez: 1 llamada a la IA, 1 resumen y 1 aviso', async () => {
     await semanaConCitas();
     const espia = proveedorEspia();
