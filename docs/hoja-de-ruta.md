@@ -358,7 +358,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.49 | Panel: contraste de enlaces en tarjetas y accesibilidad de contadores (PR panel #50) | D-26, WCAG 1.4.3 | `fix/contraste-enlaces-panel` | T8.77 | hecha |
 | T10.50 | API: plantilla de pagos simulados, textos de avisos nuevos y portafolio de demostración con fotos disponibles | PAG-04, NOT-02, D-74, D-97 | `tarea/correcciones-visibles-api` | E5.H | hecha |
 | T10.51 | Panel: acceso, gestión de barbería, agenda, controles, navegación, tema y bandeja | ADM-01, AUT-02, PNL-01, NOT-02 | `tarea/correcciones-visibles-panel` | E5.H | hecha |
-| T10.52 | App: bandeja, detalle, reserva, asesor, anticipo y agenda del barbero | BUS-05, RES-06, NOT-02, AGE-01, AGE-02, IA-05 | `tarea/correcciones-visibles-app` | T10.50 | pendiente |
+| T10.52 | App: bandeja, detalle, reserva, asesor, anticipo y agenda del barbero | BUS-05, RES-06, NOT-02, AGE-01, AGE-02, IA-05 | `tarea/correcciones-visibles-app` | T10.50 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
