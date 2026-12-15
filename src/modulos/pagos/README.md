@@ -17,7 +17,7 @@ La versión de clave identifica el cifrado AES-256-GCM. Antes de cambiar la clav
 ## Prueba local
 
 1. Con sesión de propietario, en Reglas y anticipo, conectar cuenta de prueba. Solo aparece en simulada. Activar el anticipo y guardar. Revisar el ejemplo de comisión y las exclusiones. Los porcentajes antiguos fuera de rango requieren ajuste manual.
-2. Reservar desde la app cliente. Ver el importe, plazo y política en la cita pendiente. Aceptar y abrir el navegador del sistema.
+2. Reservar desde la app cliente. Ver el importe, el saldo, el plazo y la política desplegable en la cita pendiente. Aceptar y abrir el navegador del sistema. El simulador de anticipo comparte plantilla HTML con la página firmada de suscripción.
 3. Probar Aprobar y Rechazar en citas distintas. Al regresar, la app consulta la API. Repetir una aprobación o dejar vencer el plazo antes de aprobar. Un rechazo vigente libera el horario y dispara el aviso a la lista de espera. Un pago tardío se revierte sin reactivar la cita. La prueba no pide tarjeta.
 4. La simulada procesa los mismos bytes y la misma verificación que el POST de webhook, sin una petición HTTP del servidor a sí mismo. Firma hexadecimal HMAC-SHA256 sobre el cuerpo sin transformar, en `X-Firma`. El enlace de la página usa un contexto de firma distinto. No registrar URL ni parámetros en proxies.
 

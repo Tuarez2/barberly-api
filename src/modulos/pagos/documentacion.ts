@@ -159,7 +159,12 @@ export const registrarPagos: RegistrarDocumentacion = (registro) => {
       summary,
       request: { query },
       responses: {
-        200: { description: 'Página para el navegador' },
+        200: {
+          description: 'Página para el navegador',
+          content: {
+            [path === '/pagos/retorno' ? 'text/plain' : 'text/html']: { schema: z.string() },
+          },
+        },
         404: errores[404],
         409: errores[409],
         422: errores[422],

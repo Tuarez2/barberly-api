@@ -405,7 +405,7 @@ async function avisar(
   const cuando = fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria);
   const aviso: AvisoPush = {
     titulo: TITULOS[tipo],
-    cuerpo: `${TITULOS[tipo]}: ${cita.servicio.nombre}, ${cuando}`,
+    cuerpo: `${cita.servicio.nombre} · ${cuando}.`,
     datos: { tipo, citaId },
   };
   // E4B.L, D-80: si la barberia cancela con menos de 2 horas, el cliente recibe un aviso que lo dice
@@ -458,7 +458,7 @@ async function avisar(
           }
         : {
             titulo: 'Cita cancelada',
-            cuerpo: `${nombreCorto ? `${nombreCorto} canceló ` : 'Cancelación: '}${cita.servicio.nombre} (${cita.perfilBarbero.nombreVisible}), ${cuando}.`,
+            cuerpo: `${nombreCorto ? `${nombreCorto} canceló ` : ''}${cita.servicio.nombre} (${cita.perfilBarbero.nombreVisible}), ${cuando}.`,
             datos: { tipo: 'CITA_CANCELADA', barberiaId: cita.barberiaId, citaId },
           };
       envios.push(

@@ -141,7 +141,7 @@ describe('E4B.L, D-80: cancelacion tardia de la barberia', () => {
     expect(avisosA(T_CARLOS)).toEqual([
       {
         titulo: 'Cita cancelada',
-        cuerpo: 'Cita cancelada: Corte clasico, mar 1 dic, 10:30',
+        cuerpo: 'Corte clasico · mar 1 dic, 10:30.',
         datos: { tipo: 'CITA_CANCELADA', citaId: id },
       },
     ]);
@@ -156,7 +156,7 @@ describe('E4B.L, D-80: cancelacion tardia de la barberia', () => {
     expect(avisosA(T_CLIENTE)).toEqual([
       {
         titulo: 'Cita cancelada',
-        cuerpo: 'Cita cancelada: Corte clasico, mar 1 dic, 12:00',
+        cuerpo: 'Corte clasico · mar 1 dic, 12:00.',
         datos: { tipo: 'CITA_CANCELADA', citaId: id },
       },
     ]);

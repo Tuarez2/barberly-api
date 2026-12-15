@@ -8,6 +8,7 @@ import type {
   EntradaResponderDevolucion,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { paginaPagoPrueba } from '../../compartido/pagina-pago-prueba';
 import { esquemaDecision, esquemaPagina, esquemaRetorno } from './esquemas';
 import * as devolucionServicio from './devoluciones';
 import * as servicio from './servicio';
@@ -87,17 +88,19 @@ export async function retorno(req: Request, res: Response) {
 export async function prueba(req: Request, res: Response) {
   const { referencia, firma } = req.validado as z.infer<typeof esquemaPagina>;
   const monto = await servicio.validarPagina(referencia, firma);
-  res.set('Cache-Control', 'no-store').type('html').send(`<!doctype html>
-  <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Anticipo de prueba · Barlis</title>
-  <style>body{background:#f4efe6;color:#1b1a17;font:1.1rem system-ui;margin:0;padding:1.5rem}
-  main{max-width:25rem;margin:10vh auto}strong{color:#9e2a2b}h1{font:700 2.2rem Georgia}
-  button{width:100%;padding:1rem;border:1px solid #9e2a2b;border-radius:12px;font:inherit;margin-top:1rem;background:#9e2a2b;color:white;cursor:pointer}
-  button+button{color:#9e2a2b;background:transparent}</style></head>
-  <body><main><strong>MODO DE PRUEBA</strong><h1>Anticipo de $${monto}</h1>
-  <p>Simula el pago de tu reserva en Barlis. No se cobrará dinero.</p>
-  <form method="post"><button name="accion" value="aprobar">Aprobar</button>
-  <button name="accion" value="rechazar">Rechazar</button></form></main></body></html>`);
+  res
+    .set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+    .type('html')
+    .send(
+      paginaPagoPrueba({
+        titulo: `Anticipo de $${monto}`,
+        descripcion: 'Simula el pago de tu reserva en Barlis. No se cobrará dinero.',
+        acciones: [
+          { etiqueta: 'Aprobar', valor: 'aprobar' },
+          { etiqueta: 'Rechazar', valor: 'rechazar' },
+        ],
+      }),
+    );
 }
 export async function decidir(req: Request, res: Response) {
   const { referencia, firma } = req.validado as z.infer<typeof esquemaPagina>;

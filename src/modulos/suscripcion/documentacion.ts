@@ -57,7 +57,13 @@ export const registrarSuscripcion: RegistrarDocumentacion = (registro) => {
       request: { query: esquemaEnlaceSuscripcion },
       summary:
         method === 'get' ? 'Abrir la página de prueba' : 'Confirmar la orden simulada una sola vez',
-      responses: { 200: { description: 'Página de prueba' }, 404: errores[404] },
+      responses: {
+        200: {
+          description: method === 'get' ? 'Formulario de pago de prueba' : 'Confirmación simulada',
+          content: { [method === 'get' ? 'text/html' : 'text/plain']: { schema: z.string() } },
+        },
+        404: errores[404],
+      },
     });
   }
 };

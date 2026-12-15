@@ -57,8 +57,8 @@ const MARTES = '2026-12-08';
 const MINUTO = 60_000;
 const local = (hora: string, fecha: string = MARTES) => new Date(`${fecha}T${hora}:00${GUAYAQUIL}`);
 // "mar 8 dic, 10:00" en la zona de la barberia: en UTC serian las 15:00.
-const TEXTO_CREADA = 'Nueva cita: Corte clasico, mar 8 dic, 10:00';
-const TEXTO_CANCELADA = 'Cita cancelada: Corte clasico, mar 8 dic, 10:00';
+const TEXTO_CREADA = 'Corte clasico · mar 8 dic, 10:00.';
+const TEXTO_CANCELADA = 'Corte clasico · mar 8 dic, 10:00.';
 
 let numeroPrueba = 0;
 let ip = '10.6.0.1';

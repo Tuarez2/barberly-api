@@ -2,6 +2,7 @@
 // El displayName lo escribe el usuario: se escapa en HTML (& < > " ') y se sanea en HTML y texto
 // para impedir etiquetas o enlaces inyectados (el unico enlace del correo es el de URL_PANEL).
 import type { MensajeCorreo } from '../../compartido/envio-correo';
+import { escaparHtml } from '../../compartido/escapar-html';
 
 const COLORES = {
   fondo: '#F4EFE6',
@@ -12,15 +13,6 @@ const COLORES = {
   primario: '#9E2A2B',
   sobrePrimario: '#F4EFE6',
 } as const;
-
-export function escaparHtml(texto: string): string {
-  return texto
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
 
 // Quita caracteres de control, bidi/formato invisibles (\p{Cf}) y cualquier patron auto-enlazable
 // (URLs con o sin esquema, protocol-relative, www., mailto:, correos y dominios) para que ningun

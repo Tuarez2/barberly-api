@@ -1733,7 +1733,7 @@ function avisarReprogramacion(
           nuevoUsuarioId,
           {
             titulo: 'Nueva cita',
-            cuerpo: `Nueva cita: ${detalleNuevo}`,
+            cuerpo: detalleNuevo,
             datos: { tipo: 'CITA_CREADA', citaId },
           },
         ],
@@ -1743,7 +1743,7 @@ function avisarReprogramacion(
           nuevoUsuarioId,
           {
             titulo: 'Cita reprogramada',
-            cuerpo: `Cita reprogramada: ${detalleNuevo}`,
+            cuerpo: detalleNuevo,
             datos: { tipo: 'CITA_CREADA', citaId },
           },
         ],

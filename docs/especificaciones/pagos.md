@@ -107,3 +107,5 @@ Resueltas por D-46 y D-47 (ya en las secciones de arriba). Para el PR: `monto` e
 
 ## Referencias
 DERCAS §3.4, §3.8, §4.6, §8.7, §9.2, §10.2, §11.2, §12.2, HU-PAG-01, HU-PAG-02; decisiones D-10, D-18, D-24, D-28, D-41, D-46, D-47.
+
+Los formularios simulados de anticipo y suscripción comparten la plantilla Barlis y envían la confirmación a su ruta firmada mediante POST.

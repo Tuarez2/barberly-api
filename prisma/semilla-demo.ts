@@ -10,11 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { almacenArchivos, AlmacenLocal } from '../src/compartido/almacen-archivos';
 import { baseDatos } from '../src/compartido/base-datos';
 import { configuracion } from '../src/compartido/configuracion';
-import {
-  ESTILOS_CORTE,
-  VERSION_TERMINOS_VIGENTE,
-  type CodigoEstiloCorte,
-} from '../src/compartido/contrato';
+import { VERSION_TERMINOS_VIGENTE, type CodigoEstiloCorte } from '../src/compartido/contrato';
 import type { EstadoCita, MetodoPago } from '../src/generado/prisma/client';
 import { CLAVE_PRUEBA, crearUsuarioDePrueba, limpiarBase } from '../src/pruebas/fabricas';
 import {
@@ -34,10 +30,6 @@ const DESFASE_GUAYAQUIL_HORAS = 5; // America/Guayaquil es UTC-05:00 todo el añ
 const HORA_MS = 3_600_000;
 const MINUTO_MS = 60_000;
 const HOSTS_LOCALES = new Set(['localhost', '127.0.0.1']);
-
-const NOMBRE_ESTILO = new Map<CodigoEstiloCorte, string>(
-  ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo.nombre]),
-);
 
 export interface OpcionesSemillaDemo {
   tamanoImagen?: number;
@@ -293,16 +285,11 @@ async function crearPortafolioBarbero(
   let total = 0;
   for (let i = 0; i < estilos.length; i += 1) {
     const estilo = estilos[i]!;
-    const nombreEstilo = NOMBRE_ESTILO.get(estilo) ?? estilo;
     const descripciones = DESCRIPCIONES_PORTAFOLIO[estilo];
     const descripcion = i % 4 === 3 ? null : (descripciones[i % descripciones.length] ?? null);
     const clave = `barberos/${perfilBarberoId}/portafolio-${randomUUID()}.jpg`;
-    const contenido = await imagenes.obtener({
-      subcarpeta: `portafolio/${estilo}`,
-      titulo: nombreEstilo,
-      subtitulo: 'Portafolio Barlis',
-      semillaColor: `${estilo}-${perfilBarberoId}-${i}`,
-    });
+    const contenido = await imagenes.obtenerFoto(`portafolio/${estilo}`);
+    if (!contenido) continue;
     await almacen.guardar(clave, contenido, 'image/jpeg');
     const creadaEn = new Date(ahora.getTime() - (i + 1) * 3 * 24 * HORA_MS);
     await baseDatos.fotoPortafolio.create({
