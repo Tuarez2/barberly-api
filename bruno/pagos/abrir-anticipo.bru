@@ -1,0 +1,23 @@
+meta {
+  name: Aceptar la política de la cita y abrir el anticipo
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{urlBase}}/citas/{{citaId}}/anticipo
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {"acepto":true}
+}
+
+assert {
+  res.status: eq 201
+}

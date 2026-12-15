@@ -105,7 +105,7 @@ const REGLAS_MIEMBRO = {
   tipoAnticipo: 'FIJO',
   montoAnticipo: null,
   porcentajeAnticipo: null,
-  minutosPagoAnticipo: 30,
+  minutosPagoAnticipo: 15,
   alcanceAnticipo: 'TODOS',
   serviciosSinAnticipo: [],
   modoBloqueos: 'AVISAR',

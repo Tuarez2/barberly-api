@@ -101,7 +101,7 @@ export async function recordarVolver(): Promise<ResultadoRecordarVolver> {
         barberiaId: { in: idsBarberias },
         clienteId: { not: null },
         estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
-        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lte: instante } },
         iniciaEn: { gte: instante },
       },
       select: { clienteId: true, barberiaId: true },

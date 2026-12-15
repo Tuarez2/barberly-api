@@ -308,7 +308,7 @@ async function ocuparRangoBloqueo(
       ...(perfilId === null ? {} : { perfilBarberoId: perfilId }),
       estado: { in: [...ESTADOS_ACTIVOS] },
       NOT: [
-        { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+        { estado: 'PENDIENTE', anticipoVenceEn: { lte: instante } },
         ...(anterior
           ? [{ iniciaEn: { lt: anterior.terminaEn }, terminaEn: { gt: anterior.iniciaEn } }]
           : []),

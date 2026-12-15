@@ -1,3 +1,5 @@
+import { prepararAnticipo } from '../pagos/servicio';
+import { esquemaPoliticaAnticipo } from '../../compartido/contrato';
 // Reservas: disponibilidad (T3.2) y creacion de citas (T3.3).
 // Disponibilidad (RES-03, RES-04, RN-04 a RN-07, RN-10, RN-23, RN-26, RN-34, D-31, D-33, SEG-02):
 // algoritmo de la skill disponibilidad-horarios (§8.6). Solo lee: no crea, cambia ni borra nada.
@@ -229,14 +231,14 @@ export interface DatosRango {
 }
 
 // Cita que ocupa: CONFIRMADA, o PENDIENTE cuyo anticipoVenceEn no paso (RN-34, §4.7, N4: ocupa
-// hasta anticipoVenceEn inclusive). Una PENDIENTE sin anticipoVenceEn (no deberia existir) ocupa.
+// hasta el instante anterior a anticipoVenceEn). Una PENDIENTE sin anticipoVenceEn (no deberia existir) ocupa.
 function filtroCitaActiva(instante: Date) {
   return {
     OR: [
       { estado: 'CONFIRMADA' as const },
       {
         estado: 'PENDIENTE' as const,
-        OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gte: instante } }],
+        OR: [{ anticipoVenceEn: null }, { anticipoVenceEn: { gt: instante } }],
       },
     ],
   };
@@ -665,7 +667,6 @@ export async function huecosDeBarbero(
 // ---------------------------------------------------------------------------------------------
 // POST /citas (T3.3, RES-06, HU-RES-01, HU-RES-04, RN-01 a RN-12, RN-34, PO-01 a PO-05, D-19).
 
-const MINUTOS_ANTICIPO = 15; // RN-34: la PENDIENTE vence a los 15 minutos de crearse
 const MOTIVO_ANTICIPO_VENCIDO = 'Anticipo vencido';
 export const MAXIMO_REINTENTOS = 2; // skill reservas-concurrencia: P2028, P2034 y 40P01
 
@@ -678,6 +679,8 @@ export const SELECCION_CITA = {
   duracionReserva: true,
   precioReserva: true,
   notas: true,
+  politicaAnticipo: true,
+  anticipoAceptadoEn: true,
   anticipoVenceEn: true,
   canceladaEn: true,
   canceladaPorId: true,
@@ -702,10 +705,21 @@ export const SELECCION_CITA = {
 
 type FilaCita = Prisma.CitaGetPayload<{ select: typeof SELECCION_CITA }>;
 
+// D-90: una edicion posterior del panel no modifica el plazo acordado.
+function plazoCancelacion(fila: {
+  politicaAnticipo: Prisma.JsonValue;
+  barberia: { minutosMinCancelacion: number };
+}) {
+  return fila.politicaAnticipo
+    ? esquemaPoliticaAnticipo.parse(fila.politicaAnticipo).minutosMinCancelacion
+    : fila.barberia.minutosMinCancelacion;
+}
+
 // D4: puedeCancelar si sigue activa y faltan al menos minutosMinCancelacion (RN-13, exacto vale).
 export function aCita(fila: FilaCita, instante: Date): Cita {
   const activa = fila.estado === 'PENDIENTE' || fila.estado === 'CONFIRMADA';
-  const { id, nombre, direccion, telefono, minutosMinCancelacion } = fila.barberia;
+  const { id, nombre, direccion, telefono } = fila.barberia;
+  const minutosMinCancelacion = plazoCancelacion(fila);
   return {
     id: fila.id,
     estado: fila.estado,
@@ -714,6 +728,12 @@ export function aCita(fila: FilaCita, instante: Date): Cita {
     duracionReserva: fila.duracionReserva,
     precioReserva: fila.precioReserva.toFixed(2),
     notas: fila.notas,
+    ...(fila.politicaAnticipo
+      ? {
+          politicaAnticipo: esquemaPoliticaAnticipo.parse(fila.politicaAnticipo),
+          anticipoAceptadoEn: fila.anticipoAceptadoEn?.toISOString() ?? null,
+        }
+      : {}),
     anticipoVenceEn: fila.anticipoVenceEn?.toISOString() ?? null,
     barberia: { id, nombre, direccion, telefono },
     servicio: fila.servicio,
@@ -843,7 +863,7 @@ export async function cancelarVencidas(
   const vencidas = {
     ...(barberos === undefined ? {} : { perfilBarberoId: { in: barberos } }),
     estado: 'PENDIENTE' as const,
-    anticipoVenceEn: { lt: instante },
+    anticipoVenceEn: { lte: instante },
   };
   const filas = await tx.cita.findMany({
     where: vencidas,
@@ -863,6 +883,15 @@ export async function cancelarVencidas(
     select: { id: true, barberiaId: true, anticipoVenceEn: true },
   });
   if (canceladas.length === 0) return { ids: [], fotos: [] };
+  await tx.pago.updateMany({
+    where: {
+      citaId: { in: canceladas.map((c) => c.id) },
+      tipo: 'ANTICIPO',
+      estado: 'PENDIENTE',
+      transaccionPasarela: null,
+    },
+    data: { estado: 'FALLIDO', urlPago: null },
+  });
   await tx.registroAuditoria.createMany({
     data: canceladas.map((cita) => ({
       barberiaId: cita.barberiaId,
@@ -1008,8 +1037,19 @@ async function reservarEnTransaccion(
   await validarCliente(tx, barberia, clienteId, { iniciaEn: inicio, terminaEn }, instante);
 
   // 5. Insertar con terminaEn, precioReserva y duracionReserva copiados (RN-02, RN-03). RN-12:
-  // CONFIRMADA; con anticipo, PENDIENTE hasta ahora + 15 min (RN-34).
-  const estado = barberia.anticipoActivo ? 'PENDIENTE' : 'CONFIRMADA';
+  // D-89: el plazo y el importe quedan congelados en la reserva.
+  const anticipo = barberia.anticipoActivo
+    ? await prepararAnticipo(
+        tx,
+        barberia.id,
+        clienteId,
+        preparacion.servicioId,
+        preparacion.precio,
+        inicio,
+        instante,
+      )
+    : null;
+  const estado = anticipo ? 'PENDIENTE' : 'CONFIRMADA';
   const fila = await tx.cita.create({
     data: {
       barberiaId: barberia.id,
@@ -1023,13 +1063,27 @@ async function reservarEnTransaccion(
       estado,
       notas: solicitud.notas,
       claveIdempotencia: clave,
-      anticipoVenceEn: barberia.anticipoActivo
-        ? new Date(instante.getTime() + MINUTOS_ANTICIPO * MS_MINUTO)
-        : null,
+      anticipoVenceEn: anticipo?.venceEn ?? null,
+      politicaAnticipo: anticipo?.politica,
+      creadoEn: instante,
     },
     select: SELECCION_CITA,
   });
 
+  if (anticipo) {
+    await tx.pago.create({
+      data: {
+        barberiaId: barberia.id,
+        citaId: fila.id,
+        cuentaPagosId: anticipo.cuentaPagosId,
+        referenciaPasarela: randomUUID(),
+        monto: anticipo.politica.monto,
+        metodo: 'TARJETA',
+        tipo: 'ANTICIPO',
+        estado: 'PENDIENTE',
+      },
+    });
+  }
   // D-37, D-48: la consulta queda vinculada a su primera cita; si ya tenia una, no cambia.
   // Una consulta sin barberia (barberiaId = null) aplica a cualquier barberia.
   if (solicitud.consultaEstiloId) {
@@ -1368,8 +1422,7 @@ function extrasDetalle(fila: FilaDetalle, personal = false) {
     // Personal: hasta el inicio (RN-14); cliente: iniciaEn - minutosMinCancelacion (RN-13).
     cancelableHastaEn: activa
       ? new Date(
-          fila.iniciaEn.getTime() -
-            (personal ? 0 : fila.barberia.minutosMinCancelacion * MS_MINUTO),
+          fila.iniciaEn.getTime() - (personal ? 0 : plazoCancelacion(fila) * MS_MINUTO),
         ).toISOString()
       : null,
     anticipoPagado: anticipo ? anticipo.monto.toFixed(2) : null,
@@ -1465,6 +1518,7 @@ export async function detalleCita(usuarioId: string, id: string): Promise<Detall
 
 // Lo minimo para decidir quien cancela y si se puede.
 const SELECCION_CANCELACION = {
+  politicaAnticipo: true,
   estado: true,
   iniciaEn: true,
   barberiaId: true,
@@ -1488,7 +1542,7 @@ function validarCancelacion(fila: FilaCancelacion, personal: boolean, instante: 
     if (fila.iniciaEn.getTime() <= instante.getTime()) throw transicionInvalida();
     return;
   }
-  const limite = fila.iniciaEn.getTime() - fila.barberia.minutosMinCancelacion * MS_MINUTO;
+  const limite = fila.iniciaEn.getTime() - plazoCancelacion(fila) * MS_MINUTO;
   if (instante.getTime() > limite) {
     throw new ErrorNegocio(
       'CANCELACION_TARDIA',
@@ -1538,7 +1592,7 @@ async function cancelarEnTransaccion(
       iniciaEn: personal
         ? { gt: instante }
         : {
-            gte: new Date(instante.getTime() + actual.barberia.minutosMinCancelacion * MS_MINUTO),
+            gte: new Date(instante.getTime() + plazoCancelacion(actual) * MS_MINUTO),
           },
     },
     data: {
@@ -1770,6 +1824,7 @@ export async function reprogramarCita(
           clienteId: true,
           perfilBarberoId: true,
           estado: true,
+          politicaAnticipo: true,
           anticipoVenceEn: true,
           iniciaEn: true,
           terminaEn: true,
@@ -1801,13 +1856,13 @@ export async function reprogramarCita(
       if (
         actual.estado === 'PENDIENTE' &&
         actual.anticipoVenceEn !== null &&
-        actual.anticipoVenceEn.getTime() < instante.getTime()
+        actual.anticipoVenceEn.getTime() <= instante.getTime()
       ) {
         throw reprogramacionInvalida();
       }
 
       // Plazo de cancelacion de la cita ACTUAL (RN-13, D-71): exacto en el limite vale.
-      const limite = actual.iniciaEn.getTime() - actual.barberia.minutosMinCancelacion * MS_MINUTO;
+      const limite = actual.iniciaEn.getTime() - plazoCancelacion(actual) * MS_MINUTO;
       if (instante.getTime() > limite) {
         throw new ErrorNegocio(
           'CANCELACION_TARDIA',
@@ -1898,6 +1953,17 @@ export async function reprogramarCita(
         throw new ErrorNegocio('CRUCE_DEL_CLIENTE', 409, 'Ya tienes una cita en ese horario');
       }
 
+      // La aceptacion original se conserva en auditoria. Tras mover la cita se mantiene el
+      // plazo acordado y se recalcula solo la fecha limite, sin ampliar el tiempo para pagar.
+      const politica = actual.politicaAnticipo
+        ? esquemaPoliticaAnticipo.parse(actual.politicaAnticipo)
+        : null;
+      const vence =
+        actual.estado === 'PENDIENTE' &&
+        actual.anticipoVenceEn &&
+        nuevoInicio < actual.anticipoVenceEn
+          ? nuevoInicio
+          : actual.anticipoVenceEn;
       // Misma fila: reserva el hueco nuevo y libera el anterior en una sola operacion (EXCLUDE
       // ex_citas_barbero_sin_cruce actua de respaldo). Reinicia marcas de recordatorio.
       const fila = await tx.cita.update({
@@ -1905,6 +1971,18 @@ export async function reprogramarCita(
         data: {
           iniciaEn: nuevoInicio,
           terminaEn: nuevoFin,
+          ...(politica && vence
+            ? {
+                anticipoVenceEn: vence,
+                politicaAnticipo: {
+                  ...politica,
+                  venceEn: vence.toISOString(),
+                  devolucionHastaEn: new Date(
+                    nuevoInicio.getTime() - politica.minutosMinCancelacion * MS_MINUTO,
+                  ).toISOString(),
+                },
+              }
+            : {}),
           perfilBarberoId: destinoId,
           recordatorio24hEnviadoEn: null,
           recordatorio1hEnviadoEn: null,
@@ -2110,6 +2188,7 @@ export async function cambiarServicioCita(
           clienteId: true,
           perfilBarberoId: true,
           estado: true,
+          politicaAnticipo: true,
           iniciaEn: true,
           terminaEn: true,
           precioReserva: true,
@@ -2146,8 +2225,7 @@ export async function cambiarServicioCita(
 
       // Cliente: solo dentro del plazo RN-13 (limite exacto permitido). Personal: sin limite.
       if (!personal) {
-        const limite =
-          actual.iniciaEn.getTime() - actual.barberia.minutosMinCancelacion * MS_MINUTO;
+        const limite = actual.iniciaEn.getTime() - plazoCancelacion(actual) * MS_MINUTO;
         if (instante.getTime() > limite) {
           throw new ErrorNegocio(
             'CANCELACION_TARDIA',

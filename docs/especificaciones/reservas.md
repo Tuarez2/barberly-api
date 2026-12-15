@@ -23,7 +23,7 @@ RN-01 a RN-13, RN-15, RN-16, RN-17 (cliente), RN-26 (en disponibilidad y creaci�
 ## Modelo
 Referencia: DERCAS §9.2 (Cita, Barberia, HorarioAtencion, Bloqueo). Todas las tablas incluyen `creadoEn` y `actualizadoEn`.
 - Cita: id, barberiaId, clienteId, perfilBarberoId, servicioId, iniciaEn, terminaEn, precioReserva, duracionReserva, estado, notas, canceladaPorId, canceladaEn, motivoCancelacion, claveIdempotencia (única por cliente), anticipoVenceEn. Restricción `ex_citas_barbero_sin_cruce` (D-19).
-- Estados (§4.8). Aquí: creación → CONFIRMADA (RN-12); creación → PENDIENTE con `anticipoVenceEn` = ahora + 15 min si `anticipoActivo` (la confirmación por pago es de la etapa 5); PENDIENTE o CONFIRMADA → CANCELADA por el cliente si `inicio − ahora ≥ minutosMinCancelacion` (RN-13, exacto en el límite). CANCELADA, COMPLETADA y AUSENTE son finales: TRANSICION_INVALIDA (RN-16).
+- Estados (§4.8). Aquí: creación → CONFIRMADA (RN-12); creación → PENDIENTE con `anticipoVenceEn` = mínimo entre inicio y creación más 15, 30 o 60 min si corresponde anticipo (D-89); PENDIENTE o CONFIRMADA → CANCELADA por el cliente si `inicio − ahora ≥ minutosMinCancelacion` (RN-13, exacto en el límite). CANCELADA, COMPLETADA y AUSENTE son finales: TRANSICION_INVALIDA (RN-16).
 - Barberos que cuentan (D-33): solo membresía ACTIVO con Usuario `activo` verdadero (D-05). Uno con la cuenta desactivada no aporta horarios a la disponibilidad ni entra en "Cualquiera disponible", y GET /disponibilidad o POST /citas con su `barberoId` responden NO_ENCONTRADO, como con un barbero ajeno. Sus citas existentes no cambian.
 - Disponibilidad: algoritmo de la skill `disponibilidad-horarios` (§8.6); `ahora` viene de `reloj.ahora()`; fechas locales según `Barberia.zonaHoraria`, respuesta en ISO 8601 UTC.
 
@@ -117,12 +117,12 @@ Menores (Decidido, se anota en el PR):
 - D4: `puedeCancelar` (inicio − ahora ≥ minutosMinCancelacion y estado activo) y el teléfono de la barbería los necesitan las pantallas 72:696 y 72:641; no están en §10.
 - D5: `diaSemana` 0 = domingo (Luxon `weekday` % 7); bloques de 15 min en horas de reloj (:00, :15, :30, :45); `diasMaxAnticipacion` por fecha local (hoy local + N días).
 - D6: inicio fuera del bloque de 15 minutos: DATOS_INVALIDOS (ya en docs/reglas.md Dudas 1). BARBERO_NO_DISPONIBLE también cubre el cierre de toda la barbería.
-- D7: reservar o consultar disponibilidad de una barbería inactiva o no publicada: NO_ENCONTRADO para todos, miembros incluidos (la excepción de D-32 es solo para ver el detalle). Con `anticipoActivo` verdadero la cita nace PENDIENTE; antes de la etapa 5 nadie puede activarlo.
+- D7: reservar o consultar disponibilidad de una barbería inactiva o no publicada: NO_ENCONTRADO para todos, miembros incluidos (la excepción de D-32 es solo para ver el detalle). La cita nace PENDIENTE si corresponde anticipo según D-62, D-65 y D-87.
 Ninguna abierta. Decidido (para el PR):
 - N1 (D-31): un barbero sin HorarioAtencion propio ese día no trabaja ese día (RN-05); no hereda el horario general.
 - N2 (D-31): un barbero o propietario puede reservar como cliente en su misma barbería, sin restricción adicional.
 - N3 (menor): con `barberoId` explícito: membresía INVITADO de la misma barbería, Usuario inactivo (D-33) o barbero ajeno: NO_ENCONTRADO (el INVITADO no es público); membresía INACTIVO: RECURSO_INACTIVO. Orden: NO_ENCONTRADO, RECURSO_INACTIVO, SERVICIO_NO_OFRECIDO.
-- N4 (menor): una PENDIENTE ocupa el horario hasta su `anticipoVenceEn` inclusive; POST /citas usa el mismo límite que la disponibilidad.
+- N4 (menor): una PENDIENTE ocupa el horario hasta el instante anterior a `anticipoVenceEn` (D-89); POST /citas usa el mismo límite que la disponibilidad.
 
 ## E4B.L: cancelación tardía de la barbería (D-80)
 - Tardía = la cancela el personal (`canceladaPorId` ni nulo ni el cliente) con menos de 2 horas (120 min, fijo) entre `canceladaEn` e `iniciaEn`.

@@ -1,0 +1,19 @@
+meta {
+  name: Rechazar aviso sin firma en simulada
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{urlBase}}/pagos/webhook
+  body: json
+  auth: none
+}
+
+body:json {
+  {"referencia":"{{citaId}}","aprobado":true}
+}
+
+assert {
+  res.status: eq 401
+}

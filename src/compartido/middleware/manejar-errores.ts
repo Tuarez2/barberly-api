@@ -40,7 +40,12 @@ export function manejarErrores(
     });
     return;
   }
-  registro.error({ err: error, metodo: req.method, ruta: req.path }, 'Error inesperado');
+  // Los errores de terceros y de persistencia pueden incluir credenciales o enlaces firmados.
+  const sensible = /\/(cuenta-pagos|anticipo|pagos)(\/|$)/i.test(req.path);
+  registro.error(
+    { err: sensible ? undefined : error, metodo: req.method, ruta: req.path },
+    'Error inesperado',
+  );
   res.status(500).json({
     error: { codigo: 'INTERNO', mensaje: 'Ocurrió un error. Intenta de nuevo.' },
   });

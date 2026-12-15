@@ -1,0 +1,426 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+
+import { baseDatos } from '../../compartido/base-datos';
+import { configuracion } from '../../compartido/configuracion';
+import {
+  calcularMontoAnticipo,
+  esquemaPoliticaAnticipo,
+  type CuentaPagos,
+  type EntradaCuentaPagos,
+} from '../../compartido/contrato';
+import { ErrorNegocio } from '../../compartido/errores';
+import {
+  type AvisoPago,
+  pasarelaActual,
+  verificarFirma,
+  firmarAviso,
+  paginaValida,
+  enlacePayphone,
+} from '../../compartido/pasarelas';
+import { cifrar, descifrar, sinPasarela } from '../../compartido/pasarelas/cuentas';
+import { ahora } from '../../compartido/reloj';
+import type { Prisma } from '../../generado/prisma/client';
+import { avisarCita } from '../notificaciones/servicio';
+import { eliminarFotosReferencia } from '../reservas/servicio';
+import { esquemaEvento, esquemaNotificacion } from './esquemas';
+
+const noEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese pago');
+const vencido = () =>
+  new ErrorNegocio('ANTICIPO_VENCIDO', 409, 'Venció el plazo para pagar el anticipo');
+const transaccion = { timeout: 12000, maxWait: 10000 };
+const condiciones =
+  'Si cancelas dentro del plazo o cancela la barbería, recibes el anticipo completo. Si cancelas tarde o no llegas, la barbería lo conserva. Se solicita el reverso el mismo día del pago. Si no es posible, la barbería debe devolverte el dinero en cinco días hábiles.';
+
+export async function estadoCuenta(barberiaId: string): Promise<CuentaPagos> {
+  const proveedor = configuracion.PASARELA_PAGOS;
+  const cuentas = await baseDatos.cuentaPagos.findMany({
+    where: { barberiaId, activa: true },
+    select: { proveedor: true, ultimosCuatro: true },
+  });
+  return {
+    proveedor,
+    ultimosCuatro: cuentas.find((c) => c.proveedor === proveedor)?.ultimosCuatro ?? null,
+    permitePayphone: Boolean(configuracion.PAGOS_CLAVE_CIFRADO) && proveedor !== 'memoria',
+    terminacionPayphone: cuentas.find((c) => c.proveedor === 'payphone')?.ultimosCuatro ?? null,
+  };
+}
+
+export async function conectar(barberiaId: string, actorId: string, entrada: EntradaCuentaPagos) {
+  const proveedor = entrada.proveedor;
+  if (
+    proveedor === 'simulada' &&
+    (configuracion.PASARELA_PAGOS !== 'simulada' ||
+      (!configuracion.PAGOS_SECRETO_WEBHOOK && configuracion.NODE_ENV !== 'test'))
+  )
+    throw sinPasarela();
+  if (proveedor === 'payphone' && !(await estadoCuenta(barberiaId)).permitePayphone)
+    throw sinPasarela();
+  const datos =
+    entrada.proveedor === 'simulada'
+      ? { token: randomBytes(32).toString('hex'), tienda: 'demo-' + randomUUID() }
+      : { token: entrada.token, tienda: entrada.tienda };
+  const cuenta = {
+    barberiaId,
+    id: randomUUID(),
+    proveedor,
+    versionClave: configuracion.PAGOS_VERSION_CLAVE,
+  };
+  const cifrado = cifrar(cuenta, datos);
+  await baseDatos.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${barberiaId}::uuid FOR UPDATE`;
+    await tx.cuentaPagos.updateMany({
+      where: { barberiaId, proveedor, activa: true },
+      data: { activa: false },
+    });
+    await tx.cuentaPagos.create({
+      data: { ...cuenta, cifrado, ultimosCuatro: datos.token.slice(-4) },
+    });
+    await tx.registroAuditoria.create({
+      data: {
+        actorId,
+        barberiaId,
+        tipoEntidad: 'CuentaPagos',
+        entidadId: cuenta.id,
+        accion: 'CUENTA_PAGOS_CONECTADA',
+        despues: { proveedor },
+      },
+    });
+  });
+  return estadoCuenta(barberiaId);
+}
+
+// Se ejecuta en la misma transacción de reserva, con los bloqueos de barbero y cliente.
+export async function prepararAnticipo(
+  tx: Prisma.TransactionClient,
+  barberiaId: string,
+  clienteId: string,
+  servicioId: string,
+  precio: Prisma.Decimal,
+  inicio: Date,
+  instante: Date,
+) {
+  const reglas = await tx.barberia.findFirstOrThrow({
+    where: { id: barberiaId },
+    select: {
+      anticipoActivo: true,
+      alcanceAnticipo: true,
+      minutosMinCancelacion: true,
+      minutosPagoAnticipo: true,
+      zonaHoraria: true,
+      tipoAnticipo: true,
+      montoAnticipo: true,
+      porcentajeAnticipo: true,
+      servicios: { where: { id: servicioId }, select: { sinAnticipo: true } },
+      cuentasPagos: { where: { activa: true, proveedor: configuracion.PASARELA_PAGOS } },
+    },
+  });
+  if (!reglas.anticipoActivo || reglas.servicios[0]?.sinAnticipo || precio.isZero()) return null;
+  if (reglas.alcanceAnticipo === 'CON_AUSENCIAS') {
+    const ausencia = await tx.cita.findFirst({
+      where: {
+        barberiaId,
+        clienteId,
+        estado: 'AUSENTE',
+        iniciaEn: { gte: new Date(instante.getTime() - 180 * 86400000), lt: instante },
+      },
+      select: { id: true },
+    });
+    if (!ausencia) return null;
+  }
+  const cuenta = reglas.cuentasPagos[0];
+  if (
+    !cuenta ||
+    (configuracion.PASARELA_PAGOS === 'simulada' &&
+      configuracion.NODE_ENV !== 'test' &&
+      !configuracion.PAGOS_SECRETO_WEBHOOK)
+  )
+    throw sinPasarela();
+  descifrar(cuenta);
+  if (
+    reglas.tipoAnticipo === 'PORCENTAJE' &&
+    (!reglas.porcentajeAnticipo || reglas.porcentajeAnticipo < 10 || reglas.porcentajeAnticipo > 50)
+  )
+    throw sinPasarela();
+  const monto = calcularMontoAnticipo(precio.toFixed(2), {
+    tipoAnticipo: reglas.tipoAnticipo,
+    montoAnticipo: reglas.montoAnticipo?.toFixed(2) ?? null,
+    porcentajeAnticipo: reglas.porcentajeAnticipo,
+  });
+  const venceEn = new Date(
+    Math.min(inicio.getTime(), instante.getTime() + reglas.minutosPagoAnticipo * 60000),
+  );
+  if (venceEn <= instante) throw vencido();
+  return {
+    cuentaPagosId: cuenta.id,
+    venceEn,
+    politica: {
+      monto,
+      venceEn: venceEn.toISOString(),
+      zonaHoraria: reglas.zonaHoraria,
+      condiciones,
+      minutosMinCancelacion: reglas.minutosMinCancelacion,
+      devolucionHastaEn: new Date(
+        inicio.getTime() - reglas.minutosMinCancelacion * 60000,
+      ).toISOString(),
+    },
+  };
+}
+
+const seleccionPago = {
+  id: true,
+  citaId: true,
+  barberiaId: true,
+  estado: true,
+  monto: true,
+  referenciaPasarela: true,
+  cuentaPagos: true,
+  transaccionPasarela: true,
+  urlPago: true,
+  reembolsoPendienteEn: true,
+  cita: {
+    select: {
+      estado: true,
+      anticipoVenceEn: true,
+      anticipoAceptadoEn: true,
+      politicaAnticipo: true,
+      archivoFotoReferencia: true,
+    },
+  },
+} satisfies Prisma.PagoSelect;
+type Pago = Prisma.PagoGetPayload<{ select: typeof seleccionPago }>;
+function cobroDe(pago: Pago) {
+  const cuenta = pago.cuentaPagos;
+  if (!cuenta || cuenta.proveedor !== configuracion.PASARELA_PAGOS || !pago.referenciaPasarela)
+    throw sinPasarela();
+  return {
+    referencia: pago.referenciaPasarela,
+    monto: pago.monto.toFixed(2),
+    cuenta: descifrar(cuenta),
+  };
+}
+
+async function bloquearCita(tx: Prisma.TransactionClient, citaId: string) {
+  await tx.$queryRaw`SELECT id FROM citas WHERE id = ${citaId}::uuid FOR UPDATE`;
+}
+
+export async function iniciarCobro(clienteId: string, citaId: string) {
+  return baseDatos.$transaction(async (tx) => {
+    const cita = await tx.cita.findFirst({
+      where: { id: citaId, clienteId },
+      select: { barberiaId: true },
+    });
+    if (!cita) throw noEncontrado();
+    await bloquearCita(tx, citaId);
+    const pago = await tx.pago.findFirst({
+      where: { citaId, barberiaId: cita.barberiaId, tipo: 'ANTICIPO' },
+      select: seleccionPago,
+    });
+    if (!pago) throw noEncontrado();
+    const instante = ahora();
+    if (!pago.cita.politicaAnticipo) throw noEncontrado();
+    const politica = esquemaPoliticaAnticipo.parse(pago.cita.politicaAnticipo);
+    if (!pago.cita.anticipoVenceEn || pago.cita.anticipoVenceEn <= instante) throw vencido();
+    if (pago.cita.estado !== 'PENDIENTE' || pago.estado !== 'PENDIENTE')
+      throw new ErrorNegocio('TRANSICION_INVALIDA', 409, 'La cita ya no admite pagos');
+    const cobro = cobroDe(pago);
+    const enlace = (url: string) => ({
+      url: configuracion.PASARELA_PAGOS === 'payphone' ? enlacePayphone(cobro) : url,
+    });
+    if (pago.urlPago) return enlace(pago.urlPago);
+    const url = await pasarelaActual().preparar(cobro);
+    if (ahora() >= pago.cita.anticipoVenceEn) throw vencido();
+    await tx.cita.update({ where: { id: citaId }, data: { anticipoAceptadoEn: instante } });
+    await tx.pago.update({ where: { id: pago.id }, data: { urlPago: url } });
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: pago.barberiaId,
+        actorId: clienteId,
+        tipoEntidad: 'Pago',
+        entidadId: pago.id,
+        accion: 'POLITICA_ANTICIPO_ACEPTADA',
+        despues: { politica, aceptadoEn: instante.toISOString() },
+      },
+    });
+    return enlace(url);
+  }, transaccion);
+}
+
+async function procesarAviso(aviso: AvisoPago) {
+  const resultado = await baseDatos.$transaction(async (tx) => {
+    const identidad = await tx.pago.findFirst({
+      where: { referenciaPasarela: aviso.referencia, tipo: 'ANTICIPO' },
+      select: { citaId: true, barberiaId: true },
+    });
+    if (!identidad) throw noEncontrado();
+    // Mismo bloqueo que cancelar. Releer tras esperar para serializar webhook, retorno y vencimiento.
+    await bloquearCita(tx, identidad.citaId);
+    const pago = await tx.pago.findFirstOrThrow({
+      where: { ...identidad, referenciaPasarela: aviso.referencia },
+      select: seleccionPago,
+    });
+    if (!pago.cita.anticipoAceptadoEn) throw noEncontrado();
+    if (pago.transaccionPasarela) return null;
+    const cobro = cobroDe(pago);
+    const aprobado = await pasarelaActual().confirmar(cobro, aviso);
+    const instante = ahora();
+    const pendiente = pago.cita.estado === 'PENDIENTE';
+    const vigente = pendiente && pago.cita.anticipoVenceEn && pago.cita.anticipoVenceEn > instante;
+    const confirmar = Boolean(aprobado && vigente);
+    const devolver = aprobado && !confirmar;
+    const estado = confirmar ? 'APROBADO' : devolver ? 'PENDIENTE' : 'FALLIDO';
+    await tx.pago.update({
+      where: { id: pago.id },
+      data: {
+        estado,
+        transaccionPasarela: aviso.transaccion,
+        urlPago: null,
+        reembolsoPendienteEn: devolver ? instante : null,
+      },
+    });
+    if (pendiente) {
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: pago.barberiaId,
+          entidadId: pago.citaId,
+          tipoEntidad: 'Cita',
+          accion: confirmar ? 'CITA_CONFIRMADA' : vigente ? 'CITA_CANCELADA' : 'ANTICIPO_VENCIDO',
+          antes: { estado: 'PENDIENTE' },
+          despues: { estado: confirmar ? 'CONFIRMADA' : 'CANCELADA' },
+        },
+      });
+      await tx.cita.update({
+        where: { id: pago.citaId },
+        data: confirmar
+          ? { estado: 'CONFIRMADA' }
+          : {
+              estado: 'CANCELADA',
+              canceladaEn: instante,
+              archivoFotoReferencia: null,
+              motivoCancelacion: vigente ? 'Pago rechazado' : 'Anticipo vencido',
+            },
+      });
+    }
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: pago.barberiaId,
+        entidadId: pago.id,
+        tipoEntidad: 'Pago',
+        accion: devolver
+          ? 'ANTICIPO_TARDIO'
+          : confirmar
+            ? 'ANTICIPO_APROBADO'
+            : 'ANTICIPO_RECHAZADO',
+        despues: { citaId: pago.citaId, estado, monto: cobro.monto },
+      },
+    });
+    return {
+      id: pago.id,
+      citaId: pago.citaId,
+      devolver,
+      cancelada: pendiente && !confirmar,
+      foto: pago.cita.archivoFotoReferencia,
+    };
+  }, transaccion);
+  if (resultado?.cancelada) {
+    if (resultado.foto) eliminarFotosReferencia([resultado.foto]);
+    avisarCita('CITA_CANCELADA', resultado.citaId);
+  }
+  if (resultado?.devolver) await intentarReverso(resultado.id);
+}
+
+// La solicitud de reverso queda persistida antes de hablar con la pasarela.
+export async function intentarReverso(id: string) {
+  await baseDatos.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM pagos WHERE id = ${id}::uuid FOR UPDATE`;
+    const pago = await tx.pago.findFirst({
+      where: { id, tipo: 'ANTICIPO', reembolsoPendienteEn: { not: null } },
+      select: seleccionPago,
+    });
+    if (!pago) return;
+    const cobro = cobroDe(pago);
+    const revertido = await pasarelaActual()
+      .devolver(cobro)
+      .catch(() => false);
+    if (!revertido) return;
+    await tx.pago.update({
+      where: { id },
+      data: { estado: 'REEMBOLSADO', reembolsoPendienteEn: null },
+    });
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: pago.barberiaId,
+        tipoEntidad: 'Pago',
+        entidadId: id,
+        accion: 'ANTICIPO_REEMBOLSADO',
+      },
+    });
+  }, transaccion);
+}
+
+export async function webhook(cuerpo: Buffer, firma: string) {
+  const payphone = configuracion.PASARELA_PAGOS === 'payphone';
+  if (!payphone) verificarFirma(cuerpo, firma);
+  let datos: unknown;
+  try {
+    datos = JSON.parse(cuerpo.toString());
+  } catch {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Aviso inválido');
+  }
+  if (payphone) {
+    const aviso = esquemaNotificacion.safeParse(datos);
+    if (!aviso.success) throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Aviso inválido');
+    await retorno(aviso.data.ClientTransactionId, aviso.data.TransactionId);
+    return { Response: true, ErrorCode: '000' };
+  }
+  const evento = esquemaEvento.safeParse(datos);
+  if (!evento.success) throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Aviso inválido');
+  await procesarAviso({ ...evento.data, transaccion: evento.data.referencia });
+  return { datos: { recibido: true } };
+}
+
+export async function retorno(referencia: string, id: number) {
+  if (configuracion.PASARELA_PAGOS !== 'payphone') throw noEncontrado();
+  await procesarAviso({ referencia, transaccion: String(id) });
+}
+
+export async function validarPagina(referencia: string, firma: string) {
+  if (configuracion.PASARELA_PAGOS === 'payphone') throw noEncontrado();
+  if (!paginaValida(referencia, firma)) throw noEncontrado();
+  const pago = await baseDatos.pago.findFirst({
+    where: {
+      referenciaPasarela: referencia,
+      tipo: 'ANTICIPO',
+      cita: { anticipoAceptadoEn: { not: null } },
+    },
+    select: { monto: true },
+  });
+  if (!pago) throw noEncontrado();
+  return pago.monto.toFixed(2);
+}
+
+export async function simular(referencia: string, firma: string, aprobado: boolean) {
+  await validarPagina(referencia, firma);
+  const cuerpo = Buffer.from(JSON.stringify({ referencia, aprobado }));
+  return webhook(cuerpo, firmarAviso(cuerpo));
+}
+
+// La salida hacia Payphone debe originarse desde el dominio registrado en Developers.
+export async function abrirPayphone(referencia: string, firma: string) {
+  if (configuracion.PASARELA_PAGOS !== 'payphone') throw noEncontrado();
+  const pago = await baseDatos.pago.findFirst({
+    where: {
+      referenciaPasarela: referencia,
+      tipo: 'ANTICIPO',
+      estado: 'PENDIENTE',
+      cita: {
+        estado: 'PENDIENTE',
+        anticipoVenceEn: { gt: ahora() },
+        anticipoAceptadoEn: { not: null },
+      },
+    },
+    select: seleccionPago,
+  });
+  if (!pago?.urlPago || !paginaValida(referencia, firma, cobroDe(pago).cuenta.token))
+    throw noEncontrado();
+  return pago.urlPago;
+}
