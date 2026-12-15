@@ -1,7 +1,7 @@
 # Especificación: pagos
 
 ## Propósito
-Registrar el pago final al completar una cita, listarlo y corregirlo (etapa 4 y E5.A); el anticipo en línea con pasarela de prueba queda esbozado para E5.B (T6.5).
+Registrar el pago final al completar una cita, listarlo y corregirlo (etapa 4 y E5.A); el anticipo en línea con pasarela de prueba se integra en E5.B (T6.5).
 
 ## Funcionalidades
 | Código | Qué debe hacer | Prioridad |
@@ -28,10 +28,13 @@ Contratos (prefijo /api/v1):
 - GET /barberias/:id/pagos `?desde&hasta&barberoId?&metodo?&pagina&limite` (P): `desde` y `hasta` AAAA-MM-DD locales de la barbería, inclusivos, opcionales, `desde` ≤ `hasta`; `barberoId` es el PerfilBarbero de esa barbería (otro: NO_ENCONTRADO); `limite` máximo 50. 200 `{ datos: [<pago>], meta }` por fecha del pago descendente; solo APROBADO y REEMBOLSADO (un PENDIENTE o FALLIDO no es dinero). `<pago>`: `{ id, citaId, tipo, metodo, monto, estado, motivoAjuste, registradoEn, cita: { iniciaEn, cliente: { nombre }, servicio: { id, nombre }, barbero: { id, nombreVisible } } }`.
 - PATCH /pagos/:id `{ metodo?, monto?, motivo }` (P): al menos uno de `metodo` o `monto`; `motivo` obligatorio, 1 a 200 sin control; extra o regla de pago FINAL incumplida: DATOS_INVALIDOS. En una sola transacción con la auditoría, el pago se lee con `FOR UPDATE` (o se actualiza con condición sobre `estado` APROBADO y tipo FINAL), de modo que `antes` es el valor realmente reemplazado; dos correcciones simultáneas se serializan. Solo un FINAL APROBADO; un anticipo o un pago PENDIENTE, FALLIDO o REEMBOLSADO: TRANSICION_INVALIDA 409 (D-47, cuerpo D-47). Si el monto nuevo difiere del sugerido, `motivoAjuste` pasa a ser `motivo`; si coincide, queda nulo; si solo cambia `metodo`, `motivoAjuste` no cambia (decisión menor). Audita siempre con `antes`, `despues` y `motivo`; no cambia el estado de la cita ni la fecha. 200 `{ datos: <pago> }`.
 
-Esbozo E5.B (T6.5; sin detalle hasta entonces, D-24):
-- PAG-04, POST /citas/:id/anticipo (C dueño, 201): crea el Pago ANTICIPO PENDIENTE (TARJETA, `monto` según RN-PAG-D: fijo o porcentaje, D-61) con `PasarelaPagos` (Payphone, Simulada en pruebas; solo modo de prueba) y devuelve lo que abre el formulario. La cita nace PENDIENTE solo si se aplica RN-PAG-E (exclusiones D-62 y alcance D-65), con `anticipoVenceEn` = el menor entre creación + `minutosPagoAnticipo` e inicio (D-63). La configuración del anticipo (ADM-15: tipo, monto o porcentaje, plazo, alcance y servicios excluidos) está en `panel-2.md`; T6.5 quita el bloqueo ANTICIPO_NO_DISPONIBLE (RN-PAG-F).
-- PAG-05, POST /pagos/webhook (Pasarela, 200): firma verificada (FIRMA_INVALIDA 401 si no), idempotente por `referenciaPasarela` (SEG-16); el pago aprobado marca APROBADO y confirma la cita; un duplicado no repite nada.
-- PAG-06: `vencerAnticipos` (cada minuto, pg-boss) cancela la PENDIENTE vencida y libera el horario; pagar tarde: ANTICIPO_VENCIDO. PAG-07: devolución del anticipo (a REEMBOLSADO) si cancela el cliente en plazo o la barbería; la conserva si cancela tarde o no llega (RN-35); reasignar no la devuelve (D-64).
+### Anticipo de prueba (T6.11, T6.5, D-86 a D-90)
+
+- El propietario consulta y conecta la cuenta de su barbería con GET y PUT /barberias/:id/cuenta-pagos. Simulada genera credenciales de demo. Payphone requiere token y tienda de pruebas. El panel muestra la comisión del proveedor y el neto aproximado para USD 5.00. DeUna figura como próxima.
+- En POST /citas aplicar RN-PAG-D/E bajo bloqueo y congelar cobro y política. El personal sigue D-67. El cliente consulta el detalle de su propia cita, acepta y solicita POST /citas/:id/anticipo con `{acepto:true}`. Responde 201 con URL de navegador. El plazo es el de D-89. Un fallo cancela la cita. El cliente puede reabrir el cobro vigente.
+- POST /pagos/webhook procesa la simulación firmada (firma inválida 401 FIRMA_INVALIDA). En Payphone, notificación externa o GET /pagos/retorno disparan Confirm autenticado, comparando referencia, importe, moneda, transacción y estado. Solo una aprobación vigente confirma la cita. El duplicado resulta inocuo y la aprobación tardía inicia reverso. La simulación se abre en GET /pagos/prueba y responde mediante POST en esa ruta.
+- El cliente nunca envía tarjeta a Barlis. El cobro conserva su relación con la cuenta original. Las notificaciones, la auditoría y los ingresos respetan la transición efectiva. El flujo manual de reembolsos y riesgo corresponde a B (D-91 a D-93).
+- Pruebas CU-24 A1 a A5, carrera entre duplicados y vencimiento exacto, aislamiento, exposición de secretos y PO-13. El pago simulado permite probar ambos desenlaces. Payphone se valida con dobles HTTP hasta contar con tienda de prueba y dominio registrados.
 
 ## API
 | Método | Ruta | Rol | Éxito |
