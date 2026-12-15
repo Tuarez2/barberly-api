@@ -47,10 +47,10 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | IMAGEN_NO_VALIDA | 422 | La foto no muestra un solo rostro reconocible |
 | PAGO_YA_REGISTRADO | 409 | La cita ya tiene un pago registrado |
 | ANTICIPO_VENCIDO | 409 | Venció el plazo para pagar el anticipo |
-| ANTICIPO_NO_DISPONIBLE | 409 | Se intenta activar el anticipo antes de que exista el pago en línea (E5.B) (D-65) |
+| ANTICIPO_NO_DISPONIBLE | 409 | Se intenta activar el anticipo sin cuenta disponible (D-87) |
 | FIRMA_INVALIDA | 401 | La notificación de la pasarela no tiene una firma válida |
 | INTERNO | 500 | Error interno (mensaje genérico; el detalle solo en logs) |
 
 ## Dudas
 
-1. §10.4 usa 503 también para la pasarela; el Anexo B solo tiene IA_NO_DISPONIBLE.
+1. Para fallos de transporte de la pasarela se reutiliza ANTICIPO_NO_DISPONIBLE con 503 (§10.4).

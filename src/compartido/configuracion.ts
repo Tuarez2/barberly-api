@@ -5,6 +5,17 @@ import { exigirClaveGemini, variablesAsesorEstilo } from './proveedores-ia/varia
 export const esquemaConfiguracion = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PASARELA_PAGOS: z.enum(['desactivada', 'simulada', 'memoria', 'payphone']).optional(),
+    PAGOS_URL_PUBLICA: z
+      .url({ protocol: /^https?$/ })
+      .default('http://localhost:3000')
+      .transform((url) => url.replace(/\/+$/, '')),
+    PAGOS_CLAVE_CIFRADO: z
+      .string()
+      .regex(/^[A-Za-z0-9+/]{43}=$/)
+      .optional(),
+    PAGOS_VERSION_CLAVE: z.coerce.number().int().positive().default(1),
+    PAGOS_SECRETO_WEBHOOK: z.string().min(32).optional(),
     PUERTO: z.coerce.number().int().min(1).max(65535).default(3000),
     // D-19: PostgreSQL. Se aceptan los dos esquemas que usan los proveedores.
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//),
@@ -152,6 +163,13 @@ export const esquemaConfiguracion = z
   })
   .transform((datos) => ({
     ...datos,
+    PASARELA_PAGOS:
+      datos.PASARELA_PAGOS ??
+      (datos.NODE_ENV === 'production'
+        ? 'desactivada'
+        : datos.NODE_ENV === 'test'
+          ? 'memoria'
+          : 'simulada'),
     SECRETO_CLAVE_CLIENTE:
       datos.SECRETO_CLAVE_CLIENTE ?? 'barberly-dev-secreto-clave-cliente-no-usar-en-produccion-32',
   }));

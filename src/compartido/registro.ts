@@ -21,9 +21,17 @@ export const registro = pino({
   level: process.env.NODE_ENV === 'test' ? 'silent' : 'info',
   redact: {
     paths: [
+      ...[
+        'tienda',
+        'token',
+        'cifrado',
+        'PAGOS_CLAVE_CIFRADO',
+        'PAGOS_SECRETO_WEBHOOK',
+        'urlPago',
+        'firma',
+      ].flatMap((campo) => [campo, `*.${campo}`, `*.*.${campo}`]),
       'authorization',
       'clave',
-      'token',
       'tokenHash',
       'claveHash',
       'tokenAcceso',
@@ -39,7 +47,6 @@ export const registro = pino({
       'FIREBASE_CUENTA_SERVICIO_JSON',
       '*.authorization',
       '*.clave',
-      '*.token',
       '*.tokenHash',
       '*.claveHash',
       '*.tokenAcceso',

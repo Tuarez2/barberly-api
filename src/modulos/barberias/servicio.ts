@@ -499,6 +499,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     })),
     // T3.2: la app muestra las horas de la disponibilidad en la zona de la barberia.
     zonaHoraria: fila.zonaHoraria,
+    ...(filaReglas.anticipoActivo ? { anticipoPosible: true } : {}),
     // ADM-10: publicas para todos; el miembro ACTIVO recibe el <reglas> completo.
     reglas: fila.miembro
       ? reglasCompletas(

@@ -642,7 +642,7 @@ export const esquemaEdicionReglas = z
           (monto) => BigInt(monto.replace('.', '')) >= 100n,
           'El monto debe estar entre 1.00 y 999.99',
         ),
-      porcentajeAnticipo: entero('porcentajeAnticipo', 1, 100),
+      porcentajeAnticipo: entero('porcentajeAnticipo', 10, 50),
       minutosPagoAnticipo: z
         .number({ error: 'minutosPagoAnticipo debe ser 15, 30 o 60' })
         .refine(
@@ -705,11 +705,13 @@ export function calcularMontoAnticipo(
   let bruto: bigint;
   if (configuracion.tipoAnticipo === 'FIJO') {
     if (configuracion.montoAnticipo == null) throw new RangeError('Falta montoAnticipo');
-    bruto = aCentavos(configuracion.montoAnticipo);
+    const fijo = aCentavos(configuracion.montoAnticipo);
+    const tope = precioCentavos / 2n;
+    bruto = fijo > tope ? tope : fijo;
   } else {
     const porcentaje = configuracion.porcentajeAnticipo;
-    if (porcentaje == null || !Number.isInteger(porcentaje) || porcentaje < 1 || porcentaje > 100) {
-      throw new RangeError('porcentajeAnticipo debe ser un entero de 1 a 100');
+    if (porcentaje == null || !Number.isInteger(porcentaje) || porcentaje < 10 || porcentaje > 50) {
+      throw new RangeError('porcentajeAnticipo debe ser un entero de 10 a 50');
     }
     bruto = (precioCentavos * BigInt(porcentaje) + 50n) / 100n;
   }
@@ -718,6 +720,7 @@ export function calcularMontoAnticipo(
 }
 
 export const esquemaDetalleBarberia = z.object({
+  anticipoPosible: z.boolean().optional(),
   id: z.uuid(),
   nombre: z.string(),
   descripcion: z.string().nullable(),
@@ -1497,7 +1500,36 @@ export type EstadoCita = (typeof ESTADOS_CITA)[number];
 
 // <cita> (D4): dinero como texto con 2 decimales; instantes en ISO 8601 UTC. puedeCancelar: estado
 // PENDIENTE o CONFIRMADA y faltan al menos minutosMinCancelacion para el inicio (RN-13).
+export const esquemaCuentaPagos = z.object({
+  proveedor: z.enum(['desactivada', 'simulada', 'memoria', 'payphone']),
+  ultimosCuatro: z.string().length(4).nullable(),
+  permitePayphone: z.boolean(),
+  terminacionPayphone: z.string().length(4).nullable(),
+});
+export type CuentaPagos = z.infer<typeof esquemaCuentaPagos>;
+export const esquemaEntradaCuentaPagos = z.discriminatedUnion('proveedor', [
+  z.strictObject({ proveedor: z.literal('simulada') }),
+  z.strictObject({
+    proveedor: z.literal('payphone'),
+    token: z.string().regex(/^[!-~]{8,4096}$/),
+    tienda: z.string().regex(/^[A-Za-z0-9_-]{5,120}$/),
+    pruebas: z.literal(true),
+  }),
+]);
+export type EntradaCuentaPagos = z.infer<typeof esquemaEntradaCuentaPagos>;
+export const esquemaAceptarAnticipo = z.strictObject({ acepto: z.literal(true) });
+export const esquemaInicioAnticipo = z.object({ url: z.url() });
+export const esquemaPoliticaAnticipo = z.object({
+  monto: z.string().regex(/^\d+\.\d{2}$/),
+  venceEn: z.iso.datetime(),
+  devolucionHastaEn: z.iso.datetime(),
+  zonaHoraria: z.string(),
+  condiciones: z.string(),
+  minutosMinCancelacion: z.number().int(),
+});
 export const esquemaCita = z.object({
+  politicaAnticipo: esquemaPoliticaAnticipo.optional(),
+  anticipoAceptadoEn: z.iso.datetime().nullable().optional(),
   id: z.uuid(),
   estado: z.enum(ESTADOS_CITA),
   iniciaEn: z.iso.datetime(),

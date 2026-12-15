@@ -354,6 +354,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.46 | Panel (`web/`): campana con contador en barra lateral y cabecera móvil, página `/notificaciones` (Hoy/Esta semana/Anteriores en zona horaria de la barbería, marcar uno/todos, paginación, enlaces O3, cambio al cambiar barbería AUT-09), consulta periódica 60 s solo con pestaña visible y pruebas | AUT-09, PNL-01, D-84 | `tarea/notificaciones-panel-t5` | T10.43 | hecha |
 | T10.47 | App (`frontend/`): estabilizar prueba intermitente `"T8.26: mientras POST /citas sigue en curso…"` en `pruebas/reserva-confirmar.prueba.tsx` esperando el estado `disabled` con `waitFor` | RES-06, D-26 | `tarea/notificaciones-panel-t6` | E4D.H | hecha |
 | T10.48 | App (`frontend/`): al tocar push `BLOQUEO_POR_APROBAR` sin `EXPO_PUBLIC_URL_PANEL`, mostrar el aviso existente de gestión en el panel web en vez de silencio o pantalla rota, y pruebas | D-10, D-80, D-84 | `tarea/notificaciones-panel-t7` | T10.43 | hecha |
+| T10.49 | Panel: contraste de enlaces en tarjetas y accesibilidad de contadores (PR panel #50) | D-26, WCAG 1.4.3 | `fix/contraste-enlaces-panel` | T8.77 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -361,7 +362,7 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 
 | Func. | Rama del PR | Tareas | Entrega |
 | --- | --- | --- | --- |
-| E5.A | `docs/pagos-anticipo` | T6.11 | Especificación del flujo de pago del anticipo (la configuración ya está en `panel-2.md`); la de estadísticas pasó a E5.C (T6.1) |
+| E5.A | `funcionalidad/anticipo` | T6.11 | Especificación del flujo de pago del anticipo (la configuración ya está en `panel-2.md`); la de estadísticas pasó a E5.C (T6.1) |
 | E5.B | `funcionalidad/anticipo` | T6.5 | PAG-04 a PAG-07, D-24, D-61 a D-65; desbloquea el interruptor del anticipo |
 | E5.C | `funcionalidad/panel-estadisticas` | T6.1, T6.2, T6.3, T6.9, T6.4, T6.10, T6.6 | EST-01 a EST-08, HU-ADM-04, HU-EST-01 a HU-EST-03, IA-12, D-85; Estadísticas en el menú del panel 2.0, exportar CSV y resumen semanal con IA en la bandeja del panel |
 | E5.F | `funcionalidad/pagos-local-riesgo` | T4.5, T9.14, T6.7 | PAG-02, PAG-03, IA-11; Pagos en el menú del panel 2.0 y riesgo de ausencia (salió de E5.C) |
@@ -371,9 +372,9 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
 | T6.1 | API (`docs/`): decisión D-85 (periodos, fórmulas de ingresos, ocupación, mapa de calor, clientes, asesor, CSV, resumen semanal con IA y punto único de suscripción), `especificaciones/estadisticas.md`, `RN-EST-A` a `RN-EST-E`, `RESUMEN_SEMANAL` en `notificaciones.md`, `pantallas.md` y hoja de ruta | §3.9, IA-12, RN-37, RN-38, D-85 | `tarea/panel-estadisticas-t1` | Etapa 4C | hecha |
-| T6.11 | Especificación del flujo de pago del anticipo (cobro, webhook, vencimiento y devolución) y sus Dudas; la configuración ya está decidida (D-61 a D-65, `panel-2.md`) | §3.8, §4.6 | `docs/pagos-anticipo` | Etapa 4C | pendiente |
+| T6.11 | Especificación del flujo de pago del anticipo (cobro, webhook, vencimiento y devolución) y sus Dudas; la configuración ya está decidida (D-61 a D-65, `panel-2.md`) | §3.8, §4.6 | `docs/pagos-anticipo` | Etapa 4C | hecha |
 | T4.5 | API: pagos de la barbería con filtros y corregir pago (`PATCH /pagos/:id`); las citas pasaron a T9.6 | PAG-02, PAG-03, D-47 | `feat/administracion-pagos` | T6.11 | pendiente |
-| T6.5 | API, app y panel: anticipo con PasarelaPagos (Payphone en modo de prueba) y webhook; monto fijo o porcentaje, exclusiones, plazo, alcance y devolución según D-61 a D-65; quitar ANTICIPO_NO_DISPONIBLE y desbloquear el interruptor del panel | PAG-04 a PAG-07, RN-34, RN-35, RN-PAG-D a RN-PAG-F, SEG-16, D-24, D-61 a D-65 | `feat/pagos-anticipo` | T4.9, T9.11, T9.12, T6.11 | pendiente |
+| T6.5 | API, app y panel: cobro de prueba, cuenta por barbería, aceptación, confirmación y reverso tardío (D-86 a D-90). Devoluciones por cancelación y riesgo quedan en B (D-91 a D-93) | PAG-04 a PAG-07, RN-34, RN-35, RN-PAG-D a RN-PAG-F, SEG-16, D-24, D-61 a D-65 | `feat/pagos-anticipo` | T4.9, T9.11, T9.12, T6.11 | hecha |
 | T6.2 | API: `GET /barberias/:id/estadisticas` (periodos y periodo anterior, tarjetas con ocupación, ingresos por barbero, día y método en SQL) y punto único `funcionalidadDisponible` en `src/compartido/plan.ts`; contrato en los 3 repos | EST-01 a EST-03, RN-37, RN-38, RN-EST-A, RN-EST-B, HU-EST-01, D-85 | `tarea/panel-estadisticas-t2` | T6.1 | hecha |
 | T6.3 | API: `GET /barberias/:id/estadisticas/demanda` (ocupación por barbero, mapa de calor, cancelaciones, ausencias, servicios y asesor) e índice `consultas_estilo (barberiaId, creadoEn)` | EST-04 a EST-06, RN-EST-B, HU-EST-02, D-85 | `tarea/panel-estadisticas-t3` | T6.2 | hecha |
 | T6.9 | API: clientes del periodo (nuevos, recurrentes, frecuentes y sin visitas en 45 días) en `demanda` y `GET /barberias/:id/estadisticas/exportar` (CSV con BOM y fórmulas neutralizadas) | EST-07, EST-08, RN-EST-C, RN-EST-D, HU-EST-03, D-85 | `tarea/panel-estadisticas-t4` | T6.3 | hecha |

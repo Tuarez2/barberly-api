@@ -151,14 +151,14 @@ Los pasos 1 a 4 son exactamente la regla D-07 (no la cambian). La causa de "no p
 Referencia: DERCAS §9.2. Los cambios son de la E4C.E (T9.11):
 - Barberia:
   - `tipoAnticipo` (`FIJO` o `PORCENTAJE`, por defecto `FIJO`, D-61);
-  - `porcentajeAnticipo` (Int nulo, 1 a 100);
-  - `minutosPagoAnticipo` (Int, 15, 30 o 60, por defecto 30, D-63);
+  - `porcentajeAnticipo` (Int nulo, 10 a 50 para nuevas configuraciones);
+  - `minutosPagoAnticipo` (Int, 15, 30 o 60, por defecto 15, D-89);
   - `alcanceAnticipo` (`TODOS` o `CON_AUSENCIAS`, por defecto `TODOS`, D-65);
   - `montoAnticipo` ya existe.
 - Servicio: `sinAnticipo` (Boolean, por defecto `false`, D-62).
 - Cita: no cambia. RES-16 usa `clienteId` nulo, `nombreCliente` y `telefonoCliente`, que ya existen.
 - Restricciones CHECK:
-  - `porcentajeAnticipo` entre 1 y 100 o nulo;
+  - `porcentajeAnticipo` entre 1 y 100 o nulo en la base para conservar valores anteriores. La API exige 10 a 50 en nuevas escrituras (D-88);
   - `minutosPagoAnticipo` en (15, 30, 60);
   - `montoAnticipo` entre 1.00 y 999.99 o nulo;
   - con `tipoAnticipo` `FIJO` y `anticipoActivo`, `montoAnticipo` no nulo;
@@ -250,13 +250,13 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
   | `anticipoActivo` | booleano |
   | `tipoAnticipo` | `FIJO` o `PORCENTAJE` |
   | `montoAnticipo` | 1.00 a 999.99, con 2 decimales |
-  | `porcentajeAnticipo` | 1 a 100 |
+  | `porcentajeAnticipo` | 10 a 50 |
   | `minutosPagoAnticipo` | 15, 30 o 60 |
   | `alcanceAnticipo` | `TODOS` o `CON_AUSENCIAS` |
   | `serviciosSinAnticipo` | arreglo de `servicioId` de la barbería, que reemplaza el conjunto |
 
 - Validación cruzada: si queda `anticipoActivo` con `FIJO` sin monto, o con `PORCENTAJE` sin porcentaje, da DATOS_INVALIDOS.
-- Pasar `anticipoActivo` a `true` mientras `PasarelaPagos` no esté configurada da ANTICIPO_NO_DISPONIBLE 409 (RN-PNL-A). En la E5.B la condición pasa a ser "pasarela configurada en modo de prueba".
+- Pasar `anticipoActivo` a `true` mientras `PasarelaPagos` no esté configurada da ANTICIPO_NO_DISPONIBLE 409 (RN-PNL-A). La pasarela de prueba debe tener una cuenta conectada para esa barbería (D-87).
 - Los demás campos del anticipo se pueden guardar aunque el interruptor esté apagado, para dejarlo listo.
 - Responde 200 `{ datos: <reglas> }`. `<reglas>` es el conjunto completo de campos de la tabla (con `serviciosSinAnticipo`), más `anticipoDisponible` (booleano).
 - `GET /barberias/:id` expone las reglas según quién llama:
@@ -267,9 +267,9 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
 - Pasado el límite (inicio − ahora < `minutosMinCancelacion`), el cliente no puede cancelar desde la app: CANCELACION_TARDIA (RN-13). La mención de la devolución del anticipo llega con la E5.B (RN-35).
 
 ### `calcularMontoAnticipo` (D-61, RN-PAG-A)
-- Función compartida en `src/compartido/contrato.ts` (copias en app y panel). La usa la vista previa "Así lo verá el cliente" y, más adelante, el cobro de la E5.B (T6.5).
+- Función compartida en `src/compartido/contrato.ts` (copias en app y panel). La usa la vista previa "Así lo verá el cliente" y el cobro de la E5.B (T6.5).
 - Entrada: el precio como texto decimal y la configuración (`tipoAnticipo`, `montoAnticipo`, `porcentajeAnticipo`). Salida: texto con 2 decimales.
-- Calcula en centavos enteros, sin punto flotante, y redondea la mitad hacia arriba. `FIJO` usa `montoAnticipo`; `PORCENTAJE` usa precio × porcentaje / 100.
+- Calcula en centavos enteros, sin punto flotante, y redondea la mitad hacia arriba. `FIJO` usa `montoAnticipo` con tope de la mitad del precio en centavos enteros; `PORCENTAJE` usa precio × porcentaje / 100.
 - El resultado es como mínimo "1.00" y nunca mayor que el precio.
 - `PATCH /barberias/:id/servicios/:servicioId` acepta también `sinAnticipo`.
 

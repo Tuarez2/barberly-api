@@ -747,7 +747,7 @@ async function eliminarCuentaEnTx(
         perfilBarberoId: { in: perfilBarberoIds },
         iniciaEn: { gt: instante },
         estado: { in: ['PENDIENTE', 'CONFIRMADA'] },
-        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lt: instante } },
+        NOT: { estado: 'PENDIENTE', anticipoVenceEn: { lte: instante } },
       },
     });
     if (totalCitas > 0) {
