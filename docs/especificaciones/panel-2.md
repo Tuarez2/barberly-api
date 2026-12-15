@@ -426,7 +426,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 ## Fuera de alcance
 - Cobro del anticipo, webhook, vencimiento, devolución y desbloquear el interruptor: E5.B (T6.5), con D-61 a D-65 ya decididas.
 - Pagos y Corregir pago del panel, estadísticas y resumen con IA: E5.C.
-- Riesgo de ausencia por reglas (IA-11): T6.7 amplía `alcanceAnticipo` sin cambiar el campo.
+- Riesgo de ausencia por reglas (IA-11): T6.7 aplica D-93 a `alcanceAnticipo` sin cambiar el campo. El panel muestra la pausa por devoluciones (D-92) con enlace a los casos abiertos.
 - Ver la agenda de los compañeros desde la app (ADM-12), reprogramar (RES-11) y responder reseñas.
 - Diseño de escritorio en Figma: se construye con los tokens y estos principios. Si el usuario lo pide, `disenador-ui` lo lleva a Figma aparte.
 

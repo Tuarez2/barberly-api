@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { baseDatos } from '../base-datos';
 import { configuracion, type Configuracion } from '../configuracion';
 import { ErrorNegocio } from '../errores';
+import { registro } from '../registro';
 
 const credenciales = z.strictObject({ token: z.string().min(8), tienda: z.string().min(5) });
 export type Credenciales = z.infer<typeof credenciales>;
@@ -128,8 +129,23 @@ export async function validarInicioPagos(resolver = resolverDominio) {
   const cuentas = await baseDatos.cuentaPagos.findMany({
     where: { proveedor: 'payphone', activa: true },
   });
-  for (const cuenta of cuentas) descifrar(cuenta);
-  if (!cuentas.length) return;
+  let disponibles = 0;
+  for (const cuenta of cuentas) {
+    try {
+      descifrar(cuenta);
+      disponibles += 1;
+    } catch {
+      await baseDatos.cuentaPagos.updateMany({
+        where: { id: cuenta.id, barberiaId: cuenta.barberiaId, activa: true },
+        data: { activa: false },
+      });
+      registro.error(
+        { cuentaId: cuenta.id, barberiaId: cuenta.barberiaId },
+        'Cuenta Payphone desactivada: no se pudieron descifrar sus credenciales',
+      );
+    }
+  }
+  if (!disponibles) return;
   const destinos = await resolver(new URL(configuracion.PAGOS_URL_PUBLICA).hostname).catch(
     () => [],
   );

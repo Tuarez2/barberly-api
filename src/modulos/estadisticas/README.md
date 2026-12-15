@@ -19,7 +19,7 @@ Las rutas se montan en `/barberias` con `autenticar → contextoBarberia → exi
 
 ## Cálculos (D-85)
 
-- **Ingresos (RN-37):** pagos `APROBADO`: `FINAL` siempre; `ANTICIPO` solo si la cita quedó `COMPLETADA`, `CANCELADA` o `AUSENTE`. Se asignan al día local del `iniciaEn` de su cita. Por barbero (activos en el periodo o con ingresos), por día (con ceros) y por método (los cuatro, con ceros).
+- **Ingresos (RN-37):** pagos `APROBADO`: `FINAL` siempre; `ANTICIPO` solo si la cita quedó `COMPLETADA`, `CANCELADA` o `AUSENTE` y el anticipo no entró en devolución (D-91). Se asignan al día local del `iniciaEn` de su cita. Por barbero (activos en el periodo o con ingresos), por día (con ceros) y por método (los cuatro, con ceros).
 - **Citas:** `COMPLETADA`. **Ticket:** ingresos de citas `COMPLETADA` / citas `COMPLETADA`.
 - **Ocupación (RN-EST-B):** minutos de citas `CONFIRMADA`, `COMPLETADA`, `AUSENTE` y `PENDIENTE` no vencida / minutos del horario propio menos pausa, bloqueos (`APROBADO` y `PENDIENTE`) y cierres, con 1 decimal y tope 100. Cada barbero cuenta solo mientras su membresía estuvo `ACTIVO`, reconstruido de la auditoría (`compartido/actividad-barberos.ts`). Las ausencias sí ocupan; el Resumen (`/resumen`) no las cuenta, así que su porcentaje puede diferir.
 - **Demanda (`/demanda`):** ocupación por barbero con sus minutos; mapa de calor de citas reservadas por día ISO y hora local (solo celdas con citas); cancelaciones por cliente (`canceladaPorId` = cliente), por personal (otro usuario) y por sistema (sin actor: anticipo vencido) y ausencias; top 5 de servicios por citas `COMPLETADA` y por ingresos RN-37.

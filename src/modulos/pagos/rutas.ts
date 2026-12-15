@@ -1,5 +1,10 @@
 import { Router, urlencoded } from 'express';
 
+import {
+  esquemaConsultaDevoluciones,
+  esquemaMarcarDevolucion,
+  esquemaResponderDevolucion,
+} from '../../compartido/contrato';
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
@@ -23,6 +28,25 @@ rutasPagos.post(
   autenticar,
   validar(esquemaAceptarAnticipo),
   controlador.anticipo,
+);
+rutasPagos.get(
+  '/barberias/:id/devoluciones',
+  ...propietario,
+  validar(esquemaConsultaDevoluciones, 'query'),
+  controlador.devoluciones,
+);
+rutasPagos.patch(
+  '/barberias/:id/devoluciones/:pagoId',
+  ...propietario,
+  validar(esquemaMarcarDevolucion),
+  controlador.marcarDevolucion,
+);
+rutasPagos.get('/citas/:id/devolucion', autenticar, controlador.devolucion);
+rutasPagos.patch(
+  '/citas/:id/devolucion',
+  autenticar,
+  validar(esquemaResponderDevolucion),
+  controlador.responderDevolucion,
 );
 rutasPagos.post('/pagos/webhook', controlador.webhook);
 rutasPagos.get('/pagos/retorno', validar(esquemaRetorno, 'query'), controlador.retorno);

@@ -1,6 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import { baseDatos } from '../../compartido/base-datos';
+import {
+  contarAusenciasRecientes,
+  MIN_AUSENCIAS_MARCA,
+  VENTANA_CERRADAS_AUSENCIAS,
+} from '../../compartido/clientes-barberia';
 import { configuracion } from '../../compartido/configuracion';
 import {
   calcularMontoAnticipo,
@@ -18,11 +23,18 @@ import {
   enlacePayphone,
 } from '../../compartido/pasarelas';
 import { cifrar, descifrar, sinPasarela } from '../../compartido/pasarelas/cuentas';
+import { funcionalidadDisponible } from '../../compartido/plan';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import type { Prisma } from '../../generado/prisma/client';
 import { avisarCita } from '../notificaciones/servicio';
 import { eliminarFotosReferencia } from '../reservas/servicio';
+import {
+  anticipoPausadoPorDevoluciones,
+  bloquearPausaAnticipo,
+  procesarReversoPendiente,
+  solicitarDevolucion,
+} from './devoluciones';
 import { esquemaEvento, esquemaNotificacion } from './esquemas';
 
 const noEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese pago');
@@ -100,6 +112,8 @@ export async function prepararAnticipo(
   inicio: Date,
   instante: Date,
 ) {
+  await bloquearPausaAnticipo(tx, barberiaId);
+  if (await anticipoPausadoPorDevoluciones(tx, barberiaId, ahora())) return null;
   const reglas = await tx.barberia.findFirstOrThrow({
     where: { id: barberiaId },
     select: {
@@ -117,16 +131,30 @@ export async function prepararAnticipo(
   });
   if (!reglas.anticipoActivo || reglas.servicios[0]?.sinAnticipo || precio.isZero()) return null;
   if (reglas.alcanceAnticipo === 'CON_AUSENCIAS') {
-    const ausencia = await tx.cita.findFirst({
+    if (!funcionalidadDisponible(barberiaId, 'RIESGO_AUSENCIA')) return null;
+    const cliente = await tx.usuario.findUniqueOrThrow({
+      where: { id: clienteId },
+      select: { telefono: true },
+    });
+    const cerradas = await tx.cita.findMany({
       where: {
         barberiaId,
-        clienteId,
-        estado: 'AUSENTE',
-        iniciaEn: { gte: new Date(instante.getTime() - 180 * 86400000), lt: instante },
+        OR: [
+          { clienteId },
+          ...(cliente.telefono ? [{ clienteId: null, telefonoCliente: cliente.telefono }] : []),
+        ],
+        estado: { in: ['COMPLETADA', 'AUSENTE'] },
+        iniciaEn: { lt: instante },
       },
-      select: { id: true },
+      orderBy: [{ iniciaEn: 'desc' }, { id: 'desc' }],
+      take: VENTANA_CERRADAS_AUSENCIAS,
+      select: { estado: true },
     });
-    if (!ausencia) return null;
+    const ausencias = contarAusenciasRecientes(cerradas);
+    const anticipacion = inicio.getTime() - instante.getTime();
+    if (ausencias < MIN_AUSENCIAS_MARCA && !(ausencias === 1 && anticipacion < 2 * 60 * 60_000)) {
+      return null;
+    }
   }
   const cuenta = reglas.cuentasPagos[0];
   if (
@@ -177,7 +205,6 @@ const seleccionPago = {
   cuentaPagos: true,
   transaccionPasarela: true,
   urlPago: true,
-  reembolsoPendienteEn: true,
   cita: {
     select: {
       estado: true,
@@ -255,6 +282,7 @@ async function procesarAviso(aviso: AvisoPago) {
   if (!identidad.cita.anticipoAceptadoEn) throw noEncontrado();
   if (identidad.transaccionPasarela) return;
   const cobroConfirmacion = cobroDe(identidad);
+  const instanteCobro = ahora();
   let aprobadoConfirmado: boolean | undefined;
   let errorConfirmacion: unknown;
   try {
@@ -287,9 +315,12 @@ async function procesarAviso(aviso: AvisoPago) {
         estado,
         transaccionPasarela: aviso.transaccion,
         urlPago: null,
-        reembolsoPendienteEn: devolver ? instante : null,
+        anticipoCobradoEn: aprobado ? instanteCobro : null,
       },
     });
+    const devolucion = devolver
+      ? await solicitarDevolucion(tx, pago.citaId, pago.barberiaId, instante, true)
+      : null;
     if (pendiente) {
       await tx.registroAuditoria.create({
         data: {
@@ -327,9 +358,9 @@ async function procesarAviso(aviso: AvisoPago) {
       },
     });
     return {
-      id: pago.id,
       citaId: pago.citaId,
-      devolver,
+      barberiaId: pago.barberiaId,
+      devolucion,
       cancelada: pendiente && !confirmar,
       foto: pago.cita.archivoFotoReferencia,
       ofrecerHorario: pendiente && !confirmar && vigente,
@@ -346,38 +377,10 @@ async function procesarAviso(aviso: AvisoPago) {
           );
         });
     if (resultado.foto) eliminarFotosReferencia([resultado.foto]);
-    avisarCita('CITA_CANCELADA', resultado.citaId);
+    avisarCita('CITA_CANCELADA', resultado.citaId, resultado.devolucion !== null);
   }
-  if (resultado?.devolver) await intentarReverso(resultado.id);
-}
-
-// La solicitud de reverso queda persistida antes de hablar con la pasarela.
-export async function intentarReverso(id: string) {
-  await baseDatos.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM pagos WHERE id = ${id}::uuid FOR UPDATE`;
-    const pago = await tx.pago.findFirst({
-      where: { id, tipo: 'ANTICIPO', reembolsoPendienteEn: { not: null } },
-      select: seleccionPago,
-    });
-    if (!pago) return;
-    const cobro = cobroDe(pago);
-    const revertido = await pasarelaActual()
-      .devolver(cobro)
-      .catch(() => false);
-    if (!revertido) return;
-    await tx.pago.update({
-      where: { id },
-      data: { estado: 'REEMBOLSADO', reembolsoPendienteEn: null },
-    });
-    await tx.registroAuditoria.create({
-      data: {
-        barberiaId: pago.barberiaId,
-        tipoEntidad: 'Pago',
-        entidadId: id,
-        accion: 'ANTICIPO_REEMBOLSADO',
-      },
-    });
-  }, transaccion);
+  if (resultado?.devolucion)
+    await procesarReversoPendiente(resultado.devolucion, resultado.barberiaId);
 }
 
 export async function webhook(cuerpo: Buffer, firma: string) {

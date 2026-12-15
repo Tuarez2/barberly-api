@@ -369,7 +369,11 @@ async function avisarPropietariosBarberia(
 // Destinos panel (D-84): en CITA_CANCELADA avisa a los propietarios ACTIVO (barberiaId presente, sin
 // push, excluyendo al actor) solo si el cliente cancelo con inicio dentro de las proximas 24 h o si
 // el personal cancelo con menos de 2 h (esCancelacionTardia, D-80).
-async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> {
+async function avisar(
+  tipo: TipoAvisoCambioCita,
+  citaId: string,
+  conDevolucion: boolean,
+): Promise<void> {
   const cita = await baseDatos.cita.findUnique({
     where: { id: citaId },
     select: {
@@ -406,13 +410,19 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
   // E4B.L, D-80: si la barberia cancela con menos de 2 horas, el cliente recibe un aviso que lo dice
   // y lo invita a elegir otra hora; el barbero recibe el de siempre.
   const tardiaPersonal = tipo === 'CITA_CANCELADA' && esCancelacionTardia(cita);
-  const avisoCliente: AvisoPush = tardiaPersonal
+  const contextoCliente: AvisoPush = tardiaPersonal
     ? {
         titulo: 'La barbería canceló tu cita',
         cuerpo: `Te avisamos con poco tiempo: ${cita.servicio.nombre}, ${cuando}. Elige otra hora.`,
         datos: { tipo, citaId, tardia: true },
       }
     : aviso;
+  const avisoCliente = conDevolucion
+    ? {
+        ...contextoCliente,
+        cuerpo: `${contextoCliente.cuerpo} Consulta la devolución del anticipo en el detalle.`,
+      }
+    : contextoCliente;
   // Un envio por usuario: el fallo de uno no impide el del otro.
   const envios: Promise<void>[] = [...destinos].map((usuarioId) =>
     enviarAvisoAUsuario(usuarioId, usuarioId === cita.clienteId ? avisoCliente : aviso).catch(
@@ -463,9 +473,11 @@ async function avisar(tipo: TipoAvisoCambioCita, citaId: string): Promise<void> 
 }
 
 // RN-NOT-A: llamar tras el commit. No espera el resultado ni lanza: el fallo solo va al log.
-export function avisarCita(tipo: TipoAvisoCambioCita, citaId: string): void {
+export function avisarCita(tipo: TipoAvisoCambioCita, citaId: string, conDevolucion = false): void {
   rastrearAvisoSegundoPlano(
-    avisar(tipo, citaId).catch((error: unknown) => registrarFallo(tipo, citaId, error)),
+    avisar(tipo, citaId, conDevolucion).catch((error: unknown) =>
+      registrarFallo(tipo, citaId, error),
+    ),
   );
 }
 

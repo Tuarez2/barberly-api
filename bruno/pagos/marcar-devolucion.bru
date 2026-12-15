@@ -1,0 +1,23 @@
+meta {
+  name: Registrar un comprobante de devolución
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/devoluciones/{{pagoId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {"version":2,"comprobante":"COMP-001"}
+}
+
+assert {
+  res.status: eq 200
+}

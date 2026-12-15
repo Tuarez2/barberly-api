@@ -26,7 +26,11 @@ function whereIngresos(
     },
     OR: [
       { tipo: 'FINAL' },
-      { tipo: 'ANTICIPO', cita: { estado: { in: ['COMPLETADA', 'CANCELADA', 'AUSENTE'] } } },
+      {
+        tipo: 'ANTICIPO',
+        devolucionEstado: null,
+        cita: { estado: { in: ['COMPLETADA', 'CANCELADA', 'AUSENTE'] } },
+      },
     ],
   };
 }
