@@ -18,6 +18,7 @@ import {
   enlacePayphone,
 } from '../../compartido/pasarelas';
 import { cifrar, descifrar, sinPasarela } from '../../compartido/pasarelas/cuentas';
+import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import type { Prisma } from '../../generado/prisma/client';
 import { avisarCita } from '../notificaciones/servicio';
@@ -246,22 +247,34 @@ export async function iniciarCobro(clienteId: string, citaId: string) {
 }
 
 async function procesarAviso(aviso: AvisoPago) {
+  const identidad = await baseDatos.pago.findFirst({
+    where: { referenciaPasarela: aviso.referencia, tipo: 'ANTICIPO' },
+    select: seleccionPago,
+  });
+  if (!identidad) throw noEncontrado();
+  if (!identidad.cita.anticipoAceptadoEn) throw noEncontrado();
+  if (identidad.transaccionPasarela) return;
+  const cobroConfirmacion = cobroDe(identidad);
+  let aprobadoConfirmado: boolean | undefined;
+  let errorConfirmacion: unknown;
+  try {
+    aprobadoConfirmado = await pasarelaActual().confirmar(cobroConfirmacion, aviso);
+  } catch (error) {
+    errorConfirmacion = error;
+  }
   const resultado = await baseDatos.$transaction(async (tx) => {
-    const identidad = await tx.pago.findFirst({
-      where: { referenciaPasarela: aviso.referencia, tipo: 'ANTICIPO' },
-      select: { citaId: true, barberiaId: true },
-    });
-    if (!identidad) throw noEncontrado();
+    const identidadCita = { citaId: identidad.citaId, barberiaId: identidad.barberiaId };
     // Mismo bloqueo que cancelar. Releer tras esperar para serializar webhook, retorno y vencimiento.
     await bloquearCita(tx, identidad.citaId);
     const pago = await tx.pago.findFirstOrThrow({
-      where: { ...identidad, referenciaPasarela: aviso.referencia },
+      where: { ...identidadCita, referenciaPasarela: aviso.referencia },
       select: seleccionPago,
     });
     if (!pago.cita.anticipoAceptadoEn) throw noEncontrado();
     if (pago.transaccionPasarela) return null;
+    if (errorConfirmacion !== undefined) throw errorConfirmacion;
     const cobro = cobroDe(pago);
-    const aprobado = await pasarelaActual().confirmar(cobro, aviso);
+    const aprobado = aprobadoConfirmado === true;
     const instante = ahora();
     const pendiente = pago.cita.estado === 'PENDIENTE';
     const vigente = pendiente && pago.cita.anticipoVenceEn && pago.cita.anticipoVenceEn > instante;
@@ -319,9 +332,19 @@ async function procesarAviso(aviso: AvisoPago) {
       devolver,
       cancelada: pendiente && !confirmar,
       foto: pago.cita.archivoFotoReferencia,
+      ofrecerHorario: pendiente && !confirmar && vigente,
     };
   }, transaccion);
   if (resultado?.cancelada) {
+    if (resultado.ofrecerHorario)
+      void import('../../tareas/ofrecer-horarios-liberados')
+        .then((m) => m.ofrecerHorariosLiberados())
+        .catch((error: unknown) => {
+          registro.error(
+            { error: error instanceof Error ? error.message : 'desconocido' },
+            'No se pudo ofrecer el horario liberado por un anticipo rechazado',
+          );
+        });
     if (resultado.foto) eliminarFotosReferencia([resultado.foto]);
     avisarCita('CITA_CANCELADA', resultado.citaId);
   }
@@ -358,6 +381,7 @@ export async function intentarReverso(id: string) {
 }
 
 export async function webhook(cuerpo: Buffer, firma: string) {
+  if (configuracion.PASARELA_PAGOS === 'desactivada') throw noEncontrado();
   const payphone = configuracion.PASARELA_PAGOS === 'payphone';
   if (!payphone) verificarFirma(cuerpo, firma);
   let datos: unknown;
@@ -384,7 +408,9 @@ export async function retorno(referencia: string, id: number) {
 }
 
 export async function validarPagina(referencia: string, firma: string) {
-  if (configuracion.PASARELA_PAGOS === 'payphone') throw noEncontrado();
+  // La pagina de prueba solo existe con la pasarela simulada (o memoria en pruebas).
+  if (configuracion.PASARELA_PAGOS === 'payphone' || configuracion.PASARELA_PAGOS === 'desactivada')
+    throw noEncontrado();
   if (!paginaValida(referencia, firma)) throw noEncontrado();
   const pago = await baseDatos.pago.findFirst({
     where: {

@@ -57,8 +57,11 @@ export function descifrar(cuenta: Contexto & { cifrado: string }) {
 
 export function validarEntornoPagos(datos: Configuracion) {
   const proveedor = datos.PASARELA_PAGOS;
-  if (datos.NODE_ENV === 'production' && proveedor !== 'payphone')
-    throw new Error('En producción PASARELA_PAGOS debe ser payphone');
+  if (
+    datos.NODE_ENV === 'production' &&
+    ['simulada', 'memoria'].includes(proveedor ?? 'desactivada')
+  )
+    throw new Error('En producción PASARELA_PAGOS no puede ser simulada ni memoria');
   if (proveedor === 'memoria' && datos.NODE_ENV !== 'test')
     throw new Error('La pasarela memoria solo admite pruebas');
   if (
@@ -120,15 +123,13 @@ async function resolverDominio(dominio: string) {
 
 export async function validarInicioPagos(resolver = resolverDominio) {
   validarEntornoPagos(configuracion);
+  if (configuracion.PASARELA_PAGOS === 'desactivada') return;
   if (configuracion.PASARELA_PAGOS !== 'payphone') return;
   const cuentas = await baseDatos.cuentaPagos.findMany({
     where: { proveedor: 'payphone', activa: true },
   });
-  if (!cuentas.length)
-    throw new Error(
-      'Faltan credenciales de prueba de Payphone. Conecta una cuenta de prueba desde Reglas y anticipo antes de habilitar la pasarela.',
-    );
   for (const cuenta of cuentas) descifrar(cuenta);
+  if (!cuentas.length) return;
   const destinos = await resolver(new URL(configuracion.PAGOS_URL_PUBLICA).hostname).catch(
     () => [],
   );

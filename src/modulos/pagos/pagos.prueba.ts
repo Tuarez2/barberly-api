@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
-import { configuracion } from '../../compartido/configuracion';
-import type { Cita } from '../../compartido/contrato';
+import { configuracion, esquemaConfiguracion } from '../../compartido/configuracion';
+import { esquemaCuentaPagos, type Cita } from '../../compartido/contrato';
 import { sumarIngresos } from '../../compartido/ingresos';
 import { firmarAviso, PasarelaMemoria } from '../../compartido/pasarelas';
 import {
@@ -17,6 +17,7 @@ import { registro } from '../../compartido/registro';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   crearHorarioDePrueba,
+  crearUsuarioDePrueba,
   escenarioBase,
   IDS_PRUEBA as ids,
   limpiarBase,
@@ -156,6 +157,43 @@ describe('CU-24, anticipo de prueba', () => {
     expect(await pago()).toMatchObject({ estado: 'FALLIDO', cita: { estado: 'CANCELADA' } });
     expect((await reservar()).id).not.toBe(cita.id);
   });
+  it('A1, NOT-04: rechazar un anticipo vigente ofrece el horario a la lista de espera', async () => {
+    const fecha = iniciaEn.slice(0, 10);
+    await baseDatos.horarioAtencion.updateMany({
+      where: { barberiaId, perfilBarberoId: ids.perfilBarbero, diaSemana: 3 },
+      data: { horaApertura: '10:00', horaCierre: '10:30' },
+    });
+    const cita = await reservar();
+    const pagina = await abrir(cita.id);
+    const clienteEspera = await crearUsuarioDePrueba({
+      nombre: 'Cliente en espera',
+      correo: 'espera-anticipo@barberly.test',
+    });
+    await request(app)
+      .post(ruta + '/lista-espera')
+      .set(cabecera(clienteEspera.id))
+      .send({ servicioId: ids.servicioCorte, barberoId: ids.perfilBarbero, fecha })
+      .expect(201);
+
+    const avisosEspera = () =>
+      baseDatos.notificacion.findMany({
+        where: { usuarioId: clienteEspera.id, tipo: 'HORARIO_LIBERADO' },
+      });
+    expect(await avisosEspera()).toHaveLength(0);
+    await request(app).post(pagina).type('form').send({ accion: 'rechazar' }).expect(200);
+
+    await vi.waitFor(async () => {
+      const notificaciones = await avisosEspera();
+      expect(notificaciones).toHaveLength(1);
+      expect(notificaciones[0]?.datos).toMatchObject({
+        barberiaId,
+        servicioId: ids.servicioCorte,
+        barberoId: ids.perfilBarbero,
+        fecha,
+      });
+    });
+    expect(await baseDatos.listaEspera.count({ where: { clienteId: clienteEspera.id } })).toBe(0);
+  });
   it('A2 avisos simultaneos y reintentos registran un solo ingreso y evento', async () => {
     const cita = await reservar();
     await abrir(cita.id);
@@ -217,7 +255,98 @@ describe('CU-24, anticipo de prueba', () => {
   });
 });
 
+type CasoArranque = readonly [
+  'development' | 'test' | 'production',
+  'desactivada' | 'simulada' | 'memoria' | 'payphone' | undefined,
+  'desactivada' | 'simulada' | 'memoria' | 'payphone',
+  RegExp?,
+];
+const casosArranque: readonly CasoArranque[] = [
+  ['development', undefined, 'simulada'],
+  ['development', 'desactivada', 'desactivada'],
+  ['development', 'simulada', 'simulada'],
+  ['development', 'memoria', 'memoria', /solo admite pruebas/],
+  ['development', 'payphone', 'payphone'],
+  ['test', undefined, 'memoria'],
+  ['test', 'desactivada', 'desactivada'],
+  ['test', 'simulada', 'simulada'],
+  ['test', 'memoria', 'memoria'],
+  ['test', 'payphone', 'payphone'],
+  ['production', undefined, 'desactivada'],
+  ['production', 'desactivada', 'desactivada'],
+  ['production', 'simulada', 'simulada', /producción/],
+  ['production', 'memoria', 'memoria', /producción/],
+  ['production', 'payphone', 'payphone'],
+];
+
+describe.each([false, true])('D-86: arranque con cuenta Payphone=%s', (conCuenta) => {
+  it.each(casosArranque)(
+    'NODE_ENV=%s y PASARELA_PAGOS=%s seleccionan %s',
+    async (entorno, pasarela, proveedor, errorEsperado) => {
+      if (conCuenta) await conectar(payphone).expect(200);
+
+      Object.assign(
+        configuracion,
+        esquemaConfiguracion.parse({
+          NODE_ENV: entorno,
+          PASARELA_PAGOS: pasarela,
+          DATABASE_URL: 'postgresql://localhost/barberly_prueba',
+          JWT_SECRETO: 'secreto-jwt-ficticio-para-pruebas-de-arranque',
+          SECRETO_CLAVE_CLIENTE: 'secreto-cliente-ficticio-para-pruebas-de-arranque',
+          ALMACEN_TIPO: 'memoria',
+          ENVIO_CORREO: 'memoria',
+          ENVIO_PUSH: 'memoria',
+          IA_PROVEEDOR: 'simulado',
+          URL_PANEL: 'https://panel.example.org',
+          PAGOS_URL_PUBLICA: 'https://api.example.org',
+          PAGOS_CLAVE_CIFRADO: clave,
+          PAGOS_VERSION_CLAVE: original.PAGOS_VERSION_CLAVE,
+        }),
+      );
+      expect(configuracion.PASARELA_PAGOS).toBe(proveedor);
+      const resolver = vi.fn(async () => [{ address: '8.8.8.8', family: 4 }]);
+
+      if (errorEsperado) {
+        await expect(validarInicioPagos(resolver)).rejects.toThrow(errorEsperado);
+      } else {
+        await expect(validarInicioPagos(resolver)).resolves.toBeUndefined();
+      }
+      if (conCuenta && proveedor === 'payphone') {
+        expect(resolver).toHaveBeenCalledExactlyOnceWith('api.example.org');
+      } else {
+        expect(resolver).not.toHaveBeenCalled();
+      }
+    },
+  );
+});
+
 describe('P2, SEG-04, SEG-16 y D-24', () => {
+  it('D-86: expone la pasarela desactivada en el contrato y bloquea activar el anticipo', async () => {
+    configuracion.PASARELA_PAGOS = 'desactivada';
+    const respuesta = await request(app).get(cuenta).set(propietario()).expect(200);
+    expect(esquemaCuentaPagos.parse(respuesta.body.datos)).toMatchObject({
+      proveedor: 'desactivada',
+      ultimosCuatro: null,
+    });
+    const reglas = await request(app)
+      .patch(ruta + '/reglas')
+      .set(propietario())
+      .send({ anticipoActivo: true, tipoAnticipo: 'FIJO', montoAnticipo: '4.00' })
+      .expect(409);
+    expect(reglas.body.error.codigo).toBe('ANTICIPO_NO_DISPONIBLE');
+  });
+  it('D-86: con la pasarela desactivada no hay pagina de prueba, webhook ni cobro', async () => {
+    const cita = await reservar();
+    const destino = await abrir(cita.id);
+    const { referenciaPasarela } = await pago();
+    configuracion.PASARELA_PAGOS = 'desactivada';
+    await request(app).get(destino).expect(404);
+    await request(app).post(destino).type('form').send({ accion: 'aprobar' }).expect(404);
+    const respuesta = await notificar(referenciaPasarela!);
+    expect(respuesta.status).toBe(404);
+    expect((await pago()).estado).toBe('PENDIENTE');
+    expect((await pago()).cita.estado).toBe('PENDIENTE');
+  });
   it('solo el propietario de la barberia puede ver o conectar su cuenta', async () => {
     await request(app).get(cuenta).set(cabecera(ids.propietarioOtra)).expect(404);
     await request(app).put(cuenta).set(cabecera(ids.propietarioOtra)).send(simulada).expect(404);
@@ -249,28 +378,24 @@ describe('P2, SEG-04, SEG-16 y D-24', () => {
       captura.restaurar();
     }
   });
-  it('impide seleccionar modos inseguros o sin cuenta al arrancar', async () => {
-    expect(() => validarEntornoPagos({ ...configuracion, NODE_ENV: 'production' })).toThrow(
-      /payphone/,
-    );
-    expect(() =>
-      validarEntornoPagos({ ...configuracion, NODE_ENV: 'development', PASARELA_PAGOS: 'memoria' }),
-    ).toThrow(/memoria/);
+  it('D-86: Payphone exige clave y origen HTTPS, y valida las cuentas activas al arrancar', async () => {
     configuracion.PASARELA_PAGOS = 'payphone';
     expect(() => validarEntornoPagos({ ...configuracion, PAGOS_CLAVE_CIFRADO: undefined })).toThrow(
       /CLAVE/,
     );
     expect(() =>
-      validarEntornoPagos({ ...configuracion, PAGOS_URL_PUBLICA: 'https://localhost' }),
+      validarEntornoPagos({ ...configuracion, PAGOS_URL_PUBLICA: 'http://localhost:3000' }),
     ).toThrow(/HTTPS/);
     configuracion.PAGOS_URL_PUBLICA = 'https://api.example.org';
-    await expect(validarInicioPagos()).rejects.toThrow(/credenciales/);
     await conectar().expect(409);
     await conectar(payphone).expect(200);
     await expect(
       validarInicioPagos(async () => [{ address: '192.168.1.7', family: 4 }]),
     ).rejects.toThrow(/públicas/);
-    await validarInicioPagos(async () => [{ address: '8.8.8.8', family: 4 }]);
+    configuracion.PAGOS_CLAVE_CIFRADO = Buffer.alloc(32, 8).toString('base64');
+    await expect(
+      validarInicioPagos(async () => [{ address: '8.8.8.8', family: 4 }]),
+    ).rejects.toMatchObject({ codigo: 'ANTICIPO_NO_DISPONIBLE' });
   });
   it('memoria permite inspeccionar los reversos por referencia', async () => {
     const memoria = new PasarelaMemoria();
@@ -334,13 +459,27 @@ describe('P2, SEG-04, SEG-16 y D-24', () => {
       amount: 400,
       storeId: payphone.tienda,
     };
+    // Promise.withResolvers no esta en la lib ES2023 del proyecto.
+    let liberarConfirmaciones: () => void = () => undefined;
+    const confirmaciones = {
+      promise: new Promise<void>((resolver) => {
+        liberarConfirmaciones = resolver;
+      }),
+      resolve: () => liberarConfirmaciones(),
+    };
+    let solicitudes = 0;
     const red = vi
       .fn()
       .mockResolvedValueOnce(
         Response.json({ payWithCard: 'https://pay.payphonetodoesposible.com/formulario' }),
       )
       .mockResolvedValueOnce(Response.json({ ...confirmar, amount: 401 }))
-      .mockResolvedValueOnce(Response.json(confirmar));
+      .mockImplementation(async () => {
+        solicitudes += 1;
+        if (solicitudes === 2) confirmaciones.resolve();
+        await confirmaciones.promise;
+        return Response.json(confirmar);
+      });
     vi.stubGlobal('fetch', red);
     const url = await abrir(cita.id);
     await request(app)
@@ -361,7 +500,7 @@ describe('P2, SEG-04, SEG-16 y D-24', () => {
         .query({ clientTransactionId: referencia, id: 41 })
         .expect(200),
     ]);
-    expect(red).toHaveBeenCalledTimes(3);
+    expect(red).toHaveBeenCalledTimes(4);
     expect(red).toHaveBeenLastCalledWith(
       expect.stringMatching(/button\/V2\/Confirm$/),
       expect.objectContaining({
@@ -370,6 +509,9 @@ describe('P2, SEG-04, SEG-16 y D-24', () => {
       }),
     );
     expect((await pago()).estado).toBe('APROBADO');
+    expect(
+      await baseDatos.registroAuditoria.count({ where: { accion: 'ANTICIPO_APROBADO' } }),
+    ).toBe(1);
     expect(url).not.toContain(payphone.token);
   });
 });

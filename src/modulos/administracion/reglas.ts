@@ -5,6 +5,7 @@ import type { ReglasBarberia, ReglasPublicas } from '../../compartido/contrato';
 import type { Prisma } from '../../generado/prisma/client';
 
 export function anticipoDisponible(fila: FilaReglas): boolean {
+  if (configuracion.PASARELA_PAGOS === 'desactivada') return false;
   if (
     configuracion.NODE_ENV !== 'test' &&
     (!configuracion.PAGOS_CLAVE_CIFRADO ||
