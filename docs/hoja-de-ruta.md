@@ -361,22 +361,26 @@ Demo: anticipo pagado con Payphone en modo de prueba, estadísticas y resumen se
 
 | Func. | Rama del PR | Tareas | Entrega |
 | --- | --- | --- | --- |
-| E5.A | `docs/pagos-estadisticas` | T6.1 | Especificaciones de estadísticas y del flujo de pago del anticipo (la configuración ya está en `panel-2.md`) |
+| E5.A | `docs/pagos-anticipo` | T6.11 | Especificación del flujo de pago del anticipo (la configuración ya está en `panel-2.md`); la de estadísticas pasó a E5.C (T6.1) |
 | E5.B | `funcionalidad/anticipo` | T6.5 | PAG-04 a PAG-07, D-24, D-61 a D-65; desbloquea el interruptor del anticipo |
-| E5.C | `funcionalidad/panel-estadisticas` | T4.5, T9.14, T6.2, T6.3, T6.4, T6.6, T6.7 | PAG-02, PAG-03, HU-ADM-04, HU-EST-01, HU-EST-02, IA-11, IA-12; Pagos y Estadísticas en el menú del panel 2.0 |
+| E5.C | `funcionalidad/panel-estadisticas` | T6.1, T6.2, T6.3, T6.9, T6.4, T6.10, T6.6 | EST-01 a EST-08, HU-ADM-04, HU-EST-01 a HU-EST-03, IA-12, D-85; Estadísticas en el menú del panel 2.0, exportar CSV y resumen semanal con IA en la bandeja del panel |
+| E5.F | `funcionalidad/pagos-local-riesgo` | T4.5, T9.14, T6.7 | PAG-02, PAG-03, IA-11; Pagos en el menú del panel 2.0 y riesgo de ausencia (salió de E5.C) |
 | E5.D | `chore/prueba-cerrada` | T6.8 | Prueba cerrada de Google Play |
 | E5.E | `funcionalidad/asesor-de-la-app` | T5.10, T5.11, T5.12, T5.13 | Asesor mixto sin elegir barbería (D-48 a D-50) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
-| T6.1 | Especificaciones de estadísticas y del flujo de pago del anticipo (cobro, webhook, vencimiento y devolución), y sus Dudas; la configuración del anticipo ya está decidida (D-61 a D-65, `panel-2.md`) | §3.8, §3.9, §4.6 | `docs/pagos-estadisticas` | Etapa 4C | pendiente |
-| T4.5 | API: pagos de la barbería con filtros y corregir pago (`PATCH /pagos/:id`); las citas pasaron a T9.6 | PAG-02, PAG-03, D-47 | `feat/administracion-pagos` | T6.1 | pendiente |
-| T6.5 | API, app y panel: anticipo con PasarelaPagos (Payphone en modo de prueba) y webhook; monto fijo o porcentaje, exclusiones, plazo, alcance y devolución según D-61 a D-65; quitar ANTICIPO_NO_DISPONIBLE y desbloquear el interruptor del panel | PAG-04 a PAG-07, RN-34, RN-35, RN-PAG-D a RN-PAG-F, SEG-16, D-24, D-61 a D-65 | `feat/pagos-anticipo` | T4.9, T9.11, T9.12 | pendiente |
-| T6.2 | API: indicadores e ingresos | EST-01 a EST-03, RN-37, RN-38, HU-EST-01 | `feat/estadisticas-ingresos` | T6.1 | pendiente |
-| T6.3 | API: ocupación, mapa de calor, servicios y asesor | EST-04 a EST-06, HU-EST-02 | `feat/estadisticas-demanda` | T6.2 | pendiente |
+| T6.1 | API (`docs/`): decisión D-85 (periodos, fórmulas de ingresos, ocupación, mapa de calor, clientes, asesor, CSV, resumen semanal con IA y punto único de suscripción), `especificaciones/estadisticas.md`, `RN-EST-A` a `RN-EST-E`, `RESUMEN_SEMANAL` en `notificaciones.md`, `pantallas.md` y hoja de ruta | §3.9, IA-12, RN-37, RN-38, D-85 | `tarea/panel-estadisticas-t1` | Etapa 4C | hecha |
+| T6.11 | Especificación del flujo de pago del anticipo (cobro, webhook, vencimiento y devolución) y sus Dudas; la configuración ya está decidida (D-61 a D-65, `panel-2.md`) | §3.8, §4.6 | `docs/pagos-anticipo` | Etapa 4C | pendiente |
+| T4.5 | API: pagos de la barbería con filtros y corregir pago (`PATCH /pagos/:id`); las citas pasaron a T9.6 | PAG-02, PAG-03, D-47 | `feat/administracion-pagos` | T6.11 | pendiente |
+| T6.5 | API, app y panel: anticipo con PasarelaPagos (Payphone en modo de prueba) y webhook; monto fijo o porcentaje, exclusiones, plazo, alcance y devolución según D-61 a D-65; quitar ANTICIPO_NO_DISPONIBLE y desbloquear el interruptor del panel | PAG-04 a PAG-07, RN-34, RN-35, RN-PAG-D a RN-PAG-F, SEG-16, D-24, D-61 a D-65 | `feat/pagos-anticipo` | T4.9, T9.11, T9.12, T6.11 | pendiente |
+| T6.2 | API: `GET /barberias/:id/estadisticas` (periodos y periodo anterior, tarjetas con ocupación, ingresos por barbero, día y método en SQL) y punto único `funcionalidadDisponible` en `src/compartido/plan.ts`; contrato en los 3 repos | EST-01 a EST-03, RN-37, RN-38, RN-EST-A, RN-EST-B, HU-EST-01, D-85 | `tarea/panel-estadisticas-t2` | T6.1 | hecha |
+| T6.3 | API: `GET /barberias/:id/estadisticas/demanda` (ocupación por barbero, mapa de calor, cancelaciones, ausencias, servicios y asesor) e índice `consultas_estilo (barberiaId, creadoEn)` | EST-04 a EST-06, RN-EST-B, HU-EST-02, D-85 | `tarea/panel-estadisticas-t3` | T6.2 | hecha |
+| T6.9 | API: clientes del periodo (nuevos, recurrentes, frecuentes y sin visitas en 45 días) en `demanda` y `GET /barberias/:id/estadisticas/exportar` (CSV con BOM y fórmulas neutralizadas) | EST-07, EST-08, RN-EST-C, RN-EST-D, HU-EST-03, D-85 | `tarea/panel-estadisticas-t4` | T6.3 | hecha |
 | T9.14 | Panel: Pagos (19:1366) y Corregir pago (19:1426) en el menú del panel 2.0 | PAG-02, PAG-03, D-47 | `feat/panel-pagos` | T4.5, T9.4 | pendiente |
-| T6.4 | Panel: estadísticas del propietario (`/estadisticas` en el menú del panel 2.0) | ADM-11, EST-01 a EST-06, D-10 | `feat/panel-estadisticas` | T6.3, T9.4 | pendiente |
-| T6.6 | API y panel: resumen semanal del negocio con IA | IA-12, D-23 | `feat/estadisticas-resumen-ia` | T6.3 | pendiente |
+| T6.4 | Panel: `/estadisticas` en el menú (Negocio, `ChartColumn`), filtros de periodo y barbero, tarjetas con variación, gráficos de ingresos en SVG sin dependencias y esqueletos | ADM-11, EST-01 a EST-03, HU-EST-01, D-10, D-85 | `tarea/panel-estadisticas-t5` | T6.2, T9.4 | hecha |
+| T6.10 | Panel: ocupación, mapa de calor (cuadrícula con tabla accesible), cancelaciones, servicios, asesor, clientes ("Sin visitas en 45 días" distinto de "Por recuperar") y botón Exportar CSV | EST-04 a EST-08, HU-EST-02, HU-EST-03, D-85 | `tarea/panel-estadisticas-t6` | T6.9, T6.4 | hecha |
+| T6.6 | API y panel: resumen semanal con IA (trabajo `resumir-semana`, `ResumenSemanal`, plantilla sin IA, aviso `RESUMEN_SEMANAL` en la bandeja del panel y tarjeta en `/estadisticas`) | IA-12, RN-EST-E, D-23, D-84, D-85 | `tarea/panel-estadisticas-t7` | T6.3, T6.4 | hecha |
 | T6.7 | API y app: riesgo de ausencia (reglas) y anticipo solo cuando hay riesgo | IA-11, D-23 | `feat/riesgo-ausencia` | T6.5 | pendiente |
 | T6.8 | EAS Build de producción, ficha interna e inicio de la prueba cerrada | §13.2, D-25 | `chore/prueba-cerrada` | Etapa 4 | pendiente |
 | T5.10 | Especificación del asesor mixto, lista fija de estilos y Pruébatelo por estilo | IA-03, IA-04, IA-10, D-48, D-49, D-50 | `docs/asesor-de-la-app` | T5.7 | hecha |
@@ -408,7 +412,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 
 ## Pendientes Debería y Podría
 
-Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AGE-06, AGE-07, IA-08, IA-09, EST-07, EST-08, NOT-05, NOT-06, NOT-07.
+Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AGE-06, AGE-07, IA-08, IA-09, NOT-05, NOT-06, NOT-07.
 
 Seguridad / despliegue diferidos:
 - Token de solo lectura dedicado para el tablero TV (`/tablero`) en lugar de mantener abierta la sesión del propietario en el dispositivo del local (D-82).

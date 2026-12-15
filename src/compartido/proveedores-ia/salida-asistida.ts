@@ -23,6 +23,19 @@ export const esquemaSalidaSugerenciaTexto = z.strictObject({
 
 export type SalidaValidadaSugerenciaTexto = z.infer<typeof esquemaSalidaSugerenciaTexto>;
 
+// D-85: resumen semanal del propietario. Se limpia y recorta despues (600 y 200 caracteres).
+export {
+  MAXIMO_RECOMENDACION_RESUMEN_SEMANAL as MAXIMO_RECOMENDACION_RESUMEN,
+  MAXIMO_TEXTO_RESUMEN_SEMANAL as MAXIMO_TEXTO_RESUMEN,
+} from '../contrato';
+
+export const esquemaSalidaResumenSemanal = z.strictObject({
+  texto: z.string().trim().min(1).max(1500),
+  recomendacion: z.string().trim().min(1).max(600),
+});
+
+export type SalidaValidadaResumenSemanal = z.infer<typeof esquemaSalidaResumenSemanal>;
+
 // Recorta al maximo en el ultimo espacio disponible para no partir palabras a la mitad.
 function recortarSinCortarPalabra(texto: string, maximo: number): string {
   if (texto.length <= maximo) return texto;

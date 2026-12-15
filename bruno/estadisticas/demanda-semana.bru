@@ -1,0 +1,15 @@
+meta {
+  name: Demanda de la semana (propietario)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/estadisticas/demanda?periodo=semana
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

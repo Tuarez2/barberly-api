@@ -2738,6 +2738,7 @@ export const TIPOS_NOTIFICACION_PANEL = [
   'RESENA_REPORTADA',
   'CITAS_SIN_CERRAR',
   'BARBERIA_PAUSADA',
+  'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
 ] as const;
 export type TipoNotificacionPanel = (typeof TIPOS_NOTIFICACION_PANEL)[number];
 
@@ -2756,6 +2757,7 @@ export const TIPOS_NOTIFICACION = [
   'RESENA_REPORTADA',
   'CITAS_SIN_CERRAR',
   'BARBERIA_PAUSADA',
+  'RESUMEN_SEMANAL', // D-85: solo bandeja del panel
 ] as const;
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
 
@@ -3187,3 +3189,226 @@ export const esquemaRespuestaSugerenciaDescripcion = z.object({
 });
 
 export type RespuestaSugerenciaDescripcion = z.infer<typeof esquemaRespuestaSugerenciaDescripcion>;
+
+// ---------------------------------------------------------------------------------------------
+// E5.C (EST-01 a EST-08, RN-37, RN-38, RN-EST-A, D-85): estadisticas del propietario.
+
+export const PERIODOS_ESTADISTICAS = ['hoy', 'semana', 'mes', 'rango'] as const;
+export type PeriodoEstadisticas = (typeof PERIODOS_ESTADISTICAS)[number];
+
+// RN-EST-A: un rango personalizado abarca como maximo 366 dias (ambos extremos incluidos).
+export const MAXIMO_DIAS_ESTADISTICAS = 366;
+
+// GET /barberias/:id/estadisticas[/demanda|/exportar]: periodo (por defecto mes), desde y hasta solo
+// con rango, barberoId opcional (id del PerfilBarbero de esa barberia).
+export const esquemaConsultaEstadisticas = z
+  .strictObject(
+    {
+      periodo: z
+        .enum(PERIODOS_ESTADISTICAS, { error: 'El periodo debe ser hoy, semana, mes o rango' })
+        .default('mes'),
+      desde: esquemaFechaLocal('La fecha desde').optional(),
+      hasta: esquemaFechaLocal('La fecha hasta').optional(),
+      barberoId: esquemaIdConsulta('El barbero').optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa la consulta de estadísticas',
+    },
+  )
+  .superRefine((consulta, contexto) => {
+    if (consulta.periodo !== 'rango') {
+      if (consulta.desde !== undefined || consulta.hasta !== undefined) {
+        contexto.addIssue({
+          code: 'custom',
+          path: [consulta.desde !== undefined ? 'desde' : 'hasta'],
+          message: 'Solo el periodo rango usa desde y hasta',
+        });
+      }
+      return;
+    }
+    if (consulta.desde === undefined || consulta.hasta === undefined) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [consulta.desde === undefined ? 'desde' : 'hasta'],
+        message: 'El rango necesita las fechas desde y hasta',
+      });
+      return;
+    }
+    const dias = diasDesdeEpoca(consulta.hasta) - diasDesdeEpoca(consulta.desde) + 1;
+    if (dias < 1) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: 'La fecha hasta no puede ser anterior a desde',
+      });
+    } else if (dias > MAXIMO_DIAS_ESTADISTICAS) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['hasta'],
+        message: `El rango puede abarcar como máximo ${MAXIMO_DIAS_ESTADISTICAS} días`,
+      });
+    }
+  });
+
+export type ConsultaEstadisticas = z.infer<typeof esquemaConsultaEstadisticas>;
+
+const esquemaDineroEstadisticas = z.string().regex(DINERO_RESPUESTA);
+const esquemaFechaEstadisticas = z.string().regex(FORMATO_FECHA_LOCAL);
+// (actual - anterior) / anterior * 100 con 1 decimal; null si el anterior es 0 (RN-EST-A).
+const esquemaVariacion = z.number().nullable();
+
+export const esquemaPeriodoEstadisticas = z.object({
+  periodo: z.enum(PERIODOS_ESTADISTICAS),
+  desde: esquemaFechaEstadisticas,
+  hasta: esquemaFechaEstadisticas,
+  anteriorDesde: esquemaFechaEstadisticas,
+  anteriorHasta: esquemaFechaEstadisticas,
+  zonaHoraria: z.string(),
+  barberoId: z.uuid().nullable(),
+});
+
+export type PeriodoEstadisticasRespuesta = z.infer<typeof esquemaPeriodoEstadisticas>;
+
+export const esquemaIndicadorDinero = z.object({
+  actual: esquemaDineroEstadisticas,
+  anterior: esquemaDineroEstadisticas,
+  variacion: esquemaVariacion,
+});
+
+export const esquemaIndicadorConteo = z.object({
+  actual: z.number().int().nonnegative(),
+  anterior: z.number().int().nonnegative(),
+  variacion: esquemaVariacion,
+});
+
+// Ocupacion en porcentaje con 1 decimal, tope 100 (RN-EST-B).
+export const esquemaIndicadorPorcentaje = z.object({
+  actual: z.number().min(0).max(100),
+  anterior: z.number().min(0).max(100),
+  variacion: esquemaVariacion,
+});
+
+export const esquemaEstadisticas = z.object({
+  periodo: esquemaPeriodoEstadisticas,
+  tarjetas: z.object({
+    ingresos: esquemaIndicadorDinero, // RN-37
+    citas: esquemaIndicadorConteo, // citas COMPLETADA
+    ocupacion: esquemaIndicadorPorcentaje,
+    ticketPromedio: esquemaIndicadorDinero, // ingresos de COMPLETADA / COMPLETADA
+  }),
+  ingresos: z.object({
+    total: esquemaDineroEstadisticas,
+    porBarbero: z.array(
+      z.object({
+        barberoId: z.uuid(), // id del PerfilBarbero
+        nombreVisible: z.string(),
+        total: esquemaDineroEstadisticas,
+      }),
+    ),
+    // Un punto por dia local del periodo, con ceros.
+    porDia: z.array(
+      z.object({ fecha: esquemaFechaEstadisticas, total: esquemaDineroEstadisticas }),
+    ),
+    // Los cuatro metodos, con ceros.
+    porMetodo: z.array(
+      z.object({ metodo: z.enum(METODOS_PAGO), total: esquemaDineroEstadisticas }),
+    ),
+  }),
+});
+
+export type Estadisticas = z.infer<typeof esquemaEstadisticas>;
+
+export const esquemaRespuestaEstadisticas = z.object({ datos: esquemaEstadisticas });
+
+export type RespuestaEstadisticas = z.infer<typeof esquemaRespuestaEstadisticas>;
+
+// GET /barberias/:id/estadisticas/demanda (EST-04 a EST-06, HU-EST-02, RN-EST-B, D-85).
+export const esquemaOcupacionBarbero = z.object({
+  barberoId: z.uuid(), // id del PerfilBarbero
+  nombreVisible: z.string(),
+  ocupacion: z.number().min(0).max(100),
+  minutosReservados: z.number().int().nonnegative(),
+  minutosDisponibles: z.number().int().nonnegative(),
+});
+
+// Citas reservadas por dia ISO (1 = lunes … 7 = domingo) y hora local de inicio; solo celdas con citas.
+export const esquemaCeldaMapaCalor = z.object({
+  diaSemana: z.number().int().min(1).max(7),
+  hora: z.number().int().min(0).max(23),
+  citas: z.number().int().positive(),
+});
+
+export const esquemaDemandaEstadisticas = z.object({
+  periodo: esquemaPeriodoEstadisticas,
+  ocupacion: z.object({
+    total: z.number().min(0).max(100),
+    porBarbero: z.array(esquemaOcupacionBarbero),
+  }),
+  mapaCalor: z.array(esquemaCeldaMapaCalor),
+  cancelaciones: z.object({
+    total: z.number().int().nonnegative(),
+    porCliente: z.number().int().nonnegative(),
+    porPersonal: z.number().int().nonnegative(),
+    porSistema: z.number().int().nonnegative(), // anticipo vencido
+  }),
+  ausencias: z.number().int().nonnegative(),
+  servicios: z.object({
+    // Top 5 por citas COMPLETADA y top 5 por ingresos RN-37.
+    masSolicitados: z.array(
+      z.object({ servicioId: z.uuid(), nombre: z.string(), citas: z.number().int().positive() }),
+    ),
+    masIngresos: z.array(
+      z.object({ servicioId: z.uuid(), nombre: z.string(), total: esquemaDineroEstadisticas }),
+    ),
+  }),
+  // Sin filtro por barbero: las consultas no tienen barbero (D-85).
+  asesor: z.object({
+    consultas: z.number().int().nonnegative(),
+    conReserva: z.number().int().nonnegative(),
+    conversion: z.number().min(0).max(100),
+    cortesMasRecomendados: z.array(
+      z.object({ servicioId: z.uuid(), nombre: z.string(), veces: z.number().int().positive() }),
+    ),
+  }),
+  // EST-07, RN-EST-C: clientes con al menos 1 COMPLETADA en el periodo (total = nuevos + frecuentes
+  // + recurrentes). sinVisitas45 es un umbral fijo a hoy, distinto de "Por recuperar" (D-69).
+  clientes: z.object({
+    total: z.number().int().nonnegative(),
+    nuevos: z.number().int().nonnegative(),
+    frecuentes: z.number().int().nonnegative(),
+    recurrentes: z.number().int().nonnegative(),
+    sinVisitas45: z.number().int().nonnegative(),
+  }),
+});
+
+export type DemandaEstadisticas = z.infer<typeof esquemaDemandaEstadisticas>;
+
+export const esquemaRespuestaDemandaEstadisticas = z.object({ datos: esquemaDemandaEstadisticas });
+
+export type RespuestaDemandaEstadisticas = z.infer<typeof esquemaRespuestaDemandaEstadisticas>;
+
+// GET /barberias/:id/estadisticas/resumen-semanal (IA-12, RN-EST-E, D-85): el ultimo resumen LISTO
+// de la barberia, o null si aun no hay ninguno.
+export const ORIGENES_RESUMEN_SEMANAL = ['IA', 'PLANTILLA'] as const;
+export const MAXIMO_TEXTO_RESUMEN_SEMANAL = 600;
+export const MAXIMO_RECOMENDACION_RESUMEN_SEMANAL = 200;
+
+export const esquemaResumenSemanal = z.object({
+  semanaInicio: z.string().regex(FORMATO_FECHA_LOCAL), // lunes local
+  semanaFin: z.string().regex(FORMATO_FECHA_LOCAL), // domingo local
+  origen: z.enum(ORIGENES_RESUMEN_SEMANAL),
+  texto: z.string().max(MAXIMO_TEXTO_RESUMEN_SEMANAL),
+  recomendacion: z.string().max(MAXIMO_RECOMENDACION_RESUMEN_SEMANAL),
+  generadoEn: z.iso.datetime(),
+});
+
+export type ResumenSemanal = z.infer<typeof esquemaResumenSemanal>;
+
+export const esquemaRespuestaResumenSemanal = z.object({
+  datos: esquemaResumenSemanal.nullable(),
+});
+
+export type RespuestaResumenSemanal = z.infer<typeof esquemaRespuestaResumenSemanal>;
