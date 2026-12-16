@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 
-import type { Cita } from '../../compartido/contrato';
+import type { Cita, MisRedes } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagen } from '../../compartido/imagen-subida';
 import type {
@@ -44,6 +44,7 @@ import type {
   ServicioGestion,
 } from './esquemas';
 import * as servicio from './servicio';
+import * as redes from './redes-sociales';
 
 function contextoDe(req: Request): servicio.ContextoAdministracion {
   // autenticar y contextoBarberia van antes en la ruta; esto solo protege si alguien los quita.
@@ -79,6 +80,20 @@ export async function editarBarberia(
     req.validado as EntradaEdicionBarberia,
   );
   res.status(200).json({ datos });
+}
+
+export async function consultarMisRedes(
+  req: Request,
+  res: Response<RespuestaExito<MisRedes>>,
+): Promise<void> {
+  res.json({ datos: await redes.consultarMisRedes(contextoDe(req)) });
+}
+
+export async function guardarMisRedes(
+  req: Request,
+  res: Response<RespuestaExito<MisRedes>>,
+): Promise<void> {
+  res.json({ datos: await redes.guardarMisRedes(contextoDe(req), req.validado as MisRedes) });
 }
 
 // O4 (D-83): pausar o reactivar la barberia (solo PROPIETARIO).

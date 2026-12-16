@@ -62,6 +62,7 @@ import {
   recalcularPublicada,
 } from '../../compartido/publicacion';
 import { registro } from '../../compartido/registro';
+import { redesDisponibles } from '../../compartido/redes-sociales';
 import { ahora } from '../../compartido/reloj';
 import {
   barberoHabitualDe,
@@ -148,6 +149,7 @@ const SELECCION_BARBERIA = {
   descripcion: true,
   direccion: true,
   telefono: true,
+  redesSociales: true,
   publicada: true,
   activo: true,
   archivoPortada: true,
@@ -155,7 +157,8 @@ const SELECCION_BARBERIA = {
   longitud: true,
 } satisfies Prisma.BarberiaSelect;
 
-type CampoEditable = 'nombre' | 'descripcion' | 'direccion' | 'telefono' | 'latitud' | 'longitud';
+type CampoEditable =
+  'nombre' | 'descripcion' | 'direccion' | 'telefono' | 'latitud' | 'longitud' | 'redesSociales';
 const CAMPOS_EDITABLES: CampoEditable[] = [
   'nombre',
   'descripcion',
@@ -163,9 +166,10 @@ const CAMPOS_EDITABLES: CampoEditable[] = [
   'telefono',
   'latitud',
   'longitud',
+  'redesSociales',
 ];
 // D-58: el pin es del negocio (no coordenadas del cliente): se audita como Decimal convertido a numero.
-const valorAuditado = (valor: string | number | boolean | null | Prisma.Decimal) =>
+const valorAuditado = (valor: Prisma.JsonValue | Prisma.Decimal) =>
   valor instanceof Prisma.Decimal ? valor.toNumber() : valor;
 
 // Cambia solo los campos enviados y audita antes/despues de esos campos, en una transaccion.
@@ -178,6 +182,9 @@ export async function editarBarberia(
     ...(entrada.descripcion !== undefined && { descripcion: entrada.descripcion }),
     ...(entrada.direccion !== undefined && { direccion: entrada.direccion }),
     ...(entrada.telefono !== undefined && { telefono: entrada.telefono }),
+    ...(entrada.redesSociales !== undefined && {
+      redesSociales: redesDisponibles(entrada.redesSociales) ?? {},
+    }),
     // D-58: el esquema garantiza que latitud y longitud llegan juntas (numeros o ambas null).
     ...(entrada.latitud !== undefined && { latitud: entrada.latitud }),
     ...(entrada.longitud !== undefined && { longitud: entrada.longitud }),
@@ -213,9 +220,12 @@ export async function editarBarberia(
       },
     });
 
-    const { archivoPortada, latitud, longitud, ...datos } = fila;
+    const { archivoPortada, latitud, longitud, redesSociales, ...datos } = fila;
     return {
       ...datos,
+      ...(entrada.redesSociales !== undefined
+        ? { redesSociales: redesDisponibles(redesSociales) ?? {} }
+        : {}),
       latitud: latitud === null ? null : latitud.toNumber(),
       longitud: longitud === null ? null : longitud.toNumber(),
       membresia,

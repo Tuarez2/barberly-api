@@ -153,6 +153,12 @@ Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos
 - **Cliente.** El acceso a Descubre tu estilo está encima de las pestañas. La acción para adjuntar una foto aparece en Revisa tu cita y, cuando falta la foto, en el detalle de cita. Dónde hacértelo muestra las fotos disponibles. El anticipo pendiente resume el importe, el saldo y el plazo de devolución, con las condiciones desplegables y un estado visible mientras abre el pago.
 - **Barbero.** Hoy protege la zona segura superior y ofrece una acción compacta por hueco libre. Semana da el mismo formato a los siete días y usa tinta para la cifra de ocupación.
 
+### Redes profesionales (T10.55)
+
+- **Barbero.** Mi perfil → Redes sociales guarda los enlaces de la barbería activa. Los clientes los abren desde su portafolio.
+- **Panel.** Barbería → Redes sociales actualiza los enlaces del local. Perfil → Redes del propietario permite publicar las cuentas profesionales en la ficha del local.
+- **Página comercial.** El pie muestra únicamente las redes oficiales configuradas por el equipo de Barlis.
+
 ## Estados
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |
