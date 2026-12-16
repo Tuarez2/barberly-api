@@ -551,6 +551,7 @@ describe('T8.12 (RN-CTA-C): eliminacion completa, atomicidad y aislamiento', () 
       data: {
         nombreVisible: 'Carlos El Barbero',
         archivoFoto: claveFotoBarberoActivo,
+        redesSociales: { instagram: 'https://instagram.com/carlos-ejemplo' },
         puedeEditarHorario: true,
       },
     });
@@ -610,6 +611,7 @@ describe('T8.12 (RN-CTA-C): eliminacion completa, atomicidad y aislamiento', () 
     });
     expect(perfilActivoDespues.nombreVisible).toBe('Barbero eliminado');
     expect(perfilActivoDespues.archivoFoto).toBeNull();
+    expect(perfilActivoDespues.redesSociales).toEqual({});
     expect(perfilActivoDespues.puedeEditarHorario).toBe(false);
 
     const perfilPasadoDespues = await baseDatos.perfilBarbero.findUniqueOrThrow({

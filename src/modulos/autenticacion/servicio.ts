@@ -795,6 +795,10 @@ async function eliminarCuentaEnTx(
     where: { usuarioId, estado: { not: 'INACTIVO' } },
     data: { estado: 'INACTIVO' },
   });
+  await tx.membresia.updateMany({
+    where: { usuarioId },
+    data: { redesPropietario: {}, publicarRedes: false },
+  });
   let clavesPortafolio: string[] = [];
   if (perfilBarberoIds.length > 0) {
     // D-74: al eliminar cuenta de un barbero se eliminan sus fotos de portafolio en todas sus barberias.
@@ -813,6 +817,7 @@ async function eliminarCuentaEnTx(
       data: {
         nombreVisible: 'Barbero eliminado',
         archivoFoto: null,
+        redesSociales: {},
         puedeEditarHorario: false,
       },
     });

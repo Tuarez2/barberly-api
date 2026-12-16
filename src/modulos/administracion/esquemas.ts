@@ -7,6 +7,7 @@ import {
   ESTADOS_MEMBRESIA,
   ESTILOS_CORTE,
   esquemaRespuestaConfiguracion,
+  esquemaRedesSociales,
   esquemaRespuestaVisibilidadBarberia,
   esquemaRespuestaElementoPersonal,
   esquemaRespuestaResumen,
@@ -118,6 +119,7 @@ export const esquemaEdicionBarberiaDoc = z
       .optional()
       .meta({ description: 'Pin del mapa (D-58): junto con longitud; ambas null quitan el pin' }),
     longitud: z.number().min(-180).max(180).nullable().optional(),
+    redesSociales: esquemaRedesSociales.optional(),
   })
   .meta({ id: 'EntradaEdicionBarberia', description: 'Al menos un campo' });
 
@@ -139,6 +141,7 @@ export const esquemaRespuestaBarberiaEditadaDoc = z
       urlPortada: z.string().nullable().meta({ description: 'URL pública; null sin portada' }),
       latitud: z.number().nullable(),
       longitud: z.number().nullable(),
+      redesSociales: esquemaRedesSociales.optional(),
     }),
   })
   .meta({ id: 'RespuestaBarberiaEditada' });
