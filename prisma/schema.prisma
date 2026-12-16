@@ -112,6 +112,7 @@ model Barberia {
   descripcion            String?         @db.VarChar(500)
   direccion              String          @db.VarChar(200)
   telefono               String          @db.VarChar(20)
+  redesSociales          Json            @default("{}")
   archivoPortada         String?         @db.VarChar(255)
   latitud                Decimal?        @db.Decimal(9, 6)
   longitud               Decimal?        @db.Decimal(9, 6)
@@ -212,13 +213,15 @@ model PagoSuscripcion {
 }
 
 model Membresia {
-  id            String          @id @default(uuid()) @db.Uuid
-  usuarioId     String          @db.Uuid
-  barberiaId    String          @db.Uuid
-  rol           RolMembresia
-  estado        EstadoMembresia
-  creadoEn      DateTime        @default(now()) @db.Timestamptz(3)
-  actualizadoEn DateTime        @updatedAt @db.Timestamptz(3)
+  id               String          @id @default(uuid()) @db.Uuid
+  usuarioId        String          @db.Uuid
+  barberiaId       String          @db.Uuid
+  rol              RolMembresia
+  estado           EstadoMembresia
+  redesPropietario Json            @default("{}")
+  publicarRedes    Boolean         @default(false)
+  creadoEn         DateTime        @default(now()) @db.Timestamptz(3)
+  actualizadoEn    DateTime        @updatedAt @db.Timestamptz(3)
 
   usuario       Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   barberia      Barberia       @relation(fields: [barberiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -236,6 +239,7 @@ model PerfilBarbero {
   barberiaId         String   @db.Uuid
   nombreVisible      String   @db.VarChar(80)
   archivoFoto        String?  @db.VarChar(255)
+  redesSociales      Json     @default("{}")
   puedeEditarHorario Boolean  @default(false)
   atiende            Boolean  @default(true)
   creadoEn           DateTime @default(now()) @db.Timestamptz(3)

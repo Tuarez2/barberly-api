@@ -373,9 +373,108 @@ export interface BarberiaRegistrada {
 // Editar la barberia, PATCH /barberias/:id (ADM-01): los campos de POST /barberias, todos opcionales
 // pero al menos uno, con las mismas reglas. Estricto: un campo extra es DATOS_INVALIDOS.
 // D-58: latitud y longitud (pin del mapa) viajan juntas: ambas numeros en rango o ambas null (quita el pin).
+export const REDES_SOCIALES = [
+  {
+    id: 'instagram',
+    nombre: 'Instagram',
+    dominio: 'instagram.com',
+    ejemplo: 'https://instagram.com/tu.perfil',
+  },
+  {
+    id: 'facebook',
+    nombre: 'Facebook',
+    dominio: 'facebook.com',
+    ejemplo: 'https://facebook.com/tu.perfil',
+  },
+  {
+    id: 'tiktok',
+    nombre: 'TikTok',
+    dominio: 'tiktok.com',
+    ejemplo: 'https://tiktok.com/@tu.perfil',
+  },
+  {
+    id: 'youtube',
+    nombre: 'YouTube',
+    dominio: 'youtube.com',
+    ejemplo: 'https://youtube.com/@tu-canal',
+  },
+] as const;
+
+export type RedSocial = (typeof REDES_SOCIALES)[number]['id'];
+export const URL_RED_SOCIAL_MAXIMO = 500;
+
+const rutasPerfilRed: Record<RedSocial, RegExp> = {
+  instagram: /^\/[a-z\d._]+\/?$/i,
+  facebook: /^\/[a-z\d._-]+\/?$/i,
+  tiktok: /^\/@[a-z\d._]+\/?$/i,
+  youtube: /^\/(?:@[^/\s]+|(?:channel|c|user)\/[a-z\d_-]+)\/?$/i,
+};
+
+function esEnlaceRedSocial(valor: string, id: RedSocial): boolean {
+  if (!SIN_CONTROL.test(valor) || valor.includes('\\')) return false;
+  // Autoridad sin credenciales ni puertos. La misma comprobación funciona en web y React Native.
+  const partes = /^https:\/\/([a-z\d.-]+)(\/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$/i.exec(valor);
+  if (!partes) return false;
+  const [, dominio = '', camino = '', consulta = ''] = partes;
+  const red = REDES_SOCIALES.find((red) => red.id === id);
+  if (dominio.toLowerCase().replace(/^(?:www\.|m\.)/, '') !== red?.dominio) return false;
+  try {
+    const ruta = decodeURIComponent(camino);
+    if (!SIN_CONTROL.test(ruta) || ruta.includes('\\')) return false;
+    if (!rutasPerfilRed[id].test(ruta)) return false;
+    if (id === 'facebook' && /^\/profile\.php$/i.test(ruta)) {
+      return /^\d+$/.test(new URLSearchParams(consulta).get('id') ?? '');
+    }
+    if (id === 'facebook' && /\.php\/?$/i.test(ruta)) return false;
+    return id !== 'instagram' || !/^\/(?:accounts|oauth|redirect|linkshim)\/?$/i.test(ruta);
+  } catch {
+    return false;
+  }
+}
+
+const enlaceRedSocial = (red: RedSocial) =>
+  z
+    .string()
+    .trim()
+    .max(URL_RED_SOCIAL_MAXIMO)
+    .refine(
+      (valor) => valor === '' || esEnlaceRedSocial(valor, red),
+      'Ingresa un enlace HTTPS de perfil válido',
+    )
+    .optional();
+
+export type RedesSociales = Partial<Record<RedSocial, string>>;
+
+export const esquemaRedesSociales = z
+  .strictObject({
+    instagram: enlaceRedSocial('instagram'),
+    facebook: enlaceRedSocial('facebook'),
+    tiktok: enlaceRedSocial('tiktok'),
+    youtube: enlaceRedSocial('youtube'),
+  })
+  .transform((redes): RedesSociales =>
+    Object.fromEntries(Object.entries(redes).filter(([, enlace]) => enlace)),
+  );
+
+export const camposRedesSocialesVacios: Readonly<Required<RedesSociales>> = {
+  instagram: '',
+  facebook: '',
+  tiktok: '',
+  youtube: '',
+};
+
+export const esquemaMisRedes = z.strictObject({
+  enlaces: esquemaRedesSociales,
+  publicar: z.boolean(),
+});
+
+export type MisRedes = z.infer<typeof esquemaMisRedes>;
+export const esquemaRespuestaMisRedes = z.object({ datos: esquemaMisRedes });
+
 export const esquemaEdicionBarberia = esquemaRegistroBarberia
   .partial()
   .extend({
+    redesSociales: esquemaRedesSociales.optional(),
     latitud: z
       .number({ error: 'La latitud debe ser un número' })
       .min(-90, 'La latitud debe estar entre -90 y 90')
@@ -405,6 +504,7 @@ export type EntradaEdicionBarberia = z.infer<typeof esquemaEdicionBarberia>;
 // Lo devuelve PATCH /barberias/:id: la forma de POST /barberias mas la URL publica de la portada.
 export interface BarberiaEditada extends BarberiaRegistrada {
   urlPortada: string | null;
+  redesSociales?: RedesSociales;
   // D-58: pin del mapa; null sin coordenadas.
   latitud: number | null;
   longitud: number | null;
@@ -727,6 +827,8 @@ export const esquemaDetalleBarberia = z.object({
   descripcion: z.string().nullable(),
   direccion: z.string(),
   telefono: z.string(),
+  redesSociales: esquemaRedesSociales.optional(),
+  redesPropietarios: z.array(esquemaRedesSociales).optional(),
   urlPortada: z.string().nullable(),
   abierta: z.boolean(),
   // "HH:mm" local en que termina el tramo actual (inicio de la pausa o cierre); null si esta cerrada.
@@ -888,6 +990,7 @@ export const esquemaBarberoBarberia = z.object({
   id: z.uuid(),
   nombreVisible: z.string(),
   urlFoto: z.string().nullable(),
+  redesSociales: esquemaRedesSociales.optional(),
   servicios: z.array(z.uuid()),
   calificacionPromedio: z.string().regex(/^\d+\.\d{2}$/),
   totalResenas: z.number().int().min(0),
@@ -3255,6 +3358,7 @@ export type ConsultaPortafolio = z.infer<typeof esquemaConsultaPortafolio>;
 export const esquemaRespuestaPortafolio = z.object({
   datos: z.array(esquemaFotoPortafolio),
   meta: z.object({
+    redesSociales: esquemaRedesSociales.optional(),
     total: z.number().int().min(0),
     siguienteCursor: z.string().nullable(),
   }),

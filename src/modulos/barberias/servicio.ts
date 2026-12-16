@@ -7,6 +7,7 @@ import {
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { perfilDePortafolioPublico } from '../../compartido/portafolio-publico';
+import { redesDisponibles } from '../../compartido/redes-sociales';
 import { funcionalidadDisponible } from '../../compartido/plan';
 import { nuevaPrueba } from '../../compartido/suscripcion';
 import {
@@ -410,6 +411,7 @@ interface FilaDetalle {
   precioDesde: string | number | null;
   latitud: number | null;
   longitud: number | null;
+  redesSociales: unknown;
 }
 
 // BUS-05, BUS-08, D-31, D-32. Una consulta etiquetada trae la barberia, abierta (sqlAbierta), si el
@@ -420,7 +422,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
   const instante = ahora();
   const instanteIso = instante.toISOString();
   const [fila] = await baseDatos.$queryRaw<FilaDetalle[]>`
-    SELECT b."id", b."nombre", b."descripcion", b."direccion", b."telefono", b."archivoPortada",
+    SELECT b."id", b."nombre", b."descripcion", b."direccion", b."telefono", b."archivoPortada", b."redesSociales",
       b."zonaHoraria", b."publicada", (b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)}) AS "visibleParaClientes",
       CASE WHEN ${sqlSuscripcionPermiteReservas(instanteIso)} THEN b."fechaRegresoEn" END AS "fechaRegresoEn", b."activo",
       CASE WHEN b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
@@ -451,7 +453,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
     WHERE b."id" = ${barberiaId}::uuid`;
   if (!fila || !(fila.miembro || (fila.activo && fila.publicada))) throw noEncontrado();
 
-  const [horarios, bloqueos, filaReglas, sinAnticipo] = await Promise.all([
+  const [horarios, bloqueos, filaReglas, sinAnticipo, propietarios] = await Promise.all([
     // Solo el horario general (perfilBarberoId nulo); los dias sin fila no atienden.
     baseDatos.horarioAtencion.findMany({
       where: { barberiaId: fila.id, perfilBarberoId: null },
@@ -483,14 +485,34 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
           select: { id: true },
         })
       : Promise.resolve([]),
+    fila.activo && fila.publicada
+      ? baseDatos.membresia.findMany({
+          where: {
+            barberiaId: fila.id,
+            rol: 'PROPIETARIO',
+            estado: 'ACTIVO',
+            publicarRedes: true,
+            usuario: { activo: true },
+          },
+          select: { redesPropietario: true },
+          orderBy: { id: 'asc' },
+        })
+      : Promise.resolve([]),
   ]);
 
+  const redesSociales = redesDisponibles(fila.redesSociales);
+  const redesPropietarios = propietarios.flatMap(({ redesPropietario }) => {
+    const enlaces = redesDisponibles(redesPropietario);
+    return enlaces ? [enlaces] : [];
+  });
   const datos: DetalleBarberia = {
     id: fila.id,
     nombre: fila.nombre,
     descripcion: fila.descripcion,
     direccion: fila.direccion,
     telefono: fila.telefono,
+    ...(redesSociales ? { redesSociales } : {}),
+    ...(redesPropietarios.length > 0 ? { redesPropietarios } : {}),
     urlPortada: urlPublicaArchivo(fila.archivoPortada),
     abierta: fila.visibleParaClientes ? fila.abierta : false,
     cierraA: fila.visibleParaClientes ? fila.cierraA : null,
@@ -614,6 +636,7 @@ export async function listarBarberos(
       id: true,
       nombreVisible: true,
       archivoFoto: true,
+      redesSociales: true,
       servicios: {
         where: servicioActivo,
         orderBy: [{ servicio: { nombre: 'asc' } }, { servicioId: 'asc' }],
@@ -707,10 +730,12 @@ export async function listarBarberos(
 
   const datos: BarberoBarberia[] = perfiles.map((perfil) => {
     const resenas = resumenPorBarbero.get(perfil.id);
+    const redesSociales = redesDisponibles(perfil.redesSociales);
     return {
       id: perfil.id,
       nombreVisible: perfil.nombreVisible,
       urlFoto: urlPublicaArchivo(perfil.archivoFoto),
+      ...(redesSociales ? { redesSociales } : {}),
       servicios: perfil.servicios.map((asignacion) => asignacion.servicioId),
       calificacionPromedio: resenas?.calificacionPromedio ?? '0.00',
       totalResenas: resenas?.totalResenas ?? 0,

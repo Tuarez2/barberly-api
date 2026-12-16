@@ -34,7 +34,9 @@ Configuración de la barbería por el propietario (panel web, D-10). Especificac
 
 ### PATCH /barberias/:id
 
-`esquemaEdicionBarberia` de `src/compartido/contrato.ts`: los campos de POST /barberias (`nombre` 3 a 80, `direccion` 3 a 200, `descripcion` hasta 500 y vacía = null, `telefono` normalizado como el de Usuario, D-14), todos opcionales pero al menos uno; estricto. Cambia solo los enviados. Responde la forma de POST /barberias (con la membresía del propietario) más `urlPortada`. No recalcula `publicada` (D-07, RN-ADM-B). Audita `BARBERIA_EDITADA` con los campos enviados en `antes` y `despues`.
+`esquemaEdicionBarberia` reutiliza los campos de registro y admite `redesSociales` para los enlaces del local. El cuerpo exige al menos un dato. Los enlaces enviados reemplazan los anteriores. La edición conserva la publicación y audita los cambios en `BARBERIA_EDITADA`.
+
+`GET /barberias/:id/mis-redes` y `PUT /barberias/:id/mis-redes` gestionan las redes profesionales del usuario autenticado en esa barbería. El propietario elige si publica sus enlaces. Los del barbero aparecen en su portafolio. Ver [especificación y permisos](../../docs/especificaciones/redes-sociales.md).
 
 ### Portada y foto del barbero (§8.7, skill almacen-archivos)
 

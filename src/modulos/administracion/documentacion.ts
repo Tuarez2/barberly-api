@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
+import { esquemaMisRedes, esquemaRespuestaMisRedes } from '../../compartido/contrato';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import { esquemaRespuestaCitaDoc } from '../reservas/esquemas';
 import {
@@ -97,7 +98,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     tags: ['administracion'],
     summary: 'Editar los datos de la barbería (ADM-01)',
     description:
-      'Solo el propietario. Al menos uno de `nombre`, `descripcion`, `direccion` y `telefono`, con las reglas de POST /barberias; cambia solo los enviados. No recalcula `publicada` (D-07, RN-ADM-B). Audita BARBERIA_EDITADA. Responde la forma de POST /barberias más `urlPortada`.',
+      'Solo el propietario. Actualiza los datos enviados. `redesSociales` reemplaza los enlaces del local y un objeto vacío los elimina. Conserva la publicación y audita BARBERIA_EDITADA.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
@@ -119,6 +120,42 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       ),
     },
   });
+
+  for (const method of ['get', 'put'] as const) {
+    registro.registerPath({
+      method,
+      path: '/barberias/{id}/mis-redes',
+      tags: ['administracion'],
+      summary:
+        method === 'get' ? 'Consultar mis redes profesionales' : 'Guardar mis redes profesionales',
+      description:
+        'Solo la membresía activa del usuario autenticado. El propietario elige si sus redes aparecen en la ficha. Las redes guardadas por un barbero aparecen en su portafolio.',
+      security: SEGURIDAD_BEARER,
+      request: {
+        params: parametrosBarberia,
+        ...(method === 'put'
+          ? {
+              body: {
+                required: true,
+                content: { 'application/json': { schema: esquemaMisRedes } },
+              },
+            }
+          : {}),
+      },
+      responses: {
+        200: {
+          description: 'Redes profesionales propias',
+          content: { 'application/json': { schema: esquemaRespuestaMisRedes } },
+        },
+        401: ERROR_SESION,
+        403: respuestaError('ACCESO_DENEGADO: se requiere una membresía de propietario o barbero'),
+        404: ERROR_NO_ENCONTRADO,
+        ...(method === 'put'
+          ? { 422: respuestaError('DATOS_INVALIDOS: enlace o cuerpo inválido') }
+          : {}),
+      },
+    });
+  }
 
   registro.registerPath({
     method: 'patch',

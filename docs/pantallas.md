@@ -171,6 +171,12 @@ Las pestañas por rol muestran capturas sin datos personales. La comparación us
 
 En Resumen, el encabezado reúne la campana de notificaciones y el selector de apariencia. El menú lateral ofrece más separación entre enlaces, mantiene plegables Negocio y Configuración y deja Perfil y Cerrar sesión al pie.
 
+### Redes profesionales (T10.55)
+
+- **Barbero.** Mi perfil → Redes sociales guarda los enlaces de la barbería activa. Los clientes los abren desde su portafolio.
+- **Panel.** Barbería → Redes sociales actualiza los enlaces del local. Perfil → Redes del propietario permite publicar las cuentas profesionales en la ficha del local.
+- **Página comercial.** El pie muestra únicamente las redes oficiales configuradas por el equipo de Barlis.
+
 ## Estados
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |

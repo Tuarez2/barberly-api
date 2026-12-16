@@ -40,6 +40,7 @@ import {
   MAXIMO_DESCRIPCION_PORTAFOLIO,
 } from '../../compartido/proveedores-ia/salida-asistida';
 import { registro } from '../../compartido/registro';
+import { redesDisponibles } from '../../compartido/redes-sociales';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
 import type { EntradaSubidaPortafolio } from './esquemas';
@@ -381,9 +382,16 @@ export async function listarPortafolio(
           }
         : perfilDePortafolioPublico(barberiaId)),
     },
-    select: { id: true },
+    select: {
+      redesSociales: true,
+      membresia: { select: { estado: true, usuario: { select: { activo: true } } } },
+    },
   });
   if (!perfilVisible) throw noEncontrado();
+  const redesSociales =
+    perfilVisible.membresia.estado === 'ACTIVO' && perfilVisible.membresia.usuario.activo
+      ? redesDisponibles(perfilVisible.redesSociales)
+      : undefined;
 
   const filtroBase: Prisma.FotoPortafolioWhereInput = {
     perfilBarberoId: perfilId,
@@ -448,6 +456,7 @@ export async function listarPortafolio(
     })),
     meta: {
       total,
+      ...(redesSociales ? { redesSociales } : {}),
       siguienteCursor:
         hayMas && ultima ? codificarCursorPortafolio(ultima.creadaEn, ultima.id) : null,
     },
