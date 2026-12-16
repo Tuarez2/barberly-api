@@ -153,6 +153,10 @@ Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos
 - **Cliente.** El acceso a Descubre tu estilo está encima de las pestañas. La acción para adjuntar una foto aparece en Revisa tu cita y, cuando falta la foto, en el detalle de cita. Dónde hacértelo muestra las fotos disponibles. El anticipo pendiente resume el importe, el saldo y el plazo de devolución, con las condiciones desplegables y un estado visible mientras abre el pago.
 - **Barbero.** Hoy protege la zona segura superior y ofrece una acción compacta por hueco libre. Semana da el mismo formato a los siete días y usa tinta para la cifra de ocupación.
 
+### Accesos del panel (T9.16)
+
+En Resumen, el encabezado reúne la campana de notificaciones y el selector de apariencia. El menú lateral ofrece más separación entre enlaces, mantiene plegables Negocio y Configuración y deja Perfil y Cerrar sesión al pie.
+
 ## Estados
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |

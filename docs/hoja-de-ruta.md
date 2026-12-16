@@ -270,6 +270,7 @@ Demo: el propietario configura toda su barbería con la lista de pasos hasta pub
 | E4C.C | `funcionalidad/panel-agenda-citas` | T9.6, T9.7, T9.8, T9.9 | Agenda, detalle, cancelar, reasignar (ADM-09), registrar cita sin cuenta (RES-16) y citas futuras del barbero; registrar cita en la app del barbero |
 | E4C.D | `funcionalidad/panel-horarios-cierres` | T9.15, T9.10 | Horario semanal en una grilla (barbería y cada barbero), feriados, cierres y bloqueos (ADM-05, ADM-06, ADM-07) |
 | E4C.E | `funcionalidad/panel-reglas-anticipo` | T9.11, T9.12, T9.13 | Reglas de reserva (ADM-10) y configuración del anticipo con el interruptor bloqueado (ADM-15, D-61 a D-65); mensajes de reglas en la app |
+| E4C.F | `funcionalidad/menu-panel-resumen` | T9.16 | Menú del propietario más espaciado con notificaciones y tema en Resumen |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -287,6 +288,7 @@ Demo: el propietario configura toda su barbería con la lista de pasos hasta pub
 | T9.11 | API: `tipoAnticipo`, `porcentajeAnticipo`, `minutosPagoAnticipo`, `alcanceAnticipo` y `Servicio.sinAnticipo` (migración y CHECK), `PATCH /barberias/:id/reglas` con ANTICIPO_NO_DISPONIBLE, reglas en `GET /barberias/:id`, `sinAnticipo` en servicios y copia del contrato | ADM-10, ADM-15, RN-PNL-A, RN-PAG-D a RN-PAG-F, D-61 a D-65 | `feat/reglas-anticipo-api` | T9.1 | hecha |
 | T9.12 | Panel: Reglas y anticipo (18:1450 y 19:1459 en una pantalla) con campos − y +, interruptor bloqueado "Con pagos en línea", fijo o porcentaje, plazo, alcance, servicios excluidos y vista previa; `sinAnticipo` en Editar servicio | ADM-10, ADM-15, D-61 a D-65 | `feat/panel-reglas-anticipo` | T9.4, T9.11 | hecha |
 | T9.13 | App cliente: mensajes con los valores de la barbería (`LIMITE_DE_CITAS` con el máximo, anticipación mínima y máxima en el calendario) y "Cancela gratis hasta <hora>" en Confirmar reserva | RN-06, RN-07, RN-09, RN-13 | `feat/movil-mensajes-reglas` | T9.11 | hecha |
+| T9.16 | Panel: redistribuir los accesos de la barra lateral y mover notificaciones y apariencia al encabezado de Resumen | PNL-01, PNL-02, D-26, D-84 | `tarea/menu-panel-resumen` | T10.51 | en-curso |
 
 ## Etapa 4D. Fases de valor
 

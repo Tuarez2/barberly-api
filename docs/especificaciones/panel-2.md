@@ -77,7 +77,7 @@ D-07 (publicación), RN-05 a RN-13, RN-14, RN-17, RN-20, RN-25, RN-26, RN-34 a R
 | RN-PNL-C | La cita que registra el personal nace CONFIRMADA, nunca exige anticipo y no aplica `minutosMinAnticipacion`, `diasMaxAnticipacion` ni `maxCitasActivas` (son reglas del cliente). Sí aplica RN-04, RN-05, RN-06 (no en el pasado), RN-10, RN-11 y RN-26 (D-67). | HORARIO_PASADO y los de RN-PNL-B |
 
 ## Arquitectura de información
-Menú lateral fijo de 240 px en escritorio, colapsable a solo íconos en tablet y en hoja lateral (`Sheet`) en móvil. Cada ítem lleva su ícono de lucide-react. El ítem activo lleva fondo, barra lateral y `aria-current`.
+Menú lateral fijo de 240 px en escritorio, colapsable a solo íconos en tablet y en hoja lateral (`Sheet`) en móvil. Cada ítem lleva su ícono de lucide-react. El ítem activo lleva fondo, barra lateral y `aria-current`. Los grupos Negocio y Configuración recuerdan si están plegados. Perfil y Cerrar sesión quedan al pie. La separación y altura de los enlaces se adaptan para mostrar ambos grupos abiertos a 1366 × 768.
 
 | Grupo | Ítem | Ícono | Ruta | Llega en |
 | --- | --- | --- | --- | --- |
@@ -446,7 +446,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 - **O6 en Detalle de cita (`/agenda/citas/:id`):** cuando la cita está `CONFIRMADA`, ofrece la acción **«Cambiar servicio»** (ruta `/agenda/citas/:id/cambiar-servicio` en `CitaPanel`, igual que Reasignar), listando los servicios activos que ofrece el barbero asignado (con precio y duración), bloqueando el servicio actual y mostrando errores claros ante `HORARIO_OCUPADO`, `FUERA_DE_HORARIO`, `BARBERO_NO_DISPONIBLE`, `CRUCE_DEL_CLIENTE` o `ANTICIPO_SUPERA_PRECIO`.
 
 ## E4D.I (D-84): Notificaciones del panel (O3)
-- **Campana con contador (`MarcoPanel`):** botón/enlace con ícono `Bell` e insignia numérica cuando hay no leídas (`99+` si supera 99), presente en la barra lateral (escritorio completo y modo compacto con `Tooltip`) y en la cabecera fija en móvil.
+- **Acciones del encabezado de Resumen:** la campana abre `/notificaciones` y muestra una insignia con las no leídas (`99+` si supera 99). A su lado, Apariencia permite elegir Claro, Oscuro o Sistema. La preferencia se guarda en el navegador y se aplica al panel.
 - **Página `/notificaciones`:** muestra únicamente los avisos de la barbería activa (AUT-09); al cambiar de barbería desde el conmutador, la campana y la lista se actualizan a la nueva barbería. Agrupa en **Hoy**, **Esta semana** y **Anteriores** en la `zonaHoraria` de la barbería, ofrece «Marcar todas como leídas», marcar individualmente y paginación con «Cargar más». Al tocar un aviso, lo marca leído y abre su pantalla relacionada (O3): `/horarios/cierres` (`BLOQUEO_POR_APROBAR`, `BLOQUEO_CREADO`), `/agenda/citas/:citaId` (`CITA_CANCELADA`, `CITA_SERVICIO_CAMBIADO`), `/resenas` (`NUEVA_RESENA`, `RESENA_REPORTADA`), `/agenda?vista=lista&fecha=<ayer>&estado=CONFIRMADA` (`CITAS_SIN_CERRAR`) y `/barberia` (`BARBERIA_PAUSADA`).
 - **Actualización periódica:** consulta cada **60 s** solo cuando la pestaña está visible (`document.visibilityState === 'visible'`, `refetchIntervalInBackground: false`) y refresca al volver a la pestaña (`visibilitychange` / foco), sin WebSockets ni dependencias nuevas.
 
