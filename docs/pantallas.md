@@ -153,6 +153,12 @@ Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos
 - **Cliente.** El acceso a Descubre tu estilo está encima de las pestañas. La acción para adjuntar una foto aparece en Revisa tu cita y, cuando falta la foto, en el detalle de cita. Dónde hacértelo muestra las fotos disponibles. El anticipo pendiente resume el importe, el saldo y el plazo de devolución, con las condiciones desplegables y un estado visible mientras abre el pago.
 - **Barbero.** Hoy protege la zona segura superior y ofrece una acción compacta por hueco libre. Semana da el mismo formato a los siete días y usa tinta para la cifra de ocupación.
 
+### Página comercial (E6.E)
+
+`/para-barberias` es pública. Presenta la app de clientes y barberos y el panel de propietarios. Se puede confirmar una reserva de ejemplo y ver el mismo servicio y horario en la agenda simulada. Todo el ejercicio es local a la página y usa datos ficticios.
+
+Las pestañas por rol muestran capturas sin datos personales. La comparación usa los planes Básico y Pro vigentes. «Empezar prueba Pro» abre el registro existente en `/registro`. La página vincula también el acceso al panel, términos y privacidad.
+
 ## Estados
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |

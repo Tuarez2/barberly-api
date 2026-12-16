@@ -409,6 +409,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 | E6.B | `funcionalidad/pruebas-obligatorias` | T7.2, T7.3, T7.5, T7.7 | 14 casos PO y Maestro |
 | E6.C | `fix/textos-errores` | T7.4 | Errores y textos |
 | E6.D | `chore/publicacion` | T7.8 | Barberly en Google Play |
+| E6.E | `funcionalidad/pagina-comercial` | T7.9 | Página comercial pública de Barlis con demo y acceso al registro |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -420,6 +421,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 | T7.5 | Los 14 casos PO en verde y casos adicionales de §12.2 | §12.2, §12.5 | `test/casos-obligatorios` | T7.2, T7.3 | pendiente |
 | T7.7 | Flujos de Maestro (registro, reserva y cancelación) en CI | D-25 | `test/maestro` | T7.6 | pendiente |
 | T7.8 | Piloto con barberías reales, ficha de la tienda, política de privacidad y producción | §12.4, §13.2 | `chore/publicacion` | T6.8 | pendiente |
+| T7.9 | Panel web: página pública para barberías, demo local de la reserva, vistas por rol y planes | D-10, D-26, D-79, D-94 a D-98 | `tarea/pagina-comercial` | E5.H | en-curso |
 
 ## Pendientes Debería y Podría
 
