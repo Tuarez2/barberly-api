@@ -32,6 +32,7 @@ import {
   verificarLimiteMensualBarberia,
 } from '../../compartido/ia-asistida';
 import type { TipoImagen } from '../../compartido/imagen-subida';
+import { perfilDePortafolioPublico } from '../../compartido/portafolio-publico';
 import { proveedorIaAsistida } from '../../compartido/proveedores-ia/ia-asistida';
 import {
   esquemaSalidaAnalisisPortafolio,
@@ -370,9 +371,15 @@ export async function listarPortafolio(
   const perfilVisible = await baseDatos.perfilBarbero.findFirst({
     where: {
       id: perfilId,
-      barberiaId,
-      barberia: incluirConsentimiento ? { activo: true } : { activo: true, publicada: true },
-      ...(esPropietario ? {} : { membresia: { estado: 'ACTIVO', usuario: { activo: true } } }),
+      ...(incluirConsentimiento
+        ? {
+            barberiaId,
+            barberia: { activo: true },
+            ...(esPropietario
+              ? {}
+              : { membresia: { estado: 'ACTIVO', usuario: { activo: true } } }),
+          }
+        : perfilDePortafolioPublico(barberiaId)),
     },
     select: { id: true },
   });
@@ -381,6 +388,7 @@ export async function listarPortafolio(
   const filtroBase: Prisma.FotoPortafolioWhereInput = {
     perfilBarberoId: perfilId,
     barberiaId,
+    ...(incluirConsentimiento ? {} : { perfilBarbero: perfilDePortafolioPublico(barberiaId) }),
     ...(consulta.estilo !== undefined ? { estilo: consulta.estilo } : {}),
   };
 

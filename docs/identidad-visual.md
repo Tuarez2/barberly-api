@@ -81,6 +81,9 @@ Fraunces solo para títulos cortos y momentos de marca. Nunca en párrafos, boto
 | `numeroDia` | Fraunces 600, números tabulares | 22 / 28 |
 | `tituloTicket` | Fraunces 600, espaciado −0.26 px, números tabulares | 26 / 32 |
 | `tituloCelebracion` | Fraunces 600, espaciado −0.8 px (Cita lista) | 40 / 48 |
+| `horaTicket` | Fraunces 600, cifras tabulares | 72 / 83 |
+| `nombrePortada` | Fraunces 600, espaciado −1 px, hasta dos líneas con ajuste automático | 50 / 53 |
+| `cifraAgenda` | Fraunces 600, cifras tabulares | 37 / 44 |
 | `enlace` | DM Sans 700 | 15 / 20 |
 | `inicial` | Fraunces 600 (inicial del avatar) | 20 / 26 |
 | `opcion` | DM Sans 700 | 16 / 21 |
@@ -129,7 +132,7 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 ## 6. El corte en la app (máximo tres usos)
 
 1. **Portada del detalle de barbería** (App 2.0, 56:192): el filo rojo sobre el corte de 9° de la portada. Antes iba bajo el saludo de Explorar, que en la App 2.0 ya no lo lleva.
-2. **Confirmación de cita:** la pantalla de "Cita lista" lleva el corte cruzando el título.
+2. **Confirmación de cita:** el corte se dibuja sobre el ticket de «Cita lista».
 3. **Carga:** una línea diagonal que atraviesa el espacio mientras se espera.
 
 Si se repite en más lugares pierde el efecto. Por eso no se colocan líneas decorativas rojas ni de latón bajo títulos, logos ni en esquinas de tarjetas (Bienvenida, Iniciar sesión, Editar perfil, Perfil ni acceso del panel).
@@ -142,16 +145,24 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 | --- | --- | --- |
 | `duracionRapida` | 150 ms | Presionar, cambiar de estado un chip |
 | `duracionBase` | 250 ms | Aparecer y desaparecer elementos, cambiar de paso |
-| `duracionLenta` | 400 ms | Entrada de pantalla, el corte del logo |
+| `duracionLenta` | 400 ms | Entrada de pantalla, expansión de la foto y dibujo del corte |
 | `resorteSuave` | amortiguación 18, rigidez 180 | Hojas inferiores y tarjetas |
 | `resorteFirme` | amortiguación 20, rigidez 320 | Botones y chips al presionar |
 | `escalonado` | 40 ms entre elementos | Listas que entran en cascada |
+| `escalaPresionado`, `opacidadPresionado` | 0,97 · 0,10 | Tacto en Boton, Tarjeta, FilaOpcion y Chip |
+| `perspectivaTicket`, `giroTicket` | 1000 · 75° | Posición inicial del ticket |
+| `giroSello`, `escalaEntradaSello` | −8° · 1,4 | Sello RESERVADO |
+| `escalaEntradaPortada` | 0,96 | Escala inicial del fundido alternativo |
+| `duracionCifras` | 600 ms | Conteo ascendente de las tres cifras de Hoy |
 
-- **El corte animado:** la diagonal de 9° se dibuja de izquierda a derecha en el splash, en la portada del detalle de barbería, en la confirmación de cita y en la carga. Son los usos de la sección 6, ahora en movimiento.
-- **Presionar:** los botones bajan a escala 0,97 con `resorteFirme` y dan respuesta háptica ligera; confirmar una cita da respuesta háptica de éxito.
-- **Entradas:** desvanecer y subir 8 px; nunca rebotes exagerados ni giros.
+- El corte de 9° se dibuja de izquierda a derecha en los tres usos de la sección 6.
+- El ticket sube y gira de 75° a 0° con perspectiva 1000 y `resorteSuave`. Sigue el dibujo del corte durante `duracionLenta`. El sello RESERVADO cae de escala 1,4 a 1 en `duracionRapida`, girado −8°, con háptica de éxito al hacer contacto. El resplandor de latón es radial y estático.
+- La portada de Explorar se expande desde la posición de la foto de origen. Al desplazar el detalle, la foto se mueve al 50 % de la velocidad del scroll y se estira al tirar hacia abajo. La cabecera compacta entra con un fundido. La opción `entradaPortada.modo` permite usar un fundido de escala 0,96 a 1.
+- Boton, Tarjeta, FilaOpcion y Chip pasan a escala 0,97 y cambian de tono en `duracionRapida`. Conservan la respuesta háptica al pulsar.
+- Las cifras de Hoy cuentan desde cero durante `duracionCifras`. Una cita elegible vibra al cruzar 72 puntos hacia cualquier lado y ejecuta la acción al soltarla.
+- Las entradas generales desvanecen y suben 8 px. Reanimated mueve y funde las superficies mediante transformaciones y opacidad.
 - **Carga:** esqueletos con un brillo suave en lugar de spinners.
-- **Accesibilidad:** si el sistema pide reducir el movimiento, todo pasa a desvanecido simple de `duracionRapida`.
+- **Accesibilidad.** Con reducir movimiento activo, se muestra directamente el estado final. El tono al tocar cambia de inmediato y las vibraciones se mantienen.
 
 ## 7. Voz y textos
 
