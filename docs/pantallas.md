@@ -167,6 +167,10 @@ Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos
 
 Las pestañas por rol muestran capturas sin datos personales. La comparación usa los planes Básico y Pro vigentes. «Empezar prueba Pro» abre el registro existente en `/registro`. La página vincula también el acceso al panel, términos y privacidad.
 
+### Accesos del panel (T9.16)
+
+En Resumen, el encabezado reúne la campana de notificaciones y el selector de apariencia. El menú lateral ofrece más separación entre enlaces, mantiene plegables Negocio y Configuración y deja Perfil y Cerrar sesión al pie.
+
 ## Estados
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |
