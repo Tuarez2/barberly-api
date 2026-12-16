@@ -32,7 +32,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Reserva 2 Barbero | 69:341 | `(cliente)/barberias/[id]/reserva/barbero` | `GET /barberias/:id/barberos` |
 | Reserva 3 Fecha y hora | 57:109 | `(cliente)/barberias/[id]/reserva/fecha-hora` | `GET /barberias/:id/disponibilidad/dias`, `GET /barberias/:id/disponibilidad`, `POST /barberias/:id/lista-espera` |
 | Reserva 4 Resumen | 70:410 | `(cliente)/barberias/[id]/reserva/resumen` | `POST /citas`, `PUT /citas/:id/foto-referencia` |
-| Reserva exitosa | 70:556 | `(cliente)/barberias/[id]/reserva/exito` | `PUT /citas/:id/foto-referencia` (Reintentar) |
+| Reserva exitosa (ticket con calendario y compartir) | 70:556 | `(cliente)/barberias/[id]/reserva/exito` | Resultado de `POST /citas` o `GET /citas/:id` |
 | Detalle de barbería (2.0: corazón favorita, estrellas, pestaña Reseñas, "Cómo llegar", barra "Desde $X") | 56:132 | `(cliente)/barberias/[id]` | `GET /barberias/:id`, `/servicios`, `/barberos`, `/resenas`, `PUT`/`DELETE /barberias/:id/favorito` (D-57, D-58) |
 | Mis citas Próximas | 71:509 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-59) |
 | Mis citas Historial (con "Reservar otra vez" y "Califica tu visita") | 71:567 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-57, D-59) |
@@ -74,7 +74,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |
 | --- | --- | --- | --- |
-| Hoy (campana con punto rojo si hay no leídas) | 60:151 | `(barbero)/agenda/(pestanas)/hoy` | `GET /barberias/:id/agenda`, `GET /usuarios/yo` (D-54) |
+| Hoy (cita destacada, cifras, progreso y acciones en la línea de tiempo) | 60:151 | `(barbero)/agenda/(pestanas)/hoy` | `GET /barberias/:id/agenda`, `GET /citas/:id`, `PATCH /citas/:id/estado`, `GET /usuarios/yo` (D-54) |
 | Bandeja de notificaciones (barbero) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/notificaciones` | `GET /notificaciones`, `PATCH /notificaciones/:id/leida`, `PATCH /notificaciones/leidas` (D-54) |
 | Hoy sin citas | 77:1047 | `(barbero)/agenda/hoy` | `GET /barberias/:id/agenda` |
 | Semana | 77:1120 | `(barbero)/agenda/semana` | `GET /barberias/:id/agenda` |
@@ -152,6 +152,30 @@ Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos
 - **Notificaciones.** En las tres bandejas, el punto rojo y el título en negrita indican que un aviso está sin leer. El cuerpo de los nuevos avisos aporta los datos de la cita.
 - **Cliente.** El acceso a Descubre tu estilo está encima de las pestañas. La acción para adjuntar una foto aparece en Revisa tu cita y, cuando falta la foto, en el detalle de cita. Dónde hacértelo muestra las fotos disponibles. El anticipo pendiente resume el importe, el saldo y el plazo de devolución, con las condiciones desplegables y un estado visible mientras abre el pago.
 - **Barbero.** Hoy protege la zona segura superior y ofrece una acción compacta por hueco libre. Semana da el mismo formato a los siete días y usa tinta para la cifra de ocupación.
+
+### Barlis Premium · Fase 1 B
+
+- **Cita lista.** La confirmación muestra un ticket con hora, fecha, barbería, servicio y barbero. Desde el ticket se puede añadir el evento al calendario y compartir los datos públicos de la visita como texto.
+- **Detalle de barbería.** La foto de Explorar se expande a una portada con el nombre superpuesto. La portada acompaña el desplazamiento y deja paso a una cabecera compacta. El modo alternativo combina fundido y escala leve.
+- **Servicios y barberos.** En la pestaña Servicios y en el paso 1, la tarjeta usa la foto pública más reciente que coincide con una etiqueta del servicio (D-99). Cuando falta una coincidencia, conserva nombre, precio y duración en una tarjeta tipográfica. En el paso 2 se muestra el retrato del barbero o su primer trabajo visible, la calificación y hasta tres miniaturas. «Cualquiera disponible» tiene su propia tarjeta.
+- **Hoy.** La tarjeta Ahora o Siguiente muestra el servicio, la cuenta regresiva, la foto de referencia si está disponible y las acciones permitidas. Las tres cifras y el anillo muestran el avance del día. El botón «+» abre Registrar cita, Pausa rápida y Bloquear horario. En las citas confirmadas que ya iniciaron, deslizar a la derecha abre el registro de pago y deslizar a la izquierda pide confirmar la ausencia. Las acciones también están disponibles con el lector de pantalla.
+- **Movimiento.** El ticket, la portada, las cifras y el tacto de los componentes siguen la [identidad visual, sección 6.1](identidad-visual.md#61-movimiento-d-26). Con reducir movimiento se muestran directamente los estados finales y se mantiene la respuesta háptica.
+
+### Página comercial (E6.E)
+
+`/para-barberias` es pública. Presenta la app de clientes y barberos y el panel de propietarios. Se puede confirmar una reserva de ejemplo y ver el mismo servicio y horario en la agenda simulada. Todo el ejercicio es local a la página y usa datos ficticios.
+
+Las pestañas por rol muestran capturas sin datos personales. La comparación usa los planes Básico y Pro vigentes. «Empezar prueba Pro» abre el registro existente en `/registro`. La página vincula también el acceso al panel, términos y privacidad.
+
+### Accesos del panel (T9.16)
+
+En Resumen, el encabezado reúne la campana de notificaciones y el selector de apariencia. El menú lateral ofrece más separación entre enlaces, mantiene plegables Negocio y Configuración y deja Perfil y Cerrar sesión al pie.
+
+### Redes profesionales (T10.55)
+
+- **Barbero.** Mi perfil → Redes sociales guarda los enlaces de la barbería activa. Los clientes los abren desde su portafolio.
+- **Panel.** Barbería → Redes sociales actualiza los enlaces del local. Perfil → Redes del propietario permite publicar las cuentas profesionales en la ficha del local.
+- **Página comercial.** El pie muestra únicamente las redes oficiales configuradas por el equipo de Barlis.
 
 ## Estados
 

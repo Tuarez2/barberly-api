@@ -1,0 +1,21 @@
+meta {
+  name: Guardar mis redes
+  type: http
+}
+
+put {
+  url: {{urlBase}}/barberias/{{barberiaId}}/mis-redes
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "enlaces": { "instagram": "https://instagram.com/perfil.ejemplo" },
+    "publicar": false
+  }
+}

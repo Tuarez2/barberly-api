@@ -270,6 +270,7 @@ Demo: el propietario configura toda su barbería con la lista de pasos hasta pub
 | E4C.C | `funcionalidad/panel-agenda-citas` | T9.6, T9.7, T9.8, T9.9 | Agenda, detalle, cancelar, reasignar (ADM-09), registrar cita sin cuenta (RES-16) y citas futuras del barbero; registrar cita en la app del barbero |
 | E4C.D | `funcionalidad/panel-horarios-cierres` | T9.15, T9.10 | Horario semanal en una grilla (barbería y cada barbero), feriados, cierres y bloqueos (ADM-05, ADM-06, ADM-07) |
 | E4C.E | `funcionalidad/panel-reglas-anticipo` | T9.11, T9.12, T9.13 | Reglas de reserva (ADM-10) y configuración del anticipo con el interruptor bloqueado (ADM-15, D-61 a D-65); mensajes de reglas en la app |
+| E4C.F | `funcionalidad/menu-panel-resumen` | T9.16 | Menú del propietario más espaciado con notificaciones y tema en Resumen |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -287,6 +288,7 @@ Demo: el propietario configura toda su barbería con la lista de pasos hasta pub
 | T9.11 | API: `tipoAnticipo`, `porcentajeAnticipo`, `minutosPagoAnticipo`, `alcanceAnticipo` y `Servicio.sinAnticipo` (migración y CHECK), `PATCH /barberias/:id/reglas` con ANTICIPO_NO_DISPONIBLE, reglas en `GET /barberias/:id`, `sinAnticipo` en servicios y copia del contrato | ADM-10, ADM-15, RN-PNL-A, RN-PAG-D a RN-PAG-F, D-61 a D-65 | `feat/reglas-anticipo-api` | T9.1 | hecha |
 | T9.12 | Panel: Reglas y anticipo (18:1450 y 19:1459 en una pantalla) con campos − y +, interruptor bloqueado "Con pagos en línea", fijo o porcentaje, plazo, alcance, servicios excluidos y vista previa; `sinAnticipo` en Editar servicio | ADM-10, ADM-15, D-61 a D-65 | `feat/panel-reglas-anticipo` | T9.4, T9.11 | hecha |
 | T9.13 | App cliente: mensajes con los valores de la barbería (`LIMITE_DE_CITAS` con el máximo, anticipación mínima y máxima en el calendario) y "Cancela gratis hasta <hora>" en Confirmar reserva | RN-06, RN-07, RN-09, RN-13 | `feat/movil-mensajes-reglas` | T9.11 | hecha |
+| T9.16 | Panel: redistribuir los accesos de la barra lateral y mover notificaciones y apariencia al encabezado de Resumen | PNL-01, PNL-02, D-26, D-84 | `tarea/menu-panel-resumen` | T10.51 | en-curso |
 
 ## Etapa 4D. Fases de valor
 
@@ -304,6 +306,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.H | `funcionalidad/pausar-cambiar-servicio` | T10.34, T10.35, T10.36, T10.37, T10.38, T10.39, T10.40, T10.41 | O4 «Visible para clientes» (pausar barbería con fecha de regreso informativa en `timestamptz`, cálculo único listo para S4) y O6 «Cambiar el servicio de una cita» (`CONFIRMADA`, concurrencia `FOR UPDATE`, RN-36, lista de espera y avisos) (D-83) |
 | E4D.I | `funcionalidad/notificaciones-panel` | T10.42, T10.43, T10.44, T10.45, T10.46, T10.47, T10.48 | Notificaciones en el panel del propietario (O3, D-84): reutilización de `Notificacion` con `barberiaId`, frontera app/panel (D-10), emisores y tarea diaria, campana + página `/notificaciones` con sondeo 60 s visible y arreglo de prueba intermitente en app |
 | E4D.J | `funcionalidad/correcciones-visibles` | T10.50, T10.51, T10.52 | Barlis Premium · Fase 1 A. Correcciones visibles en API, panel y apps |
+| E4D.K | `funcionalidad/golpe-visual` | T10.53, T10.54 | Barlis Premium · Fase 1 B. Ticket, portada, catálogo, selección de barbero y agenda móvil |
+| E4D.L | `funcionalidad/redes-sociales` | T10.55 | Redes profesionales de barberos, propietarios, barberías y Barlis |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -359,6 +363,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.50 | API: plantilla de pagos simulados, textos de avisos nuevos y portafolio de demostración con fotos disponibles | PAG-04, NOT-02, D-74, D-97 | `tarea/correcciones-visibles-api` | E5.H | hecha |
 | T10.51 | Panel: acceso, gestión de barbería, agenda, controles, navegación, tema y bandeja | ADM-01, AUT-02, PNL-01, NOT-02 | `tarea/correcciones-visibles-panel` | E5.H | hecha |
 | T10.52 | App: bandeja, detalle, reserva, asesor, anticipo y agenda del barbero | BUS-05, RES-06, NOT-02, AGE-01, AGE-02, IA-05 | `tarea/correcciones-visibles-app` | T10.50 | hecha |
+| T10.53 | API y contrato: miniatura de servicio con visibilidad compartida D-74, pruebas y decisión D-99 | BUS-06, D-74, D-99 | `tarea/golpe-visual-servicios` | E4D.J | hecha |
+| T10.54 | App: ticket, portada, tarjetas con foto, Hoy y movimiento accesible | BUS-05, BUS-06, BUS-07, RES-06, AGE-01, D-26, D-99 | `tarea/golpe-visual-app` | T10.53 | hecha |
+| T10.55 | API, app y panel: editar y mostrar redes sociales profesionales y oficiales | AUT-09, ADM-01, BUS-05, BUS-07, D-74, D-79 | `tarea/redes-sociales` | E4D.F, T7.9 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -409,6 +416,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 | E6.B | `funcionalidad/pruebas-obligatorias` | T7.2, T7.3, T7.5, T7.7 | 14 casos PO y Maestro |
 | E6.C | `fix/textos-errores` | T7.4 | Errores y textos |
 | E6.D | `chore/publicacion` | T7.8 | Barberly en Google Play |
+| E6.E | `funcionalidad/pagina-comercial` | T7.9 | Página comercial pública de Barlis con demo y acceso al registro |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -420,6 +428,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 | T7.5 | Los 14 casos PO en verde y casos adicionales de §12.2 | §12.2, §12.5 | `test/casos-obligatorios` | T7.2, T7.3 | pendiente |
 | T7.7 | Flujos de Maestro (registro, reserva y cancelación) en CI | D-25 | `test/maestro` | T7.6 | pendiente |
 | T7.8 | Piloto con barberías reales, ficha de la tienda, política de privacidad y producción | §12.4, §13.2 | `chore/publicacion` | T6.8 | pendiente |
+| T7.9 | Panel web: página pública para barberías, demo local de la reserva, vistas por rol y planes | D-10, D-26, D-79, D-94 a D-98 | `tarea/pagina-comercial` | E5.H | en-curso |
 
 ## Pendientes Debería y Podría
 

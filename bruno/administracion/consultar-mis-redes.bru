@@ -1,0 +1,13 @@
+meta {
+  name: Consultar mis redes
+  type: http
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/mis-redes
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}

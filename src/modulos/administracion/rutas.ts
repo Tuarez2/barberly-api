@@ -1,4 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { esquemaMisRedes } from '../../compartido/contrato';
 
 import {
   limitarClientesPorUsuario,
@@ -35,6 +36,23 @@ import {
 // con ellas.
 // GET /:id/servicios llega aqui solo con incluirInactivos: rutasBarberias le cede la peticion.
 export const rutasAdministracion = Router();
+
+rutasAdministracion.get(
+  '/:id/mis-redes',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  controlador.consultarMisRedes,
+);
+
+rutasAdministracion.put(
+  '/:id/mis-redes',
+  autenticar,
+  contextoBarberia,
+  exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaMisRedes),
+  controlador.guardarMisRedes,
+);
 
 // ADM-01 (P): autenticar (401) → contextoBarberia: membresia ACTIVO en :id de una barberia activa
 // (404, D-18, PO-06) → rol (403, §2.4) → validar el cuerpo (422) → servicio y auditoria.

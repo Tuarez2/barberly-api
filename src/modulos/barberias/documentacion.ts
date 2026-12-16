@@ -112,7 +112,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/servicios',
     tags: ['barberias'],
     summary: 'Servicios de una barbería (BUS-06, HU-BUS-02; Gestión: Hueco 3)',
-    description: `${VISIBILIDAD} Solo servicios activos (RN-21), por nombre y sin paginar; \`precio\` como texto con 2 decimales y \`descripcion\` null si no hay. Con \`incluirInactivos=true\` (Hueco 3, ADM-02) es la lista de Gestión: solo el propietario con membresía ACTIVO en una barbería activa (barbero: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404), activos e inactivos por nombre, cada uno con \`etiquetasEstilo\` (códigos de ESTILOS_CORTE, D-49) y \`activo\`.`,
+    description: `${VISIBILIDAD} Solo servicios activos (RN-21), por nombre y sin paginar; \`precio\` como texto con 2 decimales y \`descripcion\` null si no hay. Incluye \`urlMiniatura\` para la foto pública coincidente más reciente (D-74, D-99). Con \`incluirInactivos=true\` (Hueco 3, ADM-02) es la lista de Gestión: solo el propietario con membresía ACTIVO en una barbería activa (barbero: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404), activos e inactivos por nombre, cada uno con \`etiquetasEstilo\` (códigos de ESTILOS_CORTE, D-49) y \`activo\`.`,
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia, query: esquemaConsultaServiciosDoc },
     responses: {
