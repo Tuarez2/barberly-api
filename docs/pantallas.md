@@ -161,6 +161,12 @@ Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos
 - **Hoy.** La tarjeta Ahora o Siguiente muestra el servicio, la cuenta regresiva, la foto de referencia si está disponible y las acciones permitidas. Las tres cifras y el anillo muestran el avance del día. El botón «+» abre Registrar cita, Pausa rápida y Bloquear horario. En las citas confirmadas que ya iniciaron, deslizar a la derecha abre el registro de pago y deslizar a la izquierda pide confirmar la ausencia. Las acciones también están disponibles con el lector de pantalla.
 - **Movimiento.** El ticket, la portada, las cifras y el tacto de los componentes siguen la [identidad visual, sección 6.1](identidad-visual.md#61-movimiento-d-26). Con reducir movimiento se muestran directamente los estados finales y se mantiene la respuesta háptica.
 
+### Página comercial (E6.E)
+
+`/para-barberias` es pública. Presenta la app de clientes y barberos y el panel de propietarios. Se puede confirmar una reserva de ejemplo y ver el mismo servicio y horario en la agenda simulada. Todo el ejercicio es local a la página y usa datos ficticios.
+
+Las pestañas por rol muestran capturas sin datos personales. La comparación usa los planes Básico y Pro vigentes. «Empezar prueba Pro» abre el registro existente en `/registro`. La página vincula también el acceso al panel, términos y privacidad.
+
 ## Estados
 
 | Pantalla | Nodo | Ruta Expo Router | Endpoints |
