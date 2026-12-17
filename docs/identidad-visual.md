@@ -138,6 +138,8 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 2. **Confirmación de cita:** el corte se dibuja sobre el ticket de «Cita lista».
 3. **Carga:** una línea diagonal que atraviesa el espacio mientras se espera.
 
+**Variante para tarjetas con portada baja** (la cita destacada de Mis citas, portada de 120): en lugar del corte de 9°, un remate de unos 3° (18 de alto) al pie de la foto, del color de la superficie, sin filo rojo, para que la foto se vea casi completa. No cuenta entre los tres usos. El corte de 9° sigue siendo la firma en el resto.
+
 Si se repite en más lugares pierde el efecto. Por eso no se colocan líneas decorativas rojas ni de latón bajo títulos, logos ni en esquinas de tarjetas (Bienvenida, Iniciar sesión, Editar perfil, Perfil ni acceso del panel).
 
 ## 6.1 Movimiento (D-26)
