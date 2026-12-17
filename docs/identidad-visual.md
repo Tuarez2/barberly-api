@@ -44,6 +44,7 @@ Sigue al sistema por defecto (claro u oscuro); la persona puede elegir Claro, Os
 - En oscuro, `colorTextoPrimario` sobre `colorSuperficie` da 4.2: solo para texto grande o íconos. Sobre `colorFondo` da 4.6 y sirve para texto normal. Por eso, sobre tarjetas y barras, el enlace va en tinta subrayada con el ícono en rojo, y en la pestaña activa solo el ícono es rojo.
 - `colorCalor*` es una rampa de un solo tono, solo para el mapa de calor. En oscuro va al revés: a más demanda, más claro.
 - Proporción orientativa: 70 % fondo y superficies, 20 % tinta, 8 % rojo, 2 % latón. El rojo aparece poco, por eso se nota.
+- **Temas de la app (D-100):** tarjetas, tickets y controles de portada usan los tokens del tema elegido. Las excepciones oscuras son la cámara del Asesor (con su menú) y el aviso breve: el resto del Asesor y sus recomendaciones siguen el tema. En claro, los bordes y puntos de estado en latón usan `colorAcentoTexto`, que da contraste suficiente. El aviso breve usa fondo oscuro y texto claro en ambos temas para destacar mientras aparece. Los velos translúcidos de fotos y modales protegen el contraste o distinguen el plano modal. Las casillas e interruptores conservan la tinta temática como indicador de estado.
 
 ## 3. Tipografía
 
@@ -103,10 +104,12 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 - **Radios:** `radioChico` 8 (campos, chips) · `radioBoton` 12 · `radioTarjeta` 16 · `radioTotal` 999 (avatares, etiquetas).
 - **Espacios de la App 2.0:** `espacioIcono` 6 (entre icono y texto, y entre etiqueta y campo) · `espacioCompacto` 10 (dentro del buscador, del campo y de la barra inferior) · `espacioOpcion` 14 (dentro de opciones y avisos).
 - **Radios de la App 2.0:** los campos usan `radioTarjeta` 16 · `radioHora` 14 (chips de hora) · `radioOpcion` 20 (opciones y tarjetas de barbería) · `radioTicket` 22 (resumen y ticket) · `radioPestana` 24 y `radioNav` 32 (navegación del barbero).
-- **Sin sombras difusas.** La separación se logra con borde de 1 px (`colorBorde`) y con el cambio entre fondo y superficie, como en una pieza impresa. Solo la hoja inferior (bottom sheet) lleva una sombra suave: `sombraHoja`, negro al 12 %, desplazada −4 px en vertical, con 16 px de desenfoque. La App 2.0 suma `sombraNav` para la navegación flotante del cliente: `colorTinta` al 28 %, desplazada 12 px hacia abajo, con 14 px de desenfoque.
+- **Sombras.** Los bordes finos y el contraste entre fondo y superficie separan las piezas. La hoja inferior usa `sombraHoja`, negro al 12 %, desplazada −4 px en vertical, con 16 px de desenfoque. El menú compartido usa una sombra tenue en claro y conserva `sombraNav` en oscuro, con opacidad del 28 %, desplazamiento de 12 px y desenfoque de 14 px.
 - **Íconos:** set lineal (Lucide o Phosphor), trazo de 1.75 px, esquinas redondeadas. Sin emojis como íconos.
 - **Fotos:** cortes y barberías reales, con luz natural. Nada de fotos de stock con modelos posando.
-- **Control segmentado único (`Segmentado`):** una sola barra en `colorSuperficie` con borde de 1 px (`colorBorde`), relleno interno `espacio1` y opción activa en `colorTinta` con texto o ícono en `colorFondo`; las inactivas van transparentes con `colorTextoSecundario`. Se usa en pestañas de detalle, Mis citas, Apariencia y selector Rango/Día completo.
+- **Control segmentado único (`Segmentado`):** barra en `colorSuperficie` con borde de 1 px (`colorBorde`) y relleno interno `espacio1`. En claro, el segmento, día u hora elegidos usan `colorPrimario` al 8 %, borde `colorPrimario` y contenido `colorTextoPrimario`. En oscuro conservan la selección en `colorTinta` con contenido `colorFondo`. Los segmentos inactivos van transparentes con `colorTextoSecundario`.
+- **Menú flotante compartido (D-100):** cliente y barbero usan las mismas medidas, velo y píldora roja activa. En claro, fondo `colorSuperficie`, borde `colorBorde` y sombra tenue. En oscuro, fondo `colorFondo` y el tratamiento de la barra de Explorar. Los íconos inactivos usan `colorTextoSecundario`. El espacio inferior de las pantallas sigue la altura medida del menú, incluidos los cambios por escala de letra, y respeta la zona segura.
+- **Bienvenida (D-100):** la portada ocupa el espacio disponible con un mínimo de 260 puntos. Se funde hacia `colorFondo` bajo el logo, el lema y la descripción. Las acciones siguen al pie y forman parte del desplazamiento en pantallas pequeñas.
 - **Interruptores:** encendidos en `colorTinta` con el pulgar en `colorFondo` (apagados en `colorBorde`). Nunca se encienden en rojo (`colorPrimario`): el rojo queda reservado al botón principal y el corte.
 - **Formato de teléfono local:** en la base y la API el teléfono se guarda en formato internacional (`+593…`), pero en pantalla se formatea para lectura local: fijos de Ecuador `+59342510101` → `04 251 0101` y celulares `+593981000101` → `098 100 0101`. Los números fuera de Ecuador se muestran tal cual. En campos de edición móvil se usa prefijo `+593` fijo.
 
@@ -134,6 +137,8 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 1. **Portada del detalle de barbería** (App 2.0, 56:192): el filo rojo sobre el corte de 9° de la portada. Antes iba bajo el saludo de Explorar, que en la App 2.0 ya no lo lleva.
 2. **Confirmación de cita:** el corte se dibuja sobre el ticket de «Cita lista».
 3. **Carga:** una línea diagonal que atraviesa el espacio mientras se espera.
+
+**Variante para tarjetas con portada baja** (la cita destacada de Mis citas, portada de 120): en lugar del corte de 9°, un remate de unos 3° (18 de alto) al pie de la foto, del color de la superficie, sin filo rojo, para que la foto se vea casi completa. No cuenta entre los tres usos. El corte de 9° sigue siendo la firma en el resto.
 
 Si se repite en más lugares pierde el efecto. Por eso no se colocan líneas decorativas rojas ni de latón bajo títulos, logos ni en esquinas de tarjetas (Bienvenida, Iniciar sesión, Editar perfil, Perfil ni acceso del panel).
 

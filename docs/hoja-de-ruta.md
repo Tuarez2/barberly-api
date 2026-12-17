@@ -311,6 +311,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.M | `funcionalidad/explorar-premium` | T10.56 | Barlis Premium · Explorar y su menú inferior |
 | E4D.N | `funcionalidad/detalle-barberia-premium` | T10.57 | Barlis Premium · Detalle de barbería y menú unificado del cliente |
 | E4D.O | `funcionalidad/seleccion-barbero-premium` | T10.58 | Barlis Premium · Selección de barbero y portafolio por servicio |
+| E4D.P | `funcionalidad/premium-transversal` | T10.59, T10.60, T10.61, T10.62, T10.63 | Barlis Premium · Bienvenida adaptable, menú compartido y superficies que siguen el tema |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -372,6 +373,11 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.56 | App: rediseñar Explorar y su menú inferior según la referencia visual, con boleto, filtros, asesor y portadas en ambos temas. Aprobada tras la validación en un Android físico. | BUS-01 a BUS-04, BUS-09, NOT-02, RES-07, D-26 | `tarea/explorar-premium` | T8.20, T10.54 | hecha |
 | T10.57 | App: rediseñar el detalle público de barbería y compartir el menú aprobado de Explorar entre las cuatro pestañas del cliente. Validada en Android físico e integrada en el PR móvil #79. | BUS-05 a BUS-10, D-26 | `funcionalidad/detalle-barberia-premium` | T10.56 | hecha |
 | T10.58 | API y app: mostrar primero los trabajos relacionados con el servicio elegido en el carrusel de barberos. Diseño y prioridad de las fotos validados en Android físico. | BUS-07, RES-02, D-49, D-74 | `funcionalidad/seleccion-barbero-premium` | T10.57 | hecha |
+| T10.59 | App: portada flexible en Bienvenida, degradado temático y desplazamiento en pantallas pequeñas. | AUT-01, AUT-02, D-100 | `tarea/premium-transversal-t10-59` | E4D.O | hecha |
+| T10.60 | App: menú flotante compartido por cliente y barbero, margen medido y etiquetas legibles con letra ampliada. | BUS-01, AGE-01, D-100 | `tarea/premium-transversal-t10-60` | T10.59 | hecha |
+| T10.61 | App: tarjetas, tickets y controles según el tema, con excepciones de contraste documentadas. | RES-06, RES-07, D-100 | `tarea/premium-transversal-t10-61` | T10.60 | hecha |
+| T10.62 | App: solo la cámara del Asesor va en oscuro, con su menú flotante y la barra de estado; el resto del flujo sigue el tema y el latón en claro cumple contraste. | D-100 | `tarea/premium-transversal-t10-62` | T10.61 | hecha |
+| T10.63 | App: tarjeta de la próxima cita en Mis citas con la foto casi completa (remate bajo), estado en el cuerpo y toda la tarjeta presionable. | RES-07, D-26, D-100 | `tarea/premium-transversal-t10-63` | T10.62 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
