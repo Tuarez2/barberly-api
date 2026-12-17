@@ -966,11 +966,12 @@ export const esquemaMiniaturaPortafolio = z.object({
 
 export type MiniaturaPortafolio = z.infer<typeof esquemaMiniaturaPortafolio>;
 
-// Consulta de GET /barberias/:id/barberos (BUS-07, D-74): ?estilo= opcional para priorizar
-// barberos con trabajos de ese estilo y devolver cantidadTrabajosEstilo y miniaturas de ese estilo.
+// GET /barberias/:id/barberos (BUS-07, D-74): estilo filtra las miniaturas y prioriza los perfiles.
+// servicioId prioriza las miniaturas por las etiquetas del servicio cuando no hay un estilo explícito.
 export const esquemaConsultaBarberosBarberia = z.strictObject(
   {
     estilo: esquemaCodigoEstiloCorte.optional(),
+    servicioId: esquemaUuid.optional(),
   },
   {
     error: (problema) =>

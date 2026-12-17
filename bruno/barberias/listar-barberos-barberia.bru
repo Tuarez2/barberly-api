@@ -10,6 +10,11 @@ get {
   auth: bearer
 }
 
+params:query {
+  ~servicioId: {{servicioId}}
+  ~estilo: fade
+}
+
 auth:bearer {
   token: {{tokenAcceso}}
 }
@@ -22,4 +27,6 @@ assert {
 
 docs {
   BUS-07, RN-21. Ejecuta antes autenticacion/Canjear ID token de Firebase. `id` es el PerfilBarbero; solo barberos con membresía ACTIVO y al menos un servicio activo, con los ids de sus servicios activos. Por `nombreVisible`, sin paginar y sin correo ni teléfono. Misma visibilidad que el detalle.
+
+  Activa `servicioId` para priorizar las miniaturas de estilos relacionados y completar hasta tres con los trabajos recientes de cada barbero. `estilo` aplica un filtro exacto que prevalece si se envían los dos parámetros. Un servicio inexistente o ajeno responde 404; un UUID mal formado, 422.
 }

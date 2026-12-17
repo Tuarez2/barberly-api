@@ -623,6 +623,21 @@ export async function listarBarberos(
   consulta: ConsultaBarberosBarberia = {},
 ): Promise<RespuestaBarberosBarberia> {
   const barberiaId = await barberiaVisible(id, usuarioId);
+  const { estilo, servicioId } = consulta;
+  const servicio = servicioId
+    ? await baseDatos.servicio.findFirst({
+        where: { id: servicioId, barberiaId },
+        select: { etiquetasEstilo: true },
+      })
+    : undefined;
+  if (servicio === null)
+    throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese servicio');
+
+  const etiquetasEstilo = servicio?.etiquetasEstilo ?? [];
+  const prioridadMiniaturas =
+    estilo === undefined && etiquetasEstilo.length > 0
+      ? Prisma.sql`CASE WHEN fp."estilo" IN (${Prisma.join(etiquetasEstilo)}) THEN 0 ELSE 1 END,`
+      : Prisma.empty;
   const servicioActivo = { barberiaId, servicio: { barberiaId, activo: true } } as const;
   const perfiles = await baseDatos.perfilBarbero.findMany({
     where: {
@@ -645,8 +660,6 @@ export async function listarBarberos(
     },
   });
   const perfilIds = perfiles.map((perfil) => perfil.id);
-  const estilo = consulta.estilo;
-
   const [promedios, totalesTrabajos, conteosEstilo, filasMiniaturas] =
     perfilIds.length === 0
       ? [[], [], [], []]
@@ -692,7 +705,7 @@ export async function listarBarberos(
                 fp."estilo",
                 ROW_NUMBER() OVER (
                   PARTITION BY fp."perfilBarberoId"
-                  ORDER BY fp."creadaEn" DESC, fp."id" DESC
+                  ORDER BY ${prioridadMiniaturas} fp."creadaEn" DESC, fp."id" DESC
                 ) AS fila
               FROM "fotos_portafolio" fp
               WHERE fp."barberiaId" = ${barberiaId}::uuid

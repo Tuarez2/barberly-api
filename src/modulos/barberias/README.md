@@ -137,6 +137,8 @@ Respuesta 200: `{ "datos": [{ "id", "nombreVisible", "urlFoto": null, "servicios
 - `id` es el PerfilBarbero (§10.1). Solo membresía `ACTIVO` con al menos un servicio activo asignado; `servicios` trae solo ids de servicios activos, ordenados por nombre del servicio. Por `nombreVisible` (y luego `id`), sin paginar.
 - D-33: un barbero cuyo Usuario está desactivado (`activo` falso, D-05) no sale aunque su membresía sea `ACTIVO`, ni cuenta en `meta.total`.
 - `urlFoto` con `urlPublicaArchivo`, `null` sin foto. Nunca correo, teléfono, usuario ni membresía (RNF-17).
+- `miniaturasPortafolio` contiene hasta tres trabajos por `creadaEn DESC, id DESC`. Con `?servicioId=<UUID>` se priorizan los trabajos cuyo estilo coincide con alguna etiqueta del servicio y se completa con los trabajos recientes del mismo barbero. Dentro de cada grupo se conserva el orden por fecha e id. Sin etiquetas o coincidencias se muestran los más recientes.
+- `?estilo=` filtra por coincidencia exacta sin completar con otros estilos y ordena los barberos por `cantidadTrabajosEstilo` descendente. Si se envían ambos parámetros, prevalece `estilo` y se valida también `servicioId`. Un UUID mal formado responde `DATOS_INVALIDOS` (422). Un servicio inexistente o de otra barbería responde `NO_ENCONTRADO` (404).
 
 ### POST /barberias (AUT-10, HU-AUT-03, D-13)
 

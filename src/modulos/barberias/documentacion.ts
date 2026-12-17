@@ -142,7 +142,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/barberos',
     tags: ['barberias'],
     summary: 'Barberos de una barbería con sus servicios y muestras de portafolio (BUS-07, D-74)',
-    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio; \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`) del barbero; \`totalTrabajos\` y hasta 3 \`miniaturasPortafolio\` muestran su portafolio. Con \`?estilo=\` incluye \`cantidadTrabajosEstilo\`, filtra las miniaturas por ese estilo y ordena primero los barberos con trabajos de ese estilo (de mayor a menor, conservando \`nombreVisible\` en empates). Sin \`?estilo=\`, el orden es por \`nombreVisible\`. Sin paginar, sin correo ni teléfono.`,
+    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio. \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`). El portafolio incluye \`totalTrabajos\` y hasta 3 \`miniaturasPortafolio\` por fecha e id descendentes. Con \`?servicioId=\` van primero las fotos cuyo estilo coincide con las etiquetas de ese servicio y se completa con trabajos recientes del mismo barbero. Con \`?estilo=\` prevalece el filtro exacto, sin completar con otros estilos, incluye \`cantidadTrabajosEstilo\` y ordena por ese conteo descendente, conservando \`nombreVisible\` en empates. Sin \`?estilo=\`, los barberos van por \`nombreVisible\`. Sin paginar, sin correo ni teléfono.`,
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia, query: esquemaConsultaBarberosBarberia },
     responses: {
@@ -151,7 +151,9 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
         content: { 'application/json': { schema: esquemaRespuestaBarberosBarberiaDoc } },
       },
       401: ERROR_SESION,
-      404: ERROR_NO_ENCONTRADA,
+      404: respuestaError(
+        'NO_ENCONTRADO: barbería no visible o servicio inexistente o de otra barbería',
+      ),
       422: ERROR_CONSULTA,
     },
   });

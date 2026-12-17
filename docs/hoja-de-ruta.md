@@ -309,6 +309,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.K | `funcionalidad/golpe-visual` | T10.53, T10.54 | Barlis Premium · Fase 1 B. Ticket, portada, catálogo, selección de barbero y agenda móvil |
 | E4D.L | `funcionalidad/redes-sociales` | T10.55 | Redes profesionales de barberos, propietarios, barberías y Barlis |
 | E4D.M | `funcionalidad/explorar-premium` | T10.56 | Barlis Premium · Explorar y su menú inferior |
+| E4D.N | `funcionalidad/detalle-barberia-premium` | T10.57 | Barlis Premium · Detalle de barbería y menú unificado del cliente |
+| E4D.O | `funcionalidad/seleccion-barbero-premium` | T10.58 | Barlis Premium · Selección de barbero y portafolio por servicio |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -368,6 +370,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.54 | App: ticket, portada, tarjetas con foto, Hoy y movimiento accesible | BUS-05, BUS-06, BUS-07, RES-06, AGE-01, D-26, D-99 | `tarea/golpe-visual-app` | T10.53 | hecha |
 | T10.55 | API, app y panel: editar y mostrar redes sociales profesionales y oficiales | AUT-09, ADM-01, BUS-05, BUS-07, D-74, D-79 | `tarea/redes-sociales` | E4D.F, T7.9 | hecha |
 | T10.56 | App: rediseñar Explorar y su menú inferior según la referencia visual, con boleto, filtros, asesor y portadas en ambos temas. Aprobada tras la validación en un Android físico. | BUS-01 a BUS-04, BUS-09, NOT-02, RES-07, D-26 | `tarea/explorar-premium` | T8.20, T10.54 | hecha |
+| T10.57 | App: rediseñar el detalle público de barbería y compartir el menú aprobado de Explorar entre las cuatro pestañas del cliente. Validada en Android físico e integrada en el PR móvil #79. | BUS-05 a BUS-10, D-26 | `funcionalidad/detalle-barberia-premium` | T10.56 | hecha |
+| T10.58 | API y app: mostrar primero los trabajos relacionados con el servicio elegido en el carrusel de barberos. Diseño y prioridad de las fotos validados en Android físico. | BUS-07, RES-02, D-49, D-74 | `funcionalidad/seleccion-barbero-premium` | T10.57 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
