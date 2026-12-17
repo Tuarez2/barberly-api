@@ -61,6 +61,8 @@ Servicios, GET /barberias/:id/servicios (BUS-06):
 
 Barberos, GET /barberias/:id/barberos (BUS-07):
 - 200 `{ datos: [{ id, nombreVisible, urlFoto, servicios: [servicioId] }], meta: { total } }`: `id` es el PerfilBarbero (§10.1); solo membresía ACTIVO, con el Usuario `activo` verdadero (D-33: la cuenta desactivada, D-05, se oculta aunque la membresía sea ACTIVO) y con al menos un servicio activo asignado; `servicios` solo trae ids de servicios activos. Por `nombreVisible`, sin paginar. Nunca expone correo ni teléfono del barbero. Misma visibilidad que el detalle.
+- Cada perfil incluye hasta tres `miniaturasPortafolio`, ordenadas por `creadaEn DESC, id DESC`. Con `?servicioId=<UUID>` se sitúan primero las fotos cuyo `estilo` coincide con alguna `etiquetasEstilo` del servicio de esa barbería y se completa con los trabajos recientes del mismo barbero. La prioridad se aplica antes del límite y se conserva el orden por fecha e id dentro de cada grupo. Sin etiquetas o sin coincidencias se devuelven los trabajos más recientes.
+- Con `?estilo=` se conserva el filtro exacto de las miniaturas, sin completar con otros estilos, y se ordenan los barberos por `cantidadTrabajosEstilo` descendente, conservando el orden original en empates. Si también se envía `servicioId`, se valida la pertenencia del servicio y prevalece el filtro exacto. Un `servicioId` mal formado da `DATOS_INVALIDOS` (422), y un servicio inexistente o de otra barbería da `NO_ENCONTRADO` (404). `servicioId` solo cambia las miniaturas, la reserva sigue validando qué barberos ofrecen el servicio.
 
 ## API
 Prefijo /api/v1. Pub = cualquier usuario autenticado.
@@ -112,6 +114,7 @@ Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos d
 - HU-BUS-02: Dados un servicio activo ("Corte", "25.00", 30) y otro desactivado, cuando GET /barberias/:id/servicios, entonces solo el activo con precio y `duracionMinutos`.
 - BUS-07: Dado un barbero ACTIVO con 2 servicios y otro INACTIVO, cuando GET /barberias/:id/barberos, entonces solo el activo, con sus 2 ids y `urlFoto` null sin foto.
 - BUS-07 (D-33): Dado un barbero con membresía ACTIVO y Usuario inactivo, cuando GET /barberias/:id/barberos, entonces no aparece y `meta.total` no lo cuenta.
+- BUS-07 (T10.58): Dado un servicio con etiquetas y trabajos coincidentes más antiguos que otros trabajos, cuando se envía `servicioId`, entonces van primero las coincidencias de cada barbero y se completa hasta tres sin repetir. Con `estilo` explícito solo aparecen los trabajos de ese estilo.
 - BUS-10: Dado el detalle abierto, cuando toca Reservar en el servicio "Corte", entonces la app abre la reserva con ese servicio elegido.
 
 ## Pruebas

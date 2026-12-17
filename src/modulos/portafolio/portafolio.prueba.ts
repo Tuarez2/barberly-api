@@ -836,3 +836,106 @@ describe('D-74: Donde hacertelo y orden de barberos con/sin ?estilo=', () => {
     expect(estiloInvalido.status).toBe(422);
   });
 });
+
+describe('BUS-07: miniaturas del portafolio por servicio', () => {
+  const rutaBarberos = `${RUTA}/${CENTRO}/barberos`;
+
+  it.each([
+    { cantidad: 4, etiquetas: ['fade', 'taper'], coincidencias: 3 },
+    { cantidad: 2, etiquetas: ['fade', 'taper'], coincidencias: 2 },
+    { cantidad: 1, etiquetas: ['fade', 'taper'], coincidencias: 1 },
+    { cantidad: 0, etiquetas: ['fade', 'taper'], coincidencias: 0 },
+    { cantidad: 3, etiquetas: [], coincidencias: 0 },
+  ])(
+    'devuelve $coincidencias coincidencias con $cantidad trabajos clasificados y etiquetas $etiquetas',
+    async ({ cantidad, etiquetas, coincidencias }) => {
+      await baseDatos.servicio.update({
+        where: { id: CORTE },
+        data: { etiquetasEstilo: etiquetas },
+      });
+
+      const recientes = await Promise.all(
+        [3, 2, 1].map((dias) =>
+          crearFotoDirecta({
+            id: idPrueba(800 + dias),
+            estilo: 'undercut',
+            creadaEn: new Date(`2026-12-0${dias + 3}T12:00:00.000Z`),
+          }),
+        ),
+      );
+      const coincidentes = await Promise.all(
+        [4, 3, 2, 1].slice(0, cantidad).map((indice) =>
+          crearFotoDirecta({
+            id: idPrueba(810 + indice),
+            estilo: indice % 2 === 0 ? 'fade' : 'taper',
+            // Las dos primeras empatan por fecha y deben ordenarse por id descendente.
+            creadaEn: new Date(`2026-12-0${Math.min(3, indice)}T12:00:00.000Z`),
+          }),
+        ),
+      );
+
+      const respuesta = await request(app)
+        .get(rutaBarberos)
+        .query({ servicioId: CORTE })
+        .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.datos).toEqual([
+        expect.objectContaining({
+          id: CARLOS,
+          totalTrabajos: 3 + cantidad,
+          miniaturasPortafolio: [
+            ...coincidentes.slice(0, coincidencias),
+            ...recientes.slice(0, 3 - coincidencias),
+          ].map(({ id, estilo }) => expect.objectContaining({ id, estilo })),
+        }),
+        expect.objectContaining({ id: LUIS, miniaturasPortafolio: [] }),
+      ]);
+    },
+  );
+
+  it('con estilo del asesor devuelve solo ese estilo aunque el servicio tenga otras etiquetas', async () => {
+    await baseDatos.servicio.update({ where: { id: CORTE }, data: { etiquetasEstilo: ['fade'] } });
+    await crearFotoDirecta({ estilo: 'fade' });
+    await crearFotoDirecta({ estilo: 'taper', creadaEn: new Date('2026-12-03T10:00:00.000Z') });
+    const taper = await crearFotoDirecta({
+      estilo: 'taper',
+      creadaEn: new Date('2026-12-04T10:00:00.000Z'),
+    });
+
+    const respuesta = await request(app)
+      .get(rutaBarberos)
+      .query({ servicioId: CORTE, estilo: 'taper' })
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos).toEqual([
+      expect.objectContaining({
+        id: CARLOS,
+        cantidadTrabajosEstilo: 2,
+        miniaturasPortafolio: [
+          expect.objectContaining({ id: taper.id, estilo: 'taper' }),
+          expect.objectContaining({ estilo: 'taper' }),
+        ],
+      }),
+      expect.objectContaining({ id: LUIS, cantidadTrabajosEstilo: 0, miniaturasPortafolio: [] }),
+    ]);
+  });
+
+  it.each([
+    { servicioId: 'no-es-un-uuid', estado: 422, codigo: 'DATOS_INVALIDOS' },
+    { servicioId: idPrueba(899), estado: 404, codigo: 'NO_ENCONTRADO' },
+    { servicioId: IDS_PRUEBA.servicioOtra, estado: 404, codigo: 'NO_ENCONTRADO' },
+  ])(
+    'rechaza servicios inválidos, inexistentes o ajenos incluso con estilo',
+    async ({ servicioId, estado, codigo }) => {
+      const respuesta = await request(app)
+        .get(rutaBarberos)
+        .query({ servicioId, estilo: 'fade' })
+        .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+
+      expect(respuesta.status).toBe(estado);
+      expect(respuesta.body.error.codigo).toBe(codigo);
+    },
+  );
+});
