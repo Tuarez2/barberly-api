@@ -374,7 +374,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.57 | App: rediseñar el detalle público de barbería y compartir el menú aprobado de Explorar entre las cuatro pestañas del cliente. Validada en Android físico e integrada en el PR móvil #79. | BUS-05 a BUS-10, D-26 | `funcionalidad/detalle-barberia-premium` | T10.56 | hecha |
 | T10.58 | API y app: mostrar primero los trabajos relacionados con el servicio elegido en el carrusel de barberos. Diseño y prioridad de las fotos validados en Android físico. | BUS-07, RES-02, D-49, D-74 | `funcionalidad/seleccion-barbero-premium` | T10.57 | hecha |
 | T10.59 | App: portada flexible en Bienvenida, degradado temático y desplazamiento en pantallas pequeñas. | AUT-01, AUT-02, D-100 | `tarea/premium-transversal-t10-59` | E4D.O | hecha |
-| T10.60 | App: menú flotante compartido por cliente y barbero, margen medido y etiquetas legibles con letra ampliada. | BUS-01, AGE-01, D-100 | `tarea/premium-transversal-t10-60` | T10.59 | pendiente |
+| T10.60 | App: menú flotante compartido por cliente y barbero, margen medido y etiquetas legibles con letra ampliada. | BUS-01, AGE-01, D-100 | `tarea/premium-transversal-t10-60` | T10.59 | hecha |
 | T10.61 | App: tarjetas, tickets y controles según el tema, con excepciones de contraste documentadas. | RES-06, RES-07, D-100 | `tarea/premium-transversal-t10-61` | T10.60 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
