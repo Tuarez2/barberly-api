@@ -308,6 +308,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.J | `funcionalidad/correcciones-visibles` | T10.50, T10.51, T10.52 | Barlis Premium · Fase 1 A. Correcciones visibles en API, panel y apps |
 | E4D.K | `funcionalidad/golpe-visual` | T10.53, T10.54 | Barlis Premium · Fase 1 B. Ticket, portada, catálogo, selección de barbero y agenda móvil |
 | E4D.L | `funcionalidad/redes-sociales` | T10.55 | Redes profesionales de barberos, propietarios, barberías y Barlis |
+| E4D.M | `funcionalidad/explorar-premium` | T10.56 | Barlis Premium · Explorar y su menú inferior |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -366,6 +367,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.53 | API y contrato: miniatura de servicio con visibilidad compartida D-74, pruebas y decisión D-99 | BUS-06, D-74, D-99 | `tarea/golpe-visual-servicios` | E4D.J | hecha |
 | T10.54 | App: ticket, portada, tarjetas con foto, Hoy y movimiento accesible | BUS-05, BUS-06, BUS-07, RES-06, AGE-01, D-26, D-99 | `tarea/golpe-visual-app` | T10.53 | hecha |
 | T10.55 | API, app y panel: editar y mostrar redes sociales profesionales y oficiales | AUT-09, ADM-01, BUS-05, BUS-07, D-74, D-79 | `tarea/redes-sociales` | E4D.F, T7.9 | hecha |
+| T10.56 | App: rediseñar Explorar y su menú inferior según la referencia visual, con boleto, filtros, asesor y portadas en ambos temas | BUS-01 a BUS-04, BUS-09, NOT-02, RES-07, D-26 | `tarea/explorar-premium` | T8.20, T10.54 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
