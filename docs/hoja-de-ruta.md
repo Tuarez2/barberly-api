@@ -376,7 +376,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.59 | App: portada flexible en Bienvenida, degradado temático y desplazamiento en pantallas pequeñas. | AUT-01, AUT-02, D-100 | `tarea/premium-transversal-t10-59` | E4D.O | hecha |
 | T10.60 | App: menú flotante compartido por cliente y barbero, margen medido y etiquetas legibles con letra ampliada. | BUS-01, AGE-01, D-100 | `tarea/premium-transversal-t10-60` | T10.59 | hecha |
 | T10.61 | App: tarjetas, tickets y controles según el tema, con excepciones de contraste documentadas. | RES-06, RES-07, D-100 | `tarea/premium-transversal-t10-61` | T10.60 | hecha |
-| T10.62 | App: el menú flotante (barra y velo) va en oscuro con la pestaña Asesor activa. | D-100 | `tarea/premium-transversal-t10-62` | T10.61 | hecha |
+| T10.62 | App: solo la cámara del Asesor va en oscuro, con su menú flotante y la barra de estado; el resto del flujo sigue el tema y el latón en claro cumple contraste. | D-100 | `tarea/premium-transversal-t10-62` | T10.61 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
