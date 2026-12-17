@@ -44,7 +44,7 @@ Sigue al sistema por defecto (claro u oscuro); la persona puede elegir Claro, Os
 - En oscuro, `colorTextoPrimario` sobre `colorSuperficie` da 4.2: solo para texto grande o íconos. Sobre `colorFondo` da 4.6 y sirve para texto normal. Por eso, sobre tarjetas y barras, el enlace va en tinta subrayada con el ícono en rojo, y en la pestaña activa solo el ícono es rojo.
 - `colorCalor*` es una rampa de un solo tono, solo para el mapa de calor. En oscuro va al revés: a más demanda, más claro.
 - Proporción orientativa: 70 % fondo y superficies, 20 % tinta, 8 % rojo, 2 % latón. El rojo aparece poco, por eso se nota.
-- **Temas de la app (D-100):** tarjetas, tickets y controles de portada usan los tokens del tema elegido. Asesor y recomendaciones conservan su presentación oscura. El aviso breve usa fondo oscuro y texto claro en ambos temas para destacar mientras aparece. Los velos translúcidos de fotos y modales protegen el contraste o distinguen el plano modal. Las casillas e interruptores conservan la tinta temática como indicador de estado.
+- **Temas de la app (D-100):** tarjetas, tickets y controles de portada usan los tokens del tema elegido. Las excepciones oscuras son la cámara del Asesor (con su menú) y el aviso breve: el resto del Asesor y sus recomendaciones siguen el tema. En claro, los bordes y puntos de estado en latón usan `colorAcentoTexto`, que da contraste suficiente. El aviso breve usa fondo oscuro y texto claro en ambos temas para destacar mientras aparece. Los velos translúcidos de fotos y modales protegen el contraste o distinguen el plano modal. Las casillas e interruptores conservan la tinta temática como indicador de estado.
 
 ## 3. Tipografía
 
