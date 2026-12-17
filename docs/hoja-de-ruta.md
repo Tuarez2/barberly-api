@@ -312,6 +312,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.N | `funcionalidad/detalle-barberia-premium` | T10.57 | Barlis Premium · Detalle de barbería y menú unificado del cliente |
 | E4D.O | `funcionalidad/seleccion-barbero-premium` | T10.58 | Barlis Premium · Selección de barbero y portafolio por servicio |
 | E4D.P | `funcionalidad/premium-transversal` | T10.59, T10.60, T10.61, T10.62, T10.63 | Barlis Premium · Bienvenida adaptable, menú compartido y superficies que siguen el tema |
+| E4D.Q | `funcionalidad/detalle-cita-premium` | T10.64, T10.65 | Barlis Premium · Detalle de cita con el estilo del ticket y Cita lista más simple |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -378,6 +379,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.61 | App: tarjetas, tickets y controles según el tema, con excepciones de contraste documentadas. | RES-06, RES-07, D-100 | `tarea/premium-transversal-t10-61` | T10.60 | hecha |
 | T10.62 | App: solo la cámara del Asesor va en oscuro, con su menú flotante y la barra de estado; el resto del flujo sigue el tema y el latón en claro cumple contraste. | D-100 | `tarea/premium-transversal-t10-62` | T10.61 | hecha |
 | T10.63 | App: tarjeta de la próxima cita en Mis citas con la foto casi completa (remate bajo), estado en el cuerpo y toda la tarjeta presionable. | RES-07, D-26, D-100 | `tarea/premium-transversal-t10-63` | T10.62 | hecha |
+| T10.64 | App: Cita lista sin «Compartir»; «Añadir al calendario» a todo el ancho. | RES-06, D-101 | `tarea/detalle-cita-premium-t10-64` | E4D.P | pendiente |
+| T10.65 | App: detalle de cita con el ticket (variante sin animaciones), tarjeta de la barbería con WhatsApp o «Llamar» y componentes separados. | RES-09, RES-10, RN-13, D-101 | `tarea/detalle-cita-premium-t10-65` | T10.64 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
