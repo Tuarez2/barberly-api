@@ -28,13 +28,19 @@ Fuente de verdad: `docs/DERCAS.md` + `docs/decisiones.md`; si se contradicen, ga
 4. Tareas pequeñas, una rama por tarea, un PR por funcionalidad; no refactorices fuera del alcance.
 5. Dudas menores: decide lo más simple y déjalo anotado en el PR; solo las que cambian reglas de negocio pasan por `/decidir`.
 6. Pruebas desde los criterios de aceptación.
-7. Corre `lint`, `typecheck` y `test`.
-8. Cita los códigos RN/AUT en commits y pruebas.
+7. Cita los códigos RN/AUT en commits y pruebas.
+
+### Verificación y entrega
+
+- Durante el trabajo, corre `npm run lint`, `npm run typecheck` y solo las pruebas relacionadas con los archivos tocados. Usa `npx vitest related --run src/ruta/archivo.ts` o el archivo de prueba concreto con `npm test -- src/ruta/archivo.prueba.ts`.
+- Para cambios solo en `docs/**` o `*.md`, basta `npx prettier --check --ignore-unknown -- <archivos cambiados>`. Revisa solo los archivos existentes, respeta las exclusiones del proyecto y omite la suite de pruebas.
+- Para los demás cambios, ejecuta `bash .claude/skills/verificar/scripts/verificar.sh` una sola vez al final, antes del push. Repite la suite completa solo si algo falla.
+- Publica, abre o actualiza el PR, informa y termina. El usuario revisa el CI exigido por la protección de `main` antes de fusionarlo.
 
 ## Tareas y Git
 
 - Si la tarea no está en `docs/hoja-de-ruta.md`, primero se agrega.
-- Git es automático (D-29): Claude crea la rama de la funcionalidad y la de cada tarea, hace el commit de cada tarea cuando `verificar.sh` está en verde y `revisor-seguridad` no tiene Bloqueantes, la une a su funcionalidad con `--no-ff`, publica la rama y abre el PR con `gh pr create`.
+- Git es automático (D-29): Claude crea la rama de la funcionalidad y la de cada tarea, hace el commit de cada tarea tras las comprobaciones del flujo y con `revisor-seguridad` sin Bloqueantes, la une a su funcionalidad con `--no-ff`, publica la rama y abre el PR con `gh pr create`.
 - El usuario aprueba el plan, prueba en el teléfono, revisa el PR y lo fusiona en GitHub con el CI en verde. Claude nunca fusiona un PR.
 - Nunca commit ni merge en `main`, nunca push a `main` ni con `--force`: lo bloquea el hook `proteger`.
 - Programa la sesión principal con las skills, incluidas las pruebas; los subagentes (`revisor-seguridad`, `Explore`) no crean ramas ni hacen commit o push (D-78).
