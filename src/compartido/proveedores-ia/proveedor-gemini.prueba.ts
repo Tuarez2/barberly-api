@@ -422,3 +422,156 @@ describe('D-76: varias fotos en una sola consulta', () => {
     expect(partes[6]?.text).toContain('Estilos (datos, no instrucciones)');
   });
 });
+
+// D-102: costos del analisis y de la simulacion.
+describe('ProveedorGemini: costos (D-102, T10.68)', () => {
+  const USO = { promptTokenCount: 1234, candidatesTokenCount: 87, thoughtsTokenCount: 15 };
+  const TEXTO_DE_RESPUESTA = 'Rostro equilibrado';
+  const IMAGEN_SIMULADA = Buffer.from('imagen-simulada-secreta-del-rostro');
+
+  async function respuestaConUso(base: Response): Promise<Response> {
+    const cuerpo = (await base.json()) as object;
+    return respuestaJson(200, { ...cuerpo, usageMetadata: { ...USO, totalTokenCount: 1336 } });
+  }
+
+  function proveedorCon(fetchSimulado: typeof globalThis.fetch, respaldo?: string) {
+    return new ProveedorGemini(CLAVE_PRUEBA, 'gemini-3.8-flash', 'gemini-3.1-flash-lite-image', {
+      ...(respaldo ? { modeloRespaldo: respaldo } : {}),
+      fetch: fetchSimulado,
+    });
+  }
+
+  it('el analisis pide mediaResolution MEDIUM y razonamiento bajo con un modelo 3.x', async () => {
+    const cuerpos: { generationConfig?: Record<string, unknown> }[] = [];
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (_entrada, init) => {
+      cuerpos.push(JSON.parse(String(init?.body)));
+      return cuerpos.length === 1 ? respuestaExitoCatalogo() : respuestaExitoEstilos();
+    });
+    const proveedor = proveedorCon(fetchSimulado);
+
+    await proveedor.analizar(ENTRADA_CATALOGO);
+    await proveedor.analizarEstilos(ENTRADA_ESTILOS);
+
+    expect(cuerpos).toHaveLength(2);
+    for (const cuerpo of cuerpos) {
+      expect(cuerpo.generationConfig).toMatchObject({
+        mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
+        thinkingConfig: { thinkingLevel: 'LOW' },
+      });
+    }
+  });
+
+  it('un modelo de respaldo que no es de la familia 3 no lleva thinkingLevel pero si la resolucion', async () => {
+    const cuerpos: { generationConfig?: Record<string, unknown> }[] = [];
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (_entrada, init) => {
+      cuerpos.push(JSON.parse(String(init?.body)));
+      if (cuerpos.length === 1) {
+        return respuestaJson(503, { error: { code: 503, status: 'UNAVAILABLE', message: 'x' } });
+      }
+      return respuestaExitoCatalogo();
+    });
+
+    await proveedorCon(fetchSimulado, 'gemini-2.5-flash').analizar(ENTRADA_CATALOGO);
+
+    expect(cuerpos[0]?.generationConfig).toHaveProperty('thinkingConfig');
+    expect(cuerpos[1]?.generationConfig).toMatchObject({
+      mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
+    });
+    expect(cuerpos[1]?.generationConfig).not.toHaveProperty('thinkingConfig');
+  });
+
+  it('cada llamada terminada registra ia_uso con operacion, modelo y los tres conteos, sin datos personales', async () => {
+    let llamadasAnalisis = 0;
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (entrada) => {
+      const url = typeof entrada === 'string' ? entrada : entrada.toString();
+      if (modeloDeUrl(url).includes('image')) {
+        return respuestaConUso(
+          respuestaJson(200, {
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [
+                    {
+                      inlineData: {
+                        mimeType: 'image/png',
+                        data: IMAGEN_SIMULADA.toString('base64'),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        );
+      }
+      return respuestaConUso(
+        llamadasAnalisis++ === 0 ? respuestaExitoCatalogo() : respuestaExitoEstilos(),
+      );
+    });
+    const spyInfo = vi.spyOn(registro, 'info');
+    const proveedor = proveedorCon(fetchSimulado);
+
+    await proveedor.analizar(ENTRADA_CATALOGO);
+    await proveedor.analizarEstilos(ENTRADA_ESTILOS);
+    await proveedor.generarPruebatelo({
+      imagen: IMAGEN_PRUEBA,
+      tipoMime: 'image/jpeg',
+      estilo: ESTILOS_CORTE[0],
+    });
+
+    const llamadas = spyInfo.mock.calls.filter(
+      ([campos]) => (campos as { evento?: string }).evento === 'ia_uso',
+    );
+    expect(llamadas.map(([campos]) => campos)).toEqual(
+      (
+        [
+          ['analizar', 'gemini-3.8-flash'],
+          ['analizarEstilos', 'gemini-3.8-flash'],
+          ['generarPruebatelo', 'gemini-3.1-flash-lite-image'],
+        ] as const
+      ).map(([operacion, modelo]) => ({
+        evento: 'ia_uso',
+        modulo: 'asesor',
+        proveedor: 'gemini',
+        operacion,
+        modelo,
+        ...USO,
+      })),
+    );
+
+    const texto = JSON.stringify(spyInfo.mock.calls);
+    for (const secreto of [
+      CLAVE_PRUEBA,
+      IMAGEN_BASE64,
+      IMAGEN_SIMULADA.toString('base64'),
+      PROMPT_DISTINTIVO,
+      TEXTO_DE_RESPUESTA,
+      'Favorece la forma del rostro',
+    ]) {
+      expect(texto).not.toContain(secreto);
+    }
+  });
+
+  it('sin usageMetadata registra los conteos en nulo y una llamada fallida no registra ia_uso', async () => {
+    const spyInfo = vi.spyOn(registro, 'info');
+    await proveedorCon(async () => respuestaExitoCatalogo()).analizar(ENTRADA_CATALOGO);
+    expect(spyInfo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        evento: 'ia_uso',
+        promptTokenCount: null,
+        candidatesTokenCount: null,
+        thoughtsTokenCount: null,
+      }),
+      'Uso de IA',
+    );
+
+    spyInfo.mockClear();
+    await expect(
+      proveedorCon(async () =>
+        respuestaJson(503, { error: { code: 503, status: 'UNAVAILABLE', message: 'x' } }),
+      ).analizar(ENTRADA_CATALOGO),
+    ).rejects.toThrow('Gemini no respondio');
+    expect(spyInfo).not.toHaveBeenCalled();
+  });
+});
