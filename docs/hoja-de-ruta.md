@@ -315,6 +315,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.Q | `funcionalidad/detalle-cita-premium` | T10.64, T10.65 | Barlis Premium · Detalle de cita con el estilo del ticket y Cita lista más simple |
 | E4D.R | `funcionalidad/asesor-simulacion-automatica` | T10.66, T10.67, T10.68, T10.69, T10.70 | Asesor fase 1 (D-102): análisis sin límite visible con tope diario de 5, 6 simulaciones al mes, simulación automática del primer corte, consentimiento con fecha de corte, registro de costos y cámara con el texto de privacidad completo |
 | E4D.S | `funcionalidad/presupuesto-ia-global` | T10.71 | Presupuesto mensual global de la IA: apaga primero la simulación automática y después el asesor, con un mensaje amable (pendiente) |
+| E4D.T | `funcionalidad/escaneo-guiado` | T10.72, T10.73, T10.74, T10.75, T10.76, T10.77, T10.78, T10.79, T10.80, T10.81, T10.82, T10.83, T10.84, T10.85 | Asesor fase 2 (D-103): escaneo guiado con detección de rostro en el teléfono, control de luz sin guardar cuadros, plan B manual a los 20 s y `expo-camera` retirada |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -389,6 +390,20 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.69 | App: simulación automática una sola vez por análisis, esqueleto «Generando tu simulación…», avisos amables (`IA_NO_DISPONIBLE`, sin simulaciones, bandera apagada), consentimiento con el texto nuevo, contador de 6 rayas y texto de privacidad completo en la cámara | IA-01, IA-07, IA-10, RNF-19, RN-27, D-39, D-100, D-102 | `feat/asesor-simulacion-automatica` | T10.67 | hecha |
 | T10.70 | Panel: copia del contrato (`consultasIaRestantes` retirado y `pruebasRestantes` en las respuestas del asesor) | D-11, D-102 | `chore/contrato-asesor-fase-1` | T10.67 | hecha |
 | T10.71 | API: presupuesto mensual global de la IA (`IA_PRESUPUESTO_MENSUAL_GLOBAL`): al alcanzarlo apaga primero la simulación automática y después el asesor, con un mensaje amable, usando los costos de T10.68 | RN-29, D-102 | `feat/presupuesto-ia-global` | T10.68 | pendiente |
+| T10.72 | API (`docs/`): decisión D-103, `asesor.md`, `pantallas.md` y hoja de ruta | IA-02, RN-27, RNF-10, D-103 | `docs/escaneo-guiado` | T10.71 | hecha |
+| T10.73 | App: lógica pura de captura (centrado, yaw por pose, estabilidad, luz, 20 s) con pruebas de datos simulados | IA-02, D-103 | `feat/escaneo-logica` | T10.72 | hecha |
+| T10.74 | App: lecturas fuera del render, medición de luz dentro del óvalo y panel de umbrales solo en builds de desarrollo | IA-02, RN-27, D-103 | `feat/escaneo-luz` | T10.73 | hecha |
+| T10.75 | App: pantalla del asesor con `react-native-vision-camera` (frente, perfil a 45°, nuca, flash, plan B y galería) y retiro de `expo-camera` | IA-02, RN-27, RNF-10, D-76, D-100, D-103 | `feat/escaneo-pantalla` | T10.74 | hecha |
+| T10.76 | App: verificación, revisión de seguridad y build de desarrollo para ajustar umbrales en el teléfono | RN-27, D-103 | `chore/escaneo-verificacion` | T10.75 | hecha |
+| T10.77 | App: un solo flujo de análisis (detector y brillo sobre el mismo cuadro), foto ~1280×720 y análisis ~640×480, respaldo en niveles y modo manual con aviso si la cámara rechaza la combinación | IA-02, RN-27, D-103 | `fix/escaneo-un-analisis` | T10.76 | hecha |
+| T10.78 | App: `moverACache` async con nombre único en la caché; si el movimiento falla se borra el original y la captura falla con el aviso amable; simulador de `expo-file-system` fiel a la API real | RN-27, D-103 | `fix/escaneo-mover-foto` | T10.77 | hecha |
+| T10.79 | App: perfil hacia cualquiera de los dos lados (|yaw| 20°–40°), frente con giro < 10°, estabilidad 0,6 s, flecha del giro real y umbrales ajustables en el panel de desarrollo | IA-02, D-103 | `fix/escaneo-perfil-ambos-lados` | T10.78 | hecha |
+| T10.80 | App: cámara trasera con disparador manual siempre operativo y escaneo automático (instrucciones para quien sostiene el teléfono, háptica y señal visible en cada captura) | IA-02, D-103 | `fix/escaneo-trasera` | T10.79 | hecha |
+| T10.81 | App: la simulación, las pruebas restantes y la foto del rostro se conservan solo en memoria durante el flujo del asesor; se descartan al salir, cerrar sesión o tras 10 min en segundo plano; «Guardar en mi galería» visible | IA-10, RN-27, D-72, D-103 | `fix/escaneo-simulacion-memoria` | T10.80 | hecha |
+| T10.82 | App: guía que sigue el rostro (anillo con Reanimated, dorado/verde y progreso), centrado por zona central con conversión de coordenadas a la vista previa, flecha del giro, mensajes concretos con anuncio al lector de pantalla y botón manual fuera de la vista previa | IA-02, D-103 | `fix/escaneo-guia-dinamica` | T10.81 | hecha |
+| T10.83 | App: perfil sin tope superior (|yaw| ≥ 20°), flecha hacia donde mira la nariz, guía de esquinas con la diagonal de 9° como progreso (reemplaza el anillo) y pantalla de cámara fija sin scroll con avisos importantes en hoja inferior | IA-02, D-103 | `fix/escaneo-esquinas-pantalla-fija` | T10.82 | hecha |
+| T10.84 | App: pantalla «Revisa tus fotos» antes de analizar (tira de miniaturas, «Repetir» por pose, análisis solo con «Analizar mis fotos»), perfil recomendado y nuca opcional desde la revisión, sin «Omitir»; miniaturas con `expo-image` sin caché en disco | IA-02, RN-27, D-103 | `fix/escaneo-revision-fotos` | T10.83 | hecha |
+| T10.85 | App: el enlace «Revisar mis fotos» del paso del perfil sale junto con «Tomar las fotos manualmente» a los 20 s sin captura, no desde el inicio | IA-02, D-103 | `fix/revisar-fotos-tras-espera` | T10.84 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
