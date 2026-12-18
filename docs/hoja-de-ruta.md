@@ -400,7 +400,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.79 | App: perfil hacia cualquiera de los dos lados (|yaw| 20°–40°), frente con giro < 10°, estabilidad 0,6 s, flecha del giro real y umbrales ajustables en el panel de desarrollo | IA-02, D-103 | `fix/escaneo-perfil-ambos-lados` | T10.78 | hecha |
 | T10.80 | App: cámara trasera con disparador manual siempre operativo y escaneo automático (instrucciones para quien sostiene el teléfono, háptica y señal visible en cada captura) | IA-02, D-103 | `fix/escaneo-trasera` | T10.79 | hecha |
 | T10.81 | App: la simulación, las pruebas restantes y la foto del rostro se conservan solo en memoria durante el flujo del asesor; se descartan al salir, cerrar sesión o tras 10 min en segundo plano; «Guardar en mi galería» visible | IA-10, RN-27, D-72, D-103 | `fix/escaneo-simulacion-memoria` | T10.80 | hecha |
-| T10.82 | App: guía que sigue el rostro (anillo con Reanimated, dorado/verde y progreso), centrado por zona central con conversión de coordenadas a la vista previa, flecha del giro, mensajes concretos con anuncio al lector de pantalla y botón manual fuera de la vista previa | IA-02, D-103 | `fix/escaneo-guia-dinamica` | T10.81 | pendiente |
+| T10.82 | App: guía que sigue el rostro (anillo con Reanimated, dorado/verde y progreso), centrado por zona central con conversión de coordenadas a la vista previa, flecha del giro, mensajes concretos con anuncio al lector de pantalla y botón manual fuera de la vista previa | IA-02, D-103 | `fix/escaneo-guia-dinamica` | T10.81 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
