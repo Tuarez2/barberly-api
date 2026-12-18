@@ -22,7 +22,7 @@ Fuente de verdad: `api/docs/DERCAS.md` (solo la sección puntual, con `.claude/s
 ## Git
 
 - Una rama por tarea y un PR por funcionalidad, en cada repositorio que toque la funcionalidad (`api/docs/flujo-de-trabajo.md`).
-- Git es automático (D-29): Claude crea la rama de la funcionalidad y la de cada tarea, hace el commit de cada tarea cuando `verificar.sh` está en verde (y `revisor-seguridad` sin Bloqueantes si la tarea toca algo sensible; el revisor completo corre una vez por funcionalidad antes del push), la une a su funcionalidad con `--no-ff`, publica la rama y abre el PR con `gh pr create`.
+- Git es automático (D-29). Claude crea las ramas, integra las tareas con `--no-ff` y publica el PR. Para pruebas, verificación antes del push y entrega del PR, sigue «Flujo SDD» en el `AGENTS.md` de cada repositorio que toques. El revisor de seguridad revisa las tareas sensibles y hace una revisión completa antes del push.
 - El usuario aprueba el plan, prueba en el teléfono, revisa el PR y lo fusiona en GitHub con el CI en verde. Claude nunca fusiona un PR.
 - Nunca commit ni merge en `main`, nunca push a `main` ni con `--force`: lo bloquea el hook `proteger`.
 - Los subagentes no crean ramas ni hacen commit o push: lo hace la sesión principal.
