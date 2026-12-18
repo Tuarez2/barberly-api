@@ -84,6 +84,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Poses:** frente (yaw cerca de 0) y perfil tres cuartos a unos 45°, con la indicación del lado hacia el que girar; la nuca sigue opcional con la cámara trasera o la galería. Valores iniciales: frente ±8°, perfil 45° ±10°, rostro estable cerca de 1 s; se ajustan con pruebas en el teléfono.
 - **Captura automática:** solo con el rostro centrado en el óvalo, el yaw de la pose, estabilidad y luz suficiente; háptica en cada paso y «reducir movimiento» respetado. Cámara oscura (D-100).
 - **Luz:** brillo medio de la luminancia muestreada dentro del óvalo unas 2 veces por segundo; solo sale un número y no se guarda ningún cuadro. El ISO y la exposición del controlador son respaldo. Con poca luz se muestra «Busca más luz» y no se dispara aunque haya rostro.
+- **Un solo flujo de análisis (compatibilidad):** muchas cámaras frontales solo admiten Preview + captura + 1 análisis, así que el detector y el brillo comparten cuadro (detector ~10 por segundo, brillo ~2). Foto de unos 1280×720 y análisis de unos 640×480 (la app reduce la foto a ~768 px). Si la cámara rechaza la combinación, respaldo en niveles: 0 detector y brillo; 1 solo detector a menor resolución (luz por ISO y exposición); 2 sin análisis y modo manual con un aviso amable, sin error en consola.
 - **Frecuencia:** detección a unos 10 cuadros por segundo en modo rápido; la cámara se apaga al perder el foco o pasar a segundo plano. Las lecturas viajan fuera del render de la cámara.
 - **Plan B:** a los 20 s sin captura aparece «Tomar las fotos manualmente»; la galería siempre está disponible y cubre la falla de la cámara o del detector.
 - **Privacidad:** ni video ni fotogramas se guardan; la foto final sigue la ruta de la fase 1 (archivo temporal que se borra en `finally`, RN-27). El contador de 6 simulaciones, el consentimiento vigente y el texto de privacidad completo no cambian (D-102).
@@ -258,6 +259,7 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - **Sin guardar cuadros:** Dada la medición de luz y la detección, entonces no se escribe ningún cuadro ni video; solo salen números.
 - **Plan B:** Dados 20 s sin captura, entonces aparece «Tomar las fotos manualmente»; la galería está disponible siempre y también si la cámara o el detector fallan.
 - **Sin micrófono:** Dado el `AndroidManifest` generado, entonces no declara `RECORD_AUDIO`.
+- **Respaldo de la cámara:** Dado un rechazo de la combinación de la cámara, entonces baja de nivel (0 → 1 → 2) sin mostrar error, y en el nivel 2 queda el modo manual con un aviso amable y la captura sigue funcionando; el nivel se recuerda mientras la app siga abierta.
 - **Fase 1 intacta:** Dado el escaneo, entonces el contador de 6 simulaciones, el consentimiento vigente y el texto de privacidad completo se ven como en D-102.
 
 ### Lectura completa del multipart y privacidad (`RN-27`, `SEG-13`, `SEG-14`, `PO-14`)
