@@ -154,7 +154,7 @@ async function esperarSinEfectos() {
 
 beforeAll(() => {
   configuracion.PROXIES_CONFIABLES = 1;
-  limiteConsultasOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
+  limiteConsultasOriginal = configuracion.IA_LIMITE_ANALISIS_DIARIO;
   limitePruebasOriginal = limitePruebatelo() as number;
   tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
 });
@@ -165,6 +165,7 @@ beforeEach(async () => {
   await limpiarBase();
   await escenarioBase();
   await crearClienteDePrueba({ id: OTRO_CLIENTE, nombre: 'Otro', correo: 'otro@barberly.test' });
+  fijarLimitePruebatelo(2);
   await darConsentimiento(CLIENTE);
   await darConsentimiento(OTRO_CLIENTE);
   await darConsentimiento(OTRA_PROPIETARIA);
@@ -179,7 +180,7 @@ afterEach(async () => {
   restaurarAhora();
   desinstalarProveedorAsesorDePrueba();
   desinstalarBanderasDePrueba();
-  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteConsultasOriginal;
+  configuracion.IA_LIMITE_ANALISIS_DIARIO = limiteConsultasOriginal;
   fijarLimitePruebatelo(limitePruebasOriginal);
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
@@ -379,8 +380,8 @@ describe('IA-10 (D-36, D-34): limite propio de 2 pruebas al dia', () => {
     ...cambios,
   });
 
-  it('D-36: el valor por defecto de IA_LIMITE_PRUEBATELO_MENSUAL es 2', () => {
-    expect(limitePruebasOriginal).toBe(2);
+  it('D-102: el valor por defecto de IA_LIMITE_PRUEBATELO_MENSUAL es 6', () => {
+    expect(limitePruebasOriginal).toBe(6);
   });
 
   it('D-36: con 2 pruebas hoy, la tercera es 429 LIMITE_IA_ALCANZADO con detalles.renuevaEn y sin llamar al proveedor', async () => {
@@ -406,7 +407,7 @@ describe('IA-10 (D-36, D-34): limite propio de 2 pruebas al dia', () => {
     await probarConExito();
     await probarConExito();
     const datos = await consultarAsesorConExito();
-    expect(datos.consultasRestantes).toBe(4);
+    expect(datos).not.toHaveProperty('consultasRestantes');
 
     await crearConsultasEstiloDePrueba(4, {
       usuarioId: CLIENTE,

@@ -35,7 +35,7 @@ import {
   verificadorFirebase,
 } from '../../compartido/verificador-firebase';
 import { Prisma } from '../../generado/prisma/client';
-import { contarConsultasDelMes, contarUsosPruebatelo, mesLimite } from '../asesor/servicio';
+import { consentimientoVigente, contarUsosPruebatelo, mesLimite } from '../asesor/servicio';
 import { avisarCita, contarNotificacionesNoLeidas } from '../notificaciones/servicio';
 import { procesarReversoPendiente } from '../pagos/devoluciones';
 import { cancelarCitasFuturasDeClienteEnTx } from '../reservas/servicio';
@@ -377,13 +377,13 @@ export async function cerrarSesion(usuarioId: string, entrada: EntradaTokenSesio
 
 // AUT-08, D-18 y D-40: perfil (perfilCompleto si hay telefono) y membresias ACTIVO de barberias activas. autenticar ya verifico que el
 // usuario existe y esta activo; si se borro justo despues, responde como una sesion invalida.
-// D-35, IA-07, D-76: con los contadores del asesor (mismo mes y conteo que el asesor; los limites
-// se leen en cada consulta, RN-29).
+// D-35, IA-07, D-76, D-102: con el contador de simulaciones del mes (mismo mes y conteo que el
+// asesor; el limite se lee en cada consulta, RN-29). El analisis no tiene contador visible. El
+// consentimiento anterior a IA_CONSENTIMIENTO_VIGENTE_DESDE se informa como nulo (RN-28).
 export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario> {
   const { inicio, renuevaEn } = mesLimite(ahora());
-  const [usuario, usadasMes, pruebasMes, notificacionesNoLeidas] = await Promise.all([
+  const [usuario, pruebasMes, notificacionesNoLeidas] = await Promise.all([
     consultarUsuarioPerfil(usuarioId),
-    contarConsultasDelMes(usuarioId, inicio, renuevaEn),
     contarUsosPruebatelo(baseDatos, usuarioId, inicio, renuevaEn),
     contarNotificacionesNoLeidas(usuarioId),
   ]);
@@ -400,7 +400,7 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
     perfilCompleto: usuario.telefono !== null,
     terminosVigentes: usuario.versionTerminos === VERSION_TERMINOS_VIGENTE,
     versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
-    consentimientoIaEn: usuario.consentimientoIaEn?.toISOString() ?? null,
+    consentimientoIaEn: consentimientoVigente(usuario.consentimientoIaEn)?.toISOString() ?? null,
     membresias: usuario.membresias.map((membresia) => ({
       id: membresia.id,
       rol: membresia.rol,
@@ -409,7 +409,6 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
         membresia.rol === 'BARBERO' ? (membresia.perfilBarbero?.puedeEditarHorario ?? null) : null,
       barberia: { id: membresia.barberia.id, nombre: membresia.barberia.nombre },
     })),
-    consultasIaRestantes: Math.max(0, configuracion.IA_LIMITE_ANALISIS_MENSUAL - usadasMes),
     pruebasIaRestantes: Math.max(0, configuracion.IA_LIMITE_PRUEBATELO_MENSUAL - pruebasMes),
     renuevaEn: renuevaEn.toISOString(),
     notificacionesNoLeidas,

@@ -130,10 +130,10 @@ export const esquemaRespuestaPerfil = z
       perfilCompleto: esquemaPerfilCompleto,
       terminosVigentes: esquemaTerminosVigentes,
       versionTerminosVigente: esquemaVersionTerminosVigente,
-      consentimientoIaEn: z.iso
-        .datetime()
-        .nullable()
-        .meta({ description: 'Consentimiento del asesor (RN-28)' }),
+      consentimientoIaEn: z.iso.datetime().nullable().meta({
+        description:
+          'Consentimiento del asesor (RN-28); null si falta o es anterior a IA_CONSENTIMIENTO_VIGENTE_DESDE (D-102)',
+      }),
       membresias: z
         .array(
           z.object({
@@ -151,13 +151,9 @@ export const esquemaRespuestaPerfil = z
           }),
         )
         .meta({ description: 'Solo ACTIVO de barberías activas, por nombre de barbería (D-18)' }),
-      consultasIaRestantes: z.number().int().min(0).meta({
-        description:
-          'Análisis del asesor que quedan este mes: IA_LIMITE_ANALISIS_MENSUAL menos los del mes en todas las barberías, sin bajar de 0 (D-35, RN-29, D-76)',
-      }),
       pruebasIaRestantes: z.number().int().min(0).meta({
         description:
-          'Pruebas de "Pruébatelo" que quedan este mes: IA_LIMITE_PRUEBATELO_MENSUAL menos las del mes, sin bajar de 0 (D-36, D-76)',
+          'Simulaciones de "Pruébatelo" que quedan este mes: IA_LIMITE_PRUEBATELO_MENSUAL (6) menos las del mes, sin bajar de 0 (D-36, D-76, D-102)',
       }),
       renuevaEn: z.iso.datetime().meta({
         description: 'Día 1 del mes siguiente a las 00:00 de America/Guayaquil, en UTC (D-76)',

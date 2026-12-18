@@ -1,7 +1,7 @@
 # Especificación: asesor
 
 ## Propósito
-Analizar en memoria la foto del rostro del cliente con inteligencia artificial para recomendar hasta 3 cortes de cabello, con consentimiento explícito, límite diario y opción «Pruébatelo» (T5.1, T5.10; D-23, D-34 a D-39, D-48 a D-50).
+Analizar en memoria la foto del rostro del cliente con inteligencia artificial para recomendar hasta 3 cortes de cabello, con consentimiento explícito, tope antiabuso diario y opción «Pruébatelo», que desde la fase 1 también se genera sola para el primer corte (T5.1, T5.10; D-23, D-34 a D-39, D-48 a D-50, D-102).
 
 El asesor es **mixto** (D-48):
 - **Desde la app (sin barbería):** analiza la foto y recomienda hasta 3 estilos de la lista fija de D-49 (`ESTILOS_CORTE`), con nombre, descripción y motivo personalizado. Desde cada estilo ofrece **«Pruébatelo»** y **«Dónde hacértelo»** (barberías publicadas que ofrecen ese estilo) para saltar directo a la reserva con el servicio ya elegido.
@@ -10,14 +10,14 @@ El asesor es **mixto** (D-48):
 ## Funcionalidades
 | Código | Qué debe hacer | Prioridad |
 | --- | --- | --- |
-| IA-01 | Consentimiento explícito antes de la primera consulta; se puede dar y retirar | Debe |
+| IA-01 (D-102) | Consentimiento explícito antes de la primera consulta, con el aviso de que además del análisis se genera una imagen simulada con su foto, en memoria y sin guardarse (D-39); se puede dar y retirar, y quien aceptó antes de `IA_CONSENTIMIENTO_VIGENTE_DESDE` vuelve a aceptar | Debe |
 | IA-02 | Foto por selfie o galería con guía de encuadre: solo app; la API recibe un archivo | Debe |
 | IA-03 | Analizar la foto: forma del rostro, tipo y largo del cabello, notas | Debe |
 | IA-04 (D-48, D-49) | Sin barbería: hasta 3 estilos de la lista fija `ESTILOS_CORTE` con nombre, descripción y motivo personalizado, más «Dónde hacértelo» por estilo. Desde una barbería: hasta 3 servicios activos de esa barbería con motivo, precio, duración y barberos | Debe |
 | IA-05, RES-13 (D-37, D-48) | Reservar una recomendación: desde una barbería o desde «Dónde hacértelo», la app abre la reserva con barbería y servicio elegidos y `POST /citas` acepta `consultaEstiloId` opcional (en cualquier barbería si la consulta fue sin barbería) | Debe |
 | IA-06, AGE-12 | Foto de referencia y ficha para el barbero: especificado con RES-14 (D-38, D-43) en `agenda.md` | Debe |
-| IA-07 | Contador de análisis y pruebas restantes del mes, también en `GET /usuarios/yo` (D-35, D-76) | Debe |
-| IA-10 (D-36, D-50) | «Pruébatelo»: imagen simulada en memoria, aviso «simulación», límite propio de 2 al mes (D-76) y detrás de bandera `pruebatelo`. Único endpoint `POST /asesor-estilo/pruebatelo` que acepta un estilo de la lista fija (en el flujo desde barbería, la app envía la primera etiqueta de `etiquetasEstilo` del servicio y oculta el botón si el servicio no tiene etiquetas) | Debería |
+| IA-07 (D-102) | Contador de simulaciones restantes del mes (6 rayas en la cámara), también en `GET /usuarios/yo`; el análisis no muestra contador, solo un tope antiabuso diario de 5 (D-35, D-76) | Debe |
+| IA-10 (D-36, D-50) | «Pruébatelo»: imagen simulada en memoria, aviso «simulación», límite propio de 6 al mes (D-76, D-102), detrás de bandera `pruebatelo` y, al terminar el análisis, pedido solo por la app para el primer corte (D-102). Único endpoint `POST /asesor-estilo/pruebatelo` que acepta un estilo de la lista fija (en el flujo desde barbería, la app envía la primera etiqueta de `etiquetasEstilo` del servicio y oculta el botón si el servicio no tiene etiquetas) | Debería |
 
 ## Reglas aplicables
 RN-27, RN-28, RN-29, RN-30 y RN-IA-A a RN-IA-C. Ver `docs/reglas.md`. SEG-13 (foto sin logs ni almacén) y SEG-14 (límite 5 MB, JPEG o PNG verificado por contenido). Cualquier usuario autenticado actúa como cliente (D-10, D-31). Privacidad del proveedor: D-39.
@@ -27,7 +27,7 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
 
 - **Lista fija de estilos (`ESTILOS_CORTE`, D-49):** vive en `src/compartido/contrato.ts` (copiada a app y panel). Son 18 estilos con `{ codigo, nombre, descripcion }` en español (`fade`, `fade-bajo`, `fade-alto`, `taper`, `undercut`, `buzz-cut`, `pompadour`, `quiff`, `crew-cut`, `french-crop`, `side-part`, `slick-back`, `mohicano`, `cesar`, `flat-top`, `mullet`, `texturizado`, `afro-natural`). `Servicio.etiquetasEstilo` solo admite códigos de esa lista (T2.3, T2.10), y la IA sin barbería solo puede recomendar códigos de esa lista.
 - **`ConsultaEstilo` (D-48):** `id`, `usuarioId`, `barberiaId` (**opcional / nullable** desde T5.11: nulo cuando la consulta viene de `POST /asesor-estilo`; con UUID cuando viene de `POST /barberias/:id/asesor-estilo`), `rasgos` (jsonb), `recomendaciones` (jsonb: `[{ codigoEstilo, motivo }]` sin barbería o `[{ servicioId, motivo }]` con barbería), `citaId` (nulo), `creadoEn`, `actualizadoEn`. Nunca guarda la foto ni la imagen de «Pruébatelo».
-- **`UsoPruebatelo` (D-36, D-50):** `id`, `usuarioId`, `barberiaId` (opcional / nullable desde T5.11, por compatibilidad con filas previas), `servicioId` (opcional / nullable desde T5.11), `estilo` (`varchar(40)` opcional / nullable desde T5.11: código de `ESTILOS_CORTE` guardado por `POST /asesor-estilo/pruebatelo`), `creadoEn`, `actualizadoEn`. Sin imagen ni rasgos. Una fila por generación terminada; cuenta el límite único de 2 al día por usuario.
+- **`UsoPruebatelo` (D-36, D-50):** `id`, `usuarioId`, `barberiaId` (opcional / nullable desde T5.11, por compatibilidad con filas previas), `servicioId` (opcional / nullable desde T5.11), `estilo` (`varchar(40)` opcional / nullable desde T5.11: código de `ESTILOS_CORTE` guardado por `POST /asesor-estilo/pruebatelo`), `creadoEn`, `actualizadoEn`. Sin imagen ni rasgos. Una fila por generación terminada; cuenta el límite de 6 al mes por usuario (D-76, D-102).
 - **Interfaz `ProveedorAsesorEstilo` (§8.7, `src/compartido/proveedores-ia/`):**
   - `analizar({ imagen: Buffer, tipoMime, catalogo })`: flujo desde barbería (servicios activos de la barbería).
   - `analizarEstilos({ imagen: Buffer, tipoMime, estilos })`: flujo sin barbería (recibe los 18 estilos de `ESTILOS_CORTE` y devuelve `{ imagenUtil, rasgos, recomendaciones: [{ codigoEstilo, motivo }] }`).
@@ -37,7 +37,7 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
   - En `POST /asesor-estilo`: se descartan códigos que no estén en `ESTILOS_CORTE` o repetidos, se recorta a 3 y `motivo` a 200 caracteres; `nombre` y `descripcion` salen siempre de `ESTILOS_CORTE`.
   - En `POST /barberias/:id/asesor-estilo`: se descartan servicios inexistentes, inactivos o repetidos, se recorta a 3 y `motivo` a 200 caracteres.
   - El catálogo, la lista de estilos y la imagen se pasan como datos, nunca como instrucciones.
-- **Configuración:** `IA_LIMITE_ANALISIS_MENSUAL` (5, RN-29, D-76), `IA_LIMITE_PRUEBATELO_MENSUAL` (2, D-36, D-76), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
+- **Configuración:** `IA_LIMITE_ANALISIS_DIARIO` (5, tope antiabuso, RN-29, D-102), `IA_LIMITE_PRUEBATELO_MENSUAL` (6, D-36, D-76, D-102), `IA_CONSENTIMIENTO_VIGENTE_DESDE` (`2026-12-17T00:00:00-05:00`, RN-28, D-102), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
 - **Bandera `pruebatelo`:** detrás de la interfaz `Banderas` (PostHog o en memoria con `BANDERAS_ACTIVAS`).
 - **Privacidad del proveedor (D-39):** Gemini solo con un plan cuyos términos excluyan usar los datos para entrenar; el aviso de consentimiento (`73:665`) lo informa expresamente.
 
@@ -60,24 +60,36 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Proveedor:** `analizar` y `analizarEstilos` reciben `fotos: [{ rol: 'frente' | 'perfil' | 'nuca', imagen, tipoMime }]` (frente primero) y Gemini las envía juntas en una sola consulta, cada una precedida por su rol como dato. Ninguna se guarda ni se registra (RN-27, RN-IA-B) y todas se ponen a ceros en `finally`.
 - **Descuento:** una consulta terminada descuenta 1 análisis aunque traiga 2 o 3 fotos (RN-IA-A).
 - **Recepción:** hasta 20 MB de cuerpo y 60 s para recibirlo (al vencer se corta la conexión); como mucho 2 lecturas simultáneas por usuario y 10 en total por instancia: la que sobra se drena sin guardar nada y responde `429 DEMASIADAS_SOLICITUDES`.
-- **Límites mensuales:** mes calendario de America/Guayaquil (`[día 1 00:00, día 1 del mes siguiente 00:00)` en UTC); `renuevaEn` es el inicio del mes siguiente. `IA_LIMITE_ANALISIS_MENSUAL` (5) suma consultas con y sin barbería; `IA_LIMITE_PRUEBATELO_MENSUAL` (2) cuenta `UsoPruebatelo`.
+- **Límites mensuales:** mes calendario de America/Guayaquil (`[día 1 00:00, día 1 del mes siguiente 00:00)` en UTC); `renuevaEn` es el inicio del mes siguiente. `IA_LIMITE_PRUEBATELO_MENSUAL` (6) cuenta `UsoPruebatelo`. **Desde D-102** el análisis ya no tiene límite mensual: solo el tope antiabuso diario `IA_LIMITE_ANALISIS_DIARIO` (5), que suma consultas con y sin barbería en el día de America/Guayaquil (`[00:00, 00:00 del día siguiente)` en UTC) y cuyo `renuevaEn` es la próxima medianoche local.
 - **App:** captura guiada frente → perfil («Omitir») → nuca (opcional, sugiere la cámara trasera o la galería), con silueta por pose; cada foto se reduce a ~768 px y se recodifica a JPEG (sin EXIF ni GPS). «Pruébatelo» envía la foto de perfil si existe; si no, la de frente.
 - **Criterios:**
-  - Dada una consulta con `frente`, `perfil` y `nuca`, responde `200`, el proveedor recibe las 3 con su rol y `consultasRestantes` baja en 1.
+  - Dada una consulta con `frente`, `perfil` y `nuca`, responde `200`, el proveedor recibe las 3 con su rol y se guarda una sola `ConsultaEstilo`.
   - Dado un campo `imagen`, `otra` o un texto extra, o dos `frente`, responde `422 DATOS_INVALIDOS` sin llamar al proveedor ni descontar.
-  - Dadas 5 consultas el 31 de enero a las 23:59 de Guayaquil, la sexta a esa hora responde `429` con `renuevaEn = 2027-02-01T05:00:00.000Z`; el 1 de febrero a las 00:00 de Guayaquil responde `200` y `GET /usuarios/yo` reporta `consultasIaRestantes = 4`.
+  - Dadas 5 consultas el 31 de enero a las 23:59 de Guayaquil, la sexta a esa hora responde `429` con `renuevaEn = 2027-02-01T05:00:00.000Z` (medianoche local siguiente, D-102); el 1 de febrero a las 00:00 de Guayaquil responde `200`.
+
+## Fase 1: simulación automática, costos y consentimiento (D-102, E4D.R)
+- **Análisis sin límite visible:** solo el tope antiabuso diario de 5 (`IA_LIMITE_ANALISIS_DIARIO`, RN-29). Se retira `IA_LIMITE_ANALISIS_MENSUAL`; `consultasIaRestantes` y `consultasRestantes` ya no existen.
+- **Simulación automática (app):** al terminar el análisis, la app pide sola, una vez por `consultaId`, `POST /asesor-estilo/pruebatelo` con el `estilo.codigo` del primer corte recomendado y la foto que ya tiene en memoria (perfil si existe; si no, frente). No hay endpoint nuevo y el servidor no guarda nada (RN-27, RN-IA-B); descuenta una de las 6 como una manual.
+  - Una sola vez: no se repite al volver a la pantalla, al volver a mostrarse ni en un reintento; una clave en memoria por `consultaId` lo impide y nunca descuenta dos veces por el mismo análisis.
+  - No se pide con `pruebasRestantes = 0` ni con `pruebateloDisponible = false`: los resultados salen sin simulación y con el aviso de cuándo se renuevan (día 1 del mes siguiente). En el flujo desde una barbería solo se pide si el servicio trae `etiquetasEstilo`.
+  - Si el cliente sale antes de que termine, la app cancela la petición y descarta resultado y foto (si el servidor ya generó la imagen, el uso queda descontado).
+  - Si falla (`IA_NO_DISPONIBLE`, también por saldo agotado del proveedor, `LIMITE_IA_ALCANZADO` u otro error), la tarjeta deja de mostrar el esqueleto «Generando tu simulación…» y queda con «Pruébatelo» manual y un aviso amable; las otras tarjetas y la reserva no se bloquean. «Ver opción 2 / 3» sigue bajo demanda.
+- **Cámara:** el contador muestra las simulaciones restantes del mes (6 rayas). El texto «Tus fotos solo se analizan y no se guardan.» se lee completo a 720×1280 y con `font_scale` 1,3, sin quedar detrás de la fila del disparador.
+- **Modelos y costos:** el análisis usa `GEMINI_MODELO` con `mediaResolution` MEDIUM y razonamiento bajo. Valor recomendado a prueba para la simulación: `GEMINI_MODELO_IMAGEN=gemini-3.1-flash-lite-image` (en `.env.example` y README; el valor por defecto del código no cambia). Cada llamada terminada deja el log `ia_uso` con `operacion`, `modelo`, `promptTokenCount`, `candidatesTokenCount` y `thoughtsTokenCount` de `usageMetadata`, sin foto, sin texto de la respuesta y sin datos personales (RN-IA-B).
+- **Consentimiento (`73:665`):** el texto dice que, además del análisis, se genera automáticamente una imagen simulada con su foto, en memoria y sin guardarse (D-39). Un consentimiento anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` (por defecto `2026-12-17T00:00:00-05:00`) no vale: `GET /usuarios/yo` devuelve `consentimientoIaEn: null`, el asesor responde `CONSENTIMIENTO_IA_REQUERIDO` y `PUT /usuarios/yo/consentimiento-ia` con `true` renueva la fecha.
+- **Presupuesto global:** el tope mensual global que apaga primero la simulación automática y después el asesor queda en T10.71 (E4D.S).
 
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)
 
 ### 1. Consentimiento: `PUT /usuarios/yo/consentimiento-ia`
 - Cuerpo estricto `{ consentimiento: boolean }` (campo extra → `DATOS_INVALIDOS`).
-- Responde `200 { datos: { consentimientoIaEn } }`. `true` guarda ahora (si ya había, conserva la fecha); `false` la pone en nulo. Audita ambos cambios.
+- Responde `200 { datos: { consentimientoIaEn } }`. `true` guarda ahora (si ya había una vigente, conserva la fecha; si era anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE`, la renueva); `false` la pone en nulo. Audita ambos cambios (D-102).
 
 ### 2. Asesor de la app (sin barbería): `POST /asesor-estilo` (D-48, D-49)
 - Entrada (D-76): `multipart/form-data` con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno JPEG o PNG verificado por bytes mágicos y de máx. 5 MB; ver «Varias fotos y límites mensuales». Texto anterior a D-76: un único campo de archivo `imagen` (JPEG o PNG verificado por bytes mágicos, máx. 5 MB, sin otros campos).
 - Orden tras `autenticar` y lectura completa del multipart en memoria:
-  1. Consentimiento (`CONSENTIMIENTO_IA_REQUERIDO` 403).
-  2. Límite diario (`LIMITE_IA_ALCANZADO` 429 con `detalles.renuevaEn` en ISO UTC; suma consultas con y sin barbería, día calendario `America/Guayaquil`, D-34).
+  1. Consentimiento vigente (`CONSENTIMIENTO_IA_REQUERIDO` 403; uno anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` no vale, D-102).
+  2. Tope antiabuso diario de 5 (`LIMITE_IA_ALCANZADO` 429 con `detalles.renuevaEn` = próxima medianoche local en ISO UTC; suma consultas con y sin barbería, día calendario `America/Guayaquil`, D-34, D-102).
   3. Una consulta a la vez por usuario (`DEMASIADAS_SOLICITUDES` 429, RN-IA-C).
   4. Reconfirmación del límite con la reserva tomada (evita carreras).
   5. Validación del archivo (`DATOS_INVALIDOS` 422 si faltó, excedió 5 MB, hubo campos/archivos extra o los bytes no son JPEG/PNG).
@@ -104,13 +116,14 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
           "motivo": "Suaviza los laterales y equilibra la proporción del rostro."
         }
       ],
-      "consultasRestantes": 4,
-      "renuevaEn": "2026-12-05T05:00:00.000Z",
+      "pruebasRestantes": 6,
+      "renuevaEn": "2027-01-01T05:00:00.000Z",
       "pruebateloDisponible": true
     }
   }
   ```
 - Se guarda `ConsultaEstilo` con `barberiaId = null` y se descuenta 1 consulta solo si el análisis termina (también cuando `sinCoincidencias` es `true`). `IMAGEN_NO_VALIDA` e `IA_NO_DISPONIBLE` no guardan ni descuentan (RN-IA-A).
+- `pruebasRestantes` y `renuevaEn` (día 1 del mes siguiente) son de «Pruébatelo»; el análisis no devuelve contador de consultas (D-102).
 
 ### 3. «Dónde hacértelo» por estilo: `GET /asesor-estilo/barberias` (D-48, D-49)
 - Parámetros de consulta (esquema estricto; parámetro extra → `DATOS_INVALIDOS` 422):
@@ -150,8 +163,8 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 
 ### 4. Asesor desde una barbería: `POST /barberias/:id/asesor-estilo` (se conserva, D-48)
 - Mismo flujo actual para quien abre el asesor desde el detalle de una barbería (IA-05, RES-13), incorporando la **lectura completa del multipart en memoria antes de rechazar**.
-- Orden tras `autenticar` y lectura completa del multipart: barbería publicada y activa (`NO_ENCONTRADO` 404) → consentimiento (`403`) → límite diario (`429`) → consulta en curso (`429`) → reconfirmación de límite → validación del archivo (`422`) → proveedor (`422`, `503`).
-- Responde `200 { datos: { consultaId, rasgos, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos, etiquetasEstilo }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], consultasRestantes, renuevaEn, pruebateloDisponible } }`.
+- Orden tras `autenticar` y lectura completa del multipart: barbería publicada y activa (`NO_ENCONTRADO` 404) → consentimiento vigente (`403`) → tope diario (`429`) → consulta en curso (`429`) → reconfirmación de límite → validación del archivo (`422`) → proveedor (`422`, `503`).
+- Responde `200 { datos: { consultaId, rasgos, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos, etiquetasEstilo }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], pruebasRestantes, renuevaEn, pruebateloDisponible } }`.
 
 ### 5. «Pruébatelo» por estilo: `POST /asesor-estilo/pruebatelo` (D-50)
 - Único endpoint de «Pruébatelo» (se retira `POST /barberias/:id/asesor-estilo/pruebatelo`).
@@ -159,15 +172,15 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - Orden tras `autenticar` y lectura completa del multipart en memoria:
   1. Bandera `pruebatelo` apagada para el usuario → `NO_ENCONTRADO` 404 (como si la ruta no existiera).
   2. Campo `estilo` presente y perteneciente a `ESTILOS_CORTE` (`DATOS_INVALIDOS` 422).
-  3. Consentimiento (`CONSENTIMIENTO_IA_REQUERIDO` 403).
-  4. Límite propio de 2 al mes (`IA_LIMITE_PRUEBATELO_MENSUAL`, mes de D-76; `LIMITE_IA_ALCANZADO` 429 con `detalles.renuevaEn`, sin tocar el límite de 5 consultas).
+  3. Consentimiento vigente (`CONSENTIMIENTO_IA_REQUERIDO` 403, D-102).
+  4. Límite propio de 6 al mes (`IA_LIMITE_PRUEBATELO_MENSUAL`, mes de D-76; `LIMITE_IA_ALCANZADO` 429 con `detalles.renuevaEn` = día 1 del mes siguiente, sin llamar al proveedor y sin tocar el tope diario de análisis). La simulación automática de la app (D-102) entra por este mismo orden.
   5. Validación del archivo (`DATOS_INVALIDOS` 422).
   6. Proveedor (`IA_NO_DISPONIBLE` 503).
 - Responde `200 { datos: { imagen: "<base64>", tipoMime, pruebasRestantes, renuevaEn } }`. Solo inserta `UsoPruebatelo` (`estilo`, con `barberiaId = null` y `servicioId = null`) y descuenta si la generación termina.
 - **En el flujo desde una barbería (app):** cada servicio recomendado incluye `etiquetasEstilo`; la app envía el primer código de `etiquetasEstilo` a `POST /asesor-estilo/pruebatelo`, y si el servicio no tiene etiquetas de estilo, oculta el botón «Pruébatelo».
 
 ### 6. Contador en perfil y vínculo con citas
-- `GET /usuarios/yo` mantiene `consultasIaRestantes` y `renuevaEn` (D-35) y agrega `pruebasIaRestantes` (D-76), contando todas las `ConsultaEstilo` y `UsoPruebatelo` del mes del usuario (con y sin barbería).
+- `GET /usuarios/yo` devuelve `pruebasIaRestantes` (6 menos los `UsoPruebatelo` del mes) y `renuevaEn` (día 1 del mes siguiente); ya no devuelve `consultasIaRestantes` (D-35, D-76, D-102). `consentimientoIaEn` es `null` si el consentimiento es anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE`.
 - `POST /citas` (`consultaEstiloId` opcional, D-37, D-48):
   - Debe pertenecer al usuario autenticado (`usuarioId`).
   - Si `ConsultaEstilo.barberiaId` **no es nulo**, debe coincidir con la barbería de la cita; si es de otra barbería → `NO_ENCONTRADO` 404.
@@ -199,24 +212,37 @@ Tomadas de `docs/pantallas.md`. Las variantes son estados de la misma ruta.
 | Retirar consentimiento (hoja) | 75:894 | `(cliente)/(pestanas)/perfil` |
 
 **Flujo principal (pestaña Asesor):** la pestaña `Asesor` de `NavFlotante` abre el asesor **directo**, sin «Elige la barbería».
-1. Consentimiento (`73:665`, solo la primera vez o si lo retiró) → muestra contador de consultas restantes del día (`IA-07`).
+1. Consentimiento (`73:665`, solo la primera vez, si lo retiró o si aceptó antes de la fecha de corte; el texto dice que además del análisis se genera automáticamente una imagen simulada con su foto, en memoria y sin guardarse, D-39, D-102) → muestra las 6 rayas de simulaciones restantes del mes (`IA-07`).
 2. Cámara frontal con guía de encuadre (`58:135`) o galería → renueva el token si vence en < 60 s → comprime a JPEG < 5 MB → animación de análisis (`73:791`) → borra temporales en `finally`.
-3. Estados de error/borde: foto no válida (`73:716`), sin coincidencias (`74:705`), límite alcanzado (`74:726`, con hora local de renovación) y no disponible (`74:753`).
-4. Resultados (`(cliente)/asesor/recomendaciones`, base `59:139`): rasgos detectados + hasta 3 tarjetas de estilo con nombre, descripción y motivo personalizado. Cada tarjeta ofrece **«Pruébatelo»** (cuando `pruebateloDisponible` es `true`, con `DeslizadorAntesDespues` y aviso «simulación») y **«Dónde hacértelo»**.
+3. Estados de error/borde: foto no válida (`73:716`), sin coincidencias (`74:705`), límite alcanzado (`74:726`, tope diario de análisis con «vuelve mañana» y hora local de renovación) y no disponible (`74:753`, aviso amable también si el proveedor se quedó sin saldo, D-102).
+4. Resultados (`(cliente)/asesor/recomendaciones`, base `59:139`): rasgos detectados + hasta 3 tarjetas de estilo con nombre, descripción y motivo personalizado. Los 3 cortes aparecen apenas termina el análisis (RNF-19) y la primera tarjeta pide sola su simulación una vez (esqueleto «Generando tu simulación…» y luego antes/después); si falla, no quedan simulaciones o la bandera está apagada, la tarjeta ofrece «Pruébatelo» manual o el aviso de renovación sin bloquear nada (D-102). Cada tarjeta ofrece **«Pruébatelo»** (cuando `pruebateloDisponible` es `true`, con `DeslizadorAntesDespues` y aviso «simulación») y **«Dónde hacértelo»**.
 5. «Dónde hacértelo» (`(cliente)/asesor/donde-hacertelo`): lista paginada de barberías que ofrecen ese estilo con nombre, dirección, portada, estado abierta/cerrada, servicio sugerido, precio desde y duración. Tocar una barbería abre `(cliente)/barberias/[id]/reserva/barbero` con `servicioId` y `consultaEstiloId` cargados (y descarta la foto en memoria, RN-27).
 
 ## Criterios de aceptación
 Cada criterio debe poder escribirse como una prueba, con valores concretos.
 
 ### Asesor mixto sin barbería (`POST /asesor-estilo`, D-48, D-49)
-- **PO-11, HU-IA-01, D-48:** Dado un usuario con consentimiento y `ProveedorSimulado`, cuando hace `POST /asesor-estilo` con un JPEG de 1 MB, entonces responde `200` con 1 a 3 recomendaciones cuyos `estilo.codigo`, `nombre` y `descripcion` pertenecen a `ESTILOS_CORTE`, `consultaId` válido, `consultasRestantes` descontado en 1, `renuevaEn` en ISO UTC, `pruebateloDisponible` booleano, y una fila en `ConsultaEstilo` con `barberiaId = null`.
+- **PO-11, HU-IA-01, D-48:** Dado un usuario con consentimiento y `ProveedorSimulado`, cuando hace `POST /asesor-estilo` con un JPEG de 1 MB, entonces responde `200` con 1 a 3 recomendaciones cuyos `estilo.codigo`, `nombre` y `descripcion` pertenecen a `ESTILOS_CORTE`, `consultaId` válido, `pruebasRestantes` entero, `renuevaEn` en ISO UTC (día 1 del mes siguiente), `pruebateloDisponible` booleano, y una fila en `ConsultaEstilo` con `barberiaId = null`.
 - **RN-30, D-49:** Dado un proveedor que devuelve un código fuera de `ESTILOS_CORTE`, uno repetido y dos válidos con un motivo de 250 caracteres, cuando consulta `POST /asesor-estilo`, entonces responde solo los 2 válidos en orden con el motivo recortado a 200 caracteres y el `nombre`/`descripcion` oficiales de `ESTILOS_CORTE`; si ninguno es válido, `sinCoincidencias` es `true`, `recomendaciones` es `[]` y la consulta se guarda y descuenta.
-- **RN-29, D-34 (límite compartido):** Dado `IA_LIMITE_ANALISIS_MENSUAL = 5`, 3 consultas sin barbería y 2 consultas con barbería el mismo mes de `America/Guayaquil`, cuando intenta la sexta en cualquiera de los dos endpoints, entonces responde `429 LIMITE_IA_ALCANZADO` con `detalles.renuevaEn` sin llamar al proveedor; `GET /usuarios/yo` reporta `consultasIaRestantes = 0`.
+- **RN-29, D-34, D-102 (tope diario compartido):** Dado `IA_LIMITE_ANALISIS_DIARIO = 5`, 3 consultas sin barbería y 2 con barbería el mismo día de `America/Guayaquil`, cuando intenta la sexta en cualquiera de los dos endpoints, entonces responde `429 LIMITE_IA_ALCANZADO` con `detalles.renuevaEn` = la próxima medianoche local, sin llamar al proveedor; al día siguiente responde `200`.
 - **CU-16 A3 / A4, RN-IA-A:** Dado `imagenUtil = false`, entonces `POST /asesor-estilo` responde `422 IMAGEN_NO_VALIDA` sin guardar ni descontar; dado fallo del proveedor, JSON inválido o timeout > `IA_TIEMPO_MAXIMO_MS`, responde `503 IA_NO_DISPONIBLE` sin guardar ni descontar.
 - **RN-IA-C:** Dada una consulta en curso del mismo usuario en `POST /asesor-estilo` o `POST /barberias/:id/asesor-estilo`, cuando llega otra en cualquiera de los dos endpoints, entonces responde `429 DEMASIADAS_SOLICITUDES` y solo se guarda una consulta.
 
+### Fase 1: simulación automática, costos y consentimiento (D-102)
+- **Tope diario y mes:** Dado `IA_LIMITE_ANALISIS_DIARIO = 5` y 5 consultas en 5 días distintos del mismo mes, cuando hace la sexta otro día, entonces responde `200` (no hay límite mensual) y `GET /usuarios/yo` no trae `consultasIaRestantes`; con 5 el mismo día, la sexta responde `429 LIMITE_IA_ALCANZADO` con `renuevaEn` en la próxima medianoche local, sin llamar al proveedor.
+- **Seis simulaciones al mes:** Dadas 6 filas de `UsoPruebatelo` del mes, cuando pide la séptima, entonces responde `429 LIMITE_IA_ALCANZADO` con `renuevaEn` del día 1 del mes siguiente **sin llamar al proveedor** (se cuenta con el espía del `ProveedorSimulado`); al mes siguiente responde `200` con `pruebasRestantes = 5` y `GET /usuarios/yo` trae `pruebasIaRestantes`.
+- **La automática descuenta una:** Dado `POST /asesor-estilo` con `pruebateloDisponible = true`, cuando la app pide `POST /asesor-estilo/pruebatelo` con el `estilo.codigo` del primer corte, entonces se inserta una sola fila de `UsoPruebatelo` y `pruebasRestantes` baja en 1; el análisis devuelve `pruebasRestantes` y `renuevaEn` sin `consultasRestantes`.
+- **Bandera apagada:** Dada la bandera `pruebatelo` apagada, `POST /asesor-estilo` responde `pruebateloDisponible = false` y `POST /asesor-estilo/pruebatelo` responde `404` sin llamar al proveedor ni descontar.
+- **Registro de costos:** Dada una llamada terminada de `analizarEstilos` o `generarPruebatelo` con `usageMetadata`, entonces el log `ia_uso` trae `operacion`, `modelo`, `promptTokenCount`, `candidatesTokenCount` y `thoughtsTokenCount`, y los logs capturados no contienen bytes ni base64 de la foto, texto de la respuesta, correo, nombre ni `usuarioId`.
+- **Consentimiento con fecha de corte:** Dado un consentimiento de `2026-12-01` y el corte por defecto, cuando consulta, entonces responde `403 CONSENTIMIENTO_IA_REQUERIDO` y `GET /usuarios/yo` devuelve `consentimientoIaEn: null`; después de `PUT` con `true` la fecha es la de ahora y puede consultar.
+- **App, una sola vez:** Dado un análisis terminado con `pruebateloDisponible = true`, cuando la pantalla de resultados se vuelve a montar, se vuelve a mostrar o se reintenta, entonces `POST /asesor-estilo/pruebatelo` se llamó una sola vez para ese `consultaId`.
+- **App, salir antes:** Dada la simulación automática en curso, cuando el cliente sale de los resultados, entonces la petición se cancela, el resultado no se muestra y la foto en memoria se descarta.
+- **App, fallo sin bloqueo:** Dado `IA_NO_DISPONIBLE` en la simulación automática, entonces la primera tarjeta deja el esqueleto, muestra un aviso amable con «Pruébatelo» manual y las 3 tarjetas siguen usables; dado `IA_NO_DISPONIBLE` en el análisis, la pantalla de «no disponible» usa un mensaje amable sin cargas girando.
+- **App, sin restantes o sin bandera:** Dado `pruebasRestantes = 0` o `pruebateloDisponible = false`, entonces no se llama a `POST /asesor-estilo/pruebatelo` y los resultados muestran el aviso de cuándo se renuevan.
+- **App, privacidad y contador:** Dada la pantalla de consentimiento, el texto de privacidad nuevo es visible; dada la cámara a 720×1280 y `font_scale` 1,3, «Tus fotos solo se analizan y no se guardan.» se lee completo y el contador muestra 6 rayas de simulaciones.
+
 ### Lectura completa del multipart y privacidad (`RN-27`, `SEG-13`, `SEG-14`, `PO-14`)
-- **Multipart completo antes de rechazar:** Dado un usuario sin consentimiento o con el límite diario agotado que envía un multipart con un JPEG de 1 MB a `POST /asesor-estilo`, `POST /barberias/:id/asesor-estilo` o `POST /asesor-estilo/pruebatelo`, cuando la API procesa la solicitud, entonces **lee el cuerpo multipart completo** antes de responder `403 CONSENTIMIENTO_IA_REQUERIDO` o `429 LIMITE_IA_ALCANZADO`, no llama al proveedor, no escribe en disco ni en `AlmacenArchivos`, y limpia el `Buffer` en memoria.
+- **Multipart completo antes de rechazar:** Dado un usuario sin consentimiento o con el tope diario agotado que envía un multipart con un JPEG de 1 MB a `POST /asesor-estilo`, `POST /barberias/:id/asesor-estilo` o `POST /asesor-estilo/pruebatelo`, cuando la API procesa la solicitud, entonces **lee el cuerpo multipart completo** antes de responder `403 CONSENTIMIENTO_IA_REQUERIDO` o `429 LIMITE_IA_ALCANZADO`, no llama al proveedor, no escribe en disco ni en `AlmacenArchivos`, y limpia el `Buffer` en memoria.
 - **SEG-14 y tope de drenaje (10 MB):** Dado un archivo de 5 MB + 1 byte (y hasta 10 MB totales), un GIF, un PDF con extensión `.jpg`, un campo extra o dos archivos en `POST /asesor-estilo`, entonces drena el cuerpo sin acumular RAM y responde `422 DATOS_INVALIDOS` sin llamar al proveedor; un PNG de 5 MB exactos pasa; si un cuerpo supera 10 MB totales, el servidor corta la conexión sin seguir drenando.
 - **PO-14, RN-27, RN-IA-B:** Dada cualquier llamada terminada a `POST /asesor-estilo` o `POST /asesor-estilo/pruebatelo` (con éxito o con error), cuando se inspecciona el sistema, entonces `AlmacenMemoria` está vacío, no hay archivos nuevos en disco, `ConsultaEstilo` y `UsoPruebatelo` no contienen la imagen y los logs capturados no contienen ni sus bytes ni su base64.
 
@@ -231,7 +257,7 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - **Consulta con barbería sigue restringida:** Dada una `ConsultaEstilo` del cliente creada en la barbería A, cuando intenta reservar en la barbería B con ese `consultaEstiloId`, entonces responde `404 NO_ENCONTRADO` y no crea la cita.
 
 ### «Pruébatelo» por estilo (`POST /asesor-estilo/pruebatelo`, D-50)
-- **Bandera y límite:** Dada la bandera `pruebatelo` apagada, cuando hace `POST /asesor-estilo/pruebatelo`, entonces responde `404 NO_ENCONTRADO` y `pruebateloDisponible` es `false` en `POST /asesor-estilo`. Con la bandera encendida y `estilo=fade`, responde `200` con `{ imagen, tipoMime, pruebasRestantes: 1, renuevaEn }`, guarda `UsoPruebatelo` con `estilo = 'fade'` (`barberiaId = null`, `servicioId = null`) sin imagen, y la tercera prueba del día responde `429 LIMITE_IA_ALCANZADO` sin descontar del límite de 5 consultas. La ruta anterior `POST /barberias/:id/asesor-estilo/pruebatelo` ya no existe (`404`).
+- **Bandera y límite:** Dada la bandera `pruebatelo` apagada, cuando hace `POST /asesor-estilo/pruebatelo`, entonces responde `404 NO_ENCONTRADO` y `pruebateloDisponible` es `false` en `POST /asesor-estilo`. Con la bandera encendida y `estilo=fade`, responde `200` con `{ imagen, tipoMime, pruebasRestantes: 5, renuevaEn }`, guarda `UsoPruebatelo` con `estilo = 'fade'` (`barberiaId = null`, `servicioId = null`) sin imagen, y la séptima prueba del mes responde `429 LIMITE_IA_ALCANZADO` sin llamar al proveedor ni tocar el tope diario de análisis. La ruta anterior `POST /barberias/:id/asesor-estilo/pruebatelo` ya no existe (`404`).
 - **Validación y fallos:** Dado `estilo` inválido o ausente, responde `422 DATOS_INVALIDOS`; sin consentimiento, `403 CONSENTIMIENTO_IA_REQUERIDO`; si el proveedor falla, `503 IA_NO_DISPONIBLE` sin insertar `UsoPruebatelo` ni descontar.
 
 ### App móvil (T5.12)
@@ -251,7 +277,7 @@ Sin dudas abiertas. Decisiones cerradas en T5.10:
 - `POST /barberias/:id/asesor-estilo/pruebatelo` se retira (D-50): queda únicamente `POST /asesor-estilo/pruebatelo`; en el flujo desde una barbería, `recomendaciones[].servicio` incluye `etiquetasEstilo`, la app envía el primer código y oculta «Pruébatelo» si el servicio no tiene etiquetas.
 - Al exceder 5 MB en los endpoints multipart del asesor, se drena como máximo hasta 10 MB totales antes de responder `422 DATOS_INVALIDOS`; si el cuerpo sigue pasando de 10 MB, se corta la conexión.
 
-Decididas anteriormente: D-34 a D-39, D-48 a D-50.
+Decididas anteriormente: D-34 a D-39, D-48 a D-50, D-76 y D-102 (fase 1: tope diario, 6 simulaciones al mes, simulación automática y consentimiento con fecha de corte).
 
 ## Referencias
 DERCAS §3.7, §4.5, §8.7, §9.2, §10.2, §11.1, §12.2, CU-16, CU-17, HU-IA-01 a HU-IA-04; decisiones D-10, D-18, D-23, D-31, D-33 a D-39, D-48 a D-50, D-53.

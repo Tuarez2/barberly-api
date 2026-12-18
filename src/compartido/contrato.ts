@@ -306,9 +306,8 @@ export type RespuestaInvitacionRespondida = z.infer<typeof esquemaRespuestaInvit
 export interface PerfilUsuario extends UsuarioFirebase {
   consentimientoIaEn: string | null;
   membresias: MembresiaUsuario[];
-  // D-35, IA-07, D-76: analisis y pruebas de "Pruebatelo" que le quedan este mes (sin bajar de 0)
-  // y el inicio del mes siguiente en America/Guayaquil, en ISO UTC.
-  consultasIaRestantes: number;
+  // IA-07, D-76, D-102: simulaciones de "Pruebatelo" que le quedan este mes (sin bajar de 0) y el
+  // inicio del mes siguiente en America/Guayaquil, en ISO UTC. El analisis no tiene contador.
   pruebasIaRestantes: number;
   renuevaEn: string;
   // D-54, RN-NOT-C: cantidad de notificaciones propias con leidaEn nulo.
@@ -2253,7 +2252,8 @@ export const esquemaDatosConsultaEstilo = z.object({
   rasgos: esquemaRasgosConsultaEstilo,
   sinCoincidencias: z.boolean(),
   recomendaciones: z.array(esquemaRecomendacionEstilo).max(3),
-  consultasRestantes: z.number().int().min(0),
+  // IA-07, D-102: simulaciones que le quedan este mes; el analisis no tiene contador visible.
+  pruebasRestantes: z.number().int().min(0),
   renuevaEn: z.iso.datetime(),
   pruebateloDisponible: z.boolean(),
 });
@@ -2285,7 +2285,8 @@ export const esquemaDatosConsultaEstiloApp = z.object({
   rasgos: esquemaRasgosConsultaEstilo,
   sinCoincidencias: z.boolean(),
   recomendaciones: z.array(esquemaRecomendacionEstiloApp).max(3),
-  consultasRestantes: z.number().int().min(0),
+  // IA-07, D-102: simulaciones que le quedan este mes; el analisis no tiene contador visible.
+  pruebasRestantes: z.number().int().min(0),
   renuevaEn: z.iso.datetime(),
   pruebateloDisponible: z.boolean(),
 });
