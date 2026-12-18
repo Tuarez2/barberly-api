@@ -61,7 +61,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Descuento:** una consulta terminada descuenta 1 análisis aunque traiga 2 o 3 fotos (RN-IA-A).
 - **Recepción:** hasta 20 MB de cuerpo y 60 s para recibirlo (al vencer se corta la conexión); como mucho 2 lecturas simultáneas por usuario y 10 en total por instancia: la que sobra se drena sin guardar nada y responde `429 DEMASIADAS_SOLICITUDES`.
 - **Límites mensuales:** mes calendario de America/Guayaquil (`[día 1 00:00, día 1 del mes siguiente 00:00)` en UTC); `renuevaEn` es el inicio del mes siguiente. `IA_LIMITE_PRUEBATELO_MENSUAL` (6) cuenta `UsoPruebatelo`. **Desde D-102** el análisis ya no tiene límite mensual: solo el tope antiabuso diario `IA_LIMITE_ANALISIS_DIARIO` (5), que suma consultas con y sin barbería en el día de America/Guayaquil (`[00:00, 00:00 del día siguiente)` en UTC) y cuyo `renuevaEn` es la próxima medianoche local.
-- **App:** captura guiada frente → perfil («Omitir») → nuca (opcional, sugiere la cámara trasera o la galería), con silueta por pose; cada foto se reduce a ~768 px y se recodifica a JPEG (sin EXIF ni GPS). «Pruébatelo» envía la foto de perfil si existe; si no, la de frente.
+- **App:** captura guiada frente → perfil («Omitir») → nuca (opcional, sugiere la cámara trasera o la galería); desde D-103 el escaneo es automático (ver «Fase 2»); cada foto se reduce a ~768 px y se recodifica a JPEG (sin EXIF ni GPS). «Pruébatelo» envía la foto de perfil si existe; si no, la de frente.
 - **Criterios:**
   - Dada una consulta con `frente`, `perfil` y `nuca`, responde `200`, el proveedor recibe las 3 con su rol y se guarda una sola `ConsultaEstilo`.
   - Dado un campo `imagen`, `otra` o un texto extra, o dos `frente`, responde `422 DATOS_INVALIDOS` sin llamar al proveedor ni descontar.
@@ -78,6 +78,16 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Modelos y costos:** el análisis usa `GEMINI_MODELO` con `mediaResolution` MEDIUM y razonamiento bajo. Valor recomendado a prueba para la simulación: `GEMINI_MODELO_IMAGEN=gemini-3.1-flash-lite-image` (en `.env.example` y README; el valor por defecto del código no cambia). Cada llamada terminada deja el log `ia_uso` con `operacion`, `modelo`, `promptTokenCount`, `candidatesTokenCount` y `thoughtsTokenCount` de `usageMetadata`, sin foto, sin texto de la respuesta y sin datos personales (RN-IA-B).
 - **Consentimiento (`73:665`):** el texto dice que, además del análisis, se genera automáticamente una imagen simulada con su foto, en memoria y sin guardarse (D-39). Un consentimiento anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` (por defecto `2026-12-17T00:00:00-05:00`) no vale: `GET /usuarios/yo` devuelve `consentimientoIaEn: null`, el asesor responde `CONSENTIMIENTO_IA_REQUERIDO` y `PUT /usuarios/yo/consentimiento-ia` con `true` renueva la fecha.
 - **Presupuesto global:** el tope mensual global que apaga primero la simulación automática y después el asesor queda en T10.71 (E4D.S).
+
+## Fase 2: escaneo guiado (D-103, E4D.T)
+- **Detección en el teléfono:** `react-native-vision-camera` 5 con `react-native-vision-camera-face-detector` (ML Kit), sin red. Reemplaza a `expo-camera` en el asesor: escaneo, modo manual (plan B), cámara trasera de la nuca y flash de pantalla frontal (D-76). Sin micrófono y sin `RECORD_AUDIO`; `CAMERA` y `NSCameraUsageDescription` van en `app.json` con el mismo texto en español (RNF-10).
+- **Poses:** frente (yaw cerca de 0) y perfil tres cuartos a unos 45°, con la indicación del lado hacia el que girar; la nuca sigue opcional con la cámara trasera o la galería. Valores iniciales: frente ±8°, perfil 45° ±10°, rostro estable cerca de 1 s; se ajustan con pruebas en el teléfono.
+- **Captura automática:** solo con el rostro centrado en el óvalo, el yaw de la pose, estabilidad y luz suficiente; háptica en cada paso y «reducir movimiento» respetado. Cámara oscura (D-100).
+- **Luz:** brillo medio de la luminancia muestreada dentro del óvalo unas 2 veces por segundo; solo sale un número y no se guarda ningún cuadro. El ISO y la exposición del controlador son respaldo. Con poca luz se muestra «Busca más luz» y no se dispara aunque haya rostro.
+- **Frecuencia:** detección a unos 10 cuadros por segundo en modo rápido; la cámara se apaga al perder el foco o pasar a segundo plano. Las lecturas viajan fuera del render de la cámara.
+- **Plan B:** a los 20 s sin captura aparece «Tomar las fotos manualmente»; la galería siempre está disponible y cubre la falla de la cámara o del detector.
+- **Privacidad:** ni video ni fotogramas se guardan; la foto final sigue la ruta de la fase 1 (archivo temporal que se borra en `finally`, RN-27). El contador de 6 simulaciones, el consentimiento vigente y el texto de privacidad completo no cambian (D-102).
+- **Desarrollo:** solo en builds de desarrollo, un panel muestra yaw, brillo, ISO y exposición con sus umbrales.
 
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)
 
@@ -213,7 +223,7 @@ Tomadas de `docs/pantallas.md`. Las variantes son estados de la misma ruta.
 
 **Flujo principal (pestaña Asesor):** la pestaña `Asesor` de `NavFlotante` abre el asesor **directo**, sin «Elige la barbería».
 1. Consentimiento (`73:665`, solo la primera vez, si lo retiró o si aceptó antes de la fecha de corte; el texto dice que además del análisis se genera automáticamente una imagen simulada con su foto, en memoria y sin guardarse, D-39, D-102) → muestra las 6 rayas de simulaciones restantes del mes (`IA-07`).
-2. Cámara frontal con guía de encuadre (`58:135`) o galería → renueva el token si vence en < 60 s → comprime a JPEG < 5 MB → animación de análisis (`73:791`) → borra temporales en `finally`.
+2. Escaneo guiado con la cámara frontal (óvalo, instrucciones y captura automática, D-103) o galería → renueva el token si vence en < 60 s → comprime a JPEG < 5 MB → animación de análisis (`73:791`) → borra temporales en `finally`.
 3. Estados de error/borde: foto no válida (`73:716`), sin coincidencias (`74:705`), límite alcanzado (`74:726`, tope diario de análisis con «vuelve mañana» y hora local de renovación) y no disponible (`74:753`, aviso amable también si el proveedor se quedó sin saldo, D-102).
 4. Resultados (`(cliente)/asesor/recomendaciones`, base `59:139`): rasgos detectados + hasta 3 tarjetas de estilo con nombre, descripción y motivo personalizado. Los 3 cortes aparecen apenas termina el análisis (RNF-19) y la primera tarjeta pide sola su simulación una vez (esqueleto «Generando tu simulación…» y luego antes/después); si falla, no quedan simulaciones o la bandera está apagada, la tarjeta ofrece «Pruébatelo» manual o el aviso de renovación sin bloquear nada (D-102). Cada tarjeta ofrece **«Pruébatelo»** (cuando `pruebateloDisponible` es `true`, con `DeslizadorAntesDespues` y aviso «simulación») y **«Dónde hacértelo»**.
 5. «Dónde hacértelo» (`(cliente)/asesor/donde-hacertelo`): lista paginada de barberías que ofrecen ese estilo con nombre, dirección, portada, estado abierta/cerrada, servicio sugerido, precio desde y duración. Tocar una barbería abre `(cliente)/barberias/[id]/reserva/barbero` con `servicioId` y `consultaEstiloId` cargados (y descarta la foto en memoria, RN-27).
@@ -240,6 +250,15 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - **App, fallo sin bloqueo:** Dado `IA_NO_DISPONIBLE` en la simulación automática, entonces la primera tarjeta deja el esqueleto, muestra un aviso amable con «Pruébatelo» manual y las 3 tarjetas siguen usables; dado `IA_NO_DISPONIBLE` en el análisis, la pantalla de «no disponible» usa un mensaje amable sin cargas girando.
 - **App, sin restantes o sin bandera:** Dado `pruebasRestantes = 0` o `pruebateloDisponible = false`, entonces no se llama a `POST /asesor-estilo/pruebatelo` y los resultados muestran el aviso de cuándo se renuevan.
 - **App, privacidad y contador:** Dada la pantalla de consentimiento, el texto de privacidad nuevo es visible; dada la cámara a 720×1280 y `font_scale` 1,3, «Tus fotos solo se analizan y no se guardan.» se lee completo y el contador muestra 6 rayas de simulaciones.
+
+### Fase 2: escaneo guiado (D-103)
+- **Captura automática:** Dado el rostro centrado en el óvalo, con yaw dentro de la tolerancia de la pose, estable y con luz suficiente, cuando se cumplen a la vez, entonces la app toma la foto sola; si falla cualquiera, no dispara.
+- **Poses:** Dada la pose de frente, entonces exige yaw cerca de 0; dada la de perfil, exige unos 45° y muestra hacia qué lado girar; la nuca es opcional.
+- **Poca luz:** Dado un rostro detectado con brillo por debajo del umbral, entonces muestra «Busca más luz» y no dispara.
+- **Sin guardar cuadros:** Dada la medición de luz y la detección, entonces no se escribe ningún cuadro ni video; solo salen números.
+- **Plan B:** Dados 20 s sin captura, entonces aparece «Tomar las fotos manualmente»; la galería está disponible siempre y también si la cámara o el detector fallan.
+- **Sin micrófono:** Dado el `AndroidManifest` generado, entonces no declara `RECORD_AUDIO`.
+- **Fase 1 intacta:** Dado el escaneo, entonces el contador de 6 simulaciones, el consentimiento vigente y el texto de privacidad completo se ven como en D-102.
 
 ### Lectura completa del multipart y privacidad (`RN-27`, `SEG-13`, `SEG-14`, `PO-14`)
 - **Multipart completo antes de rechazar:** Dado un usuario sin consentimiento o con el tope diario agotado que envía un multipart con un JPEG de 1 MB a `POST /asesor-estilo`, `POST /barberias/:id/asesor-estilo` o `POST /asesor-estilo/pruebatelo`, cuando la API procesa la solicitud, entonces **lee el cuerpo multipart completo** antes de responder `403 CONSENTIMIENTO_IA_REQUERIDO` o `429 LIMITE_IA_ALCANZADO`, no llama al proveedor, no escribe en disco ni en `AlmacenArchivos`, y limpia el `Buffer` en memoria.
@@ -277,7 +296,7 @@ Sin dudas abiertas. Decisiones cerradas en T5.10:
 - `POST /barberias/:id/asesor-estilo/pruebatelo` se retira (D-50): queda únicamente `POST /asesor-estilo/pruebatelo`; en el flujo desde una barbería, `recomendaciones[].servicio` incluye `etiquetasEstilo`, la app envía el primer código y oculta «Pruébatelo» si el servicio no tiene etiquetas.
 - Al exceder 5 MB en los endpoints multipart del asesor, se drena como máximo hasta 10 MB totales antes de responder `422 DATOS_INVALIDOS`; si el cuerpo sigue pasando de 10 MB, se corta la conexión.
 
-Decididas anteriormente: D-34 a D-39, D-48 a D-50, D-76 y D-102 (fase 1: tope diario, 6 simulaciones al mes, simulación automática y consentimiento con fecha de corte).
+Decididas anteriormente: D-34 a D-39, D-48 a D-50, D-76, D-102 y D-103 (escaneo guiado) (fase 1: tope diario, 6 simulaciones al mes, simulación automática y consentimiento con fecha de corte).
 
 ## Referencias
 DERCAS §3.7, §4.5, §8.7, §9.2, §10.2, §11.1, §12.2, CU-16, CU-17, HU-IA-01 a HU-IA-04; decisiones D-10, D-18, D-23, D-31, D-33 a D-39, D-48 a D-50, D-53.
