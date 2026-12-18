@@ -397,9 +397,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.76 | App: verificación, revisión de seguridad y build de desarrollo para ajustar umbrales en el teléfono | RN-27, D-103 | `chore/escaneo-verificacion` | T10.75 | hecha |
 | T10.77 | App: un solo flujo de análisis (detector y brillo sobre el mismo cuadro), foto ~1280×720 y análisis ~640×480, respaldo en niveles y modo manual con aviso si la cámara rechaza la combinación | IA-02, RN-27, D-103 | `fix/escaneo-un-analisis` | T10.76 | hecha |
 | T10.78 | App: `moverACache` async con nombre único en la caché; si el movimiento falla se borra el original y la captura falla con el aviso amable; simulador de `expo-file-system` fiel a la API real | RN-27, D-103 | `fix/escaneo-mover-foto` | T10.77 | hecha |
-| T10.79 | App: perfil hacia cualquiera de los dos lados (|yaw| 20°–40°), frente con giro < 10°, estabilidad 0,6 s, flecha del giro real y umbrales ajustables en el panel de desarrollo | IA-02, D-103 | `fix/escaneo-perfil-ambos-lados` | T10.78 | pendiente |
-| T10.80 | App: cámara trasera con disparador manual siempre operativo y escaneo automático (instrucciones para quien sostiene el teléfono, háptica y señal visible en cada captura) | IA-02, D-103 | `fix/escaneo-trasera` | T10.79 | pendiente |
-| T10.81 | App: la simulación, las pruebas restantes y la foto del rostro se conservan solo en memoria durante el flujo del asesor; se descartan al salir, cerrar sesión o tras 10 min en segundo plano; «Guardar en mi galería» visible | IA-10, RN-27, D-72, D-103 | `fix/escaneo-simulacion-memoria` | T10.80 | pendiente |
+| T10.79 | App: perfil hacia cualquiera de los dos lados (|yaw| 20°–40°), frente con giro < 10°, estabilidad 0,6 s, flecha del giro real y umbrales ajustables en el panel de desarrollo | IA-02, D-103 | `fix/escaneo-perfil-ambos-lados` | T10.78 | hecha |
+| T10.80 | App: cámara trasera con disparador manual siempre operativo y escaneo automático (instrucciones para quien sostiene el teléfono, háptica y señal visible en cada captura) | IA-02, D-103 | `fix/escaneo-trasera` | T10.79 | hecha |
+| T10.81 | App: la simulación, las pruebas restantes y la foto del rostro se conservan solo en memoria durante el flujo del asesor; se descartan al salir, cerrar sesión o tras 10 min en segundo plano; «Guardar en mi galería» visible | IA-10, RN-27, D-72, D-103 | `fix/escaneo-simulacion-memoria` | T10.80 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
