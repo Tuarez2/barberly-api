@@ -315,7 +315,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.Q | `funcionalidad/detalle-cita-premium` | T10.64, T10.65 | Barlis Premium · Detalle de cita con el estilo del ticket y Cita lista más simple |
 | E4D.R | `funcionalidad/asesor-simulacion-automatica` | T10.66, T10.67, T10.68, T10.69, T10.70 | Asesor fase 1 (D-102): análisis sin límite visible con tope diario de 5, 6 simulaciones al mes, simulación automática del primer corte, consentimiento con fecha de corte, registro de costos y cámara con el texto de privacidad completo |
 | E4D.S | `funcionalidad/presupuesto-ia-global` | T10.71 | Presupuesto mensual global de la IA: apaga primero la simulación automática y después el asesor, con un mensaje amable (pendiente) |
-| E4D.T | `funcionalidad/escaneo-guiado` | T10.72, T10.73, T10.74, T10.75, T10.76, T10.77, T10.78, T10.79, T10.80, T10.81, T10.82, T10.83, T10.84 | Asesor fase 2 (D-103): escaneo guiado con detección de rostro en el teléfono, control de luz sin guardar cuadros, plan B manual a los 20 s y `expo-camera` retirada |
+| E4D.T | `funcionalidad/escaneo-guiado` | T10.72, T10.73, T10.74, T10.75, T10.76, T10.77, T10.78, T10.79, T10.80, T10.81, T10.82, T10.83, T10.84, T10.85 | Asesor fase 2 (D-103): escaneo guiado con detección de rostro en el teléfono, control de luz sin guardar cuadros, plan B manual a los 20 s y `expo-camera` retirada |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -403,6 +403,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.82 | App: guía que sigue el rostro (anillo con Reanimated, dorado/verde y progreso), centrado por zona central con conversión de coordenadas a la vista previa, flecha del giro, mensajes concretos con anuncio al lector de pantalla y botón manual fuera de la vista previa | IA-02, D-103 | `fix/escaneo-guia-dinamica` | T10.81 | hecha |
 | T10.83 | App: perfil sin tope superior (|yaw| ≥ 20°), flecha hacia donde mira la nariz, guía de esquinas con la diagonal de 9° como progreso (reemplaza el anillo) y pantalla de cámara fija sin scroll con avisos importantes en hoja inferior | IA-02, D-103 | `fix/escaneo-esquinas-pantalla-fija` | T10.82 | hecha |
 | T10.84 | App: pantalla «Revisa tus fotos» antes de analizar (tira de miniaturas, «Repetir» por pose, análisis solo con «Analizar mis fotos»), perfil recomendado y nuca opcional desde la revisión, sin «Omitir»; miniaturas con `expo-image` sin caché en disco | IA-02, RN-27, D-103 | `fix/escaneo-revision-fotos` | T10.83 | hecha |
+| T10.85 | App: el enlace «Revisar mis fotos» del paso del perfil sale junto con «Tomar las fotos manualmente» a los 20 s sin captura, no desde el inicio | IA-02, D-103 | `fix/revisar-fotos-tras-espera` | T10.84 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
