@@ -406,7 +406,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.84 | App: pantalla «Revisa tus fotos» antes de analizar (tira de miniaturas, «Repetir» por pose, análisis solo con «Analizar mis fotos»), perfil recomendado y nuca opcional desde la revisión, sin «Omitir»; miniaturas con `expo-image` sin caché en disco | IA-02, RN-27, D-103 | `fix/escaneo-revision-fotos` | T10.83 | hecha |
 | T10.85 | App: el enlace «Revisar mis fotos» del paso del perfil sale junto con «Tomar las fotos manualmente» a los 20 s sin captura, no desde el inicio | IA-02, D-103 | `fix/revisar-fotos-tras-espera` | T10.84 | hecha |
 | T10.86 | App y documentación: horario agrupado, estado de hoy y cierres próximos en la zona de la barbería | BUS-05, BUS-08, D-32 | `tarea/horario-agrupado` | T10.57 | hecha |
-| T10.87 | App y documentación: enlace desde cada reseña con servicio activo a Fecha y hora, con «Cualquiera disponible» si el barbero dejó de ofrecerlo | BUS-06, BUS-10, RES-01, RES-02, RN-23 | `tarea/reservar-desde-resena` | T10.86, T8.16 | pendiente |
+| T10.87 | App y documentación: enlace desde cada reseña con servicio activo a Fecha y hora, con «Cualquiera disponible» si el barbero dejó de ofrecerlo | BUS-06, BUS-10, RES-01, RES-02, RN-23 | `tarea/reservar-desde-resena` | T10.86, T8.16 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
