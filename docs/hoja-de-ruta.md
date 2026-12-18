@@ -395,7 +395,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.74 | App: lecturas fuera del render, medición de luz dentro del óvalo y panel de umbrales solo en builds de desarrollo | IA-02, RN-27, D-103 | `feat/escaneo-luz` | T10.73 | hecha |
 | T10.75 | App: pantalla del asesor con `react-native-vision-camera` (frente, perfil a 45°, nuca, flash, plan B y galería) y retiro de `expo-camera` | IA-02, RN-27, RNF-10, D-76, D-100, D-103 | `feat/escaneo-pantalla` | T10.74 | hecha |
 | T10.76 | App: verificación, revisión de seguridad y build de desarrollo para ajustar umbrales en el teléfono | RN-27, D-103 | `chore/escaneo-verificacion` | T10.75 | hecha |
-| T10.77 | App: un solo flujo de análisis (detector y brillo sobre el mismo cuadro), foto ~1280×720 y análisis ~640×480, respaldo en niveles y modo manual con aviso si la cámara rechaza la combinación | IA-02, RN-27, D-103 | `fix/escaneo-un-analisis` | T10.76 | pendiente |
+| T10.77 | App: un solo flujo de análisis (detector y brillo sobre el mismo cuadro), foto ~1280×720 y análisis ~640×480, respaldo en niveles y modo manual con aviso si la cámara rechaza la combinación | IA-02, RN-27, D-103 | `fix/escaneo-un-analisis` | T10.76 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
