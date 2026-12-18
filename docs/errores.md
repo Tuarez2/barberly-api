@@ -43,9 +43,9 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | PLAZO_EDICION_RESENA_VENCIDO | 409 | Pasaron más de 7 días desde la creación de la reseña y ya no se puede editar (D-57) |
 | RESENA_YA_REPORTADA | 409 | El usuario ya reportó esta reseña previamente (D-57) |
 | DEMASIADAS_SOLICITUDES | 429 | Demasiados intentos |
-| CONSENTIMIENTO_IA_REQUERIDO | 403 | Falta el consentimiento para usar el asesor |
-| LIMITE_IA_ALCANZADO | 429 | Se alcanzó el límite diario de consultas al asesor o de "Pruébatelo" (D-34, D-36); `detalles.renuevaEn` trae cuándo se renueva |
-| IA_NO_DISPONIBLE | 503 | El servicio de IA falló, devolvió un JSON inválido o no respondió en 15 s; no descuenta la consulta |
+| CONSENTIMIENTO_IA_REQUERIDO | 403 | Falta el consentimiento para usar el asesor, o el que dio es anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` (D-102) |
+| LIMITE_IA_ALCANZADO | 429 | Se alcanzó el tope antiabuso diario de análisis (5 al día) o el límite mensual de "Pruébatelo" (6 al mes) (D-34, D-36, D-102); `detalles.renuevaEn` trae cuándo se renueva |
+| IA_NO_DISPONIBLE | 503 | El servicio de IA falló, se quedó sin saldo, devolvió un JSON inválido o no respondió en 15 s; no descuenta la consulta ni la simulación. La app muestra un aviso amable, sin esqueleto girando (D-102) |
 | IMAGEN_NO_VALIDA | 422 | La foto no muestra un solo rostro reconocible |
 | PAGO_YA_REGISTRADO | 409 | La cita ya tiene un pago registrado |
 | ANTICIPO_VENCIDO | 409 | Venció el plazo para pagar el anticipo |

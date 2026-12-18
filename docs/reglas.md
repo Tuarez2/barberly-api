@@ -53,8 +53,8 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 | Código | Regla | Error |
 | --- | --- | --- |
 | RN-27 | Las fotos del rostro (frente, perfil y nuca, D-76) se procesan en memoria y se descartan; solo se guarda la recomendación. | — |
-| RN-28 | Antes de la primera consulta hay consentimiento explícito; se guarda su fecha (`consentimientoIaEn`) y puede retirarse. | CONSENTIMIENTO_IA_REQUERIDO |
-| RN-29 | Cada cliente tiene un límite mensual de análisis (5 por defecto, `IA_LIMITE_ANALISIS_MENSUAL`), configurable en el servidor. El mes es el mes calendario de America/Guayaquil y suma todas las barberías; una consulta con 1 a 3 fotos descuenta 1; "Pruébatelo" tiene su propio límite mensual de 2 (`IA_LIMITE_PRUEBATELO_MENSUAL`) (D-34, D-36, D-76). | LIMITE_IA_ALCANZADO |
+| RN-28 | Antes de la primera consulta hay consentimiento explícito; se guarda su fecha (`consentimientoIaEn`) y puede retirarse. Solo vale si es posterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` (por defecto `2026-12-17T00:00:00-05:00`): quien aceptó antes vuelve a aceptar el texto que dice que también se genera una imagen simulada (D-102). | CONSENTIMIENTO_IA_REQUERIDO |
+| RN-29 | El análisis no tiene límite visible para el cliente: solo un tope antiabuso de 5 por día y por usuario (`IA_LIMITE_ANALISIS_DIARIO`), día calendario de America/Guayaquil que suma todas las barberías; una consulta con 1 a 3 fotos descuenta 1 y `renuevaEn` es la próxima medianoche local. "Pruébatelo", manual o automático, tiene su propio límite de 6 al mes (`IA_LIMITE_PRUEBATELO_MENSUAL`, mes calendario de America/Guayaquil) (D-34, D-36, D-76, D-102). | LIMITE_IA_ALCANZADO |
 | RN-30 | Sin barbería recomienda hasta 3 estilos de la lista fija `ESTILOS_CORTE` (D-48, D-49); desde una barbería, solo servicios activos de esa barbería (máximo 3). Si ninguno encaja, lo indica y sugiere consultar al barbero. | — |
 | RN-31 | Una cita admite como máximo una foto de referencia; una segunda reemplaza a la anterior, que se elimina, y la foto se elimina al llegar a un estado final. Si la cita nunca se cierra (sigue PENDIENTE o CONFIRMADA, RN-20), `limpiarArchivos` borra la foto 7 días después de `terminaEn` sin cambiar el estado (D-60). | — |
 
@@ -112,8 +112,8 @@ Reglas añadidas al especificar el asesor (docs/especificaciones/asesor.md).
 
 | Código | Regla | Error |
 | --- | --- | --- |
-| RN-IA-A | Solo cuenta para el límite diario (RN-29) una consulta que termina y se guarda, también sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no la descuentan. | — |
-| RN-IA-B | Ni la foto ni la imagen de "Pruébatelo" se escriben en disco, almacén, base de datos, logs ni auditoría (RN-27); se descartan al terminar, también ante error. | — |
+| RN-IA-A | Solo cuenta para el tope diario (RN-29) una consulta que termina y se guarda, también sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no la descuentan. Una simulación solo descuenta si la imagen se generó. | — |
+| RN-IA-B | Ni la foto ni la imagen de "Pruébatelo" se escriben en disco, almacén, base de datos, logs ni auditoría (RN-27); se descartan al terminar, también ante error. El único log de costos permitido (`ia_uso`, D-102) lleva operación, modelo y conteos de tokens, sin foto, sin texto de la respuesta y sin datos personales. | — |
 | RN-IA-C | Un usuario tiene una sola consulta al asesor en curso; otra simultánea se rechaza. | DEMASIADAS_SOLICITUDES |
 
 ## Agenda y foto de referencia (D-38)
