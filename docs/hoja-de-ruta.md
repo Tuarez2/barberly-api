@@ -396,7 +396,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.75 | App: pantalla del asesor con `react-native-vision-camera` (frente, perfil a 45°, nuca, flash, plan B y galería) y retiro de `expo-camera` | IA-02, RN-27, RNF-10, D-76, D-100, D-103 | `feat/escaneo-pantalla` | T10.74 | hecha |
 | T10.76 | App: verificación, revisión de seguridad y build de desarrollo para ajustar umbrales en el teléfono | RN-27, D-103 | `chore/escaneo-verificacion` | T10.75 | hecha |
 | T10.77 | App: un solo flujo de análisis (detector y brillo sobre el mismo cuadro), foto ~1280×720 y análisis ~640×480, respaldo en niveles y modo manual con aviso si la cámara rechaza la combinación | IA-02, RN-27, D-103 | `fix/escaneo-un-analisis` | T10.76 | hecha |
-| T10.78 | App: `moverACache` async con nombre único en la caché; si el movimiento falla se borra el original y la captura falla con el aviso amable; simulador de `expo-file-system` fiel a la API real | RN-27, D-103 | `fix/escaneo-mover-foto` | T10.77 | pendiente |
+| T10.78 | App: `moverACache` async con nombre único en la caché; si el movimiento falla se borra el original y la captura falla con el aviso amable; simulador de `expo-file-system` fiel a la API real | RN-27, D-103 | `fix/escaneo-mover-foto` | T10.77 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
