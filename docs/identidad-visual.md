@@ -132,13 +132,14 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 - No cambiar el ángulo, el color ni el espacio del corte, y no agregar sombras ni degradados.
 - El ícono es un borrador listo para probar. Para publicar en Play Store hay que adaptarlo al formato adaptativo de Android (primer plano y fondo por separado).
 
-## 6. El corte en la app (máximo tres usos)
+## 6. El corte en la app (máximo cuatro usos)
 
 1. **Portada del detalle de barbería** (App 2.0, 56:192): el filo rojo sobre el corte de 9° de la portada. Antes iba bajo el saludo de Explorar, que en la App 2.0 ya no lo lleva.
 2. **Confirmación de cita:** el corte se dibuja sobre el ticket de «Cita lista».
 3. **Carga:** una línea diagonal que atraviesa el espacio mientras se espera.
+4. **Escaneo del asesor (D-103, T10.83):** una línea diagonal de latón a 9° barre de arriba abajo dentro de las esquinas que siguen el rostro como progreso de la estabilidad, y da un barrido rápido al tomar la foto. Con «reducir movimiento» no se anima: el progreso llena las esquinas de color.
 
-**Variante para tarjetas con portada baja** (la cita destacada de Mis citas, portada de 120): en lugar del corte de 9°, un remate de unos 3° (18 de alto) al pie de la foto, del color de la superficie, sin filo rojo, para que la foto se vea casi completa. No cuenta entre los tres usos. El corte de 9° sigue siendo la firma en el resto.
+**Variante para tarjetas con portada baja** (la cita destacada de Mis citas, portada de 120): en lugar del corte de 9°, un remate de unos 3° (18 de alto) al pie de la foto, del color de la superficie, sin filo rojo, para que la foto se vea casi completa. No cuenta entre los cuatro usos. El corte de 9° sigue siendo la firma en el resto.
 
 Si se repite en más lugares pierde el efecto. Por eso no se colocan líneas decorativas rojas ni de latón bajo títulos, logos ni en esquinas de tarjetas (Bienvenida, Iniciar sesión, Editar perfil, Perfil ni acceso del panel).
 
@@ -160,7 +161,7 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 | `escalaEntradaPortada` | 0,96 | Escala inicial del fundido alternativo |
 | `duracionCifras` | 600 ms | Conteo ascendente de las tres cifras de Hoy |
 
-- El corte de 9° se dibuja de izquierda a derecha en los tres usos de la sección 6.
+- El corte de 9° se dibuja de izquierda a derecha en los tres primeros usos de la sección 6; el del escaneo del asesor (uso 4) barre de arriba abajo.
 - El ticket sube y gira de 75° a 0° con perspectiva 1000 y `resorteSuave`. Sigue el dibujo del corte durante `duracionLenta`. El sello RESERVADO cae de escala 1,4 a 1 en `duracionRapida`, girado −8°, con háptica de éxito al hacer contacto. El resplandor de latón es radial y estático.
 - La portada de Explorar se expande desde la posición de la foto de origen. Al desplazar el detalle, la foto se mueve al 50 % de la velocidad del scroll y se estira al tirar hacia abajo. La cabecera compacta entra con un fundido. La opción `entradaPortada.modo` permite usar un fundido de escala 0,96 a 1.
 - Boton, Tarjeta, FilaOpcion y Chip pasan a escala 0,97 y cambian de tono en `duracionRapida`. Conservan la respuesta háptica al pulsar.
