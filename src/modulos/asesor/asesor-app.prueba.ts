@@ -196,7 +196,7 @@ async function subirCrudo(opciones: {
 
 beforeAll(() => {
   configuracion.PROXIES_CONFIABLES = 1;
-  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
+  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_DIARIO;
   tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
 });
 
@@ -220,7 +220,7 @@ afterEach(() => {
   desinstalarProveedorAsesorDePrueba();
   desinstalarBanderasDePrueba();
   desinstalarAlmacenDePrueba();
-  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteOriginal;
+  configuracion.IA_LIMITE_ANALISIS_DIARIO = limiteOriginal;
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
 
@@ -239,7 +239,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
     const { datos } = respuesta.body;
     expect(datos.sinCoincidencias).toBe(false);
-    expect(datos.consultasRestantes).toBe(4);
+    expect(datos).not.toHaveProperty('consultasRestantes');
     expect(datos.renuevaEn).toBe(INICIO_ENERO);
     expect(datos.pruebateloDisponible).toBe(true);
     expect(datos.recomendaciones).toHaveLength(3);
@@ -299,7 +299,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.datos.sinCoincidencias).toBe(true);
     expect(respuesta.body.datos.recomendaciones).toEqual([]);
-    expect(respuesta.body.datos.consultasRestantes).toBe(4);
+    expect(respuesta.body.datos).not.toHaveProperty('consultasRestantes');
     expect(await baseDatos.consultaEstilo.count()).toBe(1);
   });
 
@@ -318,7 +318,10 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     const sinBarberia = await consultarApp();
     expect(sinBarberia.status).toBe(429);
     expect(sinBarberia.body.error.codigo).toBe('LIMITE_IA_ALCANZADO');
-    expect(sinBarberia.body.error.detalles).toMatchObject({ renuevaEn: INICIO_ENERO });
+    // D-102: el tope diario renueva a la proxima medianoche local (2 de diciembre 00:00, 05:00 UTC).
+    expect(sinBarberia.body.error.detalles).toMatchObject({
+      renuevaEn: '2026-12-02T05:00:00.000Z',
+    });
 
     const conBarberia = await request(app)
       .post(`/api/v1/barberias/${CENTRO}/asesor-estilo`)
@@ -332,7 +335,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
       .get('/api/v1/usuarios/yo')
       .set('X-Forwarded-For', ip)
       .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
-    expect(perfil.body.datos.consultasIaRestantes).toBe(0);
+    expect(perfil.body.datos.consultasIaRestantes).toBeUndefined();
   });
 
   it('RN-IA-A: IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no guardan ni descuentan', async () => {
@@ -559,10 +562,10 @@ describe('RN-27, PO-14 y drenaje multipart (5 MB a 20 MB vs > 20 MB, D-76)', () 
           expect(respuesta.errorRed).toBeUndefined();
           expect(respuesta.estado, respuesta.cuerpo).toBe(200);
           const cuerpo = JSON.parse(respuesta.cuerpo ?? '{}') as {
-            datos?: { recomendaciones?: unknown[]; consultasRestantes?: number };
+            datos?: { recomendaciones?: unknown[]; pruebasRestantes?: number };
           };
           expect(cuerpo.datos?.recomendaciones?.length).toBeGreaterThan(0);
-          expect(cuerpo.datos?.consultasRestantes).toBe(5 - intento);
+          expect(cuerpo.datos?.pruebasRestantes).toBe(6);
         }
       } finally {
         agente.destroy();

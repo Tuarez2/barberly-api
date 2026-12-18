@@ -22,16 +22,16 @@ Orden de las comprobaciones (la imagen se lee al final):
 
 1. `autenticar`: AUTENTICACION_REQUERIDA 401.
 2. Barbería activa y publicada, `:id` UUID: NO_ENCONTRADO 404.
-3. Consentimiento (RN-28): CONSENTIMIENTO_IA_REQUERIDO 403.
-4. Límite mensual (RN-29, D-76): consultas guardadas del usuario en el mes calendario de America/Guayaquil, sumando todas las barberías; una consulta con 1 a 3 fotos cuenta 1. Si llegan a `IA_LIMITE_ANALISIS_MENSUAL`: LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn` (día 1 del mes siguiente a las 00:00 local, en UTC).
-5. Una consulta en curso por usuario (RN-IA-C): DEMASIADAS_SOLICITUDES 429. El candado vive en memoria, así que solo vale con una instancia de la API (como los límites de tasa). Con la consulta ya reservada se cuentan de nuevo las consultas del mes: si otra del mismo usuario terminó entre medio y llegó al límite, LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`, sin leer la imagen ni llamar al proveedor. `consultasRestantes` sale de este segundo conteo.
+3. Consentimiento vigente (RN-28, D-102): CONSENTIMIENTO_IA_REQUERIDO 403; uno anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` no vale.
+4. Tope antiabuso diario (RN-29, D-102): consultas guardadas del usuario en el día calendario de America/Guayaquil, sumando todas las barberías; una consulta con 1 a 3 fotos cuenta 1. Si llegan a `IA_LIMITE_ANALISIS_DIARIO` (5): LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn` (próxima medianoche local, en UTC). El cliente no ve este límite.
+5. Una consulta en curso por usuario (RN-IA-C): DEMASIADAS_SOLICITUDES 429. El candado vive en memoria, así que solo vale con una instancia de la API (como los límites de tasa). Con la consulta ya reservada se cuentan de nuevo las consultas del día: si otra del mismo usuario terminó entre medio y llegó al tope, LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`, sin leer la imagen ni llamar al proveedor.
 6. Archivos (SEG-14, D-76, `imagen.ts`): multer con `memoryStorage`, 5 MB por foto, hasta 3 archivos (`frente`, `perfil`, `nuca`), ningún campo extra; el cuerpo se drena hasta 20 MB. Falta `frente`: DATOS_INVALIDOS 422. El tipo sale de los bytes mágicos (JPEG `FF D8 FF`, PNG con su firma de 8 bytes), no de la extensión. Si no: DATOS_INVALIDOS 422.
 7. Proveedor (`ProveedorAsesorEstilo`, en `src/compartido/proveedores-ia/`) con el catálogo activo de la barbería. Un error (también síncrono), una salida que no cumple el esquema Zod estricto (`salida.ts`) o una respuesta que tarda más de `IA_TIEMPO_MAXIMO_MS` dan IA_NO_DISPONIBLE 503. Una respuesta tardía se ignora.
 8. `imagenUtil` falso: IMAGEN_NO_VALIDA 422.
 
 Luego (RN-30, T5.13) se descartan los servicios que no están en el catálogo activo de esa barbería y los repetidos, se conserva el orden del proveedor, se recorta a 3 y el `motivo` a 120 caracteres en el último espacio con `…`. La consulta se guarda en `ConsultaEstilo` (rasgos y `[{ servicioId, motivo }]`) y descuenta solo si el análisis termina, también sin coincidencias (`sinCoincidencias` true y lista vacía). IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no descuentan.
 
-Respuesta: `{ datos: { consultaId, rasgos: { formaRostro, tipoCabello, largoCabello, notas }, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], consultasRestantes, renuevaEn, pruebateloDisponible } }`. `barberos`: membresía ACTIVO, Usuario activo y que ofrece el servicio (D-33). `pruebateloDisponible`: valor de la bandera `pruebatelo` para ese usuario (D-36); si la bandera falla, `false`. Los esquemas de la respuesta viven en `src/compartido/contrato.ts`.
+Respuesta: `{ datos: { consultaId, rasgos: { formaRostro, tipoCabello, largoCabello, notas }, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], pruebasRestantes, renuevaEn, pruebateloDisponible } }`. `pruebasRestantes` y `renuevaEn` (día 1 del mes siguiente) son de «Pruébatelo»: la app decide con ellos y con `pruebateloDisponible` si pide sola la simulación del primer corte (D-102); el análisis no devuelve contador de consultas. `barberos`: membresía ACTIVO, Usuario activo y que ofrece el servicio (D-33). `pruebateloDisponible`: valor de la bandera `pruebatelo` para ese usuario (D-36); si la bandera falla, `false`. Los esquemas de la respuesta viven en `src/compartido/contrato.ts`.
 
 RN-27: las fotos solo viven en memoria durante la petición y se ponen a ceros en `finally`. Se envía al proveedor y no se guarda en la base, el disco, `AlmacenArchivos`, los logs ni los errores. Ante un fallo del proveedor, el log solo dice el motivo (`error`, `tiempo` o `salida`), nunca el error original.
 
@@ -45,8 +45,8 @@ Orden de las comprobaciones:
 2. Bandera `pruebatelo` para ese usuario (`banderas()` de `src/compartido/banderas.ts`): apagada o con fallo, NO_ENCONTRADO 404 como si la ruta no existiera.
 3. Barbería activa y publicada, `:id` UUID: NO_ENCONTRADO 404.
 4. Se lee el multipart en memoria (`memoryStorage`, 5 MB, un archivo y un solo campo de texto), porque `servicioId` viaja en el cuerpo. `servicioId` ausente, que no es UUID o con campos extra: DATOS_INVALIDOS 422. Servicio que no es activo de esa barbería: NO_ENCONTRADO 404.
-5. Consentimiento (RN-28): CONSENTIMIENTO_IA_REQUERIDO 403.
-6. Límite propio (D-36, D-76): usos de `UsoPruebatelo` del usuario en el mes calendario de America/Guayaquil, sumando todas las barberías. Si llegan a `IA_LIMITE_PRUEBATELO_MENSUAL` (2): LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`. Es aparte del límite de consultas. Las pruebas en curso del mismo usuario cuentan para el límite (en memoria, una instancia).
+5. Consentimiento vigente (RN-28, D-102): CONSENTIMIENTO_IA_REQUERIDO 403.
+6. Límite propio (D-36, D-76, D-102): usos de `UsoPruebatelo` del usuario en el mes calendario de America/Guayaquil, sumando todas las barberías. Si llegan a `IA_LIMITE_PRUEBATELO_MENSUAL` (6): LIMITE_IA_ALCANZADO 429 con `detalles.renuevaEn`, sin llamar al proveedor. Es aparte del tope diario de análisis; la simulación automática de la app usa este mismo endpoint y descuenta una. Las pruebas en curso del mismo usuario cuentan para el límite (en memoria, una instancia).
 7. Archivo: los mismos errores del multipart (tamaño, archivos o campos de más) y el tipo por bytes mágicos (JPEG o PNG): DATOS_INVALIDOS 422.
 8. Proveedor (`generarPruebatelo`): error, más de `IA_TIEMPO_MAXIMO_MS`, salida que no cumple `esquemaSalidaPruebatelo` (Buffer no vacío de hasta 10 MB, `image/jpeg` o `image/png`, sin claves extra) o bytes que no coinciden con `tipoMime`: IA_NO_DISPONIBLE 503. Una respuesta tardía se ignora.
 
@@ -56,24 +56,25 @@ RN-27 y RN-IA-B: la foto y la imagen generada solo viven en memoria durante la p
 
 ### Variables de entorno (asesor)
 
-| Variable                       | Por defecto              | Qué es                                                                                                                                                |
-| ------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IA_PROVEEDOR`                 | `simulado`               | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
-| `IA_LIMITE_ANALISIS_MENSUAL`   | `5`                      | Consultas terminadas por usuario y mes de America/Guayaquil (RN-29, D-76)                                                                             |
-| `IA_TIEMPO_MAXIMO_MS`          | `15000`                  | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
-| `GEMINI_API_KEY`               | (sin valor)              | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
-| `GEMINI_MODELO`                | `gemini-3.8-flash`       | Modelo estable de Gemini Flash                                                                                                                        |
-| `IA_LIMITE_PRUEBATELO_MENSUAL` | `2`                      | Generaciones de "Pruébatelo" terminadas por usuario y mes de America/Guayaquil (D-36, D-76)                                                           |
-| `GEMINI_MODELO_IMAGEN`         | `gemini-3.1-flash-image` | Modelo de edición de imágenes de Google para "Pruébatelo"                                                                                             |
-| `POSTHOG_API_KEY`              | (sin valor)              | Con `NODE_ENV=production`, las banderas se consultan en PostHog                                                                                       |
-| `POSTHOG_HOST`                 | (sin valor)              | Servidor de PostHog, si no es el predeterminado                                                                                                       |
-| `BANDERAS_ACTIVAS`             | (vacía)                  | Sin PostHog: banderas encendidas para todos, separadas por comas (ej. `pruebatelo`)                                                                   |
+| Variable                          | Por defecto                 | Qué es                                                                                                                                                |
+| --------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IA_PROVEEDOR`                    | `simulado`                  | `simulado` (determinista, sin red) o `gemini`. Obligatoria con `NODE_ENV=production` (sin valor por defecto; `simulado` se acepta si viene explícito) |
+| `IA_LIMITE_ANALISIS_DIARIO`       | `5`                         | Tope antiabuso: consultas terminadas por usuario y día de America/Guayaquil (RN-29, D-102); el cliente no lo ve                                       |
+| `IA_TIEMPO_MAXIMO_MS`             | `15000`                     | Tiempo máximo de respuesta del proveedor (CU-16 A4)                                                                                                   |
+| `GEMINI_API_KEY`                  | (sin valor)                 | Obligatoria con `IA_PROVEEDOR=gemini`. Solo una clave de un plan que no entrena con los datos (D-39)                                                  |
+| `GEMINI_MODELO`                   | `gemini-3.8-flash`          | Modelo estable de Gemini Flash                                                                                                                        |
+| `IA_LIMITE_PRUEBATELO_MENSUAL`    | `6`                         | Simulaciones de "Pruébatelo" (manuales o automáticas) terminadas por usuario y mes de America/Guayaquil (D-36, D-76, D-102)                           |
+| `IA_CONSENTIMIENTO_VIGENTE_DESDE` | `2026-12-17T00:00:00-05:00` | Un consentimiento del asesor dado antes de esta fecha no vale y se vuelve a pedir (RN-28, D-102)                                                      |
+| `GEMINI_MODELO_IMAGEN`            | `gemini-3.1-flash-image`    | Modelo de edición de imágenes de Google para "Pruébatelo"                                                                                             |
+| `POSTHOG_API_KEY`                 | (sin valor)                 | Con `NODE_ENV=production`, las banderas se consultan en PostHog                                                                                       |
+| `POSTHOG_HOST`                    | (sin valor)                 | Servidor de PostHog, si no es el predeterminado                                                                                                       |
+| `BANDERAS_ACTIVAS`                | (vacía)                     | Sin PostHog: banderas encendidas para todos, separadas por comas (ej. `pruebatelo`)                                                                   |
 
 ### PUT /usuarios/yo/consentimiento-ia (IA-01, RN-28)
 
 Cuerpo sin campos extra: `{ "consentimiento": true }`. Cualquier usuario autenticado (D-31).
 
-- `true` guarda `consentimientoIaEn` con la hora de ahora; si ya había fecha, la conserva.
+- `true` guarda `consentimientoIaEn` con la hora de ahora; si ya había una fecha vigente, la conserva, y si era anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE`, la renueva (D-102).
 - `false` pone `consentimientoIaEn` en null (también si no lo había dado).
 - Respuesta: `200 { "datos": { "consentimientoIaEn": "2026-11-26T15:00:00.000Z" } }` o con `null`. `GET /usuarios/yo` devuelve el mismo valor.
 - Auditoría: cada cambio crea un `RegistroAuditoria` sin barbería, con `tipoEntidad` `Usuario`, `actorId` y `entidadId` del usuario, `antes` y `despues` con `consentimientoIaEn`, y `accion` `CONSENTIMIENTO_IA_DADO` o `CONSENTIMIENTO_IA_RETIRADO`. Repetir el mismo valor no cambia nada ni se audita.

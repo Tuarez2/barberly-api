@@ -59,8 +59,10 @@ const local = (fecha: string, hora: string) => new Date(`${fecha}T${hora}${GUAYA
 const LUNES = '2026-11-30';
 const MARTES = '2026-12-01';
 const AHORA = local(MARTES, '10:00:00'); // 15:00 UTC
-// D-76: el limite es mensual; renuevaEn es el dia 1 del mes siguiente a las 00:00 locales.
+// D-76, D-102: renuevaEn de las respuestas es el dia 1 del mes siguiente a las 00:00 locales (de las
+// simulaciones); el tope diario de analisis renueva a la proxima medianoche local.
 const INICIO_ENERO = '2027-01-01T05:00:00.000Z';
+const SIGUIENTE_DIA = '2026-12-02T05:00:00.000Z';
 const INICIO_DICIEMBRE = '2026-12-01T05:00:00.000Z';
 
 const OPCIONES_LENTAS = 30_000; // ms por caso: archivos de 5 MB y esperas del tiempo maximo
@@ -150,7 +152,7 @@ async function completarCatalogoCentro() {
 
 beforeAll(() => {
   configuracion.PROXIES_CONFIABLES = 1;
-  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
+  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_DIARIO;
   tiempoOriginal = configuracion.IA_TIEMPO_MAXIMO_MS;
 });
 
@@ -170,7 +172,7 @@ afterEach(() => {
   restaurarAhora();
   desinstalarProveedorAsesorDePrueba();
   desinstalarBanderasDePrueba();
-  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteOriginal;
+  configuracion.IA_LIMITE_ANALISIS_DIARIO = limiteOriginal;
   configuracion.IA_TIEMPO_MAXIMO_MS = tiempoOriginal;
 });
 
@@ -245,7 +247,7 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
             barberos: [{ id: CARLOS, nombreVisible: 'Carlos', urlFoto: null }],
           },
         ],
-        consultasRestantes: 4,
+        pruebasRestantes: 6,
         renuevaEn: INICIO_ENERO,
         pruebateloDisponible: false,
       },
@@ -346,7 +348,7 @@ describe('RN-30: solo servicios activos de la barberia elegida, maximo 3', () =>
 
     expect(datos.sinCoincidencias).toBe(true);
     expect(datos.recomendaciones).toEqual([]);
-    expect(datos.consultasRestantes).toBe(4);
+    expect(datos).not.toHaveProperty('consultasRestantes');
     const consultas = await consultasDe();
     expect(consultas).toHaveLength(1);
     expect(consultas[0]?.id).toBe(datos.consultaId);
@@ -591,22 +593,22 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
     const respuesta = await consultar();
 
     esperarError(respuesta, 429, 'LIMITE_IA_ALCANZADO');
-    expect(respuesta.body.error.detalles).toEqual({ renuevaEn: INICIO_ENERO });
+    expect(respuesta.body.error.detalles).toEqual({ renuevaEn: SIGUIENTE_DIA });
     expect(proveedor.llamadas).toHaveLength(0);
     expect(await totalConsultas()).toBe(5);
   });
 
-  it('RN-29: con 4 consultas hoy, la quinta (justo en el limite) pasa con consultasRestantes 0', async () => {
+  it('RN-29: con 4 consultas hoy, la quinta (justo en el tope) pasa', async () => {
     await crearConsultasEstiloDePrueba(4, hoy());
 
     const datos = await consultarConExito();
 
-    expect(datos.consultasRestantes).toBe(0);
+    expect(datos).not.toHaveProperty('consultasRestantes');
     expect(datos.renuevaEn).toBe(INICIO_ENERO);
   });
 
-  it('RN-29: con IA_LIMITE_ANALISIS_MENSUAL 2 y 2 consultas hoy, la tercera es LIMITE_IA_ALCANZADO', async () => {
-    configuracion.IA_LIMITE_ANALISIS_MENSUAL = 2;
+  it('RN-29: con IA_LIMITE_ANALISIS_DIARIO 2 y 2 consultas hoy, la tercera es LIMITE_IA_ALCANZADO', async () => {
+    configuracion.IA_LIMITE_ANALISIS_DIARIO = 2;
     await crearConsultasEstiloDePrueba(2, hoy());
 
     esperarError(await consultar(), 429, 'LIMITE_IA_ALCANZADO');
@@ -627,20 +629,20 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
 
     const datos = await consultarConExito();
 
-    expect(datos.consultasRestantes).toBe(4);
+    expect(datos).not.toHaveProperty('consultasRestantes');
   });
 
-  it('IA-07: con 2 consultas hoy y limite 5, la tercera responde 200 con consultasRestantes 2', async () => {
+  it('IA-07, D-102: con 2 consultas hoy y tope 5, la tercera responde 200 sin contador de consultas', async () => {
     await crearConsultasEstiloDePrueba(2, hoy());
 
     const datos = await consultarConExito();
 
-    expect(datos.consultasRestantes).toBe(2);
+    expect(datos).not.toHaveProperty('consultasRestantes');
     expect(datos.renuevaEn).toBe(INICIO_ENERO);
   });
 
   it('RN-29, RN-IA-A: con limite 2 por la API, IMAGEN_NO_VALIDA no descuenta y la tercera consulta terminada se rechaza', async () => {
-    configuracion.IA_LIMITE_ANALISIS_MENSUAL = 2;
+    configuracion.IA_LIMITE_ANALISIS_DIARIO = 2;
 
     const primera = await consultarConExito();
     proveedor.responder(salidaDePrueba([CORTE], { imagenUtil: false }));
@@ -649,10 +651,10 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
     const segunda = await consultarConExito();
     const tercera = await consultar();
 
-    expect(primera.consultasRestantes).toBe(1);
-    expect(segunda.consultasRestantes).toBe(0);
+    expect(primera).not.toHaveProperty('consultasRestantes');
+    expect(segunda).not.toHaveProperty('consultasRestantes');
     esperarError(tercera, 429, 'LIMITE_IA_ALCANZADO');
-    expect(tercera.body.error.detalles.renuevaEn).toBe(INICIO_ENERO);
+    expect(tercera.body.error.detalles.renuevaEn).toBe(SIGUIENTE_DIA);
     expect(await totalConsultas()).toBe(2);
     expect(proveedor.llamadas).toHaveLength(3);
   });
@@ -710,14 +712,14 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
       espia.mockRestore();
 
       expect(terminada.status, JSON.stringify(terminada.body)).toBe(200);
-      expect(terminada.body.datos.consultasRestantes).toBe(0);
+      expect(terminada.body.datos).not.toHaveProperty('consultasRestantes');
       expect(
         ['LIMITE_IA_ALCANZADO', 'DEMASIADAS_SOLICITUDES'],
         `la sexta respondio ${respuesta.status} ${JSON.stringify(respuesta.body)}`,
       ).toContain(respuesta.body.error?.codigo);
       expect(respuesta.status).toBe(429);
       if (respuesta.body.error.codigo === 'LIMITE_IA_ALCANZADO') {
-        expect(respuesta.body.error.detalles).toEqual({ renuevaEn: INICIO_ENERO });
+        expect(respuesta.body.error.detalles).toEqual({ renuevaEn: SIGUIENTE_DIA });
       }
       expect(proveedor.llamadas).toHaveLength(1);
       expect(await totalConsultas()).toBe(5);
@@ -746,7 +748,7 @@ describe('RN-29 (D-34): el dia es el de America/Guayaquil', () => {
     esperarError(bloqueada, 429, 'LIMITE_IA_ALCANZADO');
     expect(bloqueada.body.error.detalles).toEqual({ renuevaEn: INICIO_DICIEMBRE });
     expect(renovada.status, JSON.stringify(renovada.body)).toBe(200);
-    expect(renovada.body.datos.consultasRestantes).toBe(4);
+    expect(renovada.body.datos).not.toHaveProperty('consultasRestantes');
     expect(renovada.body.datos.renuevaEn).toBe(INICIO_ENERO);
   });
 
@@ -763,7 +765,7 @@ describe('RN-29 (D-34): el dia es el de America/Guayaquil', () => {
 
     const datos = await consultarConExito();
 
-    expect(datos.consultasRestantes).toBe(4);
+    expect(datos).not.toHaveProperty('consultasRestantes');
   });
 
   it('D-34: una consulta a las 00:00:00.000 del martes cuenta para el martes y una a las 23:59:59.999 del lunes no', async () => {
@@ -776,7 +778,7 @@ describe('RN-29 (D-34): el dia es el de America/Guayaquil', () => {
 
     const datos = await consultarConExito();
 
-    expect(datos.consultasRestantes).toBe(0);
+    expect(datos).not.toHaveProperty('consultasRestantes');
   });
 });
 
@@ -789,7 +791,7 @@ describe('CU-16 A3: IMAGEN_NO_VALIDA', () => {
 
     proveedor.simular();
     const datos = await consultarConExito();
-    expect(datos.consultasRestantes).toBe(4);
+    expect(datos).not.toHaveProperty('consultasRestantes');
   });
 });
 
@@ -801,7 +803,7 @@ describe('CU-16 A4: IA_NO_DISPONIBLE', () => {
     // No descuenta y libera la consulta en curso (RN-IA-C).
     proveedor.simular();
     const datos = await consultarConExito();
-    expect(datos.consultasRestantes).toBe(4);
+    expect(datos).not.toHaveProperty('consultasRestantes');
   }
 
   it.each([
@@ -956,7 +958,7 @@ describe('RN-IA-C: una sola consulta en curso por usuario', () => {
 
     esperarError(segunda, 429, 'DEMASIADAS_SOLICITUDES');
     expect(terminada.status, JSON.stringify(terminada.body)).toBe(200);
-    expect(terminada.body.datos.consultasRestantes).toBe(4);
+    expect(terminada.body.datos).not.toHaveProperty('consultasRestantes');
     expect(proveedor.llamadas).toHaveLength(1);
     expect(await totalConsultas()).toBe(1);
   });
@@ -1003,7 +1005,7 @@ describe('RN-IA-C: una sola consulta en curso por usuario', () => {
     await consultarConExito();
     const segunda = await consultarConExito();
 
-    expect(segunda.consultasRestantes).toBe(3);
+    expect(segunda).not.toHaveProperty('consultasRestantes');
   });
 
   it('Orden: la consulta en curso se revisa antes que el archivo (en curso y un GIF: 429 DEMASIADAS_SOLICITUDES)', async () => {

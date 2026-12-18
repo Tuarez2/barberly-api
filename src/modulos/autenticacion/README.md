@@ -91,7 +91,7 @@ Exige el token de acceso. Responde:
         "barberia": { "id": "…", "nombre": "Barberia Centro" }
       }
     ],
-    "consultasIaRestantes": 3,
+    "pruebasIaRestantes": 3,
     "renuevaEn": "2026-12-01T05:00:00.000Z"
   }
 }
@@ -99,8 +99,8 @@ Exige el token de acceso. Responde:
 
 - Solo membresías ACTIVO de barberías activas, ordenadas por el nombre de la barbería. Las INVITADO van por `/invitaciones/mias`; un cliente recibe la lista vacía.
 - `perfilCompleto` es verdadero si `telefono` no es nulo (D-40); un usuario creado por Firebase empieza con `telefono` null.
-- `barberoId` es el PerfilBarbero (§10.1), solo con rol BARBERO; si no, `null`. `puedeEditarHorario` (D-44, ADM-12, T2.5) es el del PerfilBarbero con rol BARBERO y `null` si no; se lee en cada petición, así que un cambio del propietario se ve sin renovar el token. `consentimientoIaEn` es la fecha del consentimiento del asesor (RN-28) o `null`.
-- `consultasIaRestantes`, `pruebasIaRestantes` y `renuevaEn` (IA-07, D-35, D-76, T5.8, T8.33), para cualquier rol: `IA_LIMITE_ANALISIS_MENSUAL` e `IA_LIMITE_PRUEBATELO_MENSUAL` (leídos en cada consulta, RN-29) menos las ConsultaEstilo y los UsoPruebatelo del usuario en el mes, sin bajar de 0; el mes y `renuevaEn` (día 1 del mes siguiente a las 00:00 de America/Guayaquil, en UTC) son los del asesor, con el mismo conteo de `asesor/servicio.ts`.
+- `barberoId` es el PerfilBarbero (§10.1), solo con rol BARBERO; si no, `null`. `puedeEditarHorario` (D-44, ADM-12, T2.5) es el del PerfilBarbero con rol BARBERO y `null` si no; se lee en cada petición, así que un cambio del propietario se ve sin renovar el token. `consentimientoIaEn` es la fecha del consentimiento del asesor (RN-28) o `null` si falta o es anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` (D-102).
+- `pruebasIaRestantes` y `renuevaEn` (IA-07, D-76, D-102, T5.8, T8.33), para cualquier rol: `IA_LIMITE_PRUEBATELO_MENSUAL` (6, leído en cada consulta, RN-29) menos los UsoPruebatelo del usuario en el mes, sin bajar de 0; el mes y `renuevaEn` (día 1 del mes siguiente a las 00:00 de America/Guayaquil, en UTC) son los del asesor, con el mismo conteo de `asesor/servicio.ts`. Ya no hay `consultasIaRestantes`: el análisis no tiene contador visible (D-102).
 - La app elige la interfaz del rol con esta lista y el panel muestra Sin acceso si no hay ninguna PROPIETARIO (D-10).
 
 ### Invitaciones (T2.5: ADM-04, CU-20, D-06, D-40, D-45)
