@@ -22,12 +22,15 @@ export const variablesAsesorEstilo = {
     (valor) => valor ?? (process.env.NODE_ENV === 'production' ? undefined : 'simulado'),
     z.enum(['simulado', 'gemini']),
   ),
-  // RN-29, D-76: analisis terminados por usuario y mes calendario de America/Guayaquil (una
-  // consulta con 1 a 3 fotos cuenta 1).
-  IA_LIMITE_ANALISIS_MENSUAL: z.coerce.number().int().min(1).max(100).default(5),
-  // IA-10, D-36, D-76: generaciones de "Pruebatelo" terminadas por usuario y mes (el mismo), aparte
-  // del limite de analisis.
-  IA_LIMITE_PRUEBATELO_MENSUAL: z.coerce.number().int().min(1).max(100).default(2),
+  // RN-29, D-102: tope antiabuso de analisis terminados por usuario y dia calendario de
+  // America/Guayaquil (una consulta con 1 a 3 fotos cuenta 1). El cliente no ve este limite.
+  IA_LIMITE_ANALISIS_DIARIO: z.coerce.number().int().min(1).max(100).default(5),
+  // IA-10, D-36, D-76, D-102: simulaciones de "Pruebatelo" (manuales o automaticas) terminadas por
+  // usuario y mes calendario de America/Guayaquil, aparte del tope de analisis.
+  IA_LIMITE_PRUEBATELO_MENSUAL: z.coerce.number().int().min(1).max(100).default(6),
+  // RN-28, D-102: un consentimiento dado antes de esta fecha no vale (el aviso cambio y hay que
+  // volver a aceptarlo). Se lee en cada solicitud.
+  IA_CONSENTIMIENTO_VIGENTE_DESDE: z.coerce.date().default(new Date('2026-12-17T00:00:00-05:00')),
   // CU-16 A4: tiempo maximo de respuesta del proveedor.
   IA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
   // D-77: limite mensual de sugerencias de IA asistida por barberia (mes calendario America/Guayaquil).

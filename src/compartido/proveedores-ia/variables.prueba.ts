@@ -45,8 +45,9 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     fijarEntorno({
       NODE_ENV: 'development',
       IA_PROVEEDOR: undefined,
-      IA_LIMITE_ANALISIS_MENSUAL: undefined,
+      IA_LIMITE_ANALISIS_DIARIO: undefined,
       IA_LIMITE_PRUEBATELO_MENSUAL: undefined,
+      IA_CONSENTIMIENTO_VIGENTE_DESDE: undefined,
       IA_TIEMPO_MAXIMO_MS: undefined,
       IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: undefined,
       IA_SUGERENCIA_TIEMPO_MAXIMO_MS: undefined,
@@ -64,8 +65,11 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect(configuracion.GEMINI_MODELO_RESPALDO).toBeUndefined();
     expect(configuracion.GEMINI_MODELO_LIGERO).toBeUndefined();
     expect(configuracion.GEMINI_MODELO_IMAGEN).toBe('gemini-3.1-flash-image');
-    expect(configuracion.IA_LIMITE_ANALISIS_MENSUAL).toBe(5);
-    expect(configuracion.IA_LIMITE_PRUEBATELO_MENSUAL).toBe(2);
+    expect(configuracion.IA_LIMITE_ANALISIS_DIARIO).toBe(5);
+    expect(configuracion.IA_LIMITE_PRUEBATELO_MENSUAL).toBe(6);
+    expect(configuracion.IA_CONSENTIMIENTO_VIGENTE_DESDE.toISOString()).toBe(
+      '2026-12-17T05:00:00.000Z',
+    );
     expect(configuracion.IA_TIEMPO_MAXIMO_MS).toBe(15_000);
     expect(configuracion.IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL).toBe(100);
     expect(configuracion.IA_SUGERENCIA_TIEMPO_MAXIMO_MS).toBe(8_000);

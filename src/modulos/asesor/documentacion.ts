@@ -54,7 +54,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Analizar una foto y recomendar estilos de la lista fija (IA-03, IA-04, D-48, D-49)',
     description:
-      'Asesor de la app sin barbería (D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB; cualquier otro campo o archivo es 422. Si el cuerpo excede, drena hasta 20 MB antes de responder 422 y corta la conexión más allá. Las fotos se envían juntas al proveedor y la consulta descuenta 1. Solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Recomienda hasta 3 estilos de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo. Comparte el límite mensual de análisis (IA_LIMITE_ANALISIS_MENSUAL, mes de America/Guayaquil, D-76) con POST /barberias/:id/asesor-estilo.',
+      'Asesor de la app sin barbería (D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB; cualquier otro campo o archivo es 422. Si el cuerpo excede, drena hasta 20 MB antes de responder 422 y corta la conexión más allá. Las fotos se envían juntas al proveedor y la consulta descuenta 1. Solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Recomienda hasta 3 estilos de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo. Comparte con POST /barberias/:id/asesor-estilo el tope antiabuso diario de análisis (IA_LIMITE_ANALISIS_DIARIO, día de America/Guayaquil, D-102; el cliente no lo ve). Devuelve pruebasRestantes y renuevaEn (día 1 del mes siguiente) para decidir si la app pide sola la simulación.',
     security: SEGURIDAD_BEARER,
     request: {
       body: {
@@ -121,7 +121,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Pruébatelo: simular un estilo de ESTILOS_CORTE sobre la foto (IA-10, D-36, D-50)',
     description:
-      'Único endpoint de Pruébatelo (D-50), detrás de la bandera `pruebatelo`: apagada para ese usuario, 404 como si la ruta no existiera. Multipart con el campo `estilo` (código de ESTILOS_CORTE) y un solo archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; drena hasta 10 MB si excede y corta la conexión más allá). Devuelve la imagen simulada en base64 (la app muestra el aviso "simulación"). Límite propio de IA_LIMITE_PRUEBATELO_MENSUAL (2) al mes en America/Guayaquil (D-76). Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).',
+      'Único endpoint de Pruébatelo (D-50), detrás de la bandera `pruebatelo`: apagada para ese usuario, 404 como si la ruta no existiera. Multipart con el campo `estilo` (código de ESTILOS_CORTE) y un solo archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; drena hasta 10 MB si excede y corta la conexión más allá). Devuelve la imagen simulada en base64 (la app muestra el aviso "simulación"). Límite propio de IA_LIMITE_PRUEBATELO_MENSUAL (6) al mes en America/Guayaquil (D-76, D-102), manual o automático. Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).',
     security: SEGURIDAD_BEARER,
     request: {
       body: {

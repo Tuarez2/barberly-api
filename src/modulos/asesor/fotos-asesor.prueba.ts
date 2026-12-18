@@ -83,12 +83,9 @@ function consultar(ruta: string, adjuntos: Adjunto[], campos: [string, string][]
   return req;
 }
 
-function consultasRestantes() {
-  return request(app)
-    .get('/api/v1/usuarios/yo')
-    .set('X-Forwarded-For', ip)
-    .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)))
-    .then((respuesta) => respuesta.body.datos.consultasIaRestantes as number);
+// D-102: lo que le queda al usuario del tope diario de analisis (no se muestra al cliente).
+async function consultasRestantes() {
+  return configuracion.IA_LIMITE_ANALISIS_DIARIO - (await baseDatos.consultaEstilo.count());
 }
 
 beforeAll(() => {
@@ -137,7 +134,7 @@ describe('D-76: una consulta con frente, perfil y nuca', () => {
     expect(fotos[0]?.imagen.equals(FRENTE)).toBe(true);
     expect(fotos[1]?.imagen.equals(PERFIL)).toBe(true);
     expect(fotos[2]?.imagen.equals(NUCA)).toBe(true);
-    expect(respuesta.body.datos.consultasRestantes).toBe(antes - 1);
+    expect(respuesta.body.datos).not.toHaveProperty('consultasRestantes');
     expect(await consultasRestantes()).toBe(antes - 1);
     expect(await baseDatos.consultaEstilo.count()).toBe(1);
   });
@@ -150,7 +147,8 @@ describe('D-76: una consulta con frente, perfil y nuca', () => {
     expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
     expect(proveedor.llamadas).toHaveLength(1);
     expect(proveedor.llamadas[0]?.fotos.map((foto) => foto.rol)).toEqual(['frente', 'perfil']);
-    expect(respuesta.body.datos.consultasRestantes).toBe(antes - 1);
+    expect(respuesta.body.datos).not.toHaveProperty('consultasRestantes');
+    expect(await consultasRestantes()).toBe(antes - 1);
     expect(await baseDatos.consultaEstilo.count()).toBe(1);
   });
 

@@ -1,9 +1,10 @@
-// Contadores del asesor de estilo en el perfil (T5.8, T8.33, IA-07, D-35, D-76, RN-29, SEG-02):
-// GET /api/v1/usuarios/yo agrega `consultasIaRestantes` (IA_LIMITE_ANALISIS_MENSUAL menos las
-// ConsultaEstilo del usuario en el mes, sin bajar de 0), `pruebasIaRestantes`
-// (IA_LIMITE_PRUEBATELO_MENSUAL menos los UsoPruebatelo del mes) y `renuevaEn` (dia 1 del mes
-// siguiente a las 00:00 de America/Guayaquil en ISO UTC).
-// Especificacion: docs/especificaciones/asesor.md (Contratos), docs/decisiones.md (D-35, D-76).
+// Contador de simulaciones del asesor en el perfil (T5.8, T8.33, T10.67, IA-07, D-35, D-76, D-102,
+// RN-28, RN-29, SEG-02): GET /api/v1/usuarios/yo devuelve `pruebasIaRestantes`
+// (IA_LIMITE_PRUEBATELO_MENSUAL menos los UsoPruebatelo del usuario en el mes, sin bajar de 0) y
+// `renuevaEn` (dia 1 del mes siguiente a las 00:00 de America/Guayaquil en ISO UTC). Ya no devuelve
+// `consultasIaRestantes`: el analisis no tiene contador visible. `consentimientoIaEn` es null si el
+// consentimiento es anterior a IA_CONSENTIMIENTO_VIGENTE_DESDE.
+// Especificacion: docs/especificaciones/asesor.md (Contratos), docs/decisiones.md (D-35, D-76, D-102).
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -12,11 +13,7 @@ import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { VERSION_TERMINOS_VIGENTE } from '../../compartido/contrato';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
-import {
-  crearConsultaEstiloDePrueba,
-  crearConsultasEstiloDePrueba,
-  crearUsosPruebateloDePrueba,
-} from '../../pruebas/asesor-estilo';
+import { crearUsosPruebateloDePrueba } from '../../pruebas/asesor-estilo';
 import {
   crearUsuarioDePrueba,
   escenarioBase,
@@ -28,12 +25,10 @@ import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
 
 const RUTA_YO = '/api/v1/usuarios/yo';
 const CLIENTE = IDS_PRUEBA.cliente;
-const CENTRO = IDS_PRUEBA.barberia;
-const NORTE = IDS_PRUEBA.otraBarberia;
 const ANA = idPrueba(107);
 
 // America/Guayaquil es UTC-5 todo el ano. 2026-11-30 (lunes) es el ultimo dia de noviembre y
-// 2026-12-01 (martes) el primero de diciembre: el cambio de dia tambien es cambio de mes.
+// 2026-12-01 (martes) el primero de diciembre.
 const DOMINGO = '2026-11-29';
 const LUNES = '2026-11-30';
 const MARTES = '2026-12-01';
@@ -55,31 +50,20 @@ function consultarYo(usuarioId: string | null = CLIENTE) {
 async function contador(usuarioId: string = CLIENTE) {
   const respuesta = await consultarYo(usuarioId);
   expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
-  const { consultasIaRestantes, renuevaEn } = respuesta.body.datos;
-  return { consultasIaRestantes, renuevaEn };
+  const { pruebasIaRestantes, renuevaEn } = respuesta.body.datos;
+  return { pruebasIaRestantes, renuevaEn };
 }
 
-async function pruebasRestantes(usuarioId: string = CLIENTE): Promise<number> {
-  const respuesta = await consultarYo(usuarioId);
-  expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
-  return respuesta.body.datos.pruebasIaRestantes as number;
-}
+const usos = (cantidad: number, creadoEn: Date, usuarioId: string = CLIENTE) =>
+  crearUsosPruebateloDePrueba(cantidad, { usuarioId, creadoEn });
 
-const consultas = (
-  cantidad: number,
-  creadoEn: Date,
-  usuarioId: string = CLIENTE,
-  barberiaId: string = CENTRO,
-) => crearConsultasEstiloDePrueba(cantidad, { usuarioId, barberiaId, creadoEn });
-
-let limiteOriginal: number;
 let limitePruebasOriginal: number;
+let vigenteDesdeOriginal: Date;
 
 beforeEach(async () => {
-  limiteOriginal = configuracion.IA_LIMITE_ANALISIS_MENSUAL;
   limitePruebasOriginal = configuracion.IA_LIMITE_PRUEBATELO_MENSUAL;
-  configuracion.IA_LIMITE_ANALISIS_MENSUAL = 5;
-  configuracion.IA_LIMITE_PRUEBATELO_MENSUAL = 2;
+  vigenteDesdeOriginal = configuracion.IA_CONSENTIMIENTO_VIGENTE_DESDE;
+  configuracion.IA_LIMITE_PRUEBATELO_MENSUAL = 6;
   await limpiarBase();
   await escenarioBase();
   await crearUsuarioDePrueba({ id: ANA, nombre: 'Ana', correo: 'ana@barberly.test' });
@@ -88,8 +72,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   restaurarAhora();
-  configuracion.IA_LIMITE_ANALISIS_MENSUAL = limiteOriginal;
   configuracion.IA_LIMITE_PRUEBATELO_MENSUAL = limitePruebasOriginal;
+  configuracion.IA_CONSENTIMIENTO_VIGENTE_DESDE = vigenteDesdeOriginal;
 });
 
 afterAll(async () => {
@@ -97,8 +81,8 @@ afterAll(async () => {
   await baseDatos.$disconnect();
 });
 
-describe('IA-07, D-35: GET /api/v1/usuarios/yo con el contador del asesor', () => {
-  it('D-35, D-76: sin consultas devuelve los limites completos y el inicio del mes siguiente en ISO UTC, junto al perfil de D-18', async () => {
+describe('IA-07, D-35, D-102: GET /api/v1/usuarios/yo con el contador de simulaciones', () => {
+  it('D-102: sin usos devuelve las 6 simulaciones y el inicio del mes siguiente en ISO UTC, sin contador de consultas, junto al perfil de D-18', async () => {
     const respuesta = await consultarYo();
 
     expect(respuesta.status).toBe(200);
@@ -114,105 +98,47 @@ describe('IA-07, D-35: GET /api/v1/usuarios/yo con el contador del asesor', () =
         versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
         consentimientoIaEn: null,
         membresias: [],
-        consultasIaRestantes: 5,
-        pruebasIaRestantes: 2,
-        renuevaEn: '2026-12-01T05:00:00.000Z',
+        pruebasIaRestantes: 6,
+        renuevaEn: INICIO_DICIEMBRE,
         notificacionesNoLeidas: 0,
       },
     });
   });
 
-  it('IA-07: con 2 consultas hoy y limite 5 quedan 3', async () => {
-    await consultas(2, local(LUNES, '08:00:00'));
+  it('D-36, D-76: descuenta los UsoPruebatelo del mes, no cuenta los del mes pasado y no baja de 0', async () => {
+    await usos(1, local(DOMINGO, '12:00:00'));
+    await usos(3, local('2026-10-31', '23:59:59'));
+    expect((await contador()).pruebasIaRestantes).toBe(5);
 
-    expect(await contador()).toEqual({
-      consultasIaRestantes: 3,
-      renuevaEn: INICIO_DICIEMBRE,
-    });
+    await usos(7, local(LUNES, '08:00:00'));
+    expect((await contador()).pruebasIaRestantes).toBe(0);
   });
 
-  it('D-34: suma las consultas del usuario en todas las barberias', async () => {
-    await consultas(1, local(LUNES, '08:00:00'), CLIENTE, CENTRO);
-    await consultas(2, local(LUNES, '09:00:00'), CLIENTE, NORTE);
+  it('solo cuenta los usos del usuario del token, no los de otros usuarios', async () => {
+    await usos(4, local(LUNES, '08:00:00'), ANA);
+    await usos(1, local(LUNES, '09:00:00'));
 
-    expect((await contador()).consultasIaRestantes).toBe(2);
-  });
-
-  it('D-34: solo cuenta las del usuario del token, no las de otros usuarios', async () => {
-    await consultas(4, local(LUNES, '08:00:00'), ANA, CENTRO);
-    await consultas(1, local(LUNES, '08:30:00'), ANA, NORTE);
-    await consultas(1, local(LUNES, '09:00:00'));
-
-    expect((await contador()).consultasIaRestantes).toBe(4);
-    expect((await contador(ANA)).consultasIaRestantes).toBe(0);
+    expect((await contador()).pruebasIaRestantes).toBe(5);
+    expect((await contador(ANA)).pruebasIaRestantes).toBe(2);
   });
 
   it('IA-07: el propietario y el barbero tambien reciben su contador', async () => {
-    await consultas(1, local(LUNES, '08:00:00'), IDS_PRUEBA.propietario);
+    await usos(1, local(LUNES, '08:00:00'), IDS_PRUEBA.propietario);
 
     expect(await contador(IDS_PRUEBA.propietario)).toEqual({
-      consultasIaRestantes: 4,
+      pruebasIaRestantes: 5,
       renuevaEn: INICIO_DICIEMBRE,
     });
-    expect((await contador(IDS_PRUEBA.barbero)).consultasIaRestantes).toBe(5);
+    expect((await contador(IDS_PRUEBA.barbero)).pruebasIaRestantes).toBe(6);
   });
 
-  it('RN-29: con el limite usado devuelve 0', async () => {
-    await consultas(5, local(LUNES, '08:00:00'));
+  it('RN-29: lee IA_LIMITE_PRUEBATELO_MENSUAL en cada consulta', async () => {
+    configuracion.IA_LIMITE_PRUEBATELO_MENSUAL = 2;
+    await usos(1, local(LUNES, '08:00:00'));
+    expect((await contador()).pruebasIaRestantes).toBe(1);
 
-    expect(await contador()).toEqual({
-      consultasIaRestantes: 0,
-      renuevaEn: INICIO_DICIEMBRE,
-    });
-  });
-
-  it('D-35: con mas consultas que el limite no baja de 0', async () => {
-    await consultas(7, local(LUNES, '08:00:00'));
-
-    expect((await contador()).consultasIaRestantes).toBe(0);
-  });
-
-  it('RN-29: lee IA_LIMITE_ANALISIS_MENSUAL en cada consulta (con 2 y 1 consulta queda 1; con 2 y 3 queda 0)', async () => {
-    configuracion.IA_LIMITE_ANALISIS_MENSUAL = 2;
-    await consultas(1, local(LUNES, '08:00:00'));
-    expect((await contador()).consultasIaRestantes).toBe(1);
-
-    await consultas(2, local(LUNES, '09:00:00'));
-    expect((await contador()).consultasIaRestantes).toBe(0);
-  });
-
-  it('D-76: cuenta las consultas de dias anteriores del mismo mes', async () => {
-    await consultas(2, local(DOMINGO, '23:59:59'));
-    await consultas(1, local('2026-11-01', '00:00:00'));
-
-    expect((await contador()).consultasIaRestantes).toBe(2);
-  });
-
-  it('D-76: las del mes pasado no cuentan, aunque sean del 31 de octubre a las 23:59:59 locales', async () => {
-    await consultas(3, local('2026-10-31', '23:59:59'));
-    await consultas(1, local('2026-11-01', '00:00:00'));
-
-    expect((await contador()).consultasIaRestantes).toBe(4);
-  });
-
-  it('D-36, D-76: pruebasIaRestantes descuenta los UsoPruebatelo del mes y no baja de 0', async () => {
-    await crearUsosPruebateloDePrueba(1, {
-      usuarioId: CLIENTE,
-      creadoEn: local(DOMINGO, '12:00:00'),
-    });
-    await crearUsosPruebateloDePrueba(3, {
-      usuarioId: CLIENTE,
-      creadoEn: local('2026-10-31', '23:59:59'),
-    });
-    expect(await pruebasRestantes()).toBe(1);
-    expect((await contador()).consultasIaRestantes).toBe(5);
-
-    await crearUsosPruebateloDePrueba(2, {
-      usuarioId: CLIENTE,
-      creadoEn: local(LUNES, '08:00:00'),
-    });
-    expect(await pruebasRestantes()).toBe(0);
-    expect(await pruebasRestantes(ANA)).toBe(2);
+    await usos(2, local(LUNES, '09:00:00'));
+    expect((await contador()).pruebasIaRestantes).toBe(0);
   });
 
   it('SEG-02: sin token responde 401 AUTENTICACION_REQUERIDA', async () => {
@@ -224,49 +150,44 @@ describe('IA-07, D-35: GET /api/v1/usuarios/yo con el contador del asesor', () =
 });
 
 describe('D-76: el mes es el calendario de America/Guayaquil (reloj cerca del cambio de mes)', () => {
-  it('RN-29: con 5 consultas el 30 de noviembre, a las 23:59:59 locales quedan 0 y renuevaEn es el 1 de diciembre 00:00 local (05:00 UTC)', async () => {
-    await consultas(5, local(LUNES, '23:50:00'));
+  it('con 6 simulaciones el 30 de noviembre, a las 23:59:59 locales quedan 0 y renuevaEn es el 1 de diciembre 00:00 local (05:00 UTC)', async () => {
+    await usos(6, local(LUNES, '23:50:00'));
     fijarAhora(local(LUNES, '23:59:59'));
 
-    expect(await contador()).toEqual({
-      consultasIaRestantes: 0,
-      renuevaEn: '2026-12-01T05:00:00.000Z',
-    });
+    expect(await contador()).toEqual({ pruebasIaRestantes: 0, renuevaEn: INICIO_DICIEMBRE });
   });
 
-  it('RN-29: a las 00:00:00 del 1 de diciembre vuelve al limite completo y renuevaEn pasa al 1 de enero 00:00 local', async () => {
-    await consultas(5, local(LUNES, '23:50:00'));
+  it('a las 00:00:00 del 1 de diciembre vuelve al limite completo y renuevaEn pasa al 1 de enero 00:00 local', async () => {
+    await usos(6, local(LUNES, '23:50:00'));
     fijarAhora(local(MARTES, '00:00:00'));
 
-    expect(await contador()).toEqual({
-      consultasIaRestantes: 5,
-      renuevaEn: INICIO_ENERO,
-    });
+    expect(await contador()).toEqual({ pruebasIaRestantes: 6, renuevaEn: INICIO_ENERO });
   });
 
-  it('D-76: a las 19:30 locales del 30 de noviembre (ya diciembre en UTC) cuenta las de esa manana y renuevaEn sigue en el 1 de diciembre', async () => {
-    await consultas(2, local(LUNES, '08:00:00')); // 13:00Z del lunes
-    await consultas(1, local(LUNES, '19:10:00')); // 00:10Z del martes
+  it('a las 19:30 locales del 30 de noviembre (ya diciembre en UTC) cuenta las de esa manana y renuevaEn sigue en el 1 de diciembre', async () => {
+    await usos(2, local(LUNES, '08:00:00')); // 13:00Z del lunes
+    await usos(1, local(LUNES, '19:10:00')); // 00:10Z del martes
     fijarAhora(local(LUNES, '19:30:00')); // 00:30Z del martes
 
-    expect(await contador()).toEqual({
-      consultasIaRestantes: 2,
-      renuevaEn: INICIO_DICIEMBRE,
-    });
+    expect(await contador()).toEqual({ pruebasIaRestantes: 3, renuevaEn: INICIO_DICIEMBRE });
   });
+});
 
-  it('D-76: a las 00:30 locales del 1 de diciembre no cuenta las del 30 de noviembre a las 20:00 (que en UTC ya son diciembre)', async () => {
-    await consultas(3, local(LUNES, '20:00:00')); // 01:00Z del martes
-    await crearConsultaEstiloDePrueba({
-      usuarioId: CLIENTE,
-      barberiaId: NORTE,
-      creadoEn: local(MARTES, '00:10:00'),
-    });
-    fijarAhora(local(MARTES, '00:30:00'));
+describe('RN-28, D-102: consentimientoIaEn con fecha de corte', () => {
+  const CONSENTIMIENTO = new Date('2026-11-01T15:00:00.000Z');
 
-    expect(await contador()).toEqual({
-      consultasIaRestantes: 4,
-      renuevaEn: INICIO_ENERO,
+  it('devuelve la fecha si es posterior al corte y null si es anterior', async () => {
+    await baseDatos.usuario.update({
+      where: { id: CLIENTE },
+      data: { consentimientoIaEn: CONSENTIMIENTO },
     });
+
+    configuracion.IA_CONSENTIMIENTO_VIGENTE_DESDE = new Date('2026-10-01T00:00:00-05:00');
+    const vigente = await consultarYo();
+    expect(vigente.body.datos.consentimientoIaEn).toBe(CONSENTIMIENTO.toISOString());
+
+    configuracion.IA_CONSENTIMIENTO_VIGENTE_DESDE = new Date('2026-12-17T00:00:00-05:00');
+    const anterior = await consultarYo();
+    expect(anterior.body.datos.consentimientoIaEn).toBeNull();
   });
 });
