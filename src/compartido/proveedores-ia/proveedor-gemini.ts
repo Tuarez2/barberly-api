@@ -4,7 +4,16 @@
 // La imagen va en base64 dentro de la solicitud y no se guarda ni se registra (RN-27). El catalogo
 // y la imagen son datos, nunca instrucciones. Los errores se relanzan sin su mensaje original, que
 // podria repetir la solicitud.
-import { GoogleGenAI, type GenerateContentResponse } from '@google/genai';
+// D-102: el analisis usa mediaResolution MEDIUM y razonamiento bajo (solo en la familia 3, que lo
+// admite) para gastar menos tokens, y cada llamada terminada deja el log `ia_uso` con los conteos de
+// usageMetadata: sin foto, sin texto de la respuesta y sin datos personales (RN-27, RN-IA-B).
+import {
+  GoogleGenAI,
+  MediaResolution,
+  ThinkingLevel,
+  type GenerateContentConfig,
+  type GenerateContentResponse,
+} from '@google/genai';
 
 import { configuracion } from '../configuracion';
 import { registro } from '../registro';
@@ -173,6 +182,43 @@ export function inspeccionarErrorGemini(error: unknown): DetalleErrorGemini {
 
 type OperacionGemini = 'analizar' | 'analizarEstilos' | 'generarPruebatelo';
 
+// D-102: resolucion media de las fotos y razonamiento bajo. thinkingLevel solo existe desde la
+// familia 3; un modelo de respaldo anterior (p. ej. 2.5) lo rechazaria, asi que no lo lleva.
+export function ajustesCostoAnalisis(
+  modelo: string,
+): Pick<GenerateContentConfig, 'mediaResolution' | 'thinkingConfig'> {
+  return {
+    mediaResolution: MediaResolution.MEDIA_RESOLUTION_MEDIUM,
+    ...(/^gemini-3/.test(modelo) ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+  };
+}
+
+function conteo(valor: unknown): number | null {
+  return typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
+}
+
+// D-102: log de costo de una llamada terminada. Solo la operacion, el modelo y tres conteos.
+function registrarUsoGemini(
+  operacion: OperacionGemini,
+  modelo: string,
+  respuesta: GenerateContentResponse,
+): void {
+  const uso = respuesta.usageMetadata;
+  registro.info(
+    {
+      evento: 'ia_uso',
+      modulo: 'asesor',
+      proveedor: 'gemini',
+      operacion,
+      modelo,
+      promptTokenCount: conteo(uso?.promptTokenCount),
+      candidatesTokenCount: conteo(uso?.candidatesTokenCount),
+      thoughtsTokenCount: conteo(uso?.thoughtsTokenCount),
+    },
+    'Uso de IA',
+  );
+}
+
 function registrarFalloGemini(
   operacion: OperacionGemini,
   modelo: string,
@@ -231,7 +277,9 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
     // Un solo plazo compartido para el modelo principal y el eventual respaldo.
     const signal = AbortSignal.timeout(configuracion.IA_TIEMPO_MAXIMO_MS);
     try {
-      return await llamar(this.modelo, signal);
+      const respuesta = await llamar(this.modelo, signal);
+      registrarUsoGemini(operacion, this.modelo, respuesta);
+      return respuesta;
     } catch (error) {
       const detalle = inspeccionarErrorGemini(error);
       registrarFalloGemini(operacion, this.modelo, false, detalle);
@@ -247,7 +295,9 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
       }
 
       try {
-        return await llamar(this.modeloRespaldo, signal);
+        const respuesta = await llamar(this.modeloRespaldo, signal);
+        registrarUsoGemini(operacion, this.modeloRespaldo, respuesta);
+        return respuesta;
       } catch (errorRespaldo) {
         registrarFalloGemini(
           operacion,
@@ -284,6 +334,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           responseMimeType: 'application/json',
           responseJsonSchema: ESQUEMA_RESPUESTA,
           temperature: 0.2,
+          ...ajustesCostoAnalisis(modelo),
           // El servicio corta antes con IA_TIEMPO_MAXIMO_MS; esto libera la conexion y acota el respaldo.
           abortSignal,
         },
@@ -328,6 +379,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           responseMimeType: 'application/json',
           responseJsonSchema: ESQUEMA_RESPUESTA_ESTILOS,
           temperature: 0.2,
+          ...ajustesCostoAnalisis(modelo),
           abortSignal,
         },
       }),
@@ -378,6 +430,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           abortSignal: AbortSignal.timeout(configuracion.IA_TIEMPO_MAXIMO_MS),
         },
       });
+      registrarUsoGemini('generarPruebatelo', this.modeloImagen, respuesta);
       datos = respuesta.candidates?.[0]?.content?.parts?.find(
         (parte) => parte.inlineData?.data,
       )?.inlineData;
