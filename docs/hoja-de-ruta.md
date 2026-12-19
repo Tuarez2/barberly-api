@@ -415,7 +415,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.92 | App: Mostrar el cierre del día con pendientes unificados | D-104 | `tarea/cierre-dia-barbero` | T10.91 | pendiente |
 | T10.93 | App: Etiquetar Agenda en la navegación del barbero | D-104 | `tarea/etiqueta-agenda-barbero` | T10.92 | pendiente |
 | T10.94 | App: Pulir y validar Hoy, Semana y el flujo Maestro del barbero; quitar los textos sin uso y las advertencias de act(...) de resumen-cifras.tsx en las pruebas | D-104 | `tarea/validar-hoy-barbero` | T10.93 | pendiente |
-| T10.95 | App: Pulir Hoy abierto en otra fecha (volver a hoy, título, estado vacío, resumen y citas sin cerrar) | D-104 | `tarea/otro-dia-hoy-barbero` | T10.93 | pendiente |
+| T10.95 | App: Pulir Hoy abierto en otra fecha (volver a hoy, título, estado vacío, resumen y citas sin cerrar) | D-104 | `tarea/otro-dia-hoy-barbero` | T10.94 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
