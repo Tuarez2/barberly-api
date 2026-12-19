@@ -74,6 +74,15 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
 - Cliente, cita confirmada y clave de idempotencia conservan D-66, D-67 y D2. El conflicto `HORARIO_OCUPADO` devuelve al horario. La salida con cambios pide confirmación.
 - Tras registrar, Hoy carga la fecha de la cita y usa su ID como ancla si la respuesta del refresco la trae. En caso contrario usa su ancla normal. Un tramo libre permite registrar al inicio o bloquear el rango.
 
+### Agenda en lista (D-108)
+
+- Hoy y las demás fechas se pintan como una lista por horas (`AgendaLista`), sin escala de píxeles por hora: una fila por cita, hueco libre y bloqueo, en orden de hora, más la línea de «ahora» (solo hoy) y las filas «Abre a las HH:MM» y «Cierre · HH:MM».
+- Cita: hora de inicio y duración a la izquierda; cliente y «servicio · marca» a la derecha. Una sola marca por cita con prioridad Ausencias, Nuevo, Volvió y Frecuente. El alto mínimo es el mismo para todas. La cita en curso o la próxima lleva barra roja y la palabra «En curso» o «Próxima». COMPLETADA, AUSENTE y PENDIENTE llevan una palabra de estado; CONFIRMADA, ninguna.
+- «Abre» y «Cierre» se ordenan por hora junto con el resto: una cita antes de abrir queda arriba de «Abre» y una posterior al cierre, debajo de «Cierre». Una cita CANCELADA nunca es una fila.
+- Hueco libre: sale de los huecos desde ahora, así que toda fila libre abre la hoja de registrar o bloquear (D-107). Sin conexión la fila no actúa, se ve distinta y su etiqueta accesible lo dice. Los huecos pasados no se muestran.
+- Las CONFIRMADAS ya terminadas y sin cerrar no se pliegan: se muestran sobre la línea de «ahora» con «Sin cerrar» (color de aviso), con deslizar y tocar; al completarlas pasan a «Antes». En el cierre del día no se separan.
+- Hoy agrupa lo que terminó antes de ahora en «Antes · HH:MM – HH:MM · N citas», plegada por defecto. Otras fechas muestran todo. «Ver el día completo» del cierre abre la lista con lo pasado desplegado.
+
 ## Criterios de aceptación
 Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - HU-AGE-01, AGE-01: Dado un barbero con citas 10:00 y 11:30 y un bloqueo 13:00 a 14:00 hoy, cuando GET agenda con `fecha` de hoy, entonces `citas` van 10:00 y 11:30, `bloqueos` trae el de 13:00 y `huecos` excluye citas, bloqueo y pausa; un día sin citas da `citas` vacío y `totalCitas` 0.
