@@ -424,7 +424,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.99 | Panel (`web/`): ocultar «Cambiar servicio» desde `terminaEn`, traducir el error y copiar el contrato | D-105 | `tarea/limite-servicio-panel` | T10.96 | pendiente |
 | T10.100 | Panel (`web/`): «Marcar ausente» pide confirmación en el diálogo accesible del panel (foco atrapado, Escape cierra, botón «Marcar ausente»), con el error dentro del diálogo y sin doble envío | D-105 | `tarea/confirmar-ausente-panel` | T10.99 | pendiente |
 | T10.101 | API y contrato: editar estilo y descripción, borrar varias fotos en transacción, auditar y retirar archivos tras el commit; pruebas y documentación | D-74, D-106, SEG-04 | `tarea/mis-trabajos-api` | E4D.W | hecha |
-| T10.102 | App: visor de trabajos, edición en la hoja reutilizada y borrado individual con HojaConfirmar; sincronización de consultas públicas y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-visor` | T10.101 | pendiente |
+| T10.102 | App: visor de trabajos, edición en la hoja reutilizada y borrado individual con HojaConfirmar; sincronización de consultas públicas y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-visor` | T10.101 | hecha |
 | T10.103 | App: selección múltiple accesible, cancelación por cabecera y retroceso de Android, borrado con HojaConfirmar y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-seleccion` | T10.102 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
@@ -507,6 +507,7 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - `fechaMasAntigua` en avisos `CITAS_SIN_CERRAR` de `GET /barberias/:id/resumen`.
 - Pagos (D-91): incorporar feriados de Ecuador al calendario de devoluciones.
 - Reservas y agenda (D-105): extraer una validación común del servicio y del anticipo (RN-23, RN-36) entre `cambiarServicioCita` (`reservas/servicio.ts`) y `validarServicioRealizado` (`agenda/servicio.ts`), para que el orden y los mensajes no se separen con el tiempo.
+- Portafolio (D-74, D-106): el propietario que también atiende como barbero en su barbería no puede subir ni editar sus trabajos porque ambas rutas exigen `exigirRol('BARBERO')`. Evaluar si debe poder gestionar su propio portafolio.
 
 - Panel, confirmaciones (D-105; sin implementar): confirmar «Cerrar sesión» en el panel, como ya hace la app.
 - Panel, confirmaciones (D-105; sin implementar): revisar si «Aprobar» un bloqueo de un barbero cancela citas (O1, D-80) y, si es así, pedir confirmación.
