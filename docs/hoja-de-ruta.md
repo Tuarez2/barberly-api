@@ -513,6 +513,7 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - Pagos (D-91): incorporar feriados de Ecuador al calendario de devoluciones.
 - Reservas y agenda (D-105): extraer una validación común del servicio y del anticipo (RN-23, RN-36) entre `cambiarServicioCita` (`reservas/servicio.ts`) y `validarServicioRealizado` (`agenda/servicio.ts`), para que el orden y los mensajes no se separen con el tiempo.
 - Reservas y agenda (D-107, RES-16): `POST /barberias/:id/citas` con la misma `claveIdempotencia` y un cuerpo distinto hoy devuelve 200 con la cita existente sin comparar los datos. Evaluar responder 422 cuando los datos no coinciden con los de la primera cita (la app ya renueva la clave al cambiar cualquier dato, así que no la afecta).
+- App, pruebas (D-107): `pruebas/persistencia-cache.prueba.tsx` deja dos manejadores abiertos (temporizadores) que obligan a Jest a forzar el cierre de un worker («A worker process has failed to exit gracefully»); detectados con `--detectOpenHandles` al validar E4D.Y. Cerrarlos en el `afterEach` de esa suite.
 - Portafolio (D-74, D-106): el propietario que también atiende como barbero en su barbería no puede subir ni editar sus trabajos porque ambas rutas exigen `exigirRol('BARBERO')`. Evaluar si debe poder gestionar su propio portafolio.
 
 - Panel, confirmaciones (D-105; sin implementar): confirmar «Cerrar sesión» en el panel, como ya hace la app.
