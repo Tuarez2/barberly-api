@@ -68,6 +68,12 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
 | Agenda / Detalle de cita (hoja de cancelar 25:2060) | 17:1068 / 17:1190 | /agenda, /citas/:id (panel) |
 | Foto de referencia (cliente): Resumen, Éxito, Detalle | 70:410, 70:556, 72:590 | (cliente)/barberias/[id]/reserva/resumen, .../exito, (cliente)/citas/[id] |
 
+### Registrar cita en pasos (D-107)
+
+- La app del barbero mantiene la entrada `/agenda/citas/nueva` y conserva en memoria lo elegido al volver entre Servicio, Fecha y hora, Cliente y Resumen. Valida una fecha y hora de entrada con la disponibilidad del servicio y ofrece «Lo antes posible» solo cuando queda una hora libre hoy en la zona de la barbería.
+- Cliente, cita confirmada y clave de idempotencia conservan D-66, D-67 y D2. El conflicto `HORARIO_OCUPADO` devuelve al horario. La salida con cambios pide confirmación.
+- Tras registrar, Hoy carga la fecha de la cita y usa su ID como ancla si la respuesta del refresco la trae. En caso contrario usa su ancla normal. Un tramo libre permite registrar al inicio o bloquear el rango.
+
 ## Criterios de aceptación
 Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - HU-AGE-01, AGE-01: Dado un barbero con citas 10:00 y 11:30 y un bloqueo 13:00 a 14:00 hoy, cuando GET agenda con `fecha` de hoy, entonces `citas` van 10:00 y 11:30, `bloqueos` trae el de 13:00 y `huecos` excluye citas, bloqueo y pausa; un día sin citas da `citas` vacío y `totalCitas` 0.
