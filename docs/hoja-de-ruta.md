@@ -318,7 +318,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.T | `funcionalidad/escaneo-guiado` | T10.72, T10.73, T10.74, T10.75, T10.76, T10.77, T10.78, T10.79, T10.80, T10.81, T10.82, T10.83, T10.84, T10.85 | Asesor fase 2 (D-103): escaneo guiado con detección de rostro en el teléfono, control de luz sin guardar cuadros, plan B manual a los 20 s y `expo-camera` retirada |
 | E4D.U | `funcionalidad/detalle-horario-resenas` | T10.86, T10.87 | Detalle de barbería · Horario agrupado y «Quiero este corte» en reseñas |
 | E4D.V | `funcionalidad/hoy-barbero-premium` | T10.88, T10.89, T10.90, T10.91, T10.92, T10.93, T10.94, T10.95 | Barlis Premium · Hoy del barbero: resumen, línea de tiempo, citas por cerrar y acceso Agenda |
-| E4D.W | `funcionalidad/cierre-cita-confirmaciones` | T10.96, T10.97, T10.98, T10.99 | Cierre de cita y confirmaciones: límite de cambiar servicio, servicio realizado al completar y hoja de confirmación común |
+| E4D.W | `funcionalidad/cierre-cita-confirmaciones` | T10.96, T10.97, T10.98, T10.99, T10.100 | Cierre de cita y confirmaciones: límite de cambiar servicio, servicio realizado al completar y hoja de confirmación común (app y panel) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -421,6 +421,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.97 | App: Detalle de cita sin «Cambiar servicio» desde `terminaEn`, confirmar Ausente y «¿Hiciste otro servicio?» en Registrar pago | D-105 | `tarea/servicio-realizado-barbero` | T10.96 | pendiente |
 | T10.98 | App: `HojaConfirmar` común y confirmaciones de ausente, lista de espera, foto de referencia, invitación y cerrar sesión; migrar las cuatro hojas existentes | D-105 | `tarea/hoja-confirmar` | T10.97 | pendiente |
 | T10.99 | Panel (`web/`): ocultar «Cambiar servicio» desde `terminaEn`, traducir el error y copiar el contrato | D-105 | `tarea/limite-servicio-panel` | T10.96 | pendiente |
+| T10.100 | Panel (`web/`): «Marcar ausente» pide confirmación en el diálogo accesible del panel (foco atrapado, Escape cierra, botón «Marcar ausente»), con el error dentro del diálogo y sin doble envío | D-105 | `tarea/confirmar-ausente-panel` | T10.99 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
