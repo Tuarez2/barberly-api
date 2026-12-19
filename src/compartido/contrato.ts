@@ -3308,6 +3308,36 @@ export const MAXIMO_FOTOS_PORTAFOLIO = 30;
 export const LIMITE_PORTAFOLIO_DEFECTO = 20;
 export const LIMITE_PORTAFOLIO_MAXIMO = 50;
 
+export const esquemaDescripcionPortafolio = z
+  .string({ error: 'La descripción debe ser texto' })
+  .trim()
+  .max(120, 'La descripción debe tener como máximo 120 caracteres')
+  .regex(SIN_CONTROL, 'La descripción no puede tener caracteres de control');
+
+export const esquemaEditarFotoPortafolio = z
+  .strictObject({
+    estilo: esquemaCodigoEstiloCorte.optional(),
+    descripcion: esquemaDescripcionPortafolio.nullable().optional(),
+  })
+  .refine(({ estilo, descripcion }) => estilo !== undefined || descripcion !== undefined, {
+    error: 'Envía el estilo o la descripción',
+  });
+
+export type EntradaEditarFotoPortafolio = z.infer<typeof esquemaEditarFotoPortafolio>;
+
+export const esquemaEliminarFotosPortafolio = z.strictObject({
+  ids: z
+    .array(esquemaUuid)
+    .min(1, 'Selecciona al menos una foto')
+    .max(MAXIMO_FOTOS_PORTAFOLIO, `Selecciona hasta ${MAXIMO_FOTOS_PORTAFOLIO} fotos`)
+    .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, {
+      error: 'Los identificadores de foto no pueden repetirse',
+    })
+    .meta({ uniqueItems: true }),
+});
+
+export type EntradaEliminarFotosPortafolio = z.infer<typeof esquemaEliminarFotosPortafolio>;
+
 // Respaldo de consentimiento: solo incluido para el propietario ACTIVO o el barbero dueno (D-74).
 export const esquemaConsentimientoPortafolio = z.object({
   confirmadoPorNombre: z.string(),

@@ -18,6 +18,8 @@ import {
   esquemaSubidaPortafolio,
   type AnalisisFotoPortafolio,
   type ConsultaPortafolio,
+  type EntradaEditarFotoPortafolio,
+  type EntradaEliminarFotosPortafolio,
   type FotoPortafolio,
   type RespuestaPortafolio,
 } from './esquemas';
@@ -155,6 +157,24 @@ export async function listarPortafolio(
     req.validado as ConsultaPortafolio,
   );
   res.status(200).json(respuesta);
+}
+
+export async function editarFoto(
+  req: Request,
+  res: Response<RespuestaExito<FotoPortafolio>>,
+): Promise<void> {
+  const datos = await servicio.editarFoto(
+    contextoDe(req),
+    parametroRuta(req, 'fotoId'),
+    req.validado as EntradaEditarFotoPortafolio,
+  );
+  res.status(200).json({ datos });
+}
+
+export async function eliminarFotos(req: Request, res: Response): Promise<void> {
+  const { ids } = req.validado as EntradaEliminarFotosPortafolio;
+  await servicio.eliminarFotos(contextoDe(req), ids);
+  res.status(204).end();
 }
 
 // DELETE /barberias/:id/portafolio/:fotoId (D-74, barbero dueno o propietario).

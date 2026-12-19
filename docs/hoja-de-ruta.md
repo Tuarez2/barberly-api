@@ -319,6 +319,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.U | `funcionalidad/detalle-horario-resenas` | T10.86, T10.87 | Detalle de barbería · Horario agrupado y «Quiero este corte» en reseñas |
 | E4D.V | `funcionalidad/hoy-barbero-premium` | T10.88, T10.89, T10.90, T10.91, T10.92, T10.93, T10.94, T10.95 | Barlis Premium · Hoy del barbero: resumen, línea de tiempo, citas por cerrar y acceso Agenda |
 | E4D.W | `funcionalidad/cierre-cita-confirmaciones` | T10.96, T10.97, T10.98, T10.99, T10.100 | Cierre de cita y confirmaciones: límite de cambiar servicio, servicio realizado al completar y hoja de confirmación común (app y panel) |
+| E4D.X | `funcionalidad/mis-trabajos-edicion` | T10.101, T10.102, T10.103 | Mis trabajos: vista, edición y selección (D-106) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -422,6 +423,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.98 | App: `HojaConfirmar` común y confirmaciones de ausente, lista de espera, foto de referencia, invitación y cerrar sesión; migrar las cuatro hojas existentes | D-105 | `tarea/hoja-confirmar` | T10.97 | pendiente |
 | T10.99 | Panel (`web/`): ocultar «Cambiar servicio» desde `terminaEn`, traducir el error y copiar el contrato | D-105 | `tarea/limite-servicio-panel` | T10.96 | pendiente |
 | T10.100 | Panel (`web/`): «Marcar ausente» pide confirmación en el diálogo accesible del panel (foco atrapado, Escape cierra, botón «Marcar ausente»), con el error dentro del diálogo y sin doble envío | D-105 | `tarea/confirmar-ausente-panel` | T10.99 | pendiente |
+| T10.101 | API y contrato: editar estilo y descripción, borrar varias fotos en transacción, auditar y retirar archivos tras el commit; pruebas y documentación | D-74, D-106, SEG-04 | `tarea/mis-trabajos-api` | E4D.W | hecha |
+| T10.102 | App: visor de trabajos, edición en la hoja reutilizada y borrado individual con HojaConfirmar; sincronización de consultas públicas y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-visor` | T10.101 | pendiente |
+| T10.103 | App: selección múltiple accesible, cancelación por cabecera y retroceso de Android, borrado con HojaConfirmar y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-seleccion` | T10.102 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

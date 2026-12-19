@@ -69,6 +69,7 @@ const rutaPortafolio = (barberiaId: string, perfilId: string) =>
   `${RUTA}/${barberiaId}/barberos/${perfilId}/portafolio`;
 const rutaBorrarFoto = (barberiaId: string, fotoId: string) =>
   `${RUTA}/${barberiaId}/portafolio/${fotoId}`;
+const rutaBorrarFotos = `${RUTA}/${CENTRO}/portafolio/eliminar`;
 
 async function crearFotoDirecta(datos: {
   id?: string;
@@ -572,6 +573,30 @@ describe('D-99: miniaturas del catálogo con la visibilidad de la galería', () 
     expect(await miniatura()).toBeUndefined();
     expect(await miniatura(PROPIETARIO)).toBeUndefined();
   });
+
+  it('D-106: reclasificar y borrar un lote actualiza las miniaturas públicas', async () => {
+    const anterior = await crearFotoDirecta({
+      estilo: 'fade',
+      creadaEn: new Date(AHORA.getTime() - 1000),
+    });
+    const reciente = await crearFotoDirecta({ estilo: 'taper' });
+    const cabecera = cabeceraDePrueba(tokenDePrueba(USUARIO_CARLOS));
+    expect(await miniatura()).toBe(almacen.urlPublica(reciente.clave));
+
+    await request(app)
+      .patch(rutaBorrarFoto(CENTRO, reciente.id))
+      .set(cabecera)
+      .send({ estilo: 'mullet' })
+      .expect(200);
+    expect(await miniatura()).toBe(almacen.urlPublica(anterior.clave));
+
+    await request(app)
+      .post(rutaBorrarFotos)
+      .set(cabecera)
+      .send({ ids: [anterior.id, reciente.id] })
+      .expect(204);
+    expect(await miniatura()).toBeUndefined();
+  });
 });
 
 // DELETE /barberias/:id/portafolio/:fotoId
@@ -657,6 +682,247 @@ describe('D-74: borrado de fotos (DELETE), auditoria y resiliencia del almacen',
       expect.objectContaining({ modulo: 'portafolio', clave: foto.clave }),
       expect.any(String),
     );
+  });
+});
+
+describe('D-106: edición de una foto (PATCH)', () => {
+  it('edita campos parciales, quita la descripción y conserva la imagen y el consentimiento', async () => {
+    const foto = await crearFotoDirecta({ descripcion: 'Original' });
+    const ruta = rutaBorrarFoto(CENTRO, foto.id);
+    const cabecera = cabeceraDePrueba(tokenDePrueba(USUARIO_CARLOS));
+    const respuesta = await request(app).patch(ruta).set(cabecera).send({ estilo: 'taper' });
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos).toMatchObject({
+      id: foto.id,
+      url: almacen.urlPublica(foto.clave),
+      creadaEn: foto.creadaEn.toISOString(),
+      estilo: 'taper',
+      descripcion: 'Original',
+      consentimiento: { confirmadoEn: foto.consentimientoEn.toISOString() },
+    });
+
+    const larga = 'a'.repeat(120);
+    await request(app).patch(ruta).set(cabecera).send({ descripcion: larga }).expect(200);
+    const borrada = await request(app).patch(ruta).set(cabecera).send({ descripcion: null });
+    expect(borrada.status).toBe(200);
+    expect(borrada.body.datos).toMatchObject({ estilo: 'taper', descripcion: null });
+    expect(borrada.body.datos.consentimiento).toEqual(respuesta.body.datos.consentimiento);
+    expect(await baseDatos.fotoPortafolio.findUnique({ where: { id: foto.id } })).toEqual({
+      ...foto,
+      estilo: 'taper',
+      descripcion: null,
+    });
+    expect(await almacen.listar('')).toEqual([foto.clave]);
+    expect(
+      await baseDatos.registroAuditoria.findMany({
+        where: { entidadId: foto.id, accion: 'PORTAFOLIO_FOTO_EDITADA' },
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          antes: { estilo: 'fade', descripcion: 'Original' },
+          despues: { estilo: 'taper', descripcion: 'Original' },
+        }),
+        expect.objectContaining({
+          antes: { estilo: 'taper', descripcion: larga },
+          despues: { estilo: 'taper', descripcion: null },
+        }),
+      ]),
+    );
+  });
+
+  it('rechaza un cuerpo vacío, campos extra, estilo inválido, control y descripción larga', async () => {
+    const foto = await crearFotoDirecta({});
+    const cabecera = cabeceraDePrueba(tokenDePrueba(USUARIO_CARLOS));
+    for (const cuerpo of [
+      {},
+      { estilo: null },
+      { estilo: 'inexistente' },
+      { descripcion: 'a'.repeat(121) },
+      { descripcion: 'una\notra' },
+      { descripcion: null, consentimiento: true },
+    ]) {
+      const respuesta = await request(app)
+        .patch(rutaBorrarFoto(CENTRO, foto.id))
+        .set(cabecera)
+        .send(cuerpo)
+        .expect(422);
+      expect(respuesta.body.error.codigo).toBe('DATOS_INVALIDOS');
+    }
+    expect(await baseDatos.fotoPortafolio.findUnique({ where: { id: foto.id } })).toEqual(foto);
+  });
+
+  it('rechaza falta de sesión, propietario, fotos ajenas y barbero inactivo', async () => {
+    const propia = await crearFotoDirecta({});
+    const ajena = await crearFotoDirecta({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      consentimientoPor: USUARIO_ANDRES,
+    });
+    await request(app)
+      .patch(rutaBorrarFoto(CENTRO, propia.id))
+      .send({ estilo: 'taper' })
+      .expect(401);
+
+    for (const [usuario, fotoId, estado] of [
+      [PROPIETARIO, propia.id, 403],
+      [USUARIO_LUIS, propia.id, 404],
+      [USUARIO_CARLOS, ajena.id, 404],
+      [USUARIO_CARLOS, randomUUID(), 404],
+    ] as const) {
+      await request(app)
+        .patch(rutaBorrarFoto(CENTRO, fotoId))
+        .set(cabeceraDePrueba(tokenDePrueba(usuario)))
+        .send({ estilo: 'taper' })
+        .expect(estado);
+    }
+
+    await baseDatos.membresia.updateMany({
+      where: { usuarioId: USUARIO_CARLOS, barberiaId: CENTRO },
+      data: { estado: 'INACTIVO' },
+    });
+    await request(app)
+      .patch(rutaBorrarFoto(CENTRO, propia.id))
+      .set(cabeceraDePrueba(tokenDePrueba(USUARIO_CARLOS)))
+      .send({ estilo: 'taper' })
+      .expect(404);
+  });
+});
+
+describe('D-106: borrado múltiple (POST)', () => {
+  it.each([USUARIO_CARLOS, PROPIETARIO])(
+    'audita cada foto y elimina sus archivos tras el commit (%s)',
+    async (usuario) => {
+      const fotos = [
+        await crearFotoDirecta({}),
+        await crearFotoDirecta(
+          usuario === PROPIETARIO
+            ? { perfilBarberoId: LUIS, consentimientoPor: USUARIO_LUIS }
+            : { estilo: 'taper' },
+        ),
+      ];
+      const ids = fotos.map(({ id }) => id);
+      const eliminar = almacen.eliminar.bind(almacen);
+      vi.spyOn(almacen, 'eliminar').mockImplementation(async (clave) => {
+        expect(await baseDatos.fotoPortafolio.count({ where: { id: { in: ids } } })).toBe(0);
+        expect(
+          await baseDatos.registroAuditoria.count({
+            where: {
+              entidadId: { in: ids },
+              accion: 'PORTAFOLIO_FOTO_ELIMINADA',
+              actorId: usuario,
+            },
+          }),
+        ).toBe(ids.length);
+        await eliminar(clave);
+      });
+      await request(app)
+        .post(rutaBorrarFotos)
+        .set(cabeceraDePrueba(tokenDePrueba(usuario)))
+        .send({ ids })
+        .expect(204);
+      expect(await almacen.listar('')).toEqual([]);
+    },
+  );
+
+  it('valida UUID, cantidad y duplicados antes de borrar', async () => {
+    const foto = await crearFotoDirecta({});
+    const cabecera = cabeceraDePrueba(tokenDePrueba(USUARIO_CARLOS));
+    for (const cuerpo of [
+      {},
+      { ids: [] },
+      { ids: ['incorrecto'] },
+      { ids: [foto.id, foto.id] },
+      { ids: [foto.id, foto.id.toUpperCase()] },
+      { ids: Array.from({ length: 31 }, () => randomUUID()) },
+      { ids: [foto.id], extra: true },
+    ]) {
+      const respuesta = await request(app)
+        .post(rutaBorrarFotos)
+        .set(cabecera)
+        .send(cuerpo)
+        .expect(422);
+      expect(respuesta.body.error.codigo).toBe('DATOS_INVALIDOS');
+    }
+    expect(await baseDatos.fotoPortafolio.count()).toBe(1);
+    expect(await almacen.listar('')).toEqual([foto.clave]);
+  });
+
+  it('un lote con una foto inexistente, ajena o de otra barbería conserva todas las fotos', async () => {
+    const propia = await crearFotoDirecta({});
+    const ajena = await crearFotoDirecta({
+      perfilBarberoId: LUIS,
+      consentimientoPor: USUARIO_LUIS,
+    });
+    const otra = await crearFotoDirecta({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      consentimientoPor: USUARIO_ANDRES,
+    });
+    const eliminar = vi.spyOn(almacen, 'eliminar');
+    await request(app)
+      .post(rutaBorrarFotos)
+      .send({ ids: [propia.id] })
+      .expect(401);
+    for (const [usuario, invalido] of [
+      [USUARIO_CARLOS, randomUUID()],
+      [USUARIO_CARLOS, ajena.id],
+      [PROPIETARIO, otra.id],
+      [CLIENTE, propia.id],
+    ] as const) {
+      const ids = [...new Set([propia.id, invalido])];
+      await request(app)
+        .post(rutaBorrarFotos)
+        .set(cabeceraDePrueba(tokenDePrueba(usuario)))
+        .send({ ids })
+        .expect(404);
+    }
+    expect(await baseDatos.fotoPortafolio.count()).toBe(3);
+    expect(
+      await baseDatos.registroAuditoria.count({
+        where: { accion: 'PORTAFOLIO_FOTO_ELIMINADA' },
+      }),
+    ).toBe(0);
+    expect(eliminar).not.toHaveBeenCalled();
+  });
+
+  it('dos lotes concurrentes con una foto común solo borran el lote que gana', async () => {
+    const compartida = await crearFotoDirecta({});
+    const primeras = [await crearFotoDirecta({}), await crearFotoDirecta({})];
+    const cabecera = cabeceraDePrueba(tokenDePrueba(USUARIO_CARLOS));
+    const respuestas = await Promise.all(
+      primeras.map(({ id }) =>
+        request(app)
+          .post(rutaBorrarFotos)
+          .set(cabecera)
+          .send({ ids: [id, compartida.id] }),
+      ),
+    );
+    expect(respuestas.map(({ status }) => status).sort()).toEqual([204, 404]);
+    const conservada = primeras[respuestas.findIndex(({ status }) => status === 404)];
+    expect(await baseDatos.fotoPortafolio.findMany()).toEqual([conservada]);
+    expect(await almacen.listar('')).toEqual([conservada!.clave]);
+  });
+
+  it('avisa ante un fallo del almacén e intenta retirar el resto de archivos', async () => {
+    const fotos = [await crearFotoDirecta({}), await crearFotoDirecta({})];
+    const eliminar = vi
+      .spyOn(almacen, 'eliminar')
+      .mockRejectedValueOnce(new Error('Almacén caído'));
+    const aviso = vi.spyOn(registro, 'warn');
+    await request(app)
+      .post(rutaBorrarFotos)
+      .set(cabeceraDePrueba(tokenDePrueba(PROPIETARIO)))
+      .send({ ids: fotos.map(({ id }) => id) })
+      .expect(204);
+
+    const claveFallida = eliminar.mock.calls[0]?.[0];
+    expect(aviso).toHaveBeenCalledWith(
+      expect.objectContaining({ modulo: 'portafolio', clave: claveFallida }),
+      expect.any(String),
+    );
+    expect(await baseDatos.fotoPortafolio.count()).toBe(0);
+    expect(await almacen.listar('')).toEqual([claveFallida]);
   });
 });
 
