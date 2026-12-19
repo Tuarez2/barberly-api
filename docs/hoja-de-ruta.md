@@ -410,7 +410,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.87 | App y documentación: enlace desde cada reseña con servicio activo a Fecha y hora, con «Cualquiera disponible» si el barbero dejó de ofrecerlo | BUS-06, BUS-10, RES-01, RES-02, RN-23 | `tarea/reservar-desde-resena` | T10.86, T8.16 | hecha |
 | T10.88 | App: Estabilizar y animar las cifras de Hoy con texto de React | D-104 | `tarea/cifras-hoy-barbero` | T10.57 | pendiente |
 | T10.89 | App: Unificar progreso, ingresos y citas por atender | D-104 | `tarea/resumen-hoy-barbero` | T10.88 | pendiente |
-| T10.90 | App: Ajustar el enfoque, los huecos y el contraste de la línea de tiempo | D-104 | `tarea/linea-tiempo-hoy-barbero` | T10.89 | pendiente |
+| T10.90 | App: Ajustar el enfoque, los huecos y el contraste de la línea de tiempo | D-104 | `tarea/linea-tiempo-hoy-barbero`, `tarea/ajustes-linea-tiempo` | T10.89 | pendiente |
 | T10.91 | App: Dar contexto a la cabecera y acciones a las citas sin cerrar | D-104 | `tarea/contexto-hoy-barbero` | T10.90 | pendiente |
 | T10.92 | App: Mostrar el cierre del día con pendientes unificados | D-104 | `tarea/cierre-dia-barbero` | T10.91 | pendiente |
 | T10.93 | App: Etiquetar Agenda en la navegación del barbero | D-104 | `tarea/etiqueta-agenda-barbero` | T10.92 | pendiente |
