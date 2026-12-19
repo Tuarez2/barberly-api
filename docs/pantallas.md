@@ -34,6 +34,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Reserva 4 Resumen | 70:410 | `(cliente)/barberias/[id]/reserva/resumen` | `POST /citas`, `PUT /citas/:id/foto-referencia` |
 | Reserva exitosa (ticket con calendario) | 70:556 | `(cliente)/barberias/[id]/reserva/exito` | Resultado de `POST /citas` o `GET /citas/:id` |
 | Detalle de barbería (2.0: corazón favorita, estrellas, pestaña Reseñas, "Cómo llegar", barra "Desde $X") | 56:132 | `(cliente)/barberias/[id]` | `GET /barberias/:id`, `/servicios`, `/barberos`, `/resenas`, `PUT`/`DELETE /barberias/:id/favorito` (D-57, D-58) |
+| Perfil del barbero desde su enlace (D-109) | Sin nodo (componentes App 2.0) | `(cliente)/barberias/[id]/barberos/[perfilId]` | Detalle, catálogo y portafolio de la barbería. Ver [Enlace y QR del barbero](especificaciones/enlace-barbero.md). |
 | Mis citas Próximas | 71:509 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-59) |
 | Mis citas Historial (con "Reservar otra vez" y "Califica tu visita") | 71:567 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-57, D-59) |
 | Asesor de la app (pestaña Asesor del menú flotante: consentimiento, cámara, análisis y estados) | 73:665, 58:135, 73:791, 73:716, 74:726, 74:705, 74:753 | `(cliente)/(pestanas)/asesor` | `PUT /usuarios/yo/consentimiento-ia`, `POST /asesor-estilo` (D-48, D-49) |
@@ -92,6 +93,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Bloquear horario con conflicto | 78:1277 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Mi disponibilidad | 79:1206 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios?barberoId=` (D-44) |
 | Perfil (incluye Apariencia Claro/Oscuro/Sistema) | 79:1454 | `(barbero)/agenda/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion`, `PUT` y `DELETE /usuarios/yo/foto` (D-55, D-56, E4B.N) |
+| Mi enlace para reservar (D-109) | 79:1454 (referencia de Perfil) | `(barbero)/agenda/(pestanas)/perfil` | QR local a partir de la membresía activa de `GET /usuarios/yo`. |
 | Cambiar contraseña (barbero, solo proveedor correo) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/cambiar-clave` | Firebase `reauthenticateWithCredential` + `updatePassword` / `sendPasswordResetEmail` (D-56) |
 | Preferencias de notificaciones (barbero, NOT-07) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/notificaciones` | `GET` y `PATCH /usuarios/yo/preferencias-notificaciones` (D-55) |
 | Ayuda (barbero) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/ayuda` | — (preguntas frecuentes y enlaces de soporte opcionales, D-56) |
@@ -132,6 +134,7 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Editar servicio | 18:1233 | `/servicios/:servicioId` | `PATCH /barberias/:id/servicios/:servicioId` (con `sinAnticipo`, D-62) |
 | Equipo | 18:1273 | `/equipo` | `GET /barberias/:id/personal` |
 | Detalle de barbero | 18:1315 | `/equipo/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
+| Enlace para reservar del barbero activo (D-109) | 18:1315 (referencia del detalle) | `/equipo/:membresiaId` | QR local a partir del perfil de `GET /barberias/:id/personal`. |
 | Citas futuras de barbero | 23:2168 | `/equipo/:membresiaId/citas` | `GET /barberias/:id/citas`, `PATCH /citas/:id/reasignar` |
 | Invitar barbero | 18:1347 | `/equipo/invitar` | `POST /barberias/:id/personal/invitaciones` |
 | Horarios (grilla semanal; pestañas Barbería y cada barbero, Hueco 9) | 18:1365, 23:2025 | `/horarios` (`?barbero=<id>`) | `GET` y `PUT /barberias/:id/horarios` con `barberoId` opcional (D-44) |
@@ -146,6 +149,7 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Perfil | 19:1482 | `/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` |
 | Ficha del cliente (D-82) | — | `/clientes/:clave` | `GET /barberias/:id/clientes/:clave` |
 | Enlace público del QR (D-82) | — | `/b/:barberiaId` | — (pública sin sesión ni API; abre `barlis://barberias/:id` o Google Play) |
+| Enlace público del QR del barbero (D-109) | — | `/b/:barberiaId/barbero/:perfilId` | — (cero llamadas a la API y cero datos. Abre `barlis://barberias/:barberiaId/barberos/:perfilId` o Google Play). |
 | Tablero para TV (D-82) | — | `/tablero` | `GET /barberias/:id/agenda` (pantalla completa siempre oscura, sin menú lateral) |
 | Notificaciones del panel (O3, D-84) | — | `/notificaciones` | `GET /barberias/:id/notificaciones`, `PATCH /barberias/:id/notificaciones/:notificacionId/leida`, `PATCH /barberias/:id/notificaciones/leidas` |
 
