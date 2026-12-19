@@ -83,6 +83,11 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Registrar pago | 78:1113 | `(barbero)/agenda/citas/[id]/pago` | `GET /citas/:id` (`montoSugerido`, D-46), `PATCH /citas/:id/estado` |
 | Registrar pago con ajuste | 78:1152 | `(barbero)/agenda/citas/[id]/pago` | `GET /citas/:id` (`montoSugerido`, D-46), `PATCH /citas/:id/estado` |
 | Cancelar cita (hoja) | 77:1330 | `(barbero)/agenda/citas/[id]` | `PATCH /citas/:id/cancelar` |
+| Registrar cita, paso 1: Servicio (D-107) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/citas/nueva/servicio` | `GET /barberias/:id/barberos`, `GET /barberias/:id/servicios` |
+| Registrar cita, paso 2: Fecha y hora (D-107) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/citas/nueva/fecha-hora` | `GET /barberias/:id/disponibilidad/dias`, `GET /barberias/:id/disponibilidad` |
+| Registrar cita, paso 3: Cliente (D-66, D-67, D-107) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/citas/nueva/cliente` | `GET /barberias/:id/clientes?telefono=` |
+| Registrar cita, paso 4: Resumen (D-107) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/citas/nueva/resumen` | `POST /barberias/:id/citas` |
+| Registrar cita aquí / Bloquear horario (hoja de un tramo libre, D-107) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/(pestanas)/hoy` | — |
 | Bloquear horario | 78:1200 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Bloquear horario con conflicto | 78:1277 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Mi disponibilidad | 79:1206 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios?barberoId=` (D-44) |
@@ -192,7 +197,7 @@ Pantallas con diseño que §10.2 todavía no cubre. No se inventan rutas: se dec
 1. Horario base del barbero: resuelto por D-44 (`PUT /barberias/:id/horarios` con `barberoId`).
 2. Leer horarios: resuelto por D-44 (`GET /barberias/:id/horarios`).
 3. Servicios inactivos: resuelto en docs/especificaciones/administracion.md (`incluirInactivos=true`, solo propietario).
-4. Registrar cita del barbero: §10.5 la incluye, pero Figma solo tiene el nodo de Propietario (23:1981). Se reutiliza ese diseño en `(barbero)/agenda/citas/nueva` con `POST /barberias/:id/citas`.
+4. Registrar cita del barbero: §10.5 la incluye, pero Figma solo tiene el nodo de Propietario (23:1981). La app lo resuelve en cuatro pasos (D-107) con componentes App 2.0: `/agenda/citas/nueva` abre Servicio (admite `fecha` y `hora` opcionales) y sigue por `servicio`, `fecha-hora`, `cliente` y `resumen`; termina con `POST /barberias/:id/citas`.
 5. Recuperar la contraseña con sendPasswordResetEmail, Verifica tu correo y Completa tu perfil (D-40): no hay nodo en Figma; se arman con CampoTexto, Boton y los componentes App 2.0 existentes.
 6. Panel web (D-10): Figma solo tiene el diseño móvil del propietario. Falta el diseño de escritorio (menú lateral, tablas y gráficos) con los mismos tokens de `docs/identidad-visual.md`, y la pantalla Sin acceso. La estructura de escritorio (menú, anchos, controles y estados) se define en `docs/especificaciones/panel-2.md` sin nodo nuevo.
 7. Panel: no hay diseño para bloquear el horario o un día de un barbero, ni para Citas sin cerrar; se arman con los componentes de Feriados y cierres y de Agenda (docs/especificaciones/agenda.md).
