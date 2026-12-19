@@ -317,7 +317,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.S | `funcionalidad/presupuesto-ia-global` | T10.71 | Presupuesto mensual global de la IA: apaga primero la simulación automática y después el asesor, con un mensaje amable (pendiente) |
 | E4D.T | `funcionalidad/escaneo-guiado` | T10.72, T10.73, T10.74, T10.75, T10.76, T10.77, T10.78, T10.79, T10.80, T10.81, T10.82, T10.83, T10.84, T10.85 | Asesor fase 2 (D-103): escaneo guiado con detección de rostro en el teléfono, control de luz sin guardar cuadros, plan B manual a los 20 s y `expo-camera` retirada |
 | E4D.U | `funcionalidad/detalle-horario-resenas` | T10.86, T10.87 | Detalle de barbería · Horario agrupado y «Quiero este corte» en reseñas |
-| E4D.V | `funcionalidad/hoy-barbero-premium` | T10.88, T10.89, T10.90, T10.91, T10.92, T10.93, T10.94 | Barlis Premium · Hoy del barbero: resumen, línea de tiempo, citas por cerrar y acceso Agenda |
+| E4D.V | `funcionalidad/hoy-barbero-premium` | T10.88, T10.89, T10.90, T10.91, T10.92, T10.93, T10.94, T10.95 | Barlis Premium · Hoy del barbero: resumen, línea de tiempo, citas por cerrar y acceso Agenda |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -414,7 +414,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.91 | App: Dar contexto a la cabecera y acciones a las citas sin cerrar | D-104 | `tarea/contexto-hoy-barbero` | T10.90 | pendiente |
 | T10.92 | App: Mostrar el cierre del día con pendientes unificados | D-104 | `tarea/cierre-dia-barbero` | T10.91 | pendiente |
 | T10.93 | App: Etiquetar Agenda en la navegación del barbero | D-104 | `tarea/etiqueta-agenda-barbero` | T10.92 | pendiente |
-| T10.94 | App: Pulir y validar Hoy, Semana y el flujo Maestro del barbero, y eliminar las advertencias de act(...) de resumen-cifras.tsx en las pruebas | D-104 | `tarea/validar-hoy-barbero` | T10.93 | pendiente |
+| T10.94 | App: Pulir y validar Hoy, Semana y el flujo Maestro del barbero; quitar los textos sin uso y las advertencias de act(...) de resumen-cifras.tsx en las pruebas | D-104 | `tarea/validar-hoy-barbero` | T10.93 | pendiente |
+| T10.95 | App: Pulir Hoy abierto en otra fecha (volver a hoy, título, estado vacío, resumen y citas sin cerrar) | D-104 | `tarea/otro-dia-hoy-barbero` | T10.93 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
