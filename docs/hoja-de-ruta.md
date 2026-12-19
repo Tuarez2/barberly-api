@@ -321,6 +321,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.W | `funcionalidad/cierre-cita-confirmaciones` | T10.96, T10.97, T10.98, T10.99, T10.100 | Cierre de cita y confirmaciones: límite de cambiar servicio, servicio realizado al completar y hoja de confirmación común (app y panel) |
 | E4D.X | `funcionalidad/mis-trabajos-edicion` | T10.101, T10.102, T10.103 | Mis trabajos: vista, edición y selección (D-106) |
 | E4D.Y | `funcionalidad/registrar-cita-pasos` | T10.104, T10.105, T10.106, T10.107, T10.108 | Registrar cita del barbero en pasos (D-107) |
+| E4D.Z | `funcionalidad/agenda-lista` | T10.109, T10.110, T10.111, T10.112 | Agenda en lista, por horas, en lugar de la línea de tiempo (D-108) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -432,6 +433,10 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.106 | App: entrar desde Agenda conservando la fecha de Hoy y ofrecer registro o bloqueo al tocar un tramo libre | D-73, D-104, D-107, AGE-01 | `tarea/registrar-cita-accesos` | T10.105 | hecha |
 | T10.107 | App y docs: retirar formulario anterior, consolidar pruebas del flujo, actualizar capturas Maestro y rutas documentadas, y validar en Android | D-26, D-107, RES-16 | `tarea/registrar-cita-validacion` | T10.106 | hecha |
 | T10.108 | App: botón «Cancelar registro» (X) en los cuatro pasos de Registrar cita, con la misma salida que Atrás: con datos pide «¿Descartar la cita?», sin datos sale a Hoy y se bloquea con el envío en curso o en duda | D-107, AGE-01 | `tarea/registrar-cita-cancelar` | T10.107 | hecha |
+| T10.109 | App: componente AgendaLista con filas por hora (cita, hueco libre, bloqueo, línea de ahora, abre y cierre), marca única del cliente y accesibilidad | D-26, D-104, D-108, AGE-01, AGE-06, HU-AGE-01 | `tarea/agenda-lista-componente` | T10.108 | pendiente |
+| T10.110 | App: Hoy usa AgendaLista con lo pasado agrupado en una fila plegable y el desplazamiento medido en la fila ancla | D-104, D-108, AGE-01, AGE-06 | `tarea/agenda-lista-hoy` | T10.109 | pendiente |
+| T10.111 | App: retirar LineaTiempo y lo que queda sin uso (estilos, textos y utilidades) | D-108 | `tarea/agenda-lista-limpieza` | T10.110 | pendiente |
+| T10.112 | App y docs: pruebas de la lista, capturas Maestro, D-108, pantallas y validación a 720×1280, densidad 320 y fuente 1,3 en claro y oscuro | D-26, D-108 | `tarea/agenda-lista-validacion` | T10.111 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
