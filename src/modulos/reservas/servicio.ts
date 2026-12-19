@@ -2087,12 +2087,12 @@ interface ResultadoCambioServicio {
   clienteNombreCorto: string | null;
 }
 
-const cambioServicioInvalido = () =>
-  new ErrorNegocio(
-    'TRANSICION_INVALIDA',
-    409,
-    'Solo puedes cambiar el servicio de una cita confirmada',
-  );
+const cambioServicioInvalido = (
+  mensaje = 'Solo puedes cambiar el servicio de una cita confirmada',
+) => new ErrorNegocio('TRANSICION_INVALIDA', 409, mensaje);
+
+// D-105: el personal ya no cambia el servicio desde terminaEn; lo registra al completar la cita.
+const MENSAJE_CITA_TERMINADA = 'La cita ya terminó. Registra el servicio realizado al completarla.';
 
 function avisarCambioServicio(
   actorId: string,
@@ -2237,7 +2237,12 @@ export async function cambiarServicioCita(
       // Ajuste A (D-83, RN-CS-A): solo citas CONFIRMADA (PENDIENTE tiene cobro en pasarela).
       if (actual.estado !== 'CONFIRMADA') throw cambioServicioInvalido();
 
-      // Cliente: solo dentro del plazo RN-13 (limite exacto permitido). Personal: sin limite.
+      // D-105: el personal solo cambia el servicio mientras ahora < terminaEn (en terminaEn ya no).
+      if (personal && instante.getTime() >= actual.terminaEn.getTime()) {
+        throw cambioServicioInvalido(MENSAJE_CITA_TERMINADA);
+      }
+
+      // Cliente: solo dentro del plazo RN-13 (limite exacto permitido). Personal: hasta terminaEn (D-105).
       if (!personal) {
         const limite = actual.iniciaEn.getTime() - plazoCancelacion(actual) * MS_MINUTO;
         if (instante.getTime() > limite) {

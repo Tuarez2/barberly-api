@@ -1,0 +1,34 @@
+meta {
+  name: Completar con el servicio realizado
+  type: http
+  seq: 19
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaCierreId}}/estado
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estado": "COMPLETADA",
+    "servicioId": "{{servicioRealizadoId}}",
+    "metodo": "EFECTIVO",
+    "monto": "8.00"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.estado: eq COMPLETADA
+  res.body.datos.servicio.id: eq {{servicioRealizadoId}}
+}
+
+docs {
+  RN-CS-C, D-105. Con la sesión del barbero asignado o del propietario. Pon en `citaCierreId` una cita CONFIRMADA que ya empezó y en `servicioRealizadoId` un servicio activo de la barbería que el barbero ofrece y distinto del actual. La cita queda con ese servicio y su precio vigente (el horario no cambia); `monto` debe ser su monto sugerido (precio nuevo menos el anticipo aprobado) o venir con `motivoAjuste`. Errores: RECURSO_INACTIVO 409, ANTICIPO_SUPERA_PRECIO 409 (anticipo mayor que el precio nuevo), SERVICIO_NO_OFRECIDO 422, DATOS_INVALIDOS 422 (igual al actual), NO_ENCONTRADO 404 (de otra barbería). `CITA_COMPLETADA` guarda el servicio reservado en `antes` y el realizado en `despues`.
+}

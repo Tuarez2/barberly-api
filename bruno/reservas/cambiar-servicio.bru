@@ -26,5 +26,5 @@ assert {
 }
 
 docs {
-  O6 (D-83). Solo en estado CONFIRMADA (PENDIENTE o finales: 409 TRANSICION_INVALIDA). Cliente dueño dentro del plazo RN-13; propietario o barbero asignado en cualquier momento antes de cerrar. Valida servicio ofrecido por el barbero, anticipo <= nuevo precio (ANTICIPO_SUPERA_PRECIO 409) y concurrencia FOR UPDATE + ex_citas_barbero_sin_cruce si aumenta la duración.
+  O6 (D-83). Solo en estado CONFIRMADA (PENDIENTE o finales: 409 TRANSICION_INVALIDA). Cliente dueño dentro del plazo RN-13; propietario o barbero asignado mientras ahora < terminaEn (desde terminaEn: 409 TRANSICION_INVALIDA «La cita ya terminó. Registra el servicio realizado al completarla.», D-105). Valida servicio ofrecido por el barbero, anticipo <= nuevo precio (ANTICIPO_SUPERA_PRECIO 409) y concurrencia FOR UPDATE + ex_citas_barbero_sin_cruce si aumenta la duración.
 }

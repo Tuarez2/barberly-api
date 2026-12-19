@@ -33,7 +33,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | LIMITE_LISTA_ESPERA | 409 | El cliente alcanzó el máximo de 5 inscripciones vigentes en la lista de espera (NOT-04, D-52) |
 | LIMITE_PORTAFOLIO | 409 | El perfil del barbero ya alcanzó el máximo de 30 fotos en su portafolio (D-74) |
 | CANCELACION_TARDIA | 409 | Pasó el tiempo límite para cancelar |
-| TRANSICION_INVALIDA | 409 | La cita no puede cambiar a ese estado: estado final, completar o marcar ausencia antes del inicio, o cancelar por el personal una cita ya iniciada (D-41); corregir un pago que no es FINAL APROBADO (D-47); aprobar o rechazar un bloqueo que ya no está PENDIENTE (D-80); cambiar el servicio de una cita que no está `CONFIRMADA` (`PENDIENTE` o estado final, D-83) |
+| TRANSICION_INVALIDA | 409 | La cita no puede cambiar a ese estado: estado final, completar o marcar ausencia antes del inicio, o cancelar por el personal una cita ya iniciada (D-41); corregir un pago que no es FINAL APROBADO (D-47); aprobar o rechazar un bloqueo que ya no está PENDIENTE (D-80); cambiar el servicio de una cita que no está `CONFIRMADA` (`PENDIENTE` o estado final, D-83) o que el personal intenta cambiar desde `terminaEn` (D-105) |
 | BARBERO_CON_CITAS | 409 | El barbero tiene citas futuras sin resolver |
 | ULTIMO_PROPIETARIO | 409 | Se intenta desactivar o quitar al último propietario activo (CU-20 A3, D-08) |
 | PROPIETARIO_CON_BARBERIA_ACTIVA | 409 | No se puede eliminar la cuenta mientras sea propietario activo de una barbería activa (D-56) |
