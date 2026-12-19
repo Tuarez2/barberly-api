@@ -7,6 +7,8 @@ import {
   SEGURIDAD_BEARER,
 } from '../../compartido/documentacion';
 import {
+  esquemaEditarFotoPortafolioDoc,
+  esquemaEliminarFotosPortafolioDoc,
   esquemaRespuestaAnalisisFotoPortafolioDoc,
   esquemaRespuestaFotoPortafolioDoc,
   esquemaRespuestaPortafolioDoc,
@@ -14,6 +16,7 @@ import {
 
 const parametrosPerfil = z.object({ id: z.uuid(), perfilId: z.uuid() });
 const parametrosFoto = z.object({ id: z.uuid(), fotoId: z.uuid() });
+const parametrosBarberia = z.object({ id: z.uuid() });
 
 const esquemaAnalisisMultipartDoc = z
   .object({
@@ -119,6 +122,55 @@ export const registrarPortafolio: RegistrarDocumentacion = (registro) => {
       403: respuestaError('TERMINOS_PENDIENTES'),
       404: respuestaError('NO_ENCONTRADO (barbería no publicada o membresía inactiva)'),
       422: respuestaError('DATOS_INVALIDOS (estilo, cursor o límite inválido)'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'patch',
+    path: '/barberias/{id}/portafolio/{fotoId}',
+    tags: ['portafolio'],
+    summary: 'Editar el estilo o la descripción de una foto (solo barbero dueño activo)',
+    description: 'Envía al menos un campo. Usa null para quitar la descripción.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosFoto,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEditarFotoPortafolioDoc } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Foto actualizada con su imagen y respaldo de consentimiento originales',
+        content: { 'application/json': { schema: esquemaRespuestaFotoPortafolioDoc } },
+      },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      403: respuestaError('ACCESO_DENEGADO (rol propietario) o TERMINOS_PENDIENTES'),
+      404: respuestaError('NO_ENCONTRADO (foto inexistente, de otra barbería o de otro barbero)'),
+      422: respuestaError('DATOS_INVALIDOS (cuerpo vacío, campos extra, estilo o descripción)'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/barberias/{id}/portafolio/eliminar',
+    tags: ['portafolio'],
+    summary: 'Eliminar un lote de fotos en una transacción (barbero dueño o propietario activo)',
+    description: 'Envía entre 1 y 30 UUID distintos, sin distinguir mayúsculas y minúsculas.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      params: parametrosBarberia,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: esquemaEliminarFotosPortafolioDoc } },
+      },
+    },
+    responses: {
+      204: { description: 'Fotos eliminadas con auditoría y retirada de archivos tras el commit' },
+      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      403: respuestaError('ACCESO_DENEGADO o TERMINOS_PENDIENTES'),
+      404: respuestaError('NO_ENCONTRADO (alguna foto no existe o es ajena; se conserva el lote)'),
+      422: respuestaError('DATOS_INVALIDOS (cantidad, UUID inválido o repetido, o campos extra)'),
     },
   });
 

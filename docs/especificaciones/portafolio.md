@@ -11,6 +11,7 @@ Permitir que cada barbero muestre una galería pública de sus cortes reales por
 | D-74 / BUS-07 | Galería pública paginada de trabajos por barbero con filtro por estilo | Debe |
 | D-74 | Subida de fotos por el propio barbero desde la app (hasta 30 por perfil, con confirmación obligatoria de permiso) | Debe |
 | D-74 / ADM-04 | Borrado de fotos por el barbero dueño o por el propietario desde el panel (con respaldo de consentimiento y auditoría) | Debe |
+| D-106 | Visor, edición de estilo y descripción, y selección para borrado múltiple en «Mis trabajos» | Debe |
 | D-74 / IA-04 | Hasta 3 fotos recientes del estilo por barbería en "Dónde hacértelo" (`GET /asesor-estilo/barberias`) | Debe |
 | D-74 / RES-02 | Miniaturas por barbero en `GET /barberias/:id/barberos` y orden prioritario por `cantidadTrabajosEstilo` con `?estilo=` | Debe |
 
@@ -50,7 +51,9 @@ Referencia: DERCAS §9.2 y D-74.
 | --- | --- | --- | --- |
 | POST | `/api/v1/barberias/:id/barberos/:perfilId/portafolio` | Barbero dueño (`ACTIVO`) | 201 |
 | GET | `/api/v1/barberias/:id/barberos/:perfilId/portafolio` | Autenticado (público o miembro `ACTIVO`) | 200 |
+| PATCH | `/api/v1/barberias/:id/portafolio/:fotoId` | Barbero dueño (`ACTIVO`) | 200 |
 | DELETE | `/api/v1/barberias/:id/portafolio/:fotoId` | Barbero dueño o Propietario (`ACTIVO`) | 204 |
+| POST | `/api/v1/barberias/:id/portafolio/eliminar` | Barbero dueño o Propietario (`ACTIVO`) | 204 |
 | GET | `/api/v1/asesor-estilo/barberias` | Autenticado | 200 |
 | GET | `/api/v1/barberias/:id/barberos` | Autenticado | 200 |
 
@@ -70,6 +73,13 @@ Referencia: DERCAS §9.2 y D-74.
 - **`DELETE /barberias/:id/portafolio/:fotoId`**:
   - Verifica `foto.barberiaId === :id` (si no, `404 NO_ENCONTRADO`). Si actúa un barbero, además `foto.perfilBarberoId === contexto.barberoId` (si no, `404 NO_ENCONTRADO`).
   - Borra fila y registra auditoría `PORTAFOLIO_FOTO_ELIMINADA` en transacción; tras commit elimina la clave en `AlmacenArchivos` (si falla, `registro.warn` con `clave` sin datos personales y responde `204`).
+- **`PATCH /barberias/:id/portafolio/:fotoId`** (D-106):
+  - JSON estricto con al menos un campo de `{ estilo?, descripcion? }`. El estilo pertenece a `ESTILOS_CORTE`. La descripción se recorta, admite hasta 120 caracteres, excluye caracteres de control y se quita con `null` o texto vacío. Entrada inválida → `422 DATOS_INVALIDOS`.
+  - Solo el barbero dueño activo. Propietario → `403 ACCESO_DENEGADO`; foto inexistente, ajena o de otra barbería → `404 NO_ENCONTRADO`.
+  - Edita los campos enviados y registra `PORTAFOLIO_FOTO_EDITADA` en la misma transacción. Devuelve `{ datos: FotoPortafolioRespuesta }` con la misma imagen y respaldo de consentimiento.
+- **`POST /barberias/:id/portafolio/eliminar`** (D-106):
+  - JSON estricto `{ ids }` con 1 a 30 UUID únicos. Las diferencias de mayúsculas no hacen único un UUID. Entrada inválida → `422 DATOS_INVALIDOS`.
+  - Mismos permisos que el DELETE individual. Si una foto no existe o queda fuera de alcance, responde `404 NO_ENCONTRADO` y conserva todas las filas, auditorías y archivos. Si todas son válidas, borra las filas y registra `PORTAFOLIO_FOTO_ELIMINADA` por foto en una transacción. Retira los archivos tras el commit y avisa en el registro ante un fallo del almacén.
 - **`GET /asesor-estilo/barberias?estilo=`**:
   - Cada elemento de `datos` añade `fotosPortafolio: { id, url, estilo }[]` con hasta 3 fotos más recientes de ese estilo de barberos con membresía `ACTIVO` y usuario `activo` en esa barbería.
 - **`GET /barberias/:id/barberos?estilo=`**:
@@ -100,6 +110,10 @@ Referencia: DERCAS §9.2 y D-74.
 - **CA-POR-04**: Dado un cliente, cuando consulta el portafolio de un barbero de una barbería no publicada o cuya membresía está `INACTIVO`, entonces recibe `404 NO_ENCONTRADO`; al reactivar la membresía vuelve a verlo; si el barbero elimina su cuenta (`DELETE /usuarios/yo`), sus filas y archivos se borran definitivamente.
 - **CA-POR-05**: Dado un propietario o el barbero dueño, cuando llama a `DELETE /barberias/:id/portafolio/:fotoId` con una foto de esa barbería, entonces responde `204`, audita y elimina el archivo del almacén; si la foto es de otra barbería o de otro barbero (cuando actúa un barbero), responde `404`.
 - **CA-POR-06**: Dado `GET /barberias/:id/barberos?estilo=fade`, los barberos con trabajos de `fade` van primero ordenados por `cantidadTrabajosEstilo` descendente con orden estable, y sin `?estilo=` el orden es idéntico al actual.
+- **CA-POR-07**: Cuando el dueño activo edita una foto, recibe la foto actualizada y el consentimiento y el archivo se conservan. Si envía una edición vacía, un estilo inválido o una descripción de más de 120 caracteres, recibe 422.
+- **CA-POR-08**: Cuando el dueño o propietario activo borra un lote válido, recibe 204, se audita cada foto y se retiran los archivos después del commit. Si un UUID válido no existe o queda fuera de alcance, recibe 404 y no se elimina ninguna foto.
+- **CA-POR-09**: En «Mis trabajos», tocar una foto abre el visor deslizable con fecha, estilo y descripción. Editar reutiliza la hoja de Agregar sin pedir consentimiento y habilita «Guardar cambios» solo al cambiar los datos. El borrado individual confirmado avanza a la siguiente foto o vuelve a la cuadrícula al borrar la última.
+- **CA-POR-10**: «Seleccionar» y la pulsación larga permiten marcar fotos y confirmar el borrado del lote. «Cancelar» y el retroceso de Android salen de la selección. La galería, los contadores y las consultas que muestran el portafolio se actualizan tras la mutación; la hoja muestra los errores. Editar y Eliminar se deshabilitan sin conexión.
 
 ## Pruebas
 
@@ -108,6 +122,7 @@ Referencia: DERCAS §9.2 y D-74.
 - Concurrencia en límite de 30 (`Promise.all`).
 - Visibilidad (barbería no publicada, membresía inactiva → ocultas, reactivación → visibles de nuevo; propietario/dueño ven barbería sin publicar).
 - Borrado de archivo (éxito y resiliencia ante fallo del almacén con log seguro).
+- Edición y borrado múltiple (permisos, cuerpo estricto, UUID repetidos, auditoría, lote inválido y retirada de archivos tras el commit).
 - Eliminar cuenta de barbero (`DELETE /usuarios/yo`) borra filas y archivos en todas sus barberías.
 - "Dónde hacértelo" (hasta 3 fotos por barbería) y `GET /barberias/:id/barberos` con y sin `?estilo=`.
 - App: pruebas de "Mis trabajos" (subida, consentimiento, contador, borrar, sin conexión), galería de cliente con filtro, paso de barbero con miniaturas y etiqueta de estilo, "Dónde hacértelo", y verificación de que `['barberias', id, 'barberos', { estilo }]` y portafolio no se persisten en caché D-73.
@@ -119,4 +134,4 @@ Referencia: DERCAS §9.2 y D-74.
 
 ## Referencias
 
-DERCAS §8.7, §9.2, §11.3, §11.7; decisiones D-32, D-33, D-48, D-49, D-56, D-73, D-74.
+DERCAS §8.7, §9.2, §11.3, §11.7; decisiones D-32, D-33, D-48, D-49, D-56, D-73, D-74, D-77, D-105, D-106.
