@@ -80,6 +80,7 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
 - Cita: hora de inicio y duración a la izquierda; cliente y «servicio · marca» a la derecha. Una sola marca por cita con prioridad Ausencias, Nuevo, Volvió y Frecuente. El alto mínimo es el mismo para todas. La cita en curso o la próxima lleva barra roja y la palabra «En curso» o «Próxima». COMPLETADA, AUSENTE y PENDIENTE llevan una palabra de estado; CONFIRMADA, ninguna.
 - «Abre» y «Cierre» se ordenan por hora junto con el resto: una cita antes de abrir queda arriba de «Abre» y una posterior al cierre, debajo de «Cierre». Una cita CANCELADA nunca es una fila.
 - Hueco libre: sale de los huecos desde ahora, así que toda fila libre abre la hoja de registrar o bloquear (D-107). Sin conexión la fila no actúa, se ve distinta y su etiqueta accesible lo dice. Los huecos pasados no se muestran.
+- Las CONFIRMADAS ya terminadas y sin cerrar no se pliegan: se muestran sobre la línea de «ahora» con «Sin cerrar» (color de aviso), con deslizar y tocar; al completarlas pasan a «Antes». En el cierre del día no se separan.
 - Hoy agrupa lo que terminó antes de ahora en «Antes · HH:MM – HH:MM · N citas», plegada por defecto. Otras fechas muestran todo. «Ver el día completo» del cierre abre la lista con lo pasado desplegado.
 
 ## Criterios de aceptación
