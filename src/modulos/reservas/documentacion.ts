@@ -296,7 +296,7 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
     tags: ['reservas'],
     summary: 'Cambiar el servicio de una cita confirmada (O6, D-83)',
     description:
-      'Solo citas en estado CONFIRMADA (en PENDIENTE o estados finales responde TRANSICION_INVALIDA). El cliente dueño solo puede cambiar dentro del plazo RN-13; el propietario o el barbero asignado pueden hacerlo en cualquier momento antes de cerrarla. Valida que el barbero ofrezca el servicio nuevo, que el anticipo aprobado no supere el nuevo precio (ANTICIPO_SUPERA_PRECIO) y, si aumenta la duración, que quepa sin choque usando FOR UPDATE + ex_citas_barbero_sin_cruce. Congela precio y duración (RN-02, RN-03), conserva notas y foto, audita CITA_SERVICIO_CAMBIADO, dispara lista de espera si libera tiempo y avisa por push.',
+      'Solo citas en estado CONFIRMADA (en PENDIENTE o estados finales responde TRANSICION_INVALIDA). El cliente dueño solo puede cambiar dentro del plazo RN-13; el propietario o el barbero asignado pueden hacerlo mientras ahora < terminaEn (desde terminaEn responde TRANSICION_INVALIDA: el servicio realizado se registra al completar la cita, D-105). Valida que el barbero ofrezca el servicio nuevo, que el anticipo aprobado no supere el nuevo precio (ANTICIPO_SUPERA_PRECIO) y, si aumenta la duración, que quepa sin choque usando FOR UPDATE + ex_citas_barbero_sin_cruce. Congela precio y duración (RN-02, RN-03), conserva notas y foto, audita CITA_SERVICIO_CAMBIADO, dispara lista de espera si libera tiempo y avisa por push.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosCita,
@@ -315,7 +315,7 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
         'NO_ENCONTRADO: cita inexistente, ajena, de otro barbero o de otra barbería, o servicio inexistente/de otra barbería',
       ),
       409: respuestaError(
-        'TRANSICION_INVALIDA (no está CONFIRMADA), CANCELACION_TARDIA (cliente fuera de plazo RN-13), RECURSO_INACTIVO (servicio inactivo), ANTICIPO_SUPERA_PRECIO (anticipo aprobado > nuevo precio), BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO o CRUCE_DEL_CLIENTE',
+        'TRANSICION_INVALIDA (no está CONFIRMADA, o el personal intenta cambiarlo desde terminaEn), CANCELACION_TARDIA (cliente fuera de plazo RN-13), RECURSO_INACTIVO (servicio inactivo), ANTICIPO_SUPERA_PRECIO (anticipo aprobado > nuevo precio), BARBERO_NO_DISPONIBLE, HORARIO_OCUPADO o CRUCE_DEL_CLIENTE',
       ),
       422: respuestaError(
         'DATOS_INVALIDOS (mismo servicio o cuerpo inválido), SERVICIO_NO_OFRECIDO (RN-23) o FUERA_DE_HORARIO',

@@ -215,7 +215,7 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
     tags: ['agenda'],
     summary: 'Completar con el pago o marcar ausencia (AGE-05, AGE-13, PAG-01)',
     description:
-      'Barbero asignado o propietario con membresía ACTIVO en la barbería de la cita (RN-18). Cuerpo `{ estado: "AUSENTE" }` o `{ estado: "COMPLETADA", metodo, monto, motivoAjuste? }`: `metodo` EFECTIVO, TRANSFERENCIA o DEUNA (RN-33), `monto` texto decimal mayor que 0 con hasta 2 decimales (RN-PAG-A). Orden: propiedad (404), rol (el cliente dueño: 403, PO-07), barbero no asignado (404, D-41), estado CONFIRMADA e `iniciaEn` ≤ ahora (409, RN-16, RN-19) y después el monto: monto sugerido = `precioReserva` menos los ANTICIPO APROBADO (RN-32, RN-36); si difiere falta `motivoAjuste` (1 a 200, sin control) o si coincide sobra: DATOS_INVALIDOS. Si el anticipo cubrió el precio (sugerido 0), se completa sin `metodo` ni `monto` y sin Pago FINAL (D-46). Una transacción: bloquea la cita, la actualiza condicionada a CONFIRMADA, pone `archivoFotoReferencia` en nulo (RN-AGE-A), crea el Pago FINAL APROBADO con la fecha del reloj de la API y audita CITA_COMPLETADA o CITA_AUSENTE con el pago en `despues`; si algo falla, nada cambia (RN-PAG-B). Responde la vista del personal con `pago` (nulo en AUSENTE o sin FINAL).',
+      'Barbero asignado o propietario con membresía ACTIVO en la barbería de la cita (RN-18). Cuerpo `{ estado: "AUSENTE" }` o `{ estado: "COMPLETADA", metodo, monto, motivoAjuste?, servicioId? }`: `servicioId` es el servicio realizado (RN-CS-C, D-105; activo, de la barbería, ofrecido por el barbero y distinto del actual; el anticipo aprobado no puede superar su precio; la cita queda con ese servicio y su precio vigente sin cambiar el horario, y el sugerido y el ajuste usan ese precio; la auditoría guarda el reservado en `antes` y el realizado en `despues`); `metodo` EFECTIVO, TRANSFERENCIA o DEUNA (RN-33), `monto` texto decimal mayor que 0 con hasta 2 decimales (RN-PAG-A). Orden: propiedad (404), rol (el cliente dueño: 403, PO-07), barbero no asignado (404, D-41), estado CONFIRMADA e `iniciaEn` ≤ ahora (409, RN-16, RN-19) y después el monto: monto sugerido = `precioReserva` menos los ANTICIPO APROBADO (RN-32, RN-36); si difiere falta `motivoAjuste` (1 a 200, sin control) o si coincide sobra: DATOS_INVALIDOS. Si el anticipo cubrió el precio (sugerido 0), se completa sin `metodo` ni `monto` y sin Pago FINAL (D-46). Una transacción: bloquea la cita, la actualiza condicionada a CONFIRMADA, pone `archivoFotoReferencia` en nulo (RN-AGE-A), crea el Pago FINAL APROBADO con la fecha del reloj de la API y audita CITA_COMPLETADA o CITA_AUSENTE con el pago en `despues`; si algo falla, nada cambia (RN-PAG-B). Responde la vista del personal con `pago` (nulo en AUSENTE o sin FINAL).',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosCita,
@@ -229,13 +229,13 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
       401: respuestaError(ERROR_401),
       403: respuestaError('ACCESO_DENEGADO: el cliente dueño de la cita (RN-18, PO-07)'),
       404: respuestaError(
-        'NO_ENCONTRADO: cita inexistente, de otra barbería, de otro usuario, de un compañero no asignado (D-41), personal con membresía INACTIVO (D-18) o id que no es UUID',
+        'NO_ENCONTRADO: cita inexistente, de otra barbería, de otro usuario, de un compañero no asignado (D-41), personal con membresía INACTIVO (D-18), id que no es UUID o `servicioId` inexistente o de otra barbería',
       ),
       409: respuestaError(
-        'TRANSICION_INVALIDA: la cita no está CONFIRMADA (ya cerrada o cancelada, o PENDIENTE; RN-16, PO-09, PO-13) o aún no empieza (RN-19). PAGO_YA_REGISTRADO: el índice único de la base detectó un FINAL previo (RN-PAG-B)',
+        'TRANSICION_INVALIDA: la cita no está CONFIRMADA (ya cerrada o cancelada, o PENDIENTE; RN-16, PO-09, PO-13) o aún no empieza (RN-19). PAGO_YA_REGISTRADO: el índice único de la base detectó un FINAL previo (RN-PAG-B). RECURSO_INACTIVO: `servicioId` inactivo. ANTICIPO_SUPERA_PRECIO: el anticipo aprobado supera el precio del servicio realizado (RN-36)',
       ),
       422: respuestaError(
-        'DATOS_INVALIDOS: estado distinto de COMPLETADA o AUSENTE, campo extra, AUSENTE con `metodo`, `monto` o `motivoAjuste`, `metodo` fuera de los tres (TARJETA es solo del anticipo), `monto` no decimal, 0 o con más de 2 decimales, solo uno de `metodo` y `monto`, `motivoAjuste` que falta o sobra según el monto sugerido (RN-32), o `metodo` y `monto` cuando el anticipo cubrió el precio (D-46)',
+        'DATOS_INVALIDOS: estado distinto de COMPLETADA o AUSENTE, campo extra, AUSENTE con `metodo`, `monto` o `motivoAjuste`, `metodo` fuera de los tres (TARJETA es solo del anticipo), `monto` no decimal, 0 o con más de 2 decimales, solo uno de `metodo` y `monto`, `motivoAjuste` que falta o sobra según el monto sugerido (RN-32), o `metodo` y `monto` cuando el anticipo cubrió el precio (D-46); `servicioId` igual al actual o que no es UUID, o con AUSENTE. SERVICIO_NO_OFRECIDO: el barbero asignado no ofrece el `servicioId` (RN-23)',
       ),
     },
   });

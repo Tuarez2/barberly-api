@@ -2086,7 +2086,8 @@ export type EntradaCancelarCita = z.infer<typeof esquemaCancelarCita>;
 // AUSENTE: sin mas campos. COMPLETADA: metodo y monto juntos (o ninguno si el anticipo cubrio el
 // precio, D-46) y motivoAjuste solo con monto. monto: texto decimal de hasta 8 enteros y 2
 // decimales, mayor que 0. Lo que depende del monto sugerido (motivo que falta o sobra, metodo y
-// monto que sobran o faltan) lo decide la API tras comprobar estado e inicio.
+// monto que sobran o faltan) lo decide la API tras comprobar estado e inicio. servicioId opcional
+// (solo COMPLETADA): el servicio realizado, que reemplaza al reservado (RN-CS-C, D-105).
 export const MAXIMO_MOTIVO_AJUSTE = 200;
 
 export const esquemaMontoPago = z
@@ -2123,6 +2124,9 @@ export const esquemaCambiarEstadoCita = z.discriminatedUnion(
             )
             .regex(SIN_CONTROL, 'El motivo del ajuste no puede tener caracteres de control')
             .optional(),
+          // Servicio realizado (RN-CS-C, D-105): si difiere del reservado, la cita queda con ese
+          // servicio y el sugerido se calcula con su precio.
+          servicioId: z.uuid({ error: 'servicioId debe ser un identificador válido' }).optional(),
         },
         { error: errorCierre },
       )
