@@ -507,5 +507,5 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - Panel, confirmaciones (D-105; sin implementar): confirmar «Cerrar sesión» en el panel, como ya hace la app.
 - Panel, confirmaciones (D-105; sin implementar): revisar si «Aprobar» un bloqueo de un barbero cancela citas (O1, D-80) y, si es así, pedir confirmación.
 - Panel, confirmaciones (D-105; sin implementar): revisar «Guardar horarios» cuando hay citas afectadas (Figma 18:1424, `PUT /barberias/:id/horarios`) y qué confirma hoy.
-- Panel, confirmaciones (D-105; sin implementar): confirmar al conectar PayPhone real (junto con M01); el modo de prueba (D-24) no lo necesita.
+- Panel, confirmaciones (D-105; sin implementar): confirmar al conectar PayPhone real (junto con las suscripciones reales con PayPhone, P0 de la auditoría funcional del 16 dic); el modo de prueba (D-24) no lo necesita.
 - Suscripciones (D-94): definir la eliminación o anonimización tras los 90 días de retención.
