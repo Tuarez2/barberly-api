@@ -320,6 +320,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.V | `funcionalidad/hoy-barbero-premium` | T10.88, T10.89, T10.90, T10.91, T10.92, T10.93, T10.94, T10.95 | Barlis Premium · Hoy del barbero: resumen, línea de tiempo, citas por cerrar y acceso Agenda |
 | E4D.W | `funcionalidad/cierre-cita-confirmaciones` | T10.96, T10.97, T10.98, T10.99, T10.100 | Cierre de cita y confirmaciones: límite de cambiar servicio, servicio realizado al completar y hoja de confirmación común (app y panel) |
 | E4D.X | `funcionalidad/mis-trabajos-edicion` | T10.101, T10.102, T10.103 | Mis trabajos: vista, edición y selección (D-106) |
+| E4D.Y | `funcionalidad/registrar-cita-pasos` | T10.104, T10.105, T10.106, T10.107, T10.108 | Registrar cita del barbero en pasos (D-107) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -426,6 +427,11 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.101 | API y contrato: editar estilo y descripción, borrar varias fotos en transacción, auditar y retirar archivos tras el commit; pruebas y documentación | D-74, D-106, SEG-04 | `tarea/mis-trabajos-api` | E4D.W | hecha |
 | T10.102 | App: visor de trabajos, edición en la hoja reutilizada y borrado individual con HojaConfirmar; sincronización de consultas públicas y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-visor` | T10.101 | hecha |
 | T10.103 | App: selección múltiple accesible, cancelación por cabecera y retroceso de Android, borrado con HojaConfirmar y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-seleccion` | T10.102 | hecha |
+| T10.104 | App: Stack y proveedor de Registrar cita; pasos Servicio y Fecha y hora con disponibilidad, hora de entrada y «Lo antes posible»; marco compartido con la reserva | D-26, D-107, RES-16 | `tarea/registrar-cita-servicio-horario` | E4D.X | hecha |
+| T10.105 | App: pasos Cliente y Resumen, confirmación de descarte, idempotencia D2 y regreso a Hoy con foco en la nueva cita | D-66, D-67, D-105, D-107, RES-16, AGE-01 | `tarea/registrar-cita-cliente-resumen` | T10.104 | hecha |
+| T10.106 | App: entrar desde Agenda conservando la fecha de Hoy y ofrecer registro o bloqueo al tocar un tramo libre | D-73, D-104, D-107, AGE-01 | `tarea/registrar-cita-accesos` | T10.105 | hecha |
+| T10.107 | App y docs: retirar formulario anterior, consolidar pruebas del flujo, actualizar capturas Maestro y rutas documentadas, y validar en Android | D-26, D-107, RES-16 | `tarea/registrar-cita-validacion` | T10.106 | hecha |
+| T10.108 | App: botón «Cancelar registro» (X) en los cuatro pasos de Registrar cita, con la misma salida que Atrás: con datos pide «¿Descartar la cita?», sin datos sale a Hoy y se bloquea con el envío en curso o en duda | D-107, AGE-01 | `tarea/registrar-cita-cancelar` | T10.107 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -507,6 +513,8 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - `fechaMasAntigua` en avisos `CITAS_SIN_CERRAR` de `GET /barberias/:id/resumen`.
 - Pagos (D-91): incorporar feriados de Ecuador al calendario de devoluciones.
 - Reservas y agenda (D-105): extraer una validación común del servicio y del anticipo (RN-23, RN-36) entre `cambiarServicioCita` (`reservas/servicio.ts`) y `validarServicioRealizado` (`agenda/servicio.ts`), para que el orden y los mensajes no se separen con el tiempo.
+- Reservas y agenda (D-107, RES-16): `POST /barberias/:id/citas` con la misma `claveIdempotencia` y un cuerpo distinto hoy devuelve 200 con la cita existente sin comparar los datos. Evaluar responder 422 cuando los datos no coinciden con los de la primera cita (la app ya renueva la clave al cambiar cualquier dato, así que no la afecta).
+- App, pruebas (D-107): `pruebas/persistencia-cache.prueba.tsx` deja dos manejadores abiertos (temporizadores) que obligan a Jest a forzar el cierre de un worker («A worker process has failed to exit gracefully»); detectados con `--detectOpenHandles` al validar E4D.Y. Cerrarlos en el `afterEach` de esa suite.
 - Portafolio (D-74, D-106): el propietario que también atiende como barbero en su barbería no puede subir ni editar sus trabajos porque ambas rutas exigen `exigirRol('BARBERO')`. Evaluar si debe poder gestionar su propio portafolio.
 
 - Panel, confirmaciones (D-105; sin implementar): confirmar «Cerrar sesión» en el panel, como ya hace la app.
