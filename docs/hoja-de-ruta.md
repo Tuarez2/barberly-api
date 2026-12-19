@@ -320,7 +320,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.V | `funcionalidad/hoy-barbero-premium` | T10.88, T10.89, T10.90, T10.91, T10.92, T10.93, T10.94, T10.95 | Barlis Premium · Hoy del barbero: resumen, línea de tiempo, citas por cerrar y acceso Agenda |
 | E4D.W | `funcionalidad/cierre-cita-confirmaciones` | T10.96, T10.97, T10.98, T10.99, T10.100 | Cierre de cita y confirmaciones: límite de cambiar servicio, servicio realizado al completar y hoja de confirmación común (app y panel) |
 | E4D.X | `funcionalidad/mis-trabajos-edicion` | T10.101, T10.102, T10.103 | Mis trabajos: vista, edición y selección (D-106) |
-| E4D.Y | `funcionalidad/registrar-cita-pasos` | T10.104, T10.105, T10.106, T10.107 | Registrar cita del barbero en pasos (D-107) |
+| E4D.Y | `funcionalidad/registrar-cita-pasos` | T10.104, T10.105, T10.106, T10.107, T10.108 | Registrar cita del barbero en pasos (D-107) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -431,6 +431,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.105 | App: pasos Cliente y Resumen, confirmación de descarte, idempotencia D2 y regreso a Hoy con foco en la nueva cita | D-66, D-67, D-105, D-107, RES-16, AGE-01 | `tarea/registrar-cita-cliente-resumen` | T10.104 | hecha |
 | T10.106 | App: entrar desde Agenda conservando la fecha de Hoy y ofrecer registro o bloqueo al tocar un tramo libre | D-73, D-104, D-107, AGE-01 | `tarea/registrar-cita-accesos` | T10.105 | hecha |
 | T10.107 | App y docs: retirar formulario anterior, consolidar pruebas del flujo, actualizar capturas Maestro y rutas documentadas, y validar en Android | D-26, D-107, RES-16 | `tarea/registrar-cita-validacion` | T10.106 | hecha |
+| T10.108 | App: botón «Cancelar registro» (X) en los cuatro pasos de Registrar cita, con la misma salida que Atrás: con datos pide «¿Descartar la cita?», sin datos sale a Hoy y se bloquea con el envío en curso o en duda | D-107, AGE-01 | `tarea/registrar-cita-cancelar` | T10.107 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
