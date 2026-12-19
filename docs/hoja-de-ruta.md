@@ -425,7 +425,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.100 | Panel (`web/`): «Marcar ausente» pide confirmación en el diálogo accesible del panel (foco atrapado, Escape cierra, botón «Marcar ausente»), con el error dentro del diálogo y sin doble envío | D-105 | `tarea/confirmar-ausente-panel` | T10.99 | pendiente |
 | T10.101 | API y contrato: editar estilo y descripción, borrar varias fotos en transacción, auditar y retirar archivos tras el commit; pruebas y documentación | D-74, D-106, SEG-04 | `tarea/mis-trabajos-api` | E4D.W | hecha |
 | T10.102 | App: visor de trabajos, edición en la hoja reutilizada y borrado individual con HojaConfirmar; sincronización de consultas públicas y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-visor` | T10.101 | hecha |
-| T10.103 | App: selección múltiple accesible, cancelación por cabecera y retroceso de Android, borrado con HojaConfirmar y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-seleccion` | T10.102 | pendiente |
+| T10.103 | App: selección múltiple accesible, cancelación por cabecera y retroceso de Android, borrado con HojaConfirmar y pruebas | D-73, D-105, D-106 | `tarea/mis-trabajos-seleccion` | T10.102 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
