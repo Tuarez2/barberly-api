@@ -501,5 +501,6 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - Dirección de la barbería en `membresias[].barberia` de `GET /usuarios/yo`.
 - `fechaMasAntigua` en avisos `CITAS_SIN_CERRAR` de `GET /barberias/:id/resumen`.
 - Pagos (D-91): incorporar feriados de Ecuador al calendario de devoluciones.
+- Reservas y agenda (D-105): extraer una validación común del servicio y del anticipo (RN-23, RN-36) entre `cambiarServicioCita` (`reservas/servicio.ts`) y `validarServicioRealizado` (`agenda/servicio.ts`), para que el orden y los mensajes no se separen con el tiempo.
 
 - Suscripciones (D-94): definir la eliminación o anonimización tras los 90 días de retención.
