@@ -322,6 +322,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.X | `funcionalidad/mis-trabajos-edicion` | T10.101, T10.102, T10.103 | Mis trabajos: vista, edición y selección (D-106) |
 | E4D.Y | `funcionalidad/registrar-cita-pasos` | T10.104, T10.105, T10.106, T10.107, T10.108 | Registrar cita del barbero en pasos (D-107) |
 | E4D.Z | `funcionalidad/agenda-lista` | T10.109, T10.110, T10.111, T10.112 | Agenda en lista, por horas, en lugar de la línea de tiempo (D-108) |
+| E4D.AA | `funcionalidad/enlace-barbero` | T10.113, T10.114, T10.115, T10.116, T10.117 | Enlace y QR propios del barbero desde Personal y la app, con entrada directa a la reserva (D-109) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -437,6 +438,11 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.110 | App: Hoy usa AgendaLista con lo pasado agrupado en una fila plegable y el desplazamiento medido en la fila ancla | D-104, D-108, AGE-01, AGE-06 | `tarea/agenda-lista-hoy` | T10.109 | hecha |
 | T10.111 | App: retirar LineaTiempo y lo que queda sin uso (estilos, textos y utilidades) | D-108 | `tarea/agenda-lista-limpieza` | T10.110 | hecha |
 | T10.112 | App y docs: pruebas de la lista, capturas Maestro, D-108, pantallas y validación a 720×1280, densidad 320 y fuente 1,3 en claro y oscuro | D-26, D-108 | `tarea/agenda-lista-validacion` | T10.111 | hecha |
+| T10.113 | Docs: decisión D-109, especificación, pantallas y hoja de ruta del Enlace y QR del barbero | D-72, D-82, D-109, BUS-07, RES-02 | `tarea/enlace-barbero-especificacion` | E4D.Z | hecha |
+| T10.114 | Panel: ruta pública sin datos ni llamadas a la API, QR del barbero activo en Personal, copia, descarga PNG, configuración y pruebas | ADM-04, D-82, D-109 | `tarea/enlace-barbero-panel` | T10.113 | pendiente |
+| T10.115 | App: enlace profundo y retorno tras el acceso, perfil de barbero y visor, casos de visibilidad, ausencia de servicios activos y pruebas | BUS-07, D-32, D-73, D-74, D-82, D-83, D-109 | `tarea/enlace-barbero-perfil` | T10.113 | pendiente |
+| T10.116 | App: reserva desde el perfil con barbero preseleccionado, servicios filtrados, salto a Fecha y hora y regresión de la reserva normal | RES-01, RES-02, D-109 | `tarea/enlace-barbero-reserva` | T10.115 | pendiente |
+| T10.117 | App: QR del perfil propio, copiar, compartir y guardar PNG en galería, configuración, pruebas y validación en Android | D-26, D-72, D-73, D-109 | `tarea/enlace-barbero-compartir` | T10.114, T10.116 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -507,7 +513,8 @@ Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AG
 
 Seguridad / despliegue diferidos:
 - Token de solo lectura dedicado para el tablero TV (`/tablero`) en lugar de mantener abierta la sesión del propietario en el dispositivo del local (D-82).
-- Android App Links (`https://` verificado con `/.well-known/assetlinks.json`) al tener dominio propio para que el QR abra la app directo sin pasar por `/b/:barberiaId` (D-82).
+- Android App Links (`https://` verificado con `/.well-known/assetlinks.json`) al tener dominio propio para abrir la app directamente desde los QR de barbería y barbero (D-82, D-109).
+- Enlace corto con nombre y «reservas desde tu enlace» para el barbero cuando haya dominio propio (D-109).
 - Notificaciones push del navegador (Web Push) en el panel web del propietario (D-84).
 
 Mejoras `[API]` diferidas de E4B.P para evaluar después:
