@@ -1,7 +1,8 @@
 // T6.3 (E5.C, D-85): GET /barberias/:id/estadisticas/demanda.
 // - HU-EST-02: mapa de calor dia ISO x hora local con citas reservadas (RN-38 en el limite del dia).
 // - EST-04: ocupacion por barbero, cancelaciones por quien cancelo y ausencias.
-// - EST-05: servicios mas solicitados (COMPLETADA) y que mas ingresan (RN-37).
+// - EST-05: servicios mas solicitados (COMPLETADA) y que mas ingresan (RN-37); cuentan el servicio
+//   realizado al completar (D-105).
 // - EST-06: consultas del asesor, las que terminaron en reserva y cortes mas recomendados (RN-27: sin
 //   fotos, solo la recomendacion guardada).
 // - Aislamiento: otra barberia 404, barbero 403, sin token 401.
@@ -211,6 +212,26 @@ describe('EST-05 (D-85, RN-37): servicios', () => {
     expect(datos.servicios.masIngresos.map((s) => [s.servicioId, s.total])).toEqual([
       [BARBA, '20.00'],
       [CORTE, '16.00'],
+    ]);
+  });
+
+  it('D-105: una cita completada con otro servicio cuenta, en citas e ingresos, el servicio realizado', async () => {
+    await fijarAltaMembresias();
+    const reservada = await cita('2026-12-15', '10:00', { servicio: CORTE, estado: 'CONFIRMADA' });
+
+    const cierre = await request(app)
+      .patch(`/api/v1/citas/${reservada.id}/estado`)
+      .set(auth(IDS_PRUEBA.barbero))
+      .send({ estado: 'COMPLETADA', servicioId: BARBA, metodo: 'EFECTIVO', monto: '5.00' });
+    expect(cierre.status, JSON.stringify(cierre.body)).toBe(200);
+
+    const datos = await demanda({ periodo: 'mes' });
+
+    expect(datos.servicios.masSolicitados.map((s) => [s.servicioId, s.citas])).toEqual([
+      [BARBA, 1],
+    ]);
+    expect(datos.servicios.masIngresos.map((s) => [s.servicioId, s.total])).toEqual([
+      [BARBA, '5.00'],
     ]);
   });
 });

@@ -75,6 +75,10 @@ Misma cadena que la agenda; el cuerpo usa `esquemaCrearBloqueo` y la consulta `e
 - PATCH (T8.41, solo P): `{ iniciaEn?, terminaEn?, motivo? }` (al menos uno; `motivo` null o vacío lo borra). Bloquea la fila y luego los perfiles (`ocuparRangoBloqueo`, compartido con crear): fin posterior al inicio, HORARIO_PASADO si cambia el inicio y ya pasó o si el fin nuevo ya pasó, y RN-AGE-B en el rango nuevo sin contar las citas que el rango anterior ya tapaba. Si solo cambia el motivo no revisa citas. Conserva barbero y estado; audita BLOQUEO_EDITADO.
 - Volver de APROBAR a AVISAR aprueba todos los PENDIENTE en la misma transacción de las reglas, con una auditoría BLOQUEO_APROBADO por cada uno.
 
+## Cerrar una cita (AGE-05, AGE-13, PAG-01, RN-CS-C, D-105)
+
+PATCH /citas/:id/estado (`servicio.ts`, `cerrarEnTransaccion`): con `COMPLETADA` acepta `servicioId` opcional, el servicio realizado (RN-CS-C, D-105). `validarServicioRealizado` aplica las reglas de cambiar servicio sin disponibilidad (activo, de la barbería, ofrecido por el barbero, distinto del actual y anticipo `APROBADO` no mayor que su precio); la cita queda con ese servicio y su precio, sin tocar `iniciaEn`, `terminaEn` ni `duracionReserva`, y el sugerido y el ajuste usan ese precio. `CITA_COMPLETADA` guarda el servicio reservado en `antes` y el realizado en `despues`; no se envía aviso.
+
 ## Ficha de estilo (AGE-12, IA-06, HU-IA-03, D-38, D-43)
 
 GET /citas/:id/ficha-estilo, montada en `reservas/rutas.ts`; la barbería sale de la cita. Acceso con `accesoPersonal` y el mismo orden que PATCH /estado: inexistente, ajena, id que no es UUID o membresía INACTIVO: NO_ENCONTRADO; cliente dueño: ACCESO_DENEGADO (PO-07); barbero no asignado: NO_ENCONTRADO (D-41).

@@ -318,6 +318,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.T | `funcionalidad/escaneo-guiado` | T10.72, T10.73, T10.74, T10.75, T10.76, T10.77, T10.78, T10.79, T10.80, T10.81, T10.82, T10.83, T10.84, T10.85 | Asesor fase 2 (D-103): escaneo guiado con detección de rostro en el teléfono, control de luz sin guardar cuadros, plan B manual a los 20 s y `expo-camera` retirada |
 | E4D.U | `funcionalidad/detalle-horario-resenas` | T10.86, T10.87 | Detalle de barbería · Horario agrupado y «Quiero este corte» en reseñas |
 | E4D.V | `funcionalidad/hoy-barbero-premium` | T10.88, T10.89, T10.90, T10.91, T10.92, T10.93, T10.94, T10.95 | Barlis Premium · Hoy del barbero: resumen, línea de tiempo, citas por cerrar y acceso Agenda |
+| E4D.W | `funcionalidad/cierre-cita-confirmaciones` | T10.96, T10.97, T10.98, T10.99, T10.100 | Cierre de cita y confirmaciones: límite de cambiar servicio, servicio realizado al completar y hoja de confirmación común (app y panel) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -416,6 +417,11 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.93 | App: Etiquetar Agenda en la navegación del barbero | D-104 | `tarea/etiqueta-agenda-barbero` | T10.92 | pendiente |
 | T10.94 | App: Pulir y validar Hoy, Semana y el flujo Maestro del barbero; quitar los textos sin uso y las advertencias de act(...) de resumen-cifras.tsx en las pruebas | D-104 | `tarea/validar-hoy-barbero` | T10.93 | pendiente |
 | T10.95 | App: Pulir Hoy abierto en otra fecha (volver a hoy, título, estado vacío, resumen y citas sin cerrar) | D-104 | `tarea/otro-dia-hoy-barbero` | T10.94 | pendiente |
+| T10.96 | API: Limitar el cambio de servicio del personal a antes de `terminaEn` y registrar el servicio realizado al completar (`servicioId`, sugerido, ajuste y auditoría `CITA_COMPLETADA`) | D-105 | `tarea/limite-servicio-realizado` | T10.95 | pendiente |
+| T10.97 | App: Detalle de cita sin «Cambiar servicio» desde `terminaEn`, confirmar Ausente y «¿Hiciste otro servicio?» en Registrar pago | D-105 | `tarea/servicio-realizado-barbero` | T10.96 | pendiente |
+| T10.98 | App: `HojaConfirmar` común y confirmaciones de ausente, lista de espera, foto de referencia, invitación y cerrar sesión; migrar las cuatro hojas existentes | D-105 | `tarea/hoja-confirmar` | T10.97 | pendiente |
+| T10.99 | Panel (`web/`): ocultar «Cambiar servicio» desde `terminaEn`, traducir el error y copiar el contrato | D-105 | `tarea/limite-servicio-panel` | T10.96 | pendiente |
+| T10.100 | Panel (`web/`): «Marcar ausente» pide confirmación en el diálogo accesible del panel (foco atrapado, Escape cierra, botón «Marcar ausente»), con el error dentro del diálogo y sin doble envío | D-105 | `tarea/confirmar-ausente-panel` | T10.99 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -496,5 +502,10 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - Dirección de la barbería en `membresias[].barberia` de `GET /usuarios/yo`.
 - `fechaMasAntigua` en avisos `CITAS_SIN_CERRAR` de `GET /barberias/:id/resumen`.
 - Pagos (D-91): incorporar feriados de Ecuador al calendario de devoluciones.
+- Reservas y agenda (D-105): extraer una validación común del servicio y del anticipo (RN-23, RN-36) entre `cambiarServicioCita` (`reservas/servicio.ts`) y `validarServicioRealizado` (`agenda/servicio.ts`), para que el orden y los mensajes no se separen con el tiempo.
 
+- Panel, confirmaciones (D-105; sin implementar): confirmar «Cerrar sesión» en el panel, como ya hace la app.
+- Panel, confirmaciones (D-105; sin implementar): revisar si «Aprobar» un bloqueo de un barbero cancela citas (O1, D-80) y, si es así, pedir confirmación.
+- Panel, confirmaciones (D-105; sin implementar): revisar «Guardar horarios» cuando hay citas afectadas (Figma 18:1424, `PUT /barberias/:id/horarios`) y qué confirma hoy.
+- Panel, confirmaciones (D-105; sin implementar): confirmar al conectar PayPhone real (junto con las suscripciones reales con PayPhone, P0 de la auditoría funcional del 16 dic); el modo de prueba (D-24) no lo necesita.
 - Suscripciones (D-94): definir la eliminación o anonimización tras los 90 días de retención.

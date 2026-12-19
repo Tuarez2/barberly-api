@@ -1,5 +1,5 @@
 // O6 "Cambiar el servicio de una cita" — PATCH /api/v1/citas/:id/servicio (E4D.H, T10.36, T10.37,
-// D-83, RN-02, RN-03, RN-04, RN-13, RN-16, RN-23, RN-34, RN-36, RN-CS-A, RN-CS-B, §11.7).
+// D-83, D-105, RN-02, RN-03, RN-04, RN-13, RN-16, RN-23, RN-34, RN-36, RN-CS-A, RN-CS-B, §11.7).
 import { randomUUID } from 'node:crypto';
 
 import request from 'supertest';
@@ -531,5 +531,108 @@ describe('O6 — Anticipo (RN-36), personal fuera de plazo, choques, concurrenci
       servicioId: SERVICIO_CORTE,
       fecha: '2026-12-08',
     });
+  });
+});
+
+describe('D-105, RN-CS-A: el personal cambia el servicio solo mientras ahora < terminaEn', () => {
+  const MS_MINUTO = 60_000;
+  // Corte de 30 min: 10:00 a 10:30 locales.
+  const TERMINA_EN = new Date(INICIO_CITA.getTime() + 30 * MS_MINUTO);
+  const MENSAJE = 'La cita ya terminó. Registra el servicio realizado al completarla.';
+
+  async function citaConfirmada() {
+    return crearCitaDePrueba({
+      barberiaId: CENTRO,
+      clienteId: CLIENTE,
+      perfilBarberoId: PERFIL_BARBERO,
+      servicioId: SERVICIO_CORTE,
+      iniciaEn: INICIO_CITA,
+      estado: 'CONFIRMADA',
+    });
+  }
+  const servicioDe = async (id: string) =>
+    (await baseDatos.cita.findUniqueOrThrow({ where: { id } })).servicioId;
+
+  it.each([
+    ['el barbero asignado', BARBERO],
+    ['el propietario', PROPIETARIO],
+  ])(
+    '%s cambia a 1 ms de terminaEn y desde terminaEn exacto recibe TRANSICION_INVALIDA',
+    async (_quien, actor) => {
+      const cita = await citaConfirmada();
+
+      fijarAhora(new Date(TERMINA_EN.getTime() - 1));
+      const dentro = await cambiarServicio(cita.id, { servicioId: SERVICIO_BARBA }, actor);
+      expect(dentro.status, JSON.stringify(dentro.body)).toBe(200);
+      // La barba dura distinto del corte: el limite pasa a su nuevo terminaEn.
+      const nuevoTermina = (await baseDatos.cita.findUniqueOrThrow({ where: { id: cita.id } }))
+        .terminaEn;
+      expect(nuevoTermina.getTime()).toBeGreaterThan(INICIO_CITA.getTime());
+
+      fijarAhora(nuevoTermina);
+      const enElLimite = await cambiarServicio(cita.id, { servicioId: SERVICIO_CORTE }, actor);
+      expect(enElLimite.status).toBe(409);
+      expect(enElLimite.body.error.codigo).toBe('TRANSICION_INVALIDA');
+      expect(enElLimite.body.error.mensaje).toBe(MENSAJE);
+      expect(await servicioDe(cita.id)).toBe(SERVICIO_BARBA);
+    },
+  );
+
+  it('con terminaEn exacto y despues el personal no cambia nada, y no se audita ni se avisa', async () => {
+    const cita = await citaConfirmada();
+
+    for (const instante of [TERMINA_EN, new Date(TERMINA_EN.getTime() + 24 * 60 * MS_MINUTO)]) {
+      fijarAhora(instante);
+      const respuesta = await cambiarServicio(cita.id, { servicioId: SERVICIO_LARGO }, BARBERO);
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body.error).toMatchObject({
+        codigo: 'TRANSICION_INVALIDA',
+        mensaje: MENSAJE,
+      });
+    }
+
+    expect(await servicioDe(cita.id)).toBe(SERVICIO_CORTE);
+    const auditorias = await baseDatos.registroAuditoria.findMany({
+      where: { entidadId: cita.id, accion: 'CITA_SERVICIO_CAMBIADO' },
+    });
+    expect(auditorias).toHaveLength(0);
+    expect(envioNotificacionesDePrueba.avisosA(TOKEN_CLIENTE)).toHaveLength(0);
+  });
+
+  it('una cita ya cerrada conserva el mensaje de estado (no el de terminada)', async () => {
+    const cita = await citaConfirmada();
+    await baseDatos.cita.update({ where: { id: cita.id }, data: { estado: 'COMPLETADA' } });
+    fijarAhora(new Date(TERMINA_EN.getTime() + MS_MINUTO));
+
+    const respuesta = await cambiarServicio(cita.id, { servicioId: SERVICIO_BARBA }, BARBERO);
+
+    expect(respuesta.status).toBe(409);
+    expect(respuesta.body.error.codigo).toBe('TRANSICION_INVALIDA');
+    expect(respuesta.body.error.mensaje).toBe(
+      'Solo puedes cambiar el servicio de una cita confirmada',
+    );
+  });
+
+  it('el cliente sigue con su plazo RN-13: despues del plazo recibe CANCELACION_TARDIA, no el mensaje de terminada', async () => {
+    const cita = await citaConfirmada();
+    fijarAhora(new Date(TERMINA_EN.getTime() + MS_MINUTO));
+
+    const respuesta = await cambiarServicio(cita.id, { servicioId: SERVICIO_BARBA }, CLIENTE);
+
+    expect(respuesta.status).toBe(409);
+    expect(respuesta.body.error.codigo).toBe('CANCELACION_TARDIA');
+  });
+
+  it('otra barberia sigue recibiendo NO_ENCONTRADO antes que cualquier limite', async () => {
+    const cita = await citaConfirmada();
+    fijarAhora(new Date(TERMINA_EN.getTime() + MS_MINUTO));
+
+    const respuesta = await cambiarServicio(
+      cita.id,
+      { servicioId: SERVICIO_BARBA },
+      PROPIETARIO_NORTE,
+    );
+
+    expect(respuesta.status).toBe(404);
   });
 });

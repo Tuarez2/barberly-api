@@ -1,6 +1,6 @@
 // Cerrar una cita, PATCH /api/v1/citas/:id/estado (T4.3, AGE-05, AGE-13, PAG-01, RN-16, RN-18,
 // RN-19, RN-32, RN-33, RN-36, RN-PAG-A, RN-PAG-B, RN-AGE-A, D-18, D-41, D-46, PO-06, PO-07, PO-09,
-// PO-13).
+// PO-13) y servicio realizado al completar (RN-CS-C, D-105).
 // Especificacion: docs/especificaciones/agenda.md (Contrato PATCH /citas/:id/estado, orden de
 // comprobaciones, Criterios RN-18, RN-19, RN-16) y docs/especificaciones/pagos.md (Modelo: Pago y
 // monto sugerido; Contrato PATCH estado; Criterios PAG-01, RN-32, RN-33, PO-13, D-46, atomicidad).
@@ -17,6 +17,7 @@ import type { EstadoCita, EstadoPago } from '../../generado/prisma/client';
 import {
   crearBarberoDePrueba,
   crearCitaDePrueba,
+  crearDispositivoPushDePrueba,
   crearUsuarioDePrueba,
   escenarioBase,
   IDS_PRUEBA,
@@ -24,6 +25,11 @@ import {
   limpiarBase,
 } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
+import {
+  desinstalarEnvioNotificacionesDePrueba,
+  envioNotificacionesDePrueba,
+  instalarEnvioNotificacionesDePrueba,
+} from '../../pruebas/envio-notificaciones';
 
 const RUTA = '/api/v1/citas';
 const CENTRO = IDS_PRUEBA.barberia;
@@ -840,5 +846,249 @@ describe('§10.7: documentacion de PATCH /citas/:id/estado', () => {
       expect.arrayContaining(['200', '401', '403', '404', '409', '422']),
     );
     expect(operacion.security).toEqual([{ bearer: [] }]);
+  });
+});
+
+// RN-CS-C, D-105: servicio realizado al completar. La cita de "25.00" (corte) se cierra con otro
+// servicio de Carlos; el horario reservado no cambia.
+describe('RN-CS-C, D-105: servicio realizado al completar', () => {
+  const NUEVO = idPrueba(520); // $30.00, activo, ofrecido por Carlos
+  const INACTIVO = idPrueba(521); // $30.00, ofrecido, activo: false
+  const NO_OFRECIDO = idPrueba(522); // $30.00, activo, Carlos no lo ofrece
+  const BARATO = idPrueba(523); // $3.00, ofrecido (menor que un anticipo de "5.00")
+  const TOKEN_CLIENTE = 'ExponentPushToken[cliente-d105]';
+
+  async function servicio(
+    id: string,
+    precio: string,
+    opciones: { activo?: boolean; ofrecido?: boolean } = {},
+  ) {
+    await baseDatos.servicio.create({
+      data: {
+        id,
+        barberiaId: CENTRO,
+        nombre: `Servicio ${id.slice(-3)}`,
+        precio,
+        duracionMinutos: 45,
+        activo: opciones.activo ?? true,
+      },
+    });
+    if (opciones.ofrecido ?? true) {
+      await baseDatos.servicioBarbero.create({
+        data: { barberiaId: CENTRO, perfilBarberoId: CARLOS, servicioId: id },
+      });
+    }
+  }
+
+  beforeEach(async () => {
+    await servicio(NUEVO, '30.00');
+    await servicio(INACTIVO, '30.00', { activo: false });
+    await servicio(NO_OFRECIDO, '30.00', { ofrecido: false });
+    await servicio(BARATO, '3.00');
+  });
+
+  const completarCon = (servicioId: string, monto?: string, motivoAjuste?: string) => ({
+    estado: 'COMPLETADA',
+    servicioId,
+    ...(monto === undefined ? {} : { metodo: 'EFECTIVO', monto }),
+    ...(motivoAjuste === undefined ? {} : { motivoAjuste }),
+  });
+
+  it('completa con otro servicio: la cita queda con su precio, el horario no cambia y el sugerido usa el precio nuevo', async () => {
+    const id = await cita(INICIADA);
+    await pago(id, { monto: '5.00' });
+    const antes = await leerCita(id);
+
+    // Sugerido: 30.00 - 5.00 = 25.00 (con el reservado habria sido 20.00).
+    const datos = await cambiarEstado(id, completarCon(NUEVO, '25.00'));
+
+    expect(datos.estado).toBe('COMPLETADA');
+    expect(datos.servicio).toMatchObject({ id: NUEVO });
+    const despues = await leerCita(id);
+    expect(despues.servicioId).toBe(NUEVO);
+    expect(despues.precioReserva.toFixed(2)).toBe('30.00');
+    expect(despues.iniciaEn).toEqual(antes.iniciaEn);
+    expect(despues.terminaEn).toEqual(antes.terminaEn);
+    expect(despues.duracionReserva).toBe(antes.duracionReserva);
+    const [final] = await pagosFinales(id);
+    expect(final?.monto.toFixed(2)).toBe('25.00');
+    expect(final?.motivoAjuste).toBeNull();
+  });
+
+  it('el monto del sugerido anterior ahora es un ajuste: pide motivo, y con motivo se acepta', async () => {
+    const id = await cita(INICIADA);
+    await pago(id, { monto: '5.00' });
+
+    // 20.00 era el sugerido con el servicio reservado; con el nuevo (25.00) difiere.
+    esperarInvalido(await pedirEstado(id, completarCon(NUEVO, '20.00')));
+    await esperarSinCambios(id, 'CONFIRMADA');
+    expect((await leerCita(id)).servicioId).toBe(CORTE);
+
+    await cambiarEstado(id, completarCon(NUEVO, '20.00', 'Descuento de la casa'));
+    const [final] = await pagosFinales(id);
+    expect(final?.monto.toFixed(2)).toBe('20.00');
+    expect(final?.motivoAjuste).toBe('Descuento de la casa');
+  });
+
+  it('un motivo con el monto igual al nuevo sugerido sobra: DATOS_INVALIDOS', async () => {
+    const id = await cita(INICIADA);
+
+    esperarInvalido(await pedirEstado(id, completarCon(NUEVO, '30.00', 'No hace falta')));
+    await esperarSinCambios(id, 'CONFIRMADA');
+  });
+
+  it('si el anticipo cubre el precio del servicio realizado, se completa sin metodo ni monto', async () => {
+    const id = await cita(INICIADA, { precio: '30.00' });
+    await pago(id, { monto: '30.00' });
+
+    // Con el servicio reservado y su anticipo, el sugerido ya era 0: se mantiene con otro igual.
+    const datos = await cambiarEstado(id, { estado: 'COMPLETADA', servicioId: NUEVO });
+
+    expect(datos.estado).toBe('COMPLETADA');
+    expect((await leerCita(id)).servicioId).toBe(NUEVO);
+    expect(await pagosFinales(id)).toHaveLength(0);
+  });
+
+  it('audita CITA_COMPLETADA con el servicio reservado en antes y el realizado en despues', async () => {
+    const id = await cita(INICIADA);
+
+    await cambiarEstado(id, completarCon(NUEVO, '30.00'));
+
+    const [auditoria] = await auditoriasDe(id);
+    expect(auditoria?.accion).toBe('CITA_COMPLETADA');
+    expect(auditoria?.antes).toEqual({
+      estado: 'CONFIRMADA',
+      servicioId: CORTE,
+      servicioNombre: expect.any(String),
+      precioReserva: '25.00',
+    });
+    expect(auditoria?.despues).toMatchObject({
+      estado: 'COMPLETADA',
+      servicioId: NUEVO,
+      servicioNombre: `Servicio ${NUEVO.slice(-3)}`,
+      precioReserva: '30.00',
+    });
+  });
+
+  it('sin servicioId, antes y despues llevan el mismo servicio', async () => {
+    const id = await cita(INICIADA);
+
+    await cambiarEstado(id, completarEnEfectivo());
+
+    const [auditoria] = await auditoriasDe(id);
+    expect(auditoria?.antes).toMatchObject({ servicioId: CORTE, precioReserva: '25.00' });
+    expect(auditoria?.despues).toMatchObject({ servicioId: CORTE, precioReserva: '25.00' });
+  });
+
+  it.each([
+    ['inactivo', INACTIVO, 409, 'RECURSO_INACTIVO'],
+    ['de otra barberia', CORTE_NORTE, 404, 'NO_ENCONTRADO'],
+    ['no ofrecido por el barbero', NO_OFRECIDO, 422, 'SERVICIO_NO_OFRECIDO'],
+    ['igual al actual', CORTE, 422, 'DATOS_INVALIDOS'],
+    ['inexistente', idPrueba(529), 404, 'NO_ENCONTRADO'],
+  ])(
+    'rechaza un servicio %s y la cita sigue CONFIRMADA sin pago ni auditoria',
+    async (_caso, servicioId, estado, codigo) => {
+      const id = await cita(INICIADA);
+
+      esperarError(await pedirEstado(id, completarCon(servicioId, '25.00')), estado, codigo);
+
+      await esperarSinCambios(id, 'CONFIRMADA');
+      expect((await leerCita(id)).servicioId).toBe(CORTE);
+    },
+  );
+
+  it('RN-36: un servicio mas barato que el anticipo aprobado responde ANTICIPO_SUPERA_PRECIO con detalles', async () => {
+    const id = await cita(INICIADA);
+    await pago(id, { monto: '5.00' });
+
+    const respuesta = await pedirEstado(id, completarCon(BARATO));
+
+    esperarError(respuesta, 409, 'ANTICIPO_SUPERA_PRECIO');
+    expect(respuesta.body.error.detalles).toEqual({ anticipoPagado: '5.00', precioNuevo: '3.00' });
+    await esperarSinCambios(id, 'CONFIRMADA');
+  });
+
+  it('un anticipo igual al precio del servicio realizado si se permite', async () => {
+    const id = await cita(INICIADA);
+    await pago(id, { monto: '3.00' });
+
+    const datos = await cambiarEstado(id, { estado: 'COMPLETADA', servicioId: BARATO });
+
+    expect(datos.estado).toBe('COMPLETADA');
+    expect(await pagosFinales(id)).toHaveLength(0);
+  });
+
+  it('un anticipo no aprobado no cuenta para el limite (RN-36)', async () => {
+    const id = await cita(INICIADA);
+    await pago(id, { monto: '5.00', estado: 'PENDIENTE' });
+
+    const datos = await cambiarEstado(id, completarCon(BARATO, '3.00'));
+
+    expect(datos.estado).toBe('COMPLETADA');
+  });
+
+  it('AUSENTE con servicioId es DATOS_INVALIDOS, y un servicioId que no es UUID tambien', async () => {
+    const id = await cita(INICIADA);
+
+    esperarInvalido(await pedirEstado(id, { estado: 'AUSENTE', servicioId: NUEVO }));
+    esperarInvalido(await pedirEstado(id, completarCon('no-es-uuid', '25.00')));
+    await esperarSinCambios(id, 'CONFIRMADA');
+  });
+
+  it('el estado se comprueba antes que el servicio: una COMPLETADA con servicioId inactivo responde TRANSICION_INVALIDA', async () => {
+    const id = await cita(INICIADA, { estado: 'COMPLETADA' });
+
+    esperarTransicionInvalida(await pedirEstado(id, completarCon(INACTIVO, '25.00')));
+  });
+
+  it('RN-19 antes que el servicio: una cita que aun no empieza con un servicioId inactivo responde TRANSICION_INVALIDA', async () => {
+    const id = await cita(MANANA);
+
+    esperarTransicionInvalida(await pedirEstado(id, completarCon(INACTIVO, '25.00')));
+    await esperarSinCambios(id, 'CONFIRMADA');
+  });
+
+  it('D-41: el barbero no asignado (Luis) que manda servicioId recibe 404 y la cita no cambia', async () => {
+    const id = await cita(INICIADA);
+
+    esperarNoEncontrado(await pedirEstado(id, completarCon(NUEVO, '25.00'), USUARIO_LUIS));
+    await esperarSinCambios(id, 'CONFIRMADA');
+  });
+
+  it('PO-06: el propietario de otra barberia recibe 404 y la cita no cambia', async () => {
+    const id = await cita(INICIADA);
+
+    esperarNoEncontrado(await pedirEstado(id, completarCon(NUEVO, '25.00'), PROPIETARIA_NORTE));
+    await esperarSinCambios(id, 'CONFIRMADA');
+  });
+
+  it('el propietario de Centro tambien registra el servicio realizado', async () => {
+    const id = await cita(INICIADA);
+
+    const datos = await cambiarEstado(id, completarCon(NUEVO, '30.00'), PROPIETARIO);
+
+    expect(datos.estado).toBe('COMPLETADA');
+    expect((await leerCita(id)).servicioId).toBe(NUEVO);
+  });
+
+  it('no envia CITA_SERVICIO_CAMBIADO al cliente ni a nadie', async () => {
+    instalarEnvioNotificacionesDePrueba();
+    try {
+      await crearDispositivoPushDePrueba({ usuarioId: CLIENTE, token: TOKEN_CLIENTE });
+      await crearDispositivoPushDePrueba({
+        usuarioId: USUARIO_CARLOS,
+        token: 'ExponentPushToken[carlos-d105]',
+      });
+      const id = await cita(INICIADA);
+
+      await cambiarEstado(id, completarCon(NUEVO, '30.00'));
+      await envioNotificacionesDePrueba.esperarSilencio();
+
+      expect(envioNotificacionesDePrueba.avisosA(TOKEN_CLIENTE)).toHaveLength(0);
+      expect(envioNotificacionesDePrueba.avisosA('ExponentPushToken[carlos-d105]')).toHaveLength(0);
+    } finally {
+      desinstalarEnvioNotificacionesDePrueba();
+    }
   });
 });

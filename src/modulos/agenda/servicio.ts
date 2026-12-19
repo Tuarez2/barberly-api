@@ -756,6 +756,57 @@ function pagoFinal(
   return { metodo: entrada.metodo, monto, motivoAjuste: entrada.motivoAjuste ?? null };
 }
 
+interface ServicioRealizado {
+  id: string;
+  nombre: string;
+  precio: Prisma.Decimal;
+}
+
+// RN-CS-C, D-105: el servicio que se hizo de verdad, validado como al cambiar el servicio (D-83, O6)
+// pero sin revisar disponibilidad: la cita ya ocurrio y su horario no cambia. El anticipo APROBADO no
+// puede superar el precio nuevo (RN-36): ya se cobro y no se devuelve al cerrar.
+async function validarServicioRealizado(
+  tx: Prisma.TransactionClient,
+  cita: FilaDetalle,
+  servicioId: string,
+): Promise<ServicioRealizado> {
+  if (servicioId === cita.servicio.id) {
+    throw datosInvalidos('servicioId', 'Elige un servicio diferente al actual');
+  }
+  const servicio = await tx.servicio.findFirst({
+    where: { id: servicioId, barberiaId: cita.barberiaId },
+    select: { id: true, nombre: true, activo: true, precio: true },
+  });
+  if (!servicio) throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese servicio');
+  if (!servicio.activo) {
+    throw new ErrorNegocio('RECURSO_INACTIVO', 409, 'Ese servicio ya no está disponible');
+  }
+  // RN-23: el barbero asignado debe ofrecer el servicio.
+  const ofrece = await tx.servicioBarbero.findFirst({
+    where: {
+      perfilBarberoId: cita.perfilBarbero.id,
+      servicioId: servicio.id,
+      barberiaId: cita.barberiaId,
+    },
+    select: { servicioId: true },
+  });
+  if (!ofrece) {
+    throw new ErrorNegocio('SERVICIO_NO_OFRECIDO', 422, 'Ese barbero no ofrece el servicio');
+  }
+  const anticipoPagado = cita.pagos
+    .filter((pago) => pago.tipo === 'ANTICIPO')
+    .reduce((suma, pago) => suma.plus(pago.monto), new Prisma.Decimal(0));
+  if (anticipoPagado.gt(servicio.precio)) {
+    throw new ErrorNegocio(
+      'ANTICIPO_SUPERA_PRECIO',
+      409,
+      'El anticipo pagado supera el precio de ese servicio',
+      { anticipoPagado: anticipoPagado.toFixed(2), precioNuevo: servicio.precio.toFixed(2) },
+    );
+  }
+  return { id: servicio.id, nombre: servicio.nombre, precio: servicio.precio };
+}
+
 interface CitaCerrada {
   fila: FilaDetalle;
   instante: Date;
@@ -793,7 +844,13 @@ async function cerrarEnTransaccion(
   if (fila.estado !== 'CONFIRMADA' || fila.iniciaEn.getTime() > instante.getTime()) {
     throw transicionInvalida();
   }
-  const datosPago = pagoFinal(entrada, montoSugerido(fila.precioReserva, fila.pagos));
+  // RN-CS-C, D-105: con servicio realizado, el sugerido (y el ajuste con motivo) usan su precio.
+  const realizado =
+    entrada.estado === 'COMPLETADA' && entrada.servicioId !== undefined
+      ? await validarServicioRealizado(tx, fila, entrada.servicioId.toLowerCase())
+      : null;
+  const precioFinal = realizado?.precio ?? fila.precioReserva;
+  const datosPago = pagoFinal(entrada, montoSugerido(precioFinal, fila.pagos));
 
   // Una sola actualizacion condicionada a CONFIRMADA (respaldo del bloqueo); estado final: la foto
   // de referencia se suelta aqui y se borra tras el commit (RN-31, RN-AGE-A). D-57: completadaEn
@@ -804,6 +861,8 @@ async function cerrarEnTransaccion(
       estado: entrada.estado,
       archivoFotoReferencia: null,
       ...(entrada.estado === 'COMPLETADA' ? { completadaEn: instante } : {}),
+      // El horario (iniciaEn, terminaEn, duracionReserva) no cambia: el tiempo ocupado fue el reservado.
+      ...(realizado ? { servicioId: realizado.id, precioReserva: realizado.precio } : {}),
     },
   });
   if (count === 0) throw transicionInvalida();
@@ -842,9 +901,26 @@ async function cerrarEnTransaccion(
       accion: entrada.estado === 'COMPLETADA' ? 'CITA_COMPLETADA' : 'CITA_AUSENTE',
       tipoEntidad: 'Cita',
       entidadId: id,
-      antes: { estado: fila.estado },
+      // D-105: en COMPLETADA el servicio reservado queda en antes y el realizado en despues (iguales
+      // si no cambio), igual que CITA_SERVICIO_CAMBIADO.
+      antes:
+        entrada.estado === 'COMPLETADA'
+          ? {
+              estado: fila.estado,
+              servicioId: fila.servicio.id,
+              servicioNombre: fila.servicio.nombre,
+              precioReserva: fila.precioReserva.toFixed(2),
+            }
+          : { estado: fila.estado },
       despues: {
         estado: entrada.estado,
+        ...(entrada.estado === 'COMPLETADA'
+          ? {
+              servicioId: realizado?.id ?? fila.servicio.id,
+              servicioNombre: realizado?.nombre ?? fila.servicio.nombre,
+              precioReserva: precioFinal.toFixed(2),
+            }
+          : {}),
         pago:
           pago && datosPago
             ? {
