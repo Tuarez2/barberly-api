@@ -1,0 +1,32 @@
+meta {
+  name: Editar foto del portafolio
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{urlBase}}/barberias/{{barberiaId}}/portafolio/{{fotoId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "estilo": "taper",
+    "descripcion": null
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.estilo: eq taper
+}
+
+docs {
+  D-106. Solo el barbero dueño ACTIVO. Envía al menos un campo. Usa null para quitar la descripción (máximo 120 caracteres).
+  Propietario: 403. Foto inexistente, de otro barbero o de otra barbería: 404. Devuelve la foto actualizada con su imagen y consentimiento.
+}

@@ -4,6 +4,9 @@ import {
   esquemaAnalisisFotoPortafolio,
   esquemaCodigoEstiloCorte,
   esquemaConsultaPortafolio,
+  esquemaDescripcionPortafolio,
+  esquemaEditarFotoPortafolio,
+  esquemaEliminarFotosPortafolio,
   esquemaFotoPortafolio,
   esquemaRespuestaAnalisisFotoPortafolio,
   esquemaRespuestaFotoPortafolio,
@@ -13,6 +16,8 @@ import {
 export {
   esquemaAnalisisFotoPortafolio,
   esquemaConsultaPortafolio,
+  esquemaEditarFotoPortafolio,
+  esquemaEliminarFotosPortafolio,
   esquemaFotoPortafolio,
   esquemaRespuestaAnalisisFotoPortafolio,
   esquemaRespuestaFotoPortafolio,
@@ -22,24 +27,20 @@ export {
   MAXIMO_FOTOS_PORTAFOLIO,
   type AnalisisFotoPortafolio,
   type ConsultaPortafolio,
+  type EntradaEditarFotoPortafolio,
+  type EntradaEliminarFotosPortafolio,
   type FotoPortafolio,
   type RespuestaAnalisisFotoPortafolio,
   type RespuestaFotoPortafolio,
   type RespuestaPortafolio,
 } from '../../compartido/contrato';
 
-const SIN_CONTROL = /^[^\p{Cc}\p{Cf}]*$/u;
-
 // Campos del multipart de POST /barberias/:id/barberos/:perfilId/portafolio (D-74).
 // consentimiento solo admite el texto exacto "true" (sin espacios ni mayusculas).
 export const esquemaSubidaPortafolio = z.strictObject(
   {
     estilo: esquemaCodigoEstiloCorte,
-    descripcion: z
-      .string({ error: 'La descripción debe ser texto' })
-      .trim()
-      .max(120, 'La descripción debe tener como máximo 120 caracteres')
-      .regex(SIN_CONTROL, 'La descripción no puede tener caracteres de control')
+    descripcion: esquemaDescripcionPortafolio
       .transform((texto) => (texto === '' ? null : texto))
       .optional(),
     consentimiento: z.literal('true', {
@@ -61,6 +62,13 @@ export const esquemaConsultaPortafolioDoc = esquemaConsultaPortafolio.meta({
 });
 export const esquemaFotoPortafolioDoc = esquemaFotoPortafolio.meta({
   id: 'FotoPortafolio',
+});
+export const esquemaEditarFotoPortafolioDoc = esquemaEditarFotoPortafolio.meta({
+  id: 'EditarFotoPortafolio',
+  minProperties: 1,
+});
+export const esquemaEliminarFotosPortafolioDoc = esquemaEliminarFotosPortafolio.meta({
+  id: 'EliminarFotosPortafolio',
 });
 export const esquemaRespuestaFotoPortafolioDoc = esquemaRespuestaFotoPortafolio.meta({
   id: 'RespuestaFotoPortafolio',

@@ -1,0 +1,31 @@
+meta {
+  name: Eliminar varias fotos del portafolio
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{urlBase}}/barberias/{{barberiaId}}/portafolio/eliminar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "ids": ["{{fotoId}}", "{{otraFotoId}}"]
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  D-106. Define fotoId y otraFotoId con identificadores distintos de fotos que el usuario puede eliminar.
+  Envía de 1 a 30 UUID sin repetidos. El barbero dueño y el propietario ACTIVO tienen los mismos permisos que en el DELETE individual.
+  Si alguna foto falta o es ajena, devuelve 404 y conserva todo el lote. El almacén se limpia tras el commit.
+}

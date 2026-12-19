@@ -43,7 +43,7 @@ import { registro } from '../../compartido/registro';
 import { redesDisponibles } from '../../compartido/redes-sociales';
 import { ahora } from '../../compartido/reloj';
 import { Prisma } from '../../generado/prisma/client';
-import type { EntradaSubidaPortafolio } from './esquemas';
+import type { EntradaEditarFotoPortafolio, EntradaSubidaPortafolio } from './esquemas';
 
 export interface ContextoPortafolio {
   usuarioId: string;
@@ -129,6 +129,38 @@ function estiloSeguro(estilo: string): CodigoEstiloCorte {
     throw new ErrorNegocio('INTERNO', 500, 'Estilo de portafolio inesperado');
   }
   return estilo;
+}
+
+const seleccionFotoConConsentimiento = {
+  id: true,
+  perfilBarberoId: true,
+  barberiaId: true,
+  clave: true,
+  estilo: true,
+  descripcion: true,
+  consentimientoEn: true,
+  creadaEn: true,
+  usuarioConsentimiento: { select: { nombre: true } },
+} satisfies Prisma.FotoPortafolioSelect;
+
+type FotoConConsentimiento = Prisma.FotoPortafolioGetPayload<{
+  select: typeof seleccionFotoConConsentimiento;
+}>;
+
+function serializarFotoConConsentimiento(foto: FotoConConsentimiento): FotoPortafolio {
+  return {
+    id: foto.id,
+    perfilBarberoId: foto.perfilBarberoId,
+    barberiaId: foto.barberiaId,
+    url: almacenArchivos().urlPublica(foto.clave),
+    estilo: estiloSeguro(foto.estilo),
+    descripcion: foto.descripcion,
+    creadaEn: foto.creadaEn.toISOString(),
+    consentimiento: {
+      confirmadoPorNombre: foto.usuarioConsentimiento.nombre,
+      confirmadoEn: foto.consentimientoEn.toISOString(),
+    },
+  };
 }
 
 // Verifica que el perfilId corresponde al barbero dueno ACTIVO en esta barberia (404 si no).
@@ -286,17 +318,7 @@ export async function subirFoto(
           consentimientoEn: instante,
           creadaEn: instante,
         },
-        select: {
-          id: true,
-          perfilBarberoId: true,
-          barberiaId: true,
-          clave: true,
-          estilo: true,
-          descripcion: true,
-          consentimientoEn: true,
-          creadaEn: true,
-          usuarioConsentimiento: { select: { nombre: true } },
-        },
+        select: seleccionFotoConConsentimiento,
       });
 
       await tx.registroAuditoria.create({
@@ -319,19 +341,7 @@ export async function subirFoto(
       return foto;
     }, OPCIONES_TRANSACCION);
 
-    return {
-      id: creada.id,
-      perfilBarberoId: creada.perfilBarberoId,
-      barberiaId: creada.barberiaId,
-      url: almacen.urlPublica(creada.clave),
-      estilo: estiloSeguro(creada.estilo),
-      descripcion: creada.descripcion,
-      creadaEn: creada.creadaEn.toISOString(),
-      consentimiento: {
-        confirmadoPorNombre: creada.usuarioConsentimiento.nombre,
-        confirmadoEn: creada.consentimientoEn.toISOString(),
-      },
-    };
+    return serializarFotoConConsentimiento(creada);
   } catch (error) {
     await eliminarArchivoPortafolio(clave);
     throw error;
@@ -463,58 +473,104 @@ export async function listarPortafolio(
   };
 }
 
-// DELETE /barberias/:id/portafolio/:fotoId (D-74, barbero dueno o propietario ACTIVO).
-// Verifica foto.barberiaId === :id; si no, 404. Borra archivo tras el commit sin fallar si el almacen falla.
-export async function eliminarFoto(
+type FotoBloqueada = Pick<
+  FotoConConsentimiento,
+  'id' | 'perfilBarberoId' | 'clave' | 'estilo' | 'descripcion'
+>;
+
+async function bloquearFotos(
+  tx: Prisma.TransactionClient,
+  contexto: ContextoPortafolio,
+  ids: readonly string[],
+  operacion: 'editar' | 'eliminar',
+): Promise<FotoBloqueada[]> {
+  // Todas las mutaciones bloquean las fotos en el mismo orden. La auditoría lee el estado
+  // que realmente cambia y un lote concurrente que pierde una foto se revierte por completo.
+  const fotos = await tx.$queryRaw<FotoBloqueada[]>`
+    SELECT foto.id, foto."perfilBarberoId", foto.clave, foto.estilo, foto.descripcion
+    FROM fotos_portafolio AS foto
+    JOIN perfiles_barbero AS perfil
+      ON perfil.id = foto."perfilBarberoId" AND perfil."barberiaId" = foto."barberiaId"
+    JOIN membresias AS actor
+      ON actor."barberiaId" = foto."barberiaId" AND actor."usuarioId" = ${contexto.usuarioId}::uuid
+    WHERE foto."barberiaId" = ${contexto.barberiaId}::uuid
+      AND foto.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+      AND actor.estado = 'ACTIVO'
+      AND (
+        (actor.rol = 'BARBERO' AND actor.id = perfil."membresiaId")
+        OR (actor.rol = 'PROPIETARIO' AND ${operacion === 'eliminar'})
+      )
+    ORDER BY foto.id
+    FOR UPDATE OF foto`;
+  if (fotos.length !== ids.length) throw noEncontrado();
+  return fotos;
+}
+
+// D-106: el barbero dueño modifica solo los metadatos que envió.
+export async function editarFoto(
   contexto: ContextoPortafolio,
   fotoIdRuta: string,
-): Promise<void> {
+  entrada: EntradaEditarFotoPortafolio,
+): Promise<FotoPortafolio> {
   const fotoId = normalizarUuid(fotoIdRuta);
+  const actualizada = await baseDatos.$transaction(async (tx) => {
+    const [foto] = await bloquearFotos(tx, contexto, [fotoId], 'editar');
+    if (!foto) throw noEncontrado();
 
-  const claveEliminada = await baseDatos.$transaction(async (tx) => {
-    const foto = await tx.fotoPortafolio.findFirst({
-      where: {
-        id: fotoId,
-        barberiaId: contexto.barberiaId,
-        ...(contexto.rol === 'BARBERO'
-          ? {
-              perfilBarbero: {
-                barberiaId: contexto.barberiaId,
-                membresia: { usuarioId: contexto.usuarioId, estado: 'ACTIVO' },
-              },
-            }
-          : {}),
+    const actualizada = await tx.fotoPortafolio.update({
+      where: { id: foto.id, barberiaId: contexto.barberiaId },
+      data: {
+        estilo: entrada.estilo,
+        descripcion: entrada.descripcion === '' ? null : entrada.descripcion,
       },
-      select: {
-        id: true,
-        clave: true,
-        perfilBarberoId: true,
-        barberiaId: true,
-        estilo: true,
-      },
+      select: seleccionFotoConConsentimiento,
     });
-    if (!foto || foto.barberiaId !== contexto.barberiaId) {
-      throw noEncontrado();
-    }
-
-    await tx.fotoPortafolio.delete({ where: { id: foto.id } });
     await tx.registroAuditoria.create({
       data: {
+        barberiaId: contexto.barberiaId,
+        actorId: contexto.usuarioId,
+        accion: 'PORTAFOLIO_FOTO_EDITADA',
+        tipoEntidad: 'FotoPortafolio',
+        entidadId: foto.id,
+        antes: { estilo: foto.estilo, descripcion: foto.descripcion },
+        despues: { estilo: actualizada.estilo, descripcion: actualizada.descripcion },
+      },
+    });
+    return actualizada;
+  }, OPCIONES_TRANSACCION);
+  return serializarFotoConConsentimiento(actualizada);
+}
+
+// D-74, D-106: permisos y auditoría compartidos por DELETE y borrado múltiple.
+export async function eliminarFotos(
+  contexto: ContextoPortafolio,
+  ids: readonly string[],
+): Promise<void> {
+  const eliminadas = await baseDatos.$transaction(async (tx) => {
+    const fotos = await bloquearFotos(tx, contexto, ids, 'eliminar');
+    await tx.fotoPortafolio.deleteMany({
+      where: { id: { in: fotos.map(({ id }) => id) }, barberiaId: contexto.barberiaId },
+    });
+    await tx.registroAuditoria.createMany({
+      data: fotos.map((foto) => ({
         barberiaId: contexto.barberiaId,
         actorId: contexto.usuarioId,
         accion: 'PORTAFOLIO_FOTO_ELIMINADA',
         tipoEntidad: 'FotoPortafolio',
         entidadId: foto.id,
-        antes: {
-          perfilBarberoId: foto.perfilBarberoId,
-          estilo: foto.estilo,
-          clave: foto.clave,
-        },
+        antes: { perfilBarberoId: foto.perfilBarberoId, estilo: foto.estilo, clave: foto.clave },
         despues: Prisma.JsonNull,
-      },
+      })),
     });
-    return foto.clave;
+    return fotos;
   }, OPCIONES_TRANSACCION);
 
-  await eliminarArchivoPortafolio(claveEliminada);
+  await Promise.all(eliminadas.map(({ clave }) => eliminarArchivoPortafolio(clave)));
+}
+
+export async function eliminarFoto(
+  contexto: ContextoPortafolio,
+  fotoIdRuta: string,
+): Promise<void> {
+  await eliminarFotos(contexto, [normalizarUuid(fotoIdRuta)]);
 }
