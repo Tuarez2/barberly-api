@@ -101,7 +101,10 @@ describe('T10.115 (D-109): perfil de barbero', () => {
       const vistaPrevia = await consultarPerfil(usuarioId);
       expect(vistaPrevia.status).toBe(200);
       expect(vistaPrevia.headers['cache-control']).toBe('private, no-store');
-      expect(vistaPrevia.body.datos).toMatchObject({ nombreVisible: 'Carlos', aceptaReservas: false });
+      expect(vistaPrevia.body.datos).toMatchObject({
+        nombreVisible: 'Carlos',
+        aceptaReservas: false,
+      });
     }
     esperarNoEncontrado(await consultarPerfil(companeroId));
     esperarNoEncontrado(await consultarPerfil(IDS_PRUEBA.propietarioOtra));
