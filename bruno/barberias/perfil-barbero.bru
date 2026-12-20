@@ -1,0 +1,28 @@
+meta {
+  name: Perfil de un barbero para reservar
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/{{barberoId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.nombreVisible: isString
+  res.body.datos.barberia.id: eq {{barberiaId}}
+  res.body.datos.barberia.nombre: isString
+  res.body.datos.servicios: isArray
+  res.body.datos.atiende: isBoolean
+}
+
+docs {
+  D-109. Lee los datos públicos de un barbero de la barbería indicada. Puede devolver servicios vacíos. Una barbería sin publicar es visible para su propietario activo y el propio barbero activo. Ejecuta el canje de Firebase antes de consultar.
+}

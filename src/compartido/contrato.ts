@@ -1008,6 +1008,23 @@ export const esquemaRespuestaBarberosBarberia = z.object({
 
 export type RespuestaBarberosBarberia = z.infer<typeof esquemaRespuestaBarberosBarberia>;
 
+// D-109: detalle para reservar con un perfil concreto, aunque no tenga servicios activos.
+export const esquemaPerfilBarberoReserva = esquemaBarberoBarberia
+  .pick({ nombreVisible: true, urlFoto: true })
+  .extend({
+    barberia: esquemaDetalleBarberia.pick({ id: true, nombre: true }),
+    servicios: z.array(esquemaServicioBarberia.pick({ id: true, nombre: true })),
+    atiende: z.boolean(),
+  });
+
+export type PerfilBarberoReserva = z.infer<typeof esquemaPerfilBarberoReserva>;
+
+export const esquemaRespuestaPerfilBarberoReserva = z.object({
+  datos: esquemaPerfilBarberoReserva,
+});
+
+export type RespuestaPerfilBarberoReserva = z.infer<typeof esquemaRespuestaPerfilBarberoReserva>;
+
 // Servicios de la barberia en Gestion (ADM-02, ADM-14, RN-21, RN-22, D-49): rol P.
 // - POST /barberias/:id/servicios: nombre 1 a 80 (unico en la barberia; lo revisa la API),
 //   descripcion hasta 300 (vacia: null), etiquetasEstilo codigos de ESTILOS_CORTE sin repetir

@@ -34,7 +34,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Reserva 4 Resumen | 70:410 | `(cliente)/barberias/[id]/reserva/resumen` | `POST /citas`, `PUT /citas/:id/foto-referencia` |
 | Reserva exitosa (ticket con calendario) | 70:556 | `(cliente)/barberias/[id]/reserva/exito` | Resultado de `POST /citas` o `GET /citas/:id` |
 | Detalle de barbería (2.0: corazón favorita, estrellas, pestaña Reseñas, "Cómo llegar", barra "Desde $X") | 56:132 | `(cliente)/barberias/[id]` | `GET /barberias/:id`, `/servicios`, `/barberos`, `/resenas`, `PUT`/`DELETE /barberias/:id/favorito` (D-57, D-58) |
-| Perfil del barbero desde su enlace (D-109) | Sin nodo (componentes App 2.0) | `(cliente)/barberias/[id]/barberos/[perfilId]` | Detalle, catálogo y portafolio de la barbería. Ver [Enlace y QR del barbero](especificaciones/enlace-barbero.md). |
+| Perfil del barbero desde su enlace (D-109) | Sin nodo (componentes App 2.0) | `(cliente)/barberias/[id]/barberos/[perfilId]` | `GET /barberias/:id/barberos/:perfilId` y `GET /barberias/:id/barberos/:perfilId/portafolio`. Ver [Enlace y QR del barbero](especificaciones/enlace-barbero.md). |
 | Mis citas Próximas | 71:509 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-59) |
 | Mis citas Historial (con "Reservar otra vez" y "Califica tu visita") | 71:567 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-57, D-59) |
 | Asesor de la app (pestaña Asesor del menú flotante: consentimiento, cámara, análisis y estados) | 73:665, 58:135, 73:791, 73:716, 74:726, 74:705, 74:753 | `(cliente)/(pestanas)/asesor` | `PUT /usuarios/yo/consentimiento-ia`, `POST /asesor-estilo` (D-48, D-49) |

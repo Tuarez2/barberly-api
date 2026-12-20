@@ -30,15 +30,16 @@ El enlace identifica una `Barberia` y un `PerfilBarbero`. Los servicios elegible
 
 ## API
 
-| Método | Ruta                                           | Rol                          | Éxito                                            |
-| ------ | ---------------------------------------------- | ---------------------------- | ------------------------------------------------ |
-| GET    | `/barberias/:id/personal`                      | Propietario de la barbería   | 200, Personal del panel.                         |
-| GET    | `/barberias/:id` y `/barberias/:id/servicios`  | Sesión de la app, según D-32 | 200, detalle y catálogo.                         |
-| GET    | `/barberias/:id/barberos`                      | Sesión de la app, según D-32 | 200, catálogo de barberos con servicios activos. |
-| GET    | `/barberias/:id/barberos/:perfilId/portafolio` | Sesión de la app, según D-74 | 200, trabajos del perfil.                        |
-| GET    | `/usuarios/yo`                                 | Barbero con sesión           | 200, usuario y membresías.                       |
+| Método | Ruta                                           | Rol                          | Éxito                                   |
+| ------ | ---------------------------------------------- | ---------------------------- | --------------------------------------- |
+| GET    | `/barberias/:id/personal`                      | Propietario de la barbería   | 200, Personal del panel.                |
+| GET    | `/barberias/:id/barberos/:perfilId`            | Sesión de la app             | 200, datos públicos del perfil (D-109). |
+| GET    | `/barberias/:id/barberos/:perfilId/portafolio` | Sesión de la app, según D-74 | 200, trabajos del perfil.               |
+| GET    | `/usuarios/yo`                                 | Barbero con sesión           | 200, usuario y membresías.              |
 
-Disponibilidad y creación siguen [Reservas](reservas.md). La fuente para los datos de un perfil activo sin servicios queda descrita en Dudas.
+- El perfil de cliente consulta únicamente el endpoint de perfil y el portafolio. El perfil devuelve `nombreVisible`, `urlFoto`, `barberia` con solo `id` y `nombre`, `servicios` con el `id` y `nombre` públicos de cada servicio activo asignado, y `atiende`. `servicios` puede estar vacío. El catálogo BUS-07 conserva su filtro actual.
+- El endpoint requiere sesión, el filtro de barbero activo de D-33 y una barbería activa y no pausada. Si está sin publicar, solo pueden consultar el perfil su propietario activo y el barbero dueño con membresía activa, con `atiende: false` en la respuesta. Un perfil inexistente, inactivo o de otra barbería y una barbería que el usuario no pueda ver devuelven `404 NO_ENCONTRADO`.
+- Disponibilidad y creación siguen [Reservas](reservas.md).
 
 ## Errores
 
@@ -60,6 +61,7 @@ Disponibilidad y creación siguen [Reservas](reservas.md). La fuente para los da
 - Con sesión, al abrir el enlace de Mateo se ve su perfil y se puede abrir un trabajo en el visor. Si se necesita iniciar sesión, completar el perfil o aceptar los términos, se retoma el enlace al finalizar esos pasos.
 - Con un perfil inexistente, inactivo o perteneciente a otra barbería, se abre el detalle con «Este barbero ya no atiende aquí». Con una barbería no publicada o pausada, se muestra el estado previsto en D-32 o D-83.
 - Con Mateo activo y cero servicios activos en una barbería que sigue publicada y acepta reservas, se muestran su nombre, su foto si la tiene, su barbería y sus trabajos. Se muestra «Por ahora no tiene servicios disponibles para reservar.» y se omite «Reservar con Mateo».
+- Con una barbería sin publicar, el endpoint de perfil devuelve 200 al propietario activo y al barbero dueño activo, y 404 al resto. Una barbería pausada responde 404 en el endpoint de perfil. Un UUID válido ajeno, inexistente o de un barbero inactivo devuelve el mismo 404.
 - Si la barbería ofrece Corte y Barba, y Mateo solo ofrece Corte, «Reservar con Mateo» muestra únicamente Corte. Al elegirlo se abre Fecha y hora como paso 2 de 3. La disponibilidad y `POST /citas` llevan el perfil de Mateo. La reserva normal sigue pasando por Barbero.
 - Al copiar o compartir desde Perfil, el enlace corresponde a la membresía activa. Al conceder permiso, «Guardar QR» produce un PNG escaneable con nombre y marca y retira el temporal. Al denegar permiso, muestra un aviso y no crea una imagen en la galería.
 - Sin conexión y sin datos de perfil en caché, abrir el enlace muestra el aviso de conexión. Si el barbero ya tiene sus datos y el origen configurado, puede copiar, compartir y guardar el QR sin una consulta nueva.
@@ -76,7 +78,3 @@ Disponibilidad y creación siguen [Reservas](reservas.md). La fuente para los da
 ## Referencias
 
 DERCAS §3.2 y §3.3, D-32, D-72, D-73, D-74, D-82, D-83, D-109.
-
-## Dudas
-
-- El listado BUS-07 excluye perfiles sin servicios activos. El portafolio existente permite leer trabajos de un barbero activo sin servicios, pero su respuesta no trae su nombre ni su foto. Antes de T10.115 hay que acordar cómo proporcionar esos datos públicos con aislamiento por barbería. La ausencia del perfil en BUS-07 no permite clasificarlo como inactivo.
