@@ -33,7 +33,7 @@ Esquemas `esquemaConsultaDisponibilidad` y `esquemaConsultaDiasDisponibles` de `
 ### Respuestas
 
 - `GET /disponibilidad` → `{ "datos": { "fecha": "2026-12-02", "horarios": [{ "iniciaEn": "2026-12-02T14:00:00.000Z" }] } }`: inicios ascendentes en ISO UTC, sin repetir y sin barbero (D1).
-- `GET /disponibilidad/dias` → `{ "datos": [{ "fecha": "2026-12-01", "disponible": true }] }`: un elemento por día del rango pedido, en orden.
+- `GET /disponibilidad/dias` → `{ "datos": [{ "fecha": "2026-12-01", "disponible": true, "libres": 12, "cerrado": false, "primerInicio": "2026-12-01T14:00:00.000Z" }] }`: un elemento por día del rango pedido, en orden (D-110).
 - La app muestra las horas en la `zonaHoraria` que trae GET /barberias/:id (T3.2).
 
 ### Cálculo (skill `disponibilidad-horarios`, §8.6)
@@ -47,7 +47,7 @@ Por barbero y fecha local de la barbería (`Barberia.zonaHoraria`, con Luxon):
 5. Ninguno antes de ahora + `minutosMinAnticipacion` (RN-06; el inicio exacto se ofrece).
 6. Solo fechas de hoy local a hoy local + `diasMaxAnticipacion` (RN-07, D5); fuera de esa ventana o en el pasado, lista vacía o `disponible` falso.
 
-`/dias` usa el mismo cálculo y se detiene en el primer inicio de cada día.
+`/dias` usa el mismo cálculo del rango sin consultas por día (sin N+1) para obtener `libres`, `cerrado` y `primerInicio` (D-110).
 
 ### Candidatos y errores
 

@@ -73,8 +73,8 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/barberias/{id}/disponibilidad/dias',
     tags: ['reservas'],
-    summary: 'Días del calendario con horario libre (RES-03)',
-    description: `Para cualquier usuario autenticado. Un elemento por día de \`desde\` a \`hasta\` (inclusive, máximo 31), en orden; \`disponible\` es verdadero si el día conserva al menos un inicio con el mismo cálculo de GET /disponibilidad (CU-07). ${ALGORITMO} Solo lee.`,
+    summary: 'Días del calendario con horario libre (RES-03, D-110)',
+    description: `Para cualquier usuario autenticado. Un elemento por día de \`desde\` a \`hasta\` (inclusive, máximo 31), en orden; \`disponible\` es verdadero si el día conserva al menos un inicio con el mismo cálculo de GET /disponibilidad (CU-07). D-110 agrega \`libres\` (cantidad de inicios libres del día, entero >= 0), \`cerrado\` (verdadero si ningún candidato tiene jornada restante utilizable por horario, feriado/cierre, bloqueo que impide el servicio, fuera de ventana u hoy con horas ya pasadas; un día con jornada pendiente sin huecos por citas es \`cerrado: false, libres: 0\`) y \`primerInicio\` (primer inicio libre en ISO UTC o \`null\`). ${ALGORITMO} Solo lee.`,
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia, query: esquemaConsultaDiasDisponibles },
     responses: {
