@@ -657,7 +657,7 @@ export async function perfilBarbero(
     urlFoto: urlPublicaArchivo(perfil.archivoFoto),
     barberia: { id: perfil.barberia.id, nombre: perfil.barberia.nombre },
     servicios: perfil.servicios.map(({ servicio }) => servicio),
-    atiende: perfil.barberia.publicada,
+    aceptaReservas: perfil.barberia.publicada,
   };
 }
 

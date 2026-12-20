@@ -1014,7 +1014,7 @@ export const esquemaPerfilBarberoReserva = esquemaBarberoBarberia
   .extend({
     barberia: esquemaDetalleBarberia.pick({ id: true, nombre: true }),
     servicios: z.array(esquemaServicioBarberia.pick({ id: true, nombre: true })),
-    atiende: z.boolean(),
+    aceptaReservas: z.boolean(),
   });
 
 export type PerfilBarberoReserva = z.infer<typeof esquemaPerfilBarberoReserva>;

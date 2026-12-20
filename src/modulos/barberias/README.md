@@ -17,7 +17,7 @@ Registro de la barbería por su propietario, listado y detalle públicos y, más
 
 ### GET /barberias/:id/barberos/:perfilId (D-109)
 
-Exige token de acceso, ambos UUID y una consulta vacía. Devuelve `{ datos: { nombreVisible, urlFoto, barberia: { id, nombre }, servicios, atiende } }`. `servicios` contiene el `id` y `nombre` públicos de los servicios activos asignados al perfil en esa barbería, en orden por nombre. Puede estar vacío aunque el perfil siga activo. `urlFoto` es una URL pública o `null`. `atiende` vale `false` en la vista previa autorizada de una barbería sin publicar.
+Exige token de acceso, ambos UUID y una consulta vacía. Devuelve `{ datos: { nombreVisible, urlFoto, barberia: { id, nombre }, servicios, aceptaReservas } }`. `servicios` contiene el `id` y `nombre` públicos de los servicios activos asignados al perfil en esa barbería, en orden por nombre. Puede estar vacío aunque el perfil siga activo. `urlFoto` es una URL pública o `null`. `aceptaReservas` vale `false` en la vista previa autorizada de una barbería sin publicar.
 
 La barbería debe estar activa y no pausada. Para una barbería sin publicar, se admite únicamente a su propietario activo y al barbero activo dueño del perfil. Un perfil inexistente, ajeno o con membresía o cuenta inactiva responde `404 NO_ENCONTRADO`, igual que una barbería fuera de la visibilidad del solicitante. Los identificadores mal formados o la consulta con parámetros responden `422 DATOS_INVALIDOS`.
 
