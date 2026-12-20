@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
+import { type DiaDisponible, esquemaRespuestaDiasDisponibles } from '../../compartido/contrato';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import type { EstadoCita } from '../../generado/prisma/client';
 import {
@@ -114,7 +115,7 @@ async function sinBarbero(consulta: Consulta = {}): Promise<string[]> {
 async function dias(consulta: Consulta = CONSULTA_DIAS, barberiaId: string = CENTRO) {
   const respuesta = await consultarDias(consulta, undefined, barberiaId);
   expect(respuesta.status).toBe(200);
-  return respuesta.body.datos as { fecha: string; disponible: boolean }[];
+  return respuesta.body.datos as DiaDisponible[];
 }
 async function mapaDias(consulta: Consulta = CONSULTA_DIAS, barberiaId?: string) {
   return Object.fromEntries((await dias(consulta, barberiaId)).map((d) => [d.fecha, d.disponible]));
@@ -682,21 +683,35 @@ describe('RES-02: Cualquiera disponible (sin barberoId)', () => {
 });
 
 describe('RES-03: GET /api/v1/barberias/:id/disponibilidad/dias', () => {
-  it('RES-03: responde 200 { datos: [{ fecha, disponible }] } con un elemento por dia del rango, en orden', async () => {
+  it('RES-03, D-110: responde 200 { datos: [{ fecha, disponible, libres, cerrado, primerInicio }] } en orden', async () => {
     const respuesta = await consultarDias();
+    const hoyEsperado = [...bloques(HOY, '10:30', '12:30'), ...bloques(HOY, '14:00', '18:30')];
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.body).toEqual({
-      datos: ['01', '02', '03', '04', '05', '06', '07'].map((dia) => ({
-        fecha: `2026-12-${dia}`,
-        disponible: true,
-      })),
+    expect(esquemaRespuestaDiasDisponibles.parse(respuesta.body)).toEqual({
+      datos: ['01', '02', '03', '04', '05', '06', '07'].map((dia) => {
+        const fecha = `2026-12-${dia}`;
+        const esHoy = fecha === HOY;
+        return {
+          fecha,
+          disponible: true,
+          libres: esHoy ? hoyEsperado.length : DIA_COMPLETO.length,
+          cerrado: false,
+          primerInicio: iso(fecha, esHoy ? '10:30' : '09:00'),
+        };
+      }),
     });
   });
 
   it('desde igual a hasta responde un solo dia', async () => {
     expect(await dias({ ...CONSULTA_DIAS, desde: MIERCOLES, hasta: MIERCOLES })).toEqual([
-      { fecha: MIERCOLES, disponible: true },
+      {
+        fecha: MIERCOLES,
+        disponible: true,
+        libres: DIA_COMPLETO.length,
+        cerrado: false,
+        primerInicio: iso(MIERCOLES, '09:00'),
+      },
     ]);
   });
 
@@ -790,16 +805,26 @@ describe('RES-03: GET /api/v1/barberias/:id/disponibilidad/dias', () => {
     });
   });
 
-  it('un dia lleno de citas es falso; al cancelar una vuelve a ser verdadero', async () => {
+  it('un dia lleno de citas es falso (cerrado: false, libres: 0); al cancelar una vuelve a ser verdadero', async () => {
     await horarioPropioDeCarlos(MIERCOLES_DIA, { horaApertura: '09:00', horaCierre: '10:00' });
     const primera = await citaDeCarlos('09:00');
     await citaDeCarlos('09:30');
     const consulta = { ...CONSULTA_DIAS, desde: MIERCOLES, hasta: MIERCOLES };
 
-    expect(await dias(consulta)).toEqual([{ fecha: MIERCOLES, disponible: false }]);
+    expect(await dias(consulta)).toEqual([
+      { fecha: MIERCOLES, disponible: false, libres: 0, cerrado: false, primerInicio: null },
+    ]);
 
     await baseDatos.cita.update({ where: { id: primera.id }, data: { estado: 'CANCELADA' } });
-    expect(await dias(consulta)).toEqual([{ fecha: MIERCOLES, disponible: true }]);
+    expect(await dias(consulta)).toEqual([
+      {
+        fecha: MIERCOLES,
+        disponible: true,
+        libres: 1,
+        cerrado: false,
+        primerInicio: iso(MIERCOLES, '09:00'),
+      },
+    ]);
   });
 
   it('una cita a las 20:00 locales cuenta en su fecha local, no en la fecha UTC', async () => {
@@ -829,11 +854,219 @@ describe('RES-03: GET /api/v1/barberias/:id/disponibilidad/dias', () => {
     await crearLuis({ dias: [MIERCOLES_DIA], horaApertura: '15:00', horaCierre: '17:00' });
     const consulta = { servicioId: CORTE, desde: MIERCOLES, hasta: MIERCOLES };
 
-    expect(await dias(consulta)).toEqual([{ fecha: MIERCOLES, disponible: true }]);
+    expect(await dias(consulta)).toEqual([
+      {
+        fecha: MIERCOLES,
+        disponible: true,
+        libres: bloques(MIERCOLES, '15:00', '16:30').length,
+        cerrado: false,
+        primerInicio: iso(MIERCOLES, '15:00'),
+      },
+    ]);
 
-    // D-33: con su Usuario inactivo, Luis deja de contar.
+    // D-33: con su Usuario inactivo, Luis deja de contar y el dia queda cerrado.
     await baseDatos.usuario.update({ where: { id: USUARIO_LUIS }, data: { activo: false } });
-    expect(await dias(consulta)).toEqual([{ fecha: MIERCOLES, disponible: false }]);
+    expect(await dias(consulta)).toEqual([
+      { fecha: MIERCOLES, disponible: false, libres: 0, cerrado: true, primerInicio: null },
+    ]);
+  });
+});
+
+describe('D-110: libres, cerrado y primerInicio en GET /api/v1/barberias/:id/disponibilidad/dias', () => {
+  it('coincide exactamente con GET /disponibilidad (libres y primerInicio) con barberoId, Cualquiera disponible y excluirCitaId', async () => {
+    await horarioPropioDeCarlos(MIERCOLES_DIA, { horaApertura: '10:00', horaCierre: '12:00' });
+    const citaCarlos = await citaDeCarlos('10:00');
+    await crearLuis({ dias: [MIERCOLES_DIA], horaApertura: '09:00', horaCierre: '11:00' });
+
+    // 1. Con barberoId explicito (Carlos tiene 10:00 ocupada → arranca en 10:30).
+    const horariosBarbero = await horarios({ fecha: MIERCOLES, barberoId: CARLOS });
+    const [diaBarbero] = await dias({
+      servicioId: CORTE,
+      barberoId: CARLOS,
+      desde: MIERCOLES,
+      hasta: MIERCOLES,
+    });
+    expect(diaBarbero).toEqual({
+      fecha: MIERCOLES,
+      disponible: true,
+      libres: horariosBarbero.length,
+      cerrado: false,
+      primerInicio: horariosBarbero[0],
+    });
+    expect(diaBarbero?.primerInicio).toBe(iso(MIERCOLES, '10:30'));
+
+    // 2. Con Cualquiera disponible (union sin duplicados; Luis empieza antes a las 09:00).
+    const horariosCualquiera = await sinBarbero({ fecha: MIERCOLES });
+    const [diaCualquiera] = await dias({
+      servicioId: CORTE,
+      desde: MIERCOLES,
+      hasta: MIERCOLES,
+    });
+    expect(diaCualquiera).toEqual({
+      fecha: MIERCOLES,
+      disponible: true,
+      libres: horariosCualquiera.length,
+      cerrado: false,
+      primerInicio: horariosCualquiera[0],
+    });
+    expect(diaCualquiera?.primerInicio).toBe(iso(MIERCOLES, '09:00'));
+
+    // 3. Con excluirCitaId propio (libera 10:00-10:30 de Carlos y coincide con GET /disponibilidad).
+    const horariosExcluyendo = await horarios({
+      fecha: MIERCOLES,
+      barberoId: CARLOS,
+      excluirCitaId: citaCarlos.id,
+    });
+    const [diaExcluyendo] = await dias({
+      servicioId: CORTE,
+      barberoId: CARLOS,
+      desde: MIERCOLES,
+      hasta: MIERCOLES,
+      excluirCitaId: citaCarlos.id,
+    });
+    expect(diaExcluyendo).toEqual({
+      fecha: MIERCOLES,
+      disponible: true,
+      libres: horariosExcluyendo.length,
+      cerrado: false,
+      primerInicio: horariosExcluyendo[0],
+    });
+    expect(diaExcluyendo?.libres).toBeGreaterThan(diaBarbero?.libres ?? 0);
+    expect(diaExcluyendo?.primerInicio).toBe(iso(MIERCOLES, '10:00'));
+  });
+
+  it('cerrado por horario (barberia sin horario o barbero sin horario propio, D-31)', async () => {
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { perfilBarberoId: CARLOS, diaSemana: MIERCOLES_DIA },
+    });
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: CENTRO, perfilBarberoId: null, diaSemana: 0 },
+    });
+
+    const resultado = await dias();
+    const miercoles = resultado.find((d) => d.fecha === MIERCOLES);
+    const domingo = resultado.find((d) => d.fecha === '2026-12-06');
+
+    expect(miercoles).toEqual({
+      fecha: MIERCOLES,
+      disponible: false,
+      libres: 0,
+      cerrado: true,
+      primerInicio: null,
+    });
+    expect(domingo).toEqual({
+      fecha: '2026-12-06',
+      disponible: false,
+      libres: 0,
+      cerrado: true,
+      primerInicio: null,
+    });
+  });
+
+  it('cerrado por cierre de toda la barberia o bloqueo de dia completo del barbero (RN-26)', async () => {
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      iniciaEn: local('2026-12-03', '00:00'),
+      terminaEn: local('2026-12-04', '00:00'),
+      motivo: 'Feriado',
+    });
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      iniciaEn: local('2026-12-04', '00:00'),
+      terminaEn: local('2026-12-05', '00:00'),
+      motivo: 'Dia libre',
+    });
+
+    const resultado = await dias({ ...CONSULTA_DIAS, desde: '2026-12-03', hasta: '2026-12-04' });
+    expect(resultado).toEqual([
+      { fecha: '2026-12-03', disponible: false, libres: 0, cerrado: true, primerInicio: null },
+      { fecha: '2026-12-04', disponible: false, libres: 0, cerrado: true, primerInicio: null },
+    ]);
+  });
+
+  it('cerrado cuando los bloqueos parciales de un dia abierto dejan menos tiempo que el servicio', async () => {
+    // Jornada 09:00-10:00 con servicio de 30 min; bloqueo 09:15-09:45 deja dos tramos de 15 min.
+    await horarioPropioDeCarlos(MIERCOLES_DIA, { horaApertura: '09:00', horaCierre: '10:00' });
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      iniciaEn: local(MIERCOLES, '09:15'),
+      terminaEn: local(MIERCOLES, '09:45'),
+    });
+
+    expect(await dias({ ...CONSULTA_DIAS, desde: MIERCOLES, hasta: MIERCOLES })).toEqual([
+      { fecha: MIERCOLES, disponible: false, libres: 0, cerrado: true, primerInicio: null },
+    ]);
+  });
+
+  it('hoy sin horas restantes (RN-06) sale cerrado: true; hoy con jornada pendiente llena de citas sale cerrado: false', async () => {
+    // Caso 1: a las 18:01 (anticipacion 30 min, cierre 19:00, servicio 30 min) no queda jornada util.
+    fijarAhora(new Date(local(HOY, '18:00').getTime() + 60_000));
+    const trasCierre = await dias({ ...CONSULTA_DIAS, desde: HOY, hasta: MIERCOLES });
+    expect(trasCierre[0]).toEqual({
+      fecha: HOY,
+      disponible: false,
+      libres: 0,
+      cerrado: true,
+      primerInicio: null,
+    });
+    expect(trasCierre[1]?.cerrado).toBe(false);
+    expect(trasCierre[1]?.libres).toBe(DIA_COMPLETO.length);
+
+    // Caso 2: a las 17:00 quedan 17:30-19:00, pero todas ocupadas por citas → Lleno (cerrado: false).
+    fijarAhora(local(HOY, '17:00'));
+    await citaDeCarlos('17:30', { fecha: HOY });
+    await citaDeCarlos('18:00', { fecha: HOY });
+    await citaDeCarlos('18:30', { fecha: HOY });
+    const hoyLleno = await dias({ ...CONSULTA_DIAS, desde: HOY, hasta: HOY });
+    expect(hoyLleno).toEqual([
+      { fecha: HOY, disponible: false, libres: 0, cerrado: false, primerInicio: null },
+    ]);
+  });
+
+  it('Cualquiera disponible: cerrado: false si un barbero esta cerrado pero otro atiende aunque este lleno', async () => {
+    // Carlos sin horario el miercoles; Luis atiende 15:00-15:30 pero tiene cita ahi.
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { perfilBarberoId: CARLOS, diaSemana: MIERCOLES_DIA },
+    });
+    await crearLuis({ dias: [MIERCOLES_DIA], horaApertura: '15:00', horaCierre: '15:30' });
+    await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: LUIS,
+      servicioId: CORTE,
+      iniciaEn: local(MIERCOLES, '15:00'),
+    });
+
+    expect(await dias({ servicioId: CORTE, desde: MIERCOLES, hasta: MIERCOLES })).toEqual([
+      { fecha: MIERCOLES, disponible: false, libres: 0, cerrado: false, primerInicio: null },
+    ]);
+  });
+
+  it('zona horaria de la barberia: primerInicio en UTC y dias pasados en esa zona salen cerrados', async () => {
+    await actualizarBarberia(NORTE, { zonaHoraria: 'Europe/Madrid' });
+    await crearHorarioDePrueba({ barberiaId: NORTE, perfilBarberoId: ANDRES });
+    // 03:00 UTC del 2: en Madrid ya es 2 (04:00), asi que el 1 es pasado (cerrado: true).
+    fijarAhora(new Date('2026-12-02T03:00:00Z'));
+
+    const resultado = await dias(
+      { servicioId: CORTE_NORTE, barberoId: ANDRES, desde: HOY, hasta: MIERCOLES },
+      NORTE,
+    );
+    const libresMadrid = [
+      ...bloques(MIERCOLES, '09:00', '12:30', MADRID),
+      ...bloques(MIERCOLES, '14:00', '18:30', MADRID),
+    ].length;
+    expect(resultado).toEqual([
+      { fecha: HOY, disponible: false, libres: 0, cerrado: true, primerInicio: null },
+      {
+        fecha: MIERCOLES,
+        disponible: true,
+        libres: libresMadrid,
+        cerrado: false,
+        primerInicio: iso(MIERCOLES, '09:00', MADRID),
+      },
+    ]);
   });
 });
 
