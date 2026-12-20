@@ -422,34 +422,21 @@ function bloqueosDe(perfilId: string, datos: DatosRango): Intervalo[] {
   return [...datos.bloqueosGenerales, ...(datos.bloqueosPropios.get(perfilId) ?? [])];
 }
 
-// Inicios libres de un barbero en un dia (pasos 1 a 5 de la skill). Con soloUno para en el primero.
-function iniciosDeBarbero(
-  perfilId: string,
-  local: DiaLocal,
-  datos: DatosRango,
+// Inicios en bloques de 15 min donde cabe la duracion completa y no antes de minimoInicio (RN-06, RN-10).
+function iniciosEnTramos(
+  bloques: number[],
+  tramos: Intervalo[],
   duracionMs: number,
   minimoInicio: number,
   soloUno: boolean,
 ): number[] {
-  const dia = jornada(perfilId, local, datos);
-  if (!dia) return [];
-
-  // RN-05: pausas; RN-26: bloqueos; RN-04: citas.
-  const ocupados: Intervalo[] = [
-    ...dia.pausas,
-    ...bloqueosDe(perfilId, datos),
-    ...(datos.citasPropias.get(perfilId) ?? []),
-  ];
-  const libres = restar(dia.trabajo, ocupados);
-
-  // RN-10: cabe la duracion completa; RN-06: no antes de ahora + minutosMinAnticipacion.
   const inicios: number[] = [];
   let tramo = 0;
-  for (const bloque of local.bloques) {
+  for (const bloque of bloques) {
     if (bloque < minimoInicio) continue;
     // Tramos ordenados: el que termina antes de bloque + duracion tampoco sirve a los siguientes.
-    while (tramo < libres.length && (libres[tramo]?.fin ?? 0) < bloque + duracionMs) tramo += 1;
-    const libre = libres[tramo];
+    while (tramo < tramos.length && (tramos[tramo]?.fin ?? 0) < bloque + duracionMs) tramo += 1;
+    const libre = tramos[tramo];
     if (!libre) break;
     if (libre.inicio <= bloque) {
       inicios.push(bloque);
@@ -457,6 +444,40 @@ function iniciosDeBarbero(
     }
   }
   return inicios;
+}
+
+// Evalua un barbero en un dia (pasos 1 a 5 de la skill + D-110).
+// `atiende` es true solo si la jornada restante sin citas (restando pausas y bloqueos, desde
+// minimoInicio) admite al menos un inicio donde quepa el servicio; si no, tampoco hay inicios.
+function evaluarDiaDeBarbero(
+  perfilId: string,
+  local: DiaLocal,
+  datos: DatosRango,
+  duracionMs: number,
+  minimoInicio: number,
+  soloUno: boolean,
+): { atiende: boolean; inicios: number[] } {
+  const dia = jornada(perfilId, local, datos);
+  if (!dia) return { atiende: false, inicios: [] };
+
+  // RN-05: pausas; RN-26: bloqueos.
+  const pausasYBloqueos: Intervalo[] = [...dia.pausas, ...bloqueosDe(perfilId, datos)];
+  const sinBloqueos = restar(dia.trabajo, pausasYBloqueos);
+  const citasBarbero = datos.citasPropias.get(perfilId);
+  if (!citasBarbero || citasBarbero.length === 0) {
+    const inicios = iniciosEnTramos(local.bloques, sinBloqueos, duracionMs, minimoInicio, soloUno);
+    return { atiende: inicios.length > 0, inicios };
+  }
+  if (iniciosEnTramos(local.bloques, sinBloqueos, duracionMs, minimoInicio, true).length === 0) {
+    return { atiende: false, inicios: [] };
+  }
+
+  // RN-04: citas activas.
+  const libres = restar(dia.trabajo, [...pausasYBloqueos, ...citasBarbero]);
+  return {
+    atiende: true,
+    inicios: iniciosEnTramos(local.bloques, libres, duracionMs, minimoInicio, soloUno),
+  };
 }
 
 // RN-06, RN-07, D5: primer inicio permitido y fechas locales de hoy a hoy + diasMaxAnticipacion.
@@ -469,15 +490,16 @@ function ventana(barberia: Barberia, instante: Date) {
   };
 }
 
-// Calcula los dias locales [desde, hasta] (AAAA-MM-DD) en la zona de la barberia. soloUno: para
-// /dias basta un inicio por dia. RN-07 y D5: solo de hoy local a hoy + diasMaxAnticipacion.
+// Calcula los dias locales [desde, hasta] (AAAA-MM-DD) en la zona de la barberia. RN-07 y D5:
+// solo de hoy local a hoy + diasMaxAnticipacion. D-110: cerrado indica que ningun candidato tiene
+// jornada restante utilizable ese dia (horario, cierre/bloqueo, ventana u hoy ya pasado).
 async function calcular(
   preparacion: Preparacion,
   desde: string,
   hasta: string,
   soloUno: boolean,
   excluirCitaId?: string,
-): Promise<{ fecha: string; inicios: number[] }[]> {
+): Promise<{ fecha: string; inicios: number[]; cerrado: boolean }[]> {
   const { barberia, duracionMs, candidatos } = preparacion;
   const zona = barberia.zonaHoraria;
   const instante = ahora();
@@ -497,7 +519,7 @@ async function calcular(
   const primera = desde > hoyFecha ? desde : hoyFecha;
   const ultima = hasta < ultimaFecha ? hasta : ultimaFecha;
   if (primera > ultima || candidatos.length === 0) {
-    return fechas.map((fecha) => ({ fecha, inicios: [] }));
+    return fechas.map((fecha) => ({ fecha, inicios: [], cerrado: true }));
   }
 
   const inicioRango = DateTime.fromISO(primera, { zone: zona }).startOf('day');
@@ -513,24 +535,27 @@ async function calcular(
   );
 
   return fechas.map((fecha) => {
-    if (fecha < primera || fecha > ultima) return { fecha, inicios: [] };
+    if (fecha < primera || fecha > ultima) return { fecha, inicios: [], cerrado: true };
     const local = diaLocal(DateTime.fromISO(fecha, { zone: zona }).startOf('day'));
     // Cualquiera disponible: union de los candidatos sin repetir inicios.
     const union = new Set<number>();
+    let algunoAtiende = false;
     for (const perfilId of candidatos) {
-      for (const inicio of iniciosDeBarbero(
+      const resultado = evaluarDiaDeBarbero(
         perfilId,
         local,
         datos,
         duracionMs,
         minimoInicio,
         soloUno,
-      )) {
+      );
+      if (resultado.atiende) algunoAtiende = true;
+      for (const inicio of resultado.inicios) {
         union.add(inicio);
       }
       if (soloUno && union.size > 0) break;
     }
-    return { fecha, inicios: [...union].sort((a, b) => a - b) };
+    return { fecha, inicios: [...union].sort((a, b) => a - b), cerrado: !algunoAtiende };
   });
 }
 
@@ -596,7 +621,7 @@ export async function primerHorarioHoy(
   }
 }
 
-// RES-03: un elemento por dia del rango; disponible si conserva al menos un inicio (CU-07).
+// RES-03, D-110: un elemento por dia del rango con disponible, libres, cerrado y primerInicio.
 export async function diasDisponibles(
   id: string,
   consulta: ConsultaDiasDisponibles,
@@ -608,8 +633,14 @@ export async function diasDisponibles(
     consulta.excluirCitaId,
     usuarioId,
   );
-  const dias = await calcular(preparacion, consulta.desde, consulta.hasta, true, excluir);
-  return dias.map((dia) => ({ fecha: dia.fecha, disponible: dia.inicios.length > 0 }));
+  const dias = await calcular(preparacion, consulta.desde, consulta.hasta, false, excluir);
+  return dias.map((dia) => ({
+    fecha: dia.fecha,
+    disponible: dia.inicios.length > 0,
+    libres: dia.inicios.length,
+    cerrado: dia.cerrado,
+    primerInicio: dia.inicios[0] !== undefined ? new Date(dia.inicios[0]).toISOString() : null,
+  }));
 }
 
 // Agenda (T4.2, AGE-01, HU-AGE-01): jornada efectiva y tramos libres de un barbero por fecha local,

@@ -1519,9 +1519,13 @@ export const esquemaRespuestaDisponibilidad = z.object({ datos: esquemaDisponibi
 export type RespuestaDisponibilidad = z.infer<typeof esquemaRespuestaDisponibilidad>;
 
 // Un elemento por dia del rango pedido, en orden; disponible si conserva al menos un inicio (CU-07).
+// D-110: libres (inicios libres), cerrado (sin jornada restante utilizable) y primerInicio (ISO UTC o null).
 export const esquemaDiaDisponible = z.object({
   fecha: z.string().regex(FORMATO_FECHA_LOCAL),
   disponible: z.boolean(),
+  libres: z.number().int().min(0),
+  cerrado: z.boolean(),
+  primerInicio: z.iso.datetime().nullable(),
 });
 
 export type DiaDisponible = z.infer<typeof esquemaDiaDisponible>;
