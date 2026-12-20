@@ -12,7 +12,7 @@ Permitir que cada barbero comparta un enlace o un QR propio y que el cliente pue
 | D-109, ADM-04         | Ofrecer QR, copia del enlace y descarga PNG en Personal para cada barbero activo.                                                         | Debe      |
 | D-109, BUS-07, D-74   | Abrir el perfil del barbero en la app y mostrar su foto, nombre, barbería, servicios activos que ofrece y trabajos en el visor existente. | Debe      |
 | D-109, RES-01, RES-02 | Iniciar la reserva con el barbero del perfil elegido y ofrecer solo sus servicios activos.                                                | Debe      |
-| D-109, D-72           | Mostrar «Mi enlace para reservar» en el perfil del barbero con QR grande, copia, hoja nativa de compartir y guardado en galería.          | Debe      |
+| D-109, D-72           | Mostrar «Mi enlace para reservar» en una pantalla propia del perfil del barbero, con una fila en Perfil → Barberías, con QR grande, copia, hoja nativa de compartir y guardado en galería.          | Debe      |
 
 ## Reglas aplicables
 
@@ -52,7 +52,7 @@ El enlace identifica una `Barberia` y un `PerfilBarbero`. Los servicios elegible
 | Enlace público de reserva del barbero | —                               | `/b/:barberiaId/barbero/:perfilId`             |
 | «Enlace para reservar» en Personal    | 18:1315, referencia del detalle | `/equipo/:membresiaId`                         |
 | Perfil del barbero para el cliente    | Sin nodo                        | `(cliente)/barberias/[id]/barberos/[perfilId]` |
-| «Mi enlace para reservar» en Perfil   | 79:1454, referencia de Perfil   | `(barbero)/agenda/(pestanas)/perfil`           |
+| «Mi enlace para reservar» (pantalla)  | 79:1454, referencia de Perfil   | `(barbero)/agenda/perfil/enlace`               |
 
 ## Criterios de aceptación
 

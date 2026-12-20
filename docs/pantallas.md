@@ -93,7 +93,7 @@ Las pantallas comunes de §10.5 (Editar perfil, Invitaciones, Cambiar de barber�
 | Bloquear horario con conflicto | 78:1277 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos` |
 | Mi disponibilidad | 79:1206 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios?barberoId=` (D-44) |
 | Perfil (incluye Apariencia Claro/Oscuro/Sistema) | 79:1454 | `(barbero)/agenda/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion`, `PUT` y `DELETE /usuarios/yo/foto` (D-55, D-56, E4B.N) |
-| Mi enlace para reservar (D-109) | 79:1454 (referencia de Perfil) | `(barbero)/agenda/(pestanas)/perfil` | QR local a partir de la membresía activa de `GET /usuarios/yo`. |
+| Mi enlace para reservar (D-109) | 79:1454 (referencia de Perfil) | `(barbero)/agenda/perfil/enlace` (fila «Mi enlace para reservar» en Perfil → Barberías, antes de «Mis trabajos», solo con perfil de barbero en la membresía activa) | QR local a partir de la membresía activa de `GET /usuarios/yo`; el nombre público sale de `GET /barberias/:id/barberos/:perfilId` en caché. |
 | Cambiar contraseña (barbero, solo proveedor correo) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/cambiar-clave` | Firebase `reauthenticateWithCredential` + `updatePassword` / `sendPasswordResetEmail` (D-56) |
 | Preferencias de notificaciones (barbero, NOT-07) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/notificaciones` | `GET` y `PATCH /usuarios/yo/preferencias-notificaciones` (D-55) |
 | Ayuda (barbero) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/ayuda` | — (preguntas frecuentes y enlaces de soporte opcionales, D-56) |
