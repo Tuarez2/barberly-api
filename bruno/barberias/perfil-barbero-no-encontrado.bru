@@ -1,0 +1,24 @@
+meta {
+  name: Perfil de barbero no encontrado
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/00000000-0000-4000-8000-000000000900
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.codigo: eq NO_ENCONTRADO
+}
+
+docs {
+  D-109. Un perfil inexistente, ajeno, inactivo o no visible produce el mismo 404.
+}

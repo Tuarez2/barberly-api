@@ -440,7 +440,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.112 | App y docs: pruebas de la lista, capturas Maestro, D-108, pantallas y validación a 720×1280, densidad 320 y fuente 1,3 en claro y oscuro | D-26, D-108 | `tarea/agenda-lista-validacion` | T10.111 | hecha |
 | T10.113 | Docs: decisión D-109, especificación, pantallas y hoja de ruta del Enlace y QR del barbero | D-72, D-82, D-109, BUS-07, RES-02 | `tarea/enlace-barbero-especificacion` | E4D.Z | hecha |
 | T10.114 | Panel: ruta pública sin datos ni llamadas a la API, QR del barbero activo en Personal, copia, descarga PNG, configuración y pruebas | ADM-04, D-82, D-109 | `tarea/enlace-barbero-panel` | T10.113 | pendiente |
-| T10.115 | App: enlace profundo y retorno tras el acceso, perfil de barbero y visor, casos de visibilidad, ausencia de servicios activos y pruebas | BUS-07, D-32, D-73, D-74, D-82, D-83, D-109 | `tarea/enlace-barbero-perfil` | T10.113 | pendiente |
+| T10.115 | API y app: endpoint de perfil sin alterar el catálogo, contrato compartido, enlace profundo y retorno tras el acceso, perfil con visor y pruebas de visibilidad y servicios vacíos | BUS-07, D-32, D-73, D-74, D-82, D-83, D-109 | `tarea/enlace-barbero-perfil` | T10.113 | hecha |
 | T10.116 | App: reserva desde el perfil con barbero preseleccionado, servicios filtrados, salto a Fecha y hora y regresión de la reserva normal | RES-01, RES-02, D-109 | `tarea/enlace-barbero-reserva` | T10.115 | pendiente |
 | T10.117 | App: QR del perfil propio, copiar, compartir y guardar PNG en galería, configuración, pruebas y validación en Android | D-26, D-72, D-73, D-109 | `tarea/enlace-barbero-compartir` | T10.114, T10.116 | pendiente |
 

@@ -6,11 +6,13 @@ import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion
 import {
   esquemaConsultaBarberias,
   esquemaConsultaBarberosBarberia,
+  esquemaParametrosPerfilBarbero,
   esquemaRegistroBarberia,
   esquemaRespuestaBarberiaRegistrada,
   esquemaRespuestaBarberosBarberiaDoc,
   esquemaRespuestaDetalleBarberiaDoc,
   esquemaRespuestaListadoBarberiasDoc,
+  esquemaRespuestaPerfilBarberoReservaDoc,
   esquemaConsultaServiciosDoc,
   esquemaRespuestaServiciosBarberiaDoc,
   esquemaRespuestaServiciosGestionDoc,
@@ -155,6 +157,26 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
         'NO_ENCONTRADO: barbería no visible o servicio inexistente o de otra barbería',
       ),
       422: ERROR_CONSULTA,
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/barberos/{perfilId}',
+    tags: ['barberias'],
+    summary: 'Perfil de un barbero para reservar (D-109)',
+    description:
+      'Requiere una barbería activa y no pausada. Si no está publicada, solo pueden consultar el perfil su propietario activo y el propio barbero activo, con atiende=false. El objeto barberia contiene solo id y nombre. Los servicios activos asignados se devuelven por nombre y pueden estar vacíos. El catálogo de barberos mantiene su propio filtro.',
+    security: SEGURIDAD_BEARER,
+    request: { params: esquemaParametrosPerfilBarbero },
+    responses: {
+      200: {
+        description: 'Datos públicos del perfil y sus servicios activos',
+        content: { 'application/json': { schema: esquemaRespuestaPerfilBarberoReservaDoc } },
+      },
+      401: ERROR_SESION,
+      404: respuestaError('NO_ENCONTRADO: perfil inexistente, ajeno, inactivo o no visible'),
+      422: respuestaError('DATOS_INVALIDOS: ambos parámetros de ruta deben ser UUID, sin consulta'),
     },
   });
 

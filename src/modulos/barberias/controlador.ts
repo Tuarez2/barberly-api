@@ -7,9 +7,11 @@ import type {
   ConsultaBarberias,
   ConsultaBarberosBarberia,
   EntradaRegistroBarberia,
+  ParametrosPerfilBarbero,
   RespuestaBarberosBarberia,
   RespuestaDetalleBarberia,
   RespuestaListadoBarberias,
+  RespuestaPerfilBarberoReserva,
   RespuestaServiciosBarberia,
 } from './esquemas';
 import * as servicio from './servicio';
@@ -68,6 +70,16 @@ export async function listarBarberos(
     req.validado as ConsultaBarberosBarberia,
   );
   res.status(200).json({ datos, meta });
+}
+
+export async function perfilBarbero(
+  req: Request,
+  res: Response<RespuestaPerfilBarberoReserva>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const { id, perfilId } = req.validado as ParametrosPerfilBarbero;
+  const datos = await servicio.perfilBarbero(id, perfilId, req.usuario.id);
+  res.set('Cache-Control', 'private, no-store').status(200).json({ datos });
 }
 
 // BUS-09, D-58: 204 sin cuerpo; el id ya llega validado como UUID (DATOS_INVALIDOS si no).

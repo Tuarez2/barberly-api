@@ -11,6 +11,8 @@ import { redesDisponibles } from '../../compartido/redes-sociales';
 import { funcionalidadDisponible } from '../../compartido/plan';
 import { nuevaPrueba } from '../../compartido/suscripcion';
 import {
+  filtroBarberoActivo,
+  filtroSuscripcionVigente,
   sqlBarberiaAceptaReservas,
   sqlSuscripcionPermiteReservas,
 } from '../../compartido/publicacion';
@@ -27,6 +29,7 @@ import type {
   ConsultaBarberosBarberia,
   DetalleBarberia,
   EntradaRegistroBarberia,
+  PerfilBarberoReserva,
   RespuestaBarberosBarberia,
   RespuestaListadoBarberias,
   RespuestaServiciosBarberia,
@@ -611,6 +614,51 @@ export async function listarServicios(
     return { ...servicio, precio: precio.toFixed(2), ...(urlMiniatura ? { urlMiniatura } : {}) };
   });
   return { datos, meta: { total: datos.length } };
+}
+
+// D-109: el enlace identifica una pareja barbería/perfil. La proyección es pública también
+// cuando quien la solicita tiene acceso para ver su barbería sin publicar.
+export async function perfilBarbero(
+  id: string,
+  perfilId: string,
+  usuarioId: string,
+): Promise<PerfilBarberoReserva> {
+  const barberiaId = id.toLowerCase();
+  const perfil = await baseDatos.perfilBarbero.findFirst({
+    where: {
+      id: perfilId.toLowerCase(),
+      ...filtroBarberoActivo(barberiaId),
+      barberia: {
+        activo: true,
+        visibleParaClientes: true,
+        suscripcion: filtroSuscripcionVigente(),
+      },
+      OR: [
+        { barberia: { publicada: true } },
+        { barberia: { membresias: { some: { usuarioId, rol: 'PROPIETARIO', estado: 'ACTIVO' } } } },
+        { membresia: { usuarioId } },
+      ],
+    },
+    select: {
+      nombreVisible: true,
+      archivoFoto: true,
+      barberia: { select: { id: true, nombre: true, publicada: true } },
+      servicios: {
+        where: { barberiaId, servicio: { barberiaId, activo: true } },
+        orderBy: [{ servicio: { nombre: 'asc' } }, { servicioId: 'asc' }],
+        select: { servicio: { select: { id: true, nombre: true } } },
+      },
+    },
+  });
+  if (!perfil) throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese barbero');
+
+  return {
+    nombreVisible: perfil.nombreVisible,
+    urlFoto: urlPublicaArchivo(perfil.archivoFoto),
+    barberia: { id: perfil.barberia.id, nombre: perfil.barberia.nombre },
+    servicios: perfil.servicios.map(({ servicio }) => servicio),
+    atiende: perfil.barberia.publicada,
+  };
 }
 
 // BUS-07, RN-21, D-33, D-74: barberos con membresia ACTIVO, Usuario activo y al menos un servicio

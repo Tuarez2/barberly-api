@@ -9,6 +9,7 @@ import {
   esquemaRespuestaBarberosBarberia,
   esquemaRespuestaDetalleBarberia,
   esquemaRespuestaListadoBarberias,
+  esquemaRespuestaPerfilBarberoReserva,
   esquemaRespuestaServiciosBarberia,
   esquemaRespuestaServiciosGestion,
   ROLES_MEMBRESIA,
@@ -25,9 +26,11 @@ export type {
   DetalleBarberia,
   EntradaRegistroBarberia,
   HorarioBarberia,
+  PerfilBarberoReserva,
   RespuestaBarberosBarberia,
   RespuestaDetalleBarberia,
   RespuestaListadoBarberias,
+  RespuestaPerfilBarberoReserva,
   RespuestaServiciosBarberia,
   ServicioBarberia,
 } from '../../compartido/contrato';
@@ -48,6 +51,13 @@ export const esquemaConsultaSinParametros = z.strictObject(
 export const esquemaParametroBarberia = z.strictObject({
   id: z.uuid({ error: 'El id de la barbería no es válido' }),
 });
+
+export const esquemaParametrosPerfilBarbero = z.strictObject({
+  ...esquemaParametroBarberia.shape,
+  perfilId: z.uuid({ error: 'El id del perfil del barbero no es válido' }),
+});
+
+export type ParametrosPerfilBarbero = z.infer<typeof esquemaParametrosPerfilBarbero>;
 
 // Solo para la documentacion OpenAPI (BUS-01).
 export const esquemaRespuestaListadoBarberiasDoc = esquemaRespuestaListadoBarberias.meta({
@@ -73,6 +83,9 @@ export const esquemaConsultaServiciosDoc = z.strictObject({
 });
 export const esquemaRespuestaBarberosBarberiaDoc = esquemaRespuestaBarberosBarberia.meta({
   id: 'RespuestaBarberosBarberia',
+});
+export const esquemaRespuestaPerfilBarberoReservaDoc = esquemaRespuestaPerfilBarberoReserva.meta({
+  id: 'RespuestaPerfilBarberoReserva',
 });
 
 // Solo para la documentacion OpenAPI.
