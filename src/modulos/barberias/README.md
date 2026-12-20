@@ -4,15 +4,22 @@ Registro de la barbería por su propietario, listado y detalle públicos y, más
 
 ## Endpoints
 
-| Método | Ruta                            | Rol | Éxito | Errores                                                                                | Tarea |
-| ------ | ------------------------------- | --- | ----- | -------------------------------------------------------------------------------------- | ----- |
-| GET    | /api/v1/barberias               | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T2.8  |
-| POST   | /api/v1/barberias               | Pub | 201   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T1.9  |
-| GET    | /api/v1/barberias/:id           | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9  |
-| GET    | /api/v1/barberias/:id/servicios | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9  |
-| GET    | /api/v1/barberias/:id/barberos  | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9  |
-| PUT    | /api/v1/barberias/:id/favorito  | Pub | 204   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T8.18 |
-| DELETE | /api/v1/barberias/:id/favorito  | Pub | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T8.18 |
+| Método | Ruta                                     | Rol | Éxito | Errores                                                                                | Tarea   |
+| ------ | ---------------------------------------- | --- | ----- | -------------------------------------------------------------------------------------- | ------- |
+| GET    | /api/v1/barberias                        | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T2.8    |
+| POST   | /api/v1/barberias                        | Pub | 201   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T1.9    |
+| GET    | /api/v1/barberias/:id                    | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/servicios          | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/barberos           | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/barberos/:perfilId | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T10.115 |
+| PUT    | /api/v1/barberias/:id/favorito           | Pub | 204   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T8.18   |
+| DELETE | /api/v1/barberias/:id/favorito           | Pub | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T8.18   |
+
+### GET /barberias/:id/barberos/:perfilId (D-109)
+
+Exige token de acceso, ambos UUID y una consulta vacía. Devuelve `{ datos: { nombreVisible, urlFoto, barberia: { id, nombre }, servicios, aceptaReservas } }`. `servicios` contiene el `id` y `nombre` públicos de los servicios activos asignados al perfil en esa barbería, en orden por nombre. Puede estar vacío aunque el perfil siga activo. `urlFoto` es una URL pública o `null`. `aceptaReservas` vale `false` en la vista previa autorizada de una barbería sin publicar.
+
+La barbería debe estar activa y no pausada. Para una barbería sin publicar, se admite únicamente a su propietario activo y al barbero activo dueño del perfil. Un perfil inexistente, ajeno o con membresía o cuenta inactiva responde `404 NO_ENCONTRADO`, igual que una barbería fuera de la visibilidad del solicitante. Los identificadores mal formados o la consulta con parámetros responden `422 DATOS_INVALIDOS`.
 
 ### GET /barberias (BUS-01 a BUS-04, HU-BUS-01, HU-BUS-03, D-07, D-31)
 

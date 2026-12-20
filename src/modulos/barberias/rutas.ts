@@ -7,6 +7,7 @@ import {
   esquemaConsultaBarberias,
   esquemaConsultaBarberosBarberia,
   esquemaParametroBarberia,
+  esquemaParametrosPerfilBarbero,
   esquemaConsultaSinParametros,
   esquemaRegistroBarberia,
 } from './esquemas';
@@ -50,6 +51,13 @@ rutasBarberias.get(
   autenticar,
   validar(esquemaConsultaBarberosBarberia, 'query'),
   controlador.listarBarberos,
+);
+rutasBarberias.get(
+  '/:id/barberos/:perfilId',
+  autenticar,
+  sinParametros,
+  validar(esquemaParametrosPerfilBarbero, 'params'),
+  controlador.perfilBarbero,
 );
 
 // BUS-09, D-58: favoritas del usuario autenticado. autenticar (401) → :id UUID (422) y sin consulta →
