@@ -74,7 +74,11 @@ describe('T10.115 (D-109): perfil de barbero', () => {
 
     const respuesta = await consultarPerfil(IDS_PRUEBA.cliente, centro, perfil.id);
     expect(respuesta.status).toBe(200);
-    expect(respuesta.body.datos).toMatchObject({ nombreVisible: 'Mateo', servicios: [] });
+    expect(respuesta.body.datos).toMatchObject({
+      nombreVisible: 'Mateo',
+      servicios: [],
+      atiende: true,
+    });
 
     const catalogo = await request(app)
       .get(`/api/v1/barberias/${centro}/barberos`)
