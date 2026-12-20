@@ -323,7 +323,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.Y | `funcionalidad/registrar-cita-pasos` | T10.104, T10.105, T10.106, T10.107, T10.108 | Registrar cita del barbero en pasos (D-107) |
 | E4D.Z | `funcionalidad/agenda-lista` | T10.109, T10.110, T10.111, T10.112 | Agenda en lista, por horas, en lugar de la línea de tiempo (D-108) |
 | E4D.AA | `funcionalidad/enlace-barbero` | T10.113, T10.114, T10.115, T10.116, T10.117 | Enlace y QR propios del barbero desde Personal y la app, con entrada directa a la reserva (D-109) |
-| E4D.AB | `funcionalidad/reserva-premium-pasos-3-4` | T10.118, T10.119, T10.120, T10.121, T10.122, T10.123 | Reserva Premium (pasos 3 y 4) de la app cliente: disponibilidad por día con libres/cerrado/primerInicio, «Lo más pronto», puntos de disponibilidad, Resumen en ticket y «Cambiar» (D-110) |
+| E4D.AB | `funcionalidad/reserva-premium-pasos-3-4` | T10.118, T10.119, T10.120, T10.121, T10.122, T10.123, T10.124 | Reserva Premium (pasos 3 y 4) de la app cliente: disponibilidad por día con libres/cerrado/primerInicio, «Lo más pronto», puntos de disponibilidad, Resumen en ticket y «Cambiar» (D-110) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -450,6 +450,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.121 | App: paso 4 Resumen Premium (ticket con muescas, enlaces «Cambiar» con reglas de navegación, avisos sin tarjeta, «Para tu barbero» con notas 0/200 y foto discontinua, y barra inferior) | RES-05, RES-06, RES-12, RES-14, D-26, D-72, D-100, D-109, D-110 | `tarea/reserva-premium-resumen` | T10.120 | hecha |
 | T10.122 | App y docs: pruebas de componentes y regresiones, actualización de Maestro y capturas, validación en Android (claro/oscuro, 720×1280, densidad 320, fuente 1,3) y cierre en `pantallas.md` | RES-01 a RES-06, D-26, D-109, D-110 | `tarea/reserva-premium-validacion` | T10.121 | en-curso |
 | T10.123 | App: salida de «Cambiar cita» sin duplicar pantallas (`dismissTo` al detalle y a Fecha y hora en `reprogramar.tsx`) y chip «Actual» deshabilitado en la hora actual con el mismo barbero | RES-11, D-71, D-110 | `tarea/reserva-premium-reprogramar-salida` | T10.122 | en-curso |
+| T10.124 | App: detalles visuales del Resumen (subrayado uniforme en los tres «Cambiar») y fondo sólido detrás de la barra de estado en `PantallaPaso` | RES-05, D-100, D-110 | `tarea/reserva-premium-detalles-visuales` | T10.123 | en-curso |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
