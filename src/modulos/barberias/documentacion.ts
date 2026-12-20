@@ -166,7 +166,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     tags: ['barberias'],
     summary: 'Perfil de un barbero para reservar (D-109)',
     description:
-      'Requiere una barbería activa y no pausada. Si no está publicada, solo pueden consultar el perfil su propietario activo y el propio barbero activo, con atiende=false. El objeto barberia contiene solo id y nombre. Los servicios activos asignados se devuelven por nombre y pueden estar vacíos. El catálogo de barberos mantiene su propio filtro.',
+      'Requiere una barbería activa y no pausada. Si no está publicada, solo pueden consultar el perfil su propietario activo y el propio barbero activo, con aceptaReservas=false. El objeto barberia contiene solo id y nombre. Los servicios activos asignados se devuelven por nombre y pueden estar vacíos. El catálogo de barberos mantiene su propio filtro.',
     security: SEGURIDAD_BEARER,
     request: { params: esquemaParametrosPerfilBarbero },
     responses: {

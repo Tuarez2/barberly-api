@@ -56,7 +56,7 @@ describe('T10.115 (D-109): perfil de barbero', () => {
         nombreVisible: 'Carlos',
         urlFoto: null,
         barberia: { id: centro, nombre: 'Barberia Centro' },
-        atiende: true,
+        aceptaReservas: true,
         servicios: [{ id: IDS_PRUEBA.servicioCorte, nombre: 'Corte clasico' }],
       },
     });
@@ -77,7 +77,7 @@ describe('T10.115 (D-109): perfil de barbero', () => {
     expect(respuesta.body.datos).toMatchObject({
       nombreVisible: 'Mateo',
       servicios: [],
-      atiende: true,
+      aceptaReservas: true,
     });
 
     const catalogo = await request(app)
@@ -101,7 +101,7 @@ describe('T10.115 (D-109): perfil de barbero', () => {
       const vistaPrevia = await consultarPerfil(usuarioId);
       expect(vistaPrevia.status).toBe(200);
       expect(vistaPrevia.headers['cache-control']).toBe('private, no-store');
-      expect(vistaPrevia.body.datos).toMatchObject({ nombreVisible: 'Carlos', atiende: false });
+      expect(vistaPrevia.body.datos).toMatchObject({ nombreVisible: 'Carlos', aceptaReservas: false });
     }
     esperarNoEncontrado(await consultarPerfil(companeroId));
     esperarNoEncontrado(await consultarPerfil(IDS_PRUEBA.propietarioOtra));
@@ -155,7 +155,7 @@ describe('T10.115 (D-109): perfil de barbero', () => {
 
     const respuesta = await consultarPerfil(IDS_PRUEBA.cliente, centro, perfil.id);
     expect(respuesta.status).toBe(200);
-    expect(respuesta.body.datos).toMatchObject({ nombreVisible: 'Elías', atiende: true });
+    expect(respuesta.body.datos).toMatchObject({ nombreVisible: 'Elías', aceptaReservas: true });
 
     await baseDatos.perfilBarbero.update({ where: { id: perfil.id }, data: { atiende: false } });
     esperarNoEncontrado(await consultarPerfil(IDS_PRUEBA.propietario, centro, perfil.id));
