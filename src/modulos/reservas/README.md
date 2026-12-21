@@ -22,18 +22,20 @@ Las dos rutas de disponibilidad viven en `rutas.ts` de este módulo y se montan 
 
 Esquemas `esquemaConsultaDisponibilidad` y `esquemaConsultaDiasDisponibles` de `src/compartido/contrato.ts` (la app usa los mismos). Sin parámetros extra.
 
-| Parámetro    | Regla                                                                                        |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| `servicioId` | UUID, obligatorio                                                                            |
-| `barberoId`  | UUID del PerfilBarbero, opcional; sin él = Cualquiera disponible (RES-02). Vacío es inválido |
-| `fecha`      | Solo `/disponibilidad`: fecha local `AAAA-MM-DD` que exista (2026-02-30 es inválida)         |
-| `desde`      | Solo `/dias`: como `fecha`                                                                   |
-| `hasta`      | Solo `/dias`: como `fecha`, no anterior a `desde`, rango de 1 a 31 días inclusive            |
+| Parámetro            | Regla                                                                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `servicioId`         | UUID, obligatorio                                                                                                                       |
+| `barberoId`          | UUID del PerfilBarbero, opcional; sin él = Cualquiera disponible (RES-02). Vacío es inválido                                            |
+| `fecha`              | Solo `/disponibilidad`: fecha local `AAAA-MM-DD` que exista (2026-02-30 es inválida)                                                    |
+| `desde`              | Solo `/dias`: como `fecha`                                                                                                              |
+| `hasta`              | Solo `/dias`: como `fecha`, no anterior a `desde`, rango de 1 a 31 días inclusive                                                       |
+| `excluirCitaId`      | UUID opcional (D-71): ignora esa cita en el cálculo solo si pertenece al cliente autenticado                                            |
+| `considerarMisCitas` | Booleano opcional (`true` \| `false`, D-112): si es `true`, marca/excluye cruces RN-08 con citas activas del usuario en cualquier local |
 
 ### Respuestas
 
-- `GET /disponibilidad` → `{ "datos": { "fecha": "2026-12-02", "horarios": [{ "iniciaEn": "2026-12-02T14:00:00.000Z" }] } }`: inicios ascendentes en ISO UTC, sin repetir y sin barbero (D1).
-- `GET /disponibilidad/dias` → `{ "datos": [{ "fecha": "2026-12-01", "disponible": true, "libres": 12, "cerrado": false, "primerInicio": "2026-12-01T14:00:00.000Z" }] }`: un elemento por día del rango pedido, en orden (D-110).
+- `GET /disponibilidad` → `{ "datos": { "fecha": "2026-12-02", "horarios": [{ "iniciaEn": "2026-12-02T14:00:00.000Z" }] } }`: inicios ascendentes en ISO UTC, sin repetir y sin barbero (D1). Con `considerarMisCitas=true`, cada horario agrega `cruzaConTuCita: boolean` (D-112).
+- `GET /disponibilidad/dias` → `{ "datos": [{ "fecha": "2026-12-01", "disponible": true, "libres": 12, "cerrado": false, "primerInicio": "2026-12-01T14:00:00.000Z" }] }`: un elemento por día del rango pedido, en orden (D-110). Con `considerarMisCitas=true`, `libres`, `disponible` y `primerInicio` excluyen los inicios con cruce propio y se agrega `soloCruzaConTusCitas: boolean` (D-112).
 - La app muestra las horas en la `zonaHoraria` que trae GET /barberias/:id (T3.2).
 
 ### Cálculo (skill `disponibilidad-horarios`, §8.6)
