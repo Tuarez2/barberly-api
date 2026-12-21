@@ -7,7 +7,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
-import { type DiaDisponible, esquemaRespuestaDiasDisponibles } from '../../compartido/contrato';
+import {
+  type DiaDisponible,
+  esquemaRespuestaDiasDisponibles,
+  esquemaRespuestaDisponibilidad,
+  type HorarioDisponible,
+} from '../../compartido/contrato';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import type { EstadoCita } from '../../generado/prisma/client';
 import {
@@ -1070,6 +1075,361 @@ describe('D-110: libres, cerrado y primerInicio en GET /api/v1/barberias/:id/dis
   });
 });
 
+describe('D-112: considerarMisCitas en disponibilidad y disponibilidad/dias', () => {
+  it('sin considerarMisCitas (o con false) omite cruzaConTuCita y soloCruzaConTusCitas y no filtra', async () => {
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '10:00'),
+      estado: 'CONFIRMADA',
+    });
+
+    for (const extra of [{}, { considerarMisCitas: 'false' }] as Consulta[]) {
+      const respHorarios = await consultarHorarios({ ...CONSULTA_HORARIOS, ...extra });
+      expect(respHorarios.status).toBe(200);
+      expect(esquemaRespuestaDisponibilidad.safeParse(respHorarios.body).success).toBe(true);
+      const lista = respHorarios.body.datos.horarios as HorarioDisponible[];
+      expect(lista).toHaveLength(DIA_COMPLETO.length);
+      expect(lista.every((h) => !('cruzaConTuCita' in h))).toBe(true);
+
+      const respDias = await consultarDias({
+        servicioId: CORTE,
+        barberoId: CARLOS,
+        desde: MIERCOLES,
+        hasta: MIERCOLES,
+        ...extra,
+      });
+      expect(respDias.status).toBe(200);
+      expect(esquemaRespuestaDiasDisponibles.safeParse(respDias.body).success).toBe(true);
+      const [diaMiercoles] = respDias.body.datos as DiaDisponible[];
+      expect(diaMiercoles).toEqual({
+        fecha: MIERCOLES,
+        disponible: true,
+        libres: DIA_COMPLETO.length,
+        cerrado: false,
+        primerInicio: iso(MIERCOLES, '09:00'),
+      });
+      expect('soloCruzaConTusCitas' in diaMiercoles!).toBe(false);
+    }
+  });
+
+  it('marca cruzaConTuCita con la regla RN-08 en la misma barberia y en otra, respetando adyacentes exactos', async () => {
+    // Segundo barbero en Centro para tener una cita propia en la misma barberia sin bloquear a Carlos.
+    await crearUsuarioDePrueba({ id: USUARIO_LUIS, correo: 'luis-d112@barberly.test' });
+    await crearBarberoDePrueba({
+      usuarioId: USUARIO_LUIS,
+      barberiaId: CENTRO,
+      perfilId: LUIS,
+      nombreVisible: 'Luis',
+      servicioIds: [CORTE],
+    });
+    await crearHorarioDePrueba({ barberiaId: CENTRO, perfilBarberoId: LUIS });
+
+    // Cita en OTRA barberia (Norte): 10:00-10:30 → cruza con 09:45, 10:00 y 10:15 (servicio 30 min).
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '10:00'),
+      estado: 'CONFIRMADA',
+    });
+    // Cita en la MISMA barberia (Centro con Luis): 15:00-15:30 → cruza con 14:45, 15:00 y 15:15.
+    await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: LUIS,
+      servicioId: CORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '15:00'),
+      estado: 'CONFIRMADA',
+    });
+
+    const resp = await consultarHorarios({ ...CONSULTA_HORARIOS, considerarMisCitas: 'true' });
+    expect(resp.status).toBe(200);
+    expect(esquemaRespuestaDisponibilidad.safeParse(resp.body).success).toBe(true);
+
+    const lista = resp.body.datos.horarios as HorarioDisponible[];
+    // No elimina horarios del arreglo: Carlos sigue teniendo su jornada completa.
+    expect(lista.map((h) => h.iniciaEn)).toEqual(DIA_COMPLETO);
+
+    const cruzados = lista.filter((h) => h.cruzaConTuCita).map((h) => h.iniciaEn);
+    expect(cruzados).toEqual([
+      iso(MIERCOLES, '09:45'),
+      iso(MIERCOLES, '10:00'),
+      iso(MIERCOLES, '10:15'),
+      iso(MIERCOLES, '14:45'),
+      iso(MIERCOLES, '15:00'),
+      iso(MIERCOLES, '15:15'),
+    ]);
+    // Adyacentes exactos (09:30 termina 10:00; 10:30 empieza 10:30; 14:30 y 15:30) no cruzan.
+    for (const adyacente of ['09:30', '10:30', '14:30', '15:30']) {
+      expect(lista.find((h) => h.iniciaEn === iso(MIERCOLES, adyacente))?.cruzaConTuCita).toBe(
+        false,
+      );
+    }
+  });
+
+  it('ignora citas CANCELADA, COMPLETADA, AUSENTE, PENDIENTE vencida y de otro cliente, pero marca PENDIENTE vigente', async () => {
+    const otroCliente = idPrueba(199);
+    await crearUsuarioDePrueba({ id: otroCliente, correo: 'otro-d112@barberly.test' });
+
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '09:00'),
+      estado: 'CANCELADA',
+    });
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '10:00'),
+      estado: 'COMPLETADA',
+    });
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '11:00'),
+      estado: 'AUSENTE',
+    });
+    // PENDIENTE vencida (anticipoVenceEn <= ahora) no cuenta (RN-34).
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '14:00'),
+      estado: 'PENDIENTE',
+      anticipoVenceEn: local(HOY, '08:00'),
+    });
+    // Cita CONFIRMADA de otro cliente en Norte: no afecta al usuario autenticado.
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: otroCliente,
+      iniciaEn: local(MIERCOLES, '15:00'),
+      estado: 'CONFIRMADA',
+    });
+    // PENDIENTE vigente del propio cliente: SI marca cruce.
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '16:00'),
+      estado: 'PENDIENTE',
+      anticipoVenceEn: local(MIERCOLES, '12:00'),
+    });
+
+    const resp = await consultarHorarios({ ...CONSULTA_HORARIOS, considerarMisCitas: 'true' });
+    expect(resp.status).toBe(200);
+    const lista = resp.body.datos.horarios as HorarioDisponible[];
+    expect(lista.filter((h) => h.cruzaConTuCita).map((h) => h.iniciaEn)).toEqual([
+      iso(MIERCOLES, '15:45'),
+      iso(MIERCOLES, '16:00'),
+      iso(MIERCOLES, '16:15'),
+    ]);
+  });
+
+  it('reprogramar combinado: con considerarMisCitas=true y excluirCitaId propio, la cita reprogramada no cruza pero otra en otra barberia si (y /dias lo refleja)', async () => {
+    // Cita A en Centro (la que se reprograma): 10:00-10:30 con Carlos.
+    const citaReprogramada = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '10:00'),
+      estado: 'CONFIRMADA',
+    });
+    // Cita B del mismo cliente en OTRA barberia (Norte): 09:00-09:30 con Andres.
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '09:00'),
+      estado: 'CONFIRMADA',
+    });
+
+    const consultaBase = {
+      ...CONSULTA_HORARIOS,
+      excluirCitaId: citaReprogramada.id,
+      considerarMisCitas: 'true',
+    };
+    const respHorarios = await consultarHorarios(consultaBase);
+    expect(respHorarios.status).toBe(200);
+    const lista = respHorarios.body.datos.horarios as HorarioDisponible[];
+
+    // La cita A (10:00) se libera tanto del barbero como del cliente → cruzaConTuCita: false.
+    expect(lista.find((h) => h.iniciaEn === iso(MIERCOLES, '10:00'))).toEqual({
+      iniciaEn: iso(MIERCOLES, '10:00'),
+      cruzaConTuCita: false,
+    });
+    expect(lista.find((h) => h.iniciaEn === iso(MIERCOLES, '09:45'))?.cruzaConTuCita).toBe(false);
+    expect(lista.find((h) => h.iniciaEn === iso(MIERCOLES, '10:15'))?.cruzaConTuCita).toBe(false);
+
+    // La cita B en Norte (09:00-09:30) SI marca cruce en 09:00 y 09:15.
+    expect(lista.filter((h) => h.cruzaConTuCita).map((h) => h.iniciaEn)).toEqual([
+      iso(MIERCOLES, '09:00'),
+      iso(MIERCOLES, '09:15'),
+    ]);
+
+    // En /dias: primerInicio salta 09:00 y 09:15 (cruce en Norte) → 09:30, y libres coincide.
+    const respDias = await consultarDias({
+      servicioId: CORTE,
+      barberoId: CARLOS,
+      desde: MIERCOLES,
+      hasta: MIERCOLES,
+      excluirCitaId: citaReprogramada.id,
+      considerarMisCitas: 'true',
+    });
+    expect(respDias.status).toBe(200);
+    const elegibles = lista.filter((h) => !h.cruzaConTuCita);
+    expect(respDias.body.datos).toEqual([
+      {
+        fecha: MIERCOLES,
+        disponible: true,
+        libres: elegibles.length,
+        cerrado: false,
+        primerInicio: iso(MIERCOLES, '09:30'),
+        soloCruzaConTusCitas: false,
+      },
+    ]);
+
+    // PO-06: un excluirCitaId ajeno se ignora y no oculta cruces propios.
+    const otroCliente = idPrueba(198);
+    await crearUsuarioDePrueba({ id: otroCliente, correo: 'ajeno-d112@barberly.test' });
+    const citaAjena = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: otroCliente,
+      iniciaEn: local(MIERCOLES, '17:00'),
+      estado: 'CONFIRMADA',
+    });
+    const respAjena = await consultarHorarios({
+      ...CONSULTA_HORARIOS,
+      excluirCitaId: citaAjena.id,
+      considerarMisCitas: 'true',
+    });
+    expect(respAjena.status).toBe(200);
+    const listaAjena = respAjena.body.datos.horarios as HorarioDisponible[];
+    expect(listaAjena.find((h) => h.iniciaEn === iso(MIERCOLES, '09:00'))?.cruzaConTuCita).toBe(
+      true,
+    );
+    expect(listaAjena.some((h) => h.iniciaEn === iso(MIERCOLES, '17:00'))).toBe(false);
+  });
+
+  it('/dias con considerarMisCitas=true distingue soloCruzaConTusCitas de dia lleno por otros y dia cerrado', async () => {
+    const JUEVES = '2026-12-03';
+    const VIERNES = '2026-12-04';
+    const otroCliente = idPrueba(197);
+    await crearUsuarioDePrueba({ id: otroCliente, correo: 'lleno-d112@barberly.test' });
+
+    // Acortamos el horario de Carlos en miercoles (3), jueves (4) y cerramos viernes (5).
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: CENTRO, perfilBarberoId: CARLOS, diaSemana: { in: [3, 4, 5] } },
+    });
+    await baseDatos.horarioAtencion.createMany({
+      data: [
+        {
+          barberiaId: CENTRO,
+          perfilBarberoId: CARLOS,
+          diaSemana: 3,
+          horaApertura: '09:00',
+          horaCierre: '10:00',
+        },
+        {
+          barberiaId: CENTRO,
+          perfilBarberoId: CARLOS,
+          diaSemana: 4,
+          horaApertura: '09:00',
+          horaCierre: '10:00',
+        },
+      ],
+    });
+
+    // Miercoles: Carlos tiene 09:00, 09:15 y 09:30 libres, pero el cliente tiene citas 09:00-10:00 en Norte.
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '09:00'),
+      estado: 'CONFIRMADA',
+    });
+    await crearCitaDePrueba({
+      barberiaId: NORTE,
+      perfilBarberoId: ANDRES,
+      servicioId: CORTE_NORTE,
+      clienteId: IDS_PRUEBA.cliente,
+      iniciaEn: local(MIERCOLES, '09:30'),
+      estado: 'CONFIRMADA',
+    });
+    // Jueves: otro cliente llena la jornada 09:00-10:00 de Carlos → dia lleno (no soloCruzaConTusCitas).
+    await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: otroCliente,
+      iniciaEn: local(JUEVES, '09:00'),
+      estado: 'CONFIRMADA',
+    });
+    await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: otroCliente,
+      iniciaEn: local(JUEVES, '09:30'),
+      estado: 'CONFIRMADA',
+    });
+
+    const resp = await consultarDias({
+      servicioId: CORTE,
+      barberoId: CARLOS,
+      desde: MIERCOLES,
+      hasta: VIERNES,
+      considerarMisCitas: 'true',
+    });
+    expect(resp.status).toBe(200);
+    expect(esquemaRespuestaDiasDisponibles.safeParse(resp.body).success).toBe(true);
+    expect(resp.body.datos).toEqual([
+      {
+        fecha: MIERCOLES,
+        disponible: false,
+        libres: 0,
+        cerrado: false,
+        primerInicio: null,
+        soloCruzaConTusCitas: true,
+      },
+      {
+        fecha: JUEVES,
+        disponible: false,
+        libres: 0,
+        cerrado: false,
+        primerInicio: null,
+        soloCruzaConTusCitas: false,
+      },
+      {
+        fecha: VIERNES,
+        disponible: false,
+        libres: 0,
+        cerrado: true,
+        primerInicio: null,
+        soloCruzaConTusCitas: false,
+      },
+    ]);
+  });
+});
+
 describe('Validacion de la consulta', () => {
   it.each([
     ['falta fecha', { servicioId: CORTE }],
@@ -1081,6 +1441,7 @@ describe('Validacion de la consulta', () => {
     ['servicioId que no es UUID', { servicioId: 'corte', fecha: MIERCOLES }],
     ['barberoId que no es UUID', { servicioId: CORTE, barberoId: 'carlos', fecha: MIERCOLES }],
     ['barberoId vacio', { servicioId: CORTE, barberoId: '', fecha: MIERCOLES }],
+    ['considerarMisCitas invalido', { ...CONSULTA_HORARIOS, considerarMisCitas: 'si' }],
     ['parametro desconocido', { ...CONSULTA_HORARIOS, desde: MIERCOLES }],
   ])('GET /disponibilidad: %s responde 422 DATOS_INVALIDOS', async (_caso, consulta) => {
     expect((await consultarHorarios()).status).toBe(200);
@@ -1111,6 +1472,7 @@ describe('Validacion de la consulta', () => {
     ['mas de 31 dias (32)', { ...CONSULTA_DIAS, desde: HOY, hasta: '2027-01-01' }],
     ['servicioId que no es UUID', { ...CONSULTA_DIAS, servicioId: 'corte' }],
     ['barberoId que no es UUID', { ...CONSULTA_DIAS, barberoId: 'carlos' }],
+    ['considerarMisCitas invalido', { ...CONSULTA_DIAS, considerarMisCitas: 'si' }],
     ['parametro desconocido (fecha)', { ...CONSULTA_DIAS, fecha: MIERCOLES }],
   ])('GET /disponibilidad/dias: %s responde 422 DATOS_INVALIDOS', async (_caso, consulta) => {
     expect((await consultarDias()).status).toBe(200);
@@ -1405,13 +1767,39 @@ describe('RNF-01: rendimiento', () => {
     const dia = await consultarHorarios({ servicioId: CORTE, fecha: MIERCOLES });
     const msDia = performance.now() - inicio;
 
+    inicio = performance.now();
+    const calendarioConCruces = await consultarDias({
+      servicioId: CORTE,
+      desde: HOY,
+      hasta: '2026-12-31',
+      considerarMisCitas: 'true',
+    });
+    const msDiasConCruces = performance.now() - inicio;
+
+    inicio = performance.now();
+    const diaConCruces = await consultarHorarios({
+      servicioId: CORTE,
+      fecha: MIERCOLES,
+      considerarMisCitas: 'true',
+    });
+    const msDiaConCruces = performance.now() - inicio;
+
     expect(calendario.status).toBe(200);
     expect(calendario.body.datos).toHaveLength(31);
     expect(dia.status).toBe(200);
     // Las mananas estan llenas para todos (8 citas de 09:00 a 13:00): el primer inicio libre es 14:00.
     expect(dia.body.datos.horarios[0]).toEqual({ iniciaEn: iso(MIERCOLES, '14:00') });
+    expect(calendarioConCruces.status).toBe(200);
+    expect(calendarioConCruces.body.datos).toHaveLength(31);
+    expect(diaConCruces.status).toBe(200);
+    expect(diaConCruces.body.datos.horarios[0]).toEqual({
+      iniciaEn: iso(MIERCOLES, '14:00'),
+      cruzaConTuCita: false,
+    });
     expect(msDias).toBeLessThan(1000);
     expect(msDia).toBeLessThan(1000);
+    expect(msDiasConCruces).toBeLessThan(1000);
+    expect(msDiaConCruces).toBeLessThan(1000);
   }, 30_000);
 });
 

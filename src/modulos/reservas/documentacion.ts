@@ -51,8 +51,8 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/barberias/{id}/disponibilidad',
     tags: ['reservas'],
-    summary: 'Horarios libres de una fecha (RES-04)',
-    description: `Para cualquier usuario autenticado. ${ALGORITMO} \`horarios\` ascendentes en ISO 8601 UTC. Fecha pasada o fuera de \`diasMaxAnticipacion\`: lista vacía. Solo lee.`,
+    summary: 'Horarios libres de una fecha (RES-04, D-112)',
+    description: `Para cualquier usuario autenticado. ${ALGORITMO} \`horarios\` ascendentes en ISO 8601 UTC. Con \`considerarMisCitas=true\` (D-112), cada horario incluye \`cruzaConTuCita\` evaluado con RN-08 contra las citas activas del usuario autenticado en cualquier barbería (respetando \`excluirCitaId\` propio) sin eliminar horarios del arreglo; sin él, el campo se omite y no se consultan citas del cliente. Fecha pasada o fuera de \`diasMaxAnticipacion\`: lista vacía. Solo lee.`,
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia, query: esquemaConsultaDisponibilidad },
     responses: {
@@ -73,8 +73,8 @@ export const registrarReservas: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/barberias/{id}/disponibilidad/dias',
     tags: ['reservas'],
-    summary: 'Días del calendario con horario libre (RES-03, D-110)',
-    description: `Para cualquier usuario autenticado. Un elemento por día de \`desde\` a \`hasta\` (inclusive, máximo 31), en orden; \`disponible\` es verdadero si el día conserva al menos un inicio con el mismo cálculo de GET /disponibilidad (CU-07). D-110 agrega \`libres\` (cantidad de inicios libres del día, entero >= 0), \`cerrado\` (verdadero si ningún candidato tiene jornada restante utilizable por horario, feriado/cierre, bloqueo que impide el servicio, fuera de ventana u hoy con horas ya pasadas; un día con jornada pendiente sin huecos por citas es \`cerrado: false, libres: 0\`) y \`primerInicio\` (primer inicio libre en ISO UTC o \`null\`). ${ALGORITMO} Solo lee.`,
+    summary: 'Días del calendario con horario libre (RES-03, D-110, D-112)',
+    description: `Para cualquier usuario autenticado. Un elemento por día de \`desde\` a \`hasta\` (inclusive, máximo 31), en orden; \`disponible\` es verdadero si el día conserva al menos un inicio con el mismo cálculo de GET /disponibilidad (CU-07). D-110 agrega \`libres\` (cantidad de inicios libres del día, entero >= 0), \`cerrado\` (verdadero si ningún candidato tiene jornada restante utilizable por horario, feriado/cierre, bloqueo que impide el servicio, fuera de ventana u hoy con horas ya pasadas; un día con jornada pendiente sin huecos por citas es \`cerrado: false, libres: 0\`) y \`primerInicio\` (primer inicio libre en ISO UTC o \`null\`). Con \`considerarMisCitas=true\` (D-112), \`libres\`, \`disponible\` y \`primerInicio\` excluyen los inicios que cruzan con otra cita activa del usuario autenticado en cualquier barbería (una sola consulta por rango, respetando \`excluirCitaId\` propio) y agrega \`soloCruzaConTusCitas\` (verdadero cuando el barbero tiene horas libres ese día pero todas cruzan con citas del cliente); sin él, responde igual que D-110 y omite el campo. ${ALGORITMO} Solo lee.`,
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia, query: esquemaConsultaDiasDisponibles },
     responses: {

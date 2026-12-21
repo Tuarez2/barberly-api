@@ -1450,12 +1450,14 @@ export const MAXIMO_DIAS_DISPONIBILIDAD = 31;
 
 // Sin barberoId = Cualquiera disponible (RES-02). barberoId es el id del PerfilBarbero.
 // excluirCitaId (E4D.C, D-71): opcional al reprogramar; la API la ignora si no es del cliente autenticado.
+// considerarMisCitas (E4D.AD, D-112): opt-in; marca cruces propios del cliente autenticado (RN-08).
 export const esquemaConsultaDisponibilidad = z.strictObject(
   {
     servicioId: esquemaIdConsulta('servicioId'),
     barberoId: esquemaIdConsulta('barberoId').optional(),
     fecha: esquemaFechaLocal('La fecha'),
     excluirCitaId: esquemaIdConsulta('excluirCitaId').optional(),
+    considerarMisCitas: esquemaBanderaConsulta('considerarMisCitas'),
   },
   {
     error: (problema) =>
@@ -1475,6 +1477,7 @@ export const esquemaConsultaDiasDisponibles = z
       desde: esquemaFechaLocal('La fecha desde'),
       hasta: esquemaFechaLocal('La fecha hasta'),
       excluirCitaId: esquemaIdConsulta('excluirCitaId').optional(),
+      considerarMisCitas: esquemaBanderaConsulta('considerarMisCitas'),
     },
     {
       error: (problema) =>
@@ -1503,7 +1506,11 @@ export const esquemaConsultaDiasDisponibles = z
 export type ConsultaDiasDisponibles = z.infer<typeof esquemaConsultaDiasDisponibles>;
 
 // Inicios libres de una fecha, ascendentes y sin repetir; nunca indica barbero (D1).
-export const esquemaHorarioDisponible = z.object({ iniciaEn: z.iso.datetime() });
+// D-112: cruzaConTuCita se incluye solo cuando se pide considerarMisCitas=true.
+export const esquemaHorarioDisponible = z.object({
+  iniciaEn: z.iso.datetime(),
+  cruzaConTuCita: z.boolean().optional(),
+});
 
 export type HorarioDisponible = z.infer<typeof esquemaHorarioDisponible>;
 
@@ -1520,12 +1527,14 @@ export type RespuestaDisponibilidad = z.infer<typeof esquemaRespuestaDisponibili
 
 // Un elemento por dia del rango pedido, en orden; disponible si conserva al menos un inicio (CU-07).
 // D-110: libres (inicios libres), cerrado (sin jornada restante utilizable) y primerInicio (ISO UTC o null).
+// D-112: soloCruzaConTusCitas se incluye solo cuando se pide considerarMisCitas=true.
 export const esquemaDiaDisponible = z.object({
   fecha: z.string().regex(FORMATO_FECHA_LOCAL),
   disponible: z.boolean(),
   libres: z.number().int().min(0),
   cerrado: z.boolean(),
   primerInicio: z.iso.datetime().nullable(),
+  soloCruzaConTusCitas: z.boolean().optional(),
 });
 
 export type DiaDisponible = z.infer<typeof esquemaDiaDisponible>;
