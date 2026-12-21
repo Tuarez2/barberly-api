@@ -12,7 +12,7 @@ Permitir que cada barbero comparta un enlace o un QR propio y que el cliente pue
 | D-109, ADM-04         | Ofrecer QR, copia del enlace y descarga PNG en Personal para cada barbero activo.                                                         | Debe      |
 | D-109, BUS-07, D-74   | Abrir el perfil del barbero en la app y mostrar su foto, nombre, barbería, servicios activos que ofrece y trabajos en el visor existente. | Debe      |
 | D-109, RES-01, RES-02 | Iniciar la reserva con el barbero del perfil elegido y ofrecer solo sus servicios activos.                                                | Debe      |
-| D-109, D-72           | Mostrar «Mi enlace para reservar» en una pantalla propia del perfil del barbero, con una fila en Perfil → Barberías, con QR grande, copia, hoja nativa de compartir y guardado en galería.          | Debe      |
+| D-109, D-72, D-114    | Mostrar «Mi *enlace.*» en una pantalla propia del perfil del barbero (accesible desde la cuadrícula de accesos de Perfil solo con `activa.barberoId`), con QR grande, copia, hoja nativa de compartir y guardado en galería. | Debe      |
 
 ## Reglas aplicables
 
