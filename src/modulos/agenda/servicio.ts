@@ -268,6 +268,15 @@ function esMedianocheLocal(instante: Date, zona: string): boolean {
   return local.hour === 0 && local.minute === 0 && local.second === 0 && local.millisecond === 0;
 }
 
+// D-113 (AGE-09): un bloqueo toca mas de una fecha local si la fecha local de `iniciaEn` difiere
+// de la de `terminaEn - 1 ms` en la zona de la barberia. Terminar en medianoche del dia siguiente
+// cuenta como la misma fecha (23:59:59.999 del dia de inicio).
+function tocaMasDeUnaFechaLocal(inicio: Date, fin: Date, zona: string): boolean {
+  const fechaInicio = DateTime.fromJSDate(inicio, { zone: zona }).toISODate();
+  const fechaFin = DateTime.fromMillis(fin.getTime() - 1, { zone: zona }).toISODate();
+  return fechaInicio !== fechaFin;
+}
+
 // Pasos comunes de crear y editar un bloqueo (RN-11, RN-26, RN-AGE-B, D-42), dentro de la
 // transaccion: 1. FOR UPDATE del PerfilBarbero (cierre: todos los de la barberia por id); 2. la hora
 // tras esperar el bloqueo: HORARIO_PASADO si el inicio ya paso (al editar, solo si cambia: un bloqueo
@@ -357,11 +366,12 @@ export async function crearBloqueo(
     const propio = await perfilPropio(contexto);
     if (barberoId !== undefined && barberoId !== propio.id) throw noEncontrado();
     const diaCompleto = esMedianocheLocal(inicio, zona) && esMedianocheLocal(fin, zona);
-    if (diaCompleto && !propio.puedeEditarHorario) {
+    const variosDias = tocaMasDeUnaFechaLocal(inicio, fin, zona);
+    if ((diaCompleto || variosDias) && !propio.puedeEditarHorario) {
       throw new ErrorNegocio(
         'ACCESO_DENEGADO',
         403,
-        'No tienes permiso para bloquear días completos',
+        'No tienes permiso para bloquear días completos ni varios días',
       );
     }
     perfilId = propio.id;
