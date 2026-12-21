@@ -325,6 +325,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AA | `funcionalidad/enlace-barbero` | T10.113, T10.114, T10.115, T10.116, T10.117 | Enlace y QR propios del barbero desde Personal y la app, con entrada directa a la reserva (D-109) |
 | E4D.AB | `funcionalidad/reserva-premium-pasos-3-4` | T10.118, T10.119, T10.120, T10.121, T10.122, T10.123, T10.124 | Reserva Premium (pasos 3 y 4) de la app cliente: disponibilidad por día con libres/cerrado/primerInicio, «Lo más pronto», puntos de disponibilidad, Resumen en ticket y «Cambiar» (D-110) |
 | E4D.AC | `funcionalidad/pulido-teclado-barra-estado` | T10.125, T10.126, T10.127 | Pulido transversal de la app: teclado sin tapar campos con `react-native-keyboard-controller` y `FondoBarraEstado` en pantallas con desplazamiento (D-111) |
+| E4D.AD | `funcionalidad/cruces-cliente-fecha-hora` | T10.128, T10.129, T10.130 | Cruces propios del cliente en Fecha y hora: `considerarMisCitas=true` en disponibilidad y días, chip/día «Tu cita» y regreso ante `CRUCE_DEL_CLIENTE` conservando notas y foto (D-112) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -455,6 +456,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.125 | Docs: decisión D-111 y hoja de ruta de «Pulido transversal: teclado y barra de estado» (E4D.AC) | D-26, D-53, D-100, D-111 | `tarea/pulido-teclado-barra-estado-docs` | E4D.AB | hecha |
 | T10.126 | App: `react-native-keyboard-controller` (`KeyboardProvider`, `KeyboardAwareScrollView`, `KeyboardStickyView`) en contenedores compartidos y las 17 pantallas con campos, retirando `KeyboardAvoidingView` y validando `HojaInferior` en `Modal` Android | D-26, D-53, D-100, D-111 | `tarea/pulido-teclado-controlador` | T10.125 | hecha |
 | T10.127 | App: `FondoBarraEstado` en `PantallaNotificaciones` y el resto de pantallas con desplazamiento auditadas (excluyendo pantallas con portada/foto bajo la barra de estado) | D-100, D-111 | `tarea/pulido-fondo-barra-estado` | T10.126 | hecha |
+| T10.128 | Docs: decisión D-112, actualización de `especificaciones/reservas.md` y hoja de ruta de cruces propios del cliente en Fecha y hora (E4D.AD) | RES-03, RES-04, RES-06, RES-11, RN-08, D-112 | `tarea/cruces-cliente-docs` | E4D.AC | hecha |
+| T10.129 | API y contrato: `considerarMisCitas=true` en `/disponibilidad` (`cruzaConTuCita`) y `/disponibilidad/dias` (`libres`/`disponible`/`primerInicio` sin cruces + `soloCruzaConTusCitas`) en una sola consulta sin N+1, copia del contrato a `frontend/` y `web/`, OpenAPI y pruebas | RES-03, RES-04, RN-08, RN-34, PO-06, RNF-01, D-112 | `tarea/cruces-cliente-api` | T10.128 | pendiente |
+| T10.130 | App: `considerarMisCitas=true` en reserva y reprogramar, `ChipHora` y `DiaCalendario` «Tu cita» sin lista de espera, carrera `CRUCE_DEL_CLIENTE` → `dismissTo` conservando notas y foto, `VERSION_ESQUEMA_CACHE` a 3 y pruebas (incluido cambiar barbero desde Resumen) | RES-03 a RES-06, RES-11, RN-08, D-71, D-73, D-110, D-112 | `tarea/cruces-cliente-app` | T10.129 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
