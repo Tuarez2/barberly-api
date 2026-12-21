@@ -501,15 +501,44 @@ const TITULOS_BLOQUEO: Record<TipoAvisoBloqueo, string> = {
   BLOQUEO_RECHAZADO: 'Bloqueo rechazado',
 };
 
-// "mié 2 dic, 14:00 a 15:00"; si termina otro dia, "mié 2 dic, 00:00 a jue 3 dic, 00:00".
-function rangoLocal(inicio: Date, fin: Date, zonaHoraria: string): string {
+function esMedianocheEnZona(instante: DateTime): boolean {
+  return (
+    instante.hour === 0 &&
+    instante.minute === 0 &&
+    instante.second === 0 &&
+    instante.millisecond === 0
+  );
+}
+
+function diaCorto(instante: DateTime): string {
+  return `${DIAS[instante.weekday - 1]} ${instante.day} ${MESES[instante.month - 1]}`;
+}
+
+// D-113: texto del rango de un bloqueo en la zona horaria de la barberia:
+// - Un dia completo: "lun 28 dic, día completo"
+// - Varios dias completos: "lun 28 dic a dom 3 ene"
+// - Mismo dia hasta medianoche siguiente: "vie 4 dic, 12:00 a 24:00"
+// - Desde una hora hasta medianoche de otro dia: "mié 23 dic, 14:15 a dom 27 dic"
+// - Mismo dia sin medianoche: "lun 28 dic, 14:00 a 15:00"
+// - Termina otro dia a hora no medianoche: "sáb 5 dic, 09:00 a dom 6 dic, 09:00"
+export function rangoLocal(inicio: Date, fin: Date, zonaHoraria: string): string {
+  const ini = DateTime.fromJSDate(inicio, { zone: zonaHoraria });
+  const ter = DateTime.fromJSDate(fin, { zone: zonaHoraria });
+  const finInclusivo = DateTime.fromMillis(fin.getTime() - 1, { zone: zonaHoraria });
+  const mismaFecha = ini.toISODate() === finInclusivo.toISODate();
+
+  if (esMedianocheEnZona(ter)) {
+    if (esMedianocheEnZona(ini)) {
+      return mismaFecha
+        ? `${diaCorto(ini)}, día completo`
+        : `${diaCorto(ini)} a ${diaCorto(finInclusivo)}`;
+    }
+    const desde = fechaLocal(inicio, zonaHoraria);
+    return mismaFecha ? `${desde} a 24:00` : `${desde} a ${diaCorto(finInclusivo)}`;
+  }
+
   const desde = fechaLocal(inicio, zonaHoraria);
-  const mismoDia =
-    DateTime.fromJSDate(inicio, { zone: zonaHoraria }).toISODate() ===
-    DateTime.fromJSDate(fin, { zone: zonaHoraria }).toISODate();
-  const hasta = mismoDia
-    ? DateTime.fromJSDate(fin, { zone: zonaHoraria }).toFormat('HH:mm')
-    : fechaLocal(fin, zonaHoraria);
+  const hasta = mismaFecha ? ter.toFormat('HH:mm') : fechaLocal(fin, zonaHoraria);
   return `${desde} a ${hasta}`;
 }
 

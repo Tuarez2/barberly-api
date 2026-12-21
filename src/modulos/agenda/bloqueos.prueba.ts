@@ -475,14 +475,82 @@ describe('AGE-09, RN-26, CU-14 A2, D-42: dia completo (medianoche local a median
     expect(await bloqueosEnBase()).toHaveLength(0);
   });
 
-  it('AGE-09: un rango puntual pasa siempre sin el permiso, aunque empiece o termine en medianoche', async () => {
+  it('AGE-09, D-113: sin permiso pasan solo rangos dentro de una misma fecha local (incluido terminar en medianoche); tocar mas de una fecha da 403 y no crea bloqueo', async () => {
     await permisoHorario(CARLOS, false);
 
     await crear(rango());
     await crear({ iniciaEn: iso(JUEVES, '00:00'), terminaEn: iso(JUEVES, '12:00') });
     await crear({ iniciaEn: iso(VIERNES, '12:00'), terminaEn: iso(SABADO, '00:00') });
-    await crear({ iniciaEn: iso(SABADO, '09:00'), terminaEn: iso('2026-12-06', '09:00') });
-    expect(await bloqueosEnBase()).toHaveLength(4);
+    esperarError(
+      await bloquear({ iniciaEn: iso(SABADO, '09:00'), terminaEn: iso('2026-12-06', '09:00') }),
+      403,
+      'ACCESO_DENEGADO',
+    );
+    expect(await bloqueosEnBase()).toHaveLength(3);
+  });
+
+  it('AGE-09, D-113: con puedeEditarHorario, el barbero puede bloquear desde una hora de hoy hasta la medianoche de otro dia (201)', async () => {
+    await permisoHorario(CARLOS, true);
+
+    const creado = await crear({
+      iniciaEn: iso(HOY, '14:15'),
+      terminaEn: iso(SABADO, '00:00'),
+      motivo: 'Vacaciones desde hoy',
+    });
+
+    expect(creado).toMatchObject({
+      barberoId: CARLOS,
+      iniciaEn: iso(HOY, '14:15'),
+      terminaEn: iso(SABADO, '00:00'),
+      motivo: 'Vacaciones desde hoy',
+    });
+  });
+
+  it('AGE-09, D-113: el propietario puede bloquear varios dias sin necesidad de puedeEditarHorario', async () => {
+    await permisoHorario(CARLOS, false);
+
+    await crear(
+      {
+        barberoId: CARLOS,
+        iniciaEn: iso(HOY, '14:15'),
+        terminaEn: iso(SABADO, '00:00'),
+      },
+      PROPIETARIO,
+    );
+    await crear(
+      {
+        iniciaEn: iso(SABADO, '09:00'),
+        terminaEn: iso('2026-12-06', '09:00'),
+      },
+      PROPIETARIO,
+    );
+    expect(await bloqueosEnBase()).toHaveLength(2);
+  });
+
+  it('AGE-09, D-113 (zona horaria distinta del servidor): en Europe/Madrid terminar a 00:00 locales pasa sin permiso, cruzar a 00:15 da 403 y no se crea', async () => {
+    await baseDatos.barberia.update({
+      where: { id: CENTRO },
+      data: { zonaHoraria: 'Europe/Madrid' },
+    });
+    await permisoHorario(CARLOS, false);
+
+    // En Europe/Madrid (+01:00): viernes 22:00 a sabado 00:00 = 21:00Z a 23:00Z (misma fecha local).
+    await crear({
+      iniciaEn: iso(VIERNES, '22:00', MADRID),
+      terminaEn: iso(SABADO, '00:00', MADRID),
+    });
+
+    // En Europe/Madrid (+01:00): viernes 22:00 a sabado 00:15 = 21:00Z a 23:15Z (todavia viernes en
+    // UTC y en America/Guayaquil, pero ya toca dos fechas locales en Madrid → 403).
+    esperarError(
+      await bloquear({
+        iniciaEn: iso(VIERNES, '22:00', MADRID),
+        terminaEn: iso(SABADO, '00:15', MADRID),
+      }),
+      403,
+      'ACCESO_DENEGADO',
+    );
+    expect(await bloqueosEnBase()).toHaveLength(1);
   });
 
   it('AGE-09: con puedeEditarHorario y sin citas ese dia, 201 y disponibilidad/dias marca ese dia no disponible', async () => {
@@ -546,7 +614,7 @@ describe('AGE-09, RN-26, CU-14 A2, D-42: dia completo (medianoche local a median
     expect(creado.barberoId).toBe(CARLOS);
   });
 
-  it('zona horaria: el dia completo usa Barberia.zonaHoraria (Europe/Madrid)', async () => {
+  it('zona horaria: el dia completo y el cruce de fecha usan Barberia.zonaHoraria (Europe/Madrid)', async () => {
     await baseDatos.barberia.update({
       where: { id: CENTRO },
       data: { zonaHoraria: 'Europe/Madrid' },
@@ -562,8 +630,14 @@ describe('AGE-09, RN-26, CU-14 A2, D-42: dia completo (medianoche local a median
       403,
       'ACCESO_DENEGADO',
     );
-    // Medianoche de Guayaquil son las 06:00 en Madrid: rango puntual.
-    await crear(diaCompleto(JUEVES, VIERNES));
+    // Medianoche de Guayaquil a medianoche siguiente son las 06:00 de jueves a 06:00 de viernes en
+    // Madrid: toca dos fechas locales en Madrid → 403 (D-113).
+    esperarError(await bloquear(diaCompleto(JUEVES, VIERNES)), 403, 'ACCESO_DENEGADO');
+    // Jueves 00:00 a 18:00 en Guayaquil son las 06:00 a 24:00 del jueves en Madrid: una sola fecha.
+    await crear({
+      iniciaEn: iso(JUEVES, '00:00'),
+      terminaEn: iso(JUEVES, '18:00'),
+    });
   });
 });
 
