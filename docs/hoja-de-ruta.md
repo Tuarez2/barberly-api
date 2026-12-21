@@ -324,6 +324,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.Z | `funcionalidad/agenda-lista` | T10.109, T10.110, T10.111, T10.112 | Agenda en lista, por horas, en lugar de la línea de tiempo (D-108) |
 | E4D.AA | `funcionalidad/enlace-barbero` | T10.113, T10.114, T10.115, T10.116, T10.117 | Enlace y QR propios del barbero desde Personal y la app, con entrada directa a la reserva (D-109) |
 | E4D.AB | `funcionalidad/reserva-premium-pasos-3-4` | T10.118, T10.119, T10.120, T10.121, T10.122, T10.123, T10.124 | Reserva Premium (pasos 3 y 4) de la app cliente: disponibilidad por día con libres/cerrado/primerInicio, «Lo más pronto», puntos de disponibilidad, Resumen en ticket y «Cambiar» (D-110) |
+| E4D.AC | `funcionalidad/pulido-teclado-barra-estado` | T10.125, T10.126, T10.127 | Pulido transversal de la app: teclado sin tapar campos con `react-native-keyboard-controller` y `FondoBarraEstado` en pantallas con desplazamiento (D-111) |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -451,6 +452,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.122 | App y docs: pruebas de componentes y regresiones, actualización de Maestro y capturas, validación en Android (claro/oscuro, 720×1280, densidad 320, fuente 1,3) y cierre en `pantallas.md` | RES-01 a RES-06, D-26, D-109, D-110 | `tarea/reserva-premium-validacion` | T10.121 | hecha |
 | T10.123 | App: salida de «Cambiar cita» sin duplicar pantallas (`dismissTo` al detalle y a Fecha y hora en `reprogramar.tsx`) y chip «Actual» deshabilitado en la hora actual con el mismo barbero | RES-11, D-71, D-110 | `tarea/reserva-premium-reprogramar-salida` | T10.122 | hecha |
 | T10.124 | App: detalles visuales del Resumen (subrayado uniforme en los tres «Cambiar») y fondo sólido detrás de la barra de estado en `PantallaPaso` | RES-05, D-100, D-110 | `tarea/reserva-premium-detalles-visuales` | T10.123 | hecha |
+| T10.125 | Docs: decisión D-111 y hoja de ruta de «Pulido transversal: teclado y barra de estado» (E4D.AC) | D-26, D-53, D-100, D-111 | `tarea/pulido-teclado-barra-estado-docs` | E4D.AB | hecha |
+| T10.126 | App: `react-native-keyboard-controller` (`KeyboardProvider`, `KeyboardAwareScrollView`, `KeyboardStickyView`) en contenedores compartidos y las 17 pantallas con campos, retirando `KeyboardAvoidingView` y validando `HojaInferior` en `Modal` Android | D-26, D-53, D-100, D-111 | `tarea/pulido-teclado-controlador` | T10.125 | pendiente |
+| T10.127 | App: `FondoBarraEstado` en `PantallaNotificaciones` y el resto de pantallas con desplazamiento auditadas (excluyendo pantallas con portada/foto bajo la barra de estado) | D-100, D-111 | `tarea/pulido-fondo-barra-estado` | T10.126 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
