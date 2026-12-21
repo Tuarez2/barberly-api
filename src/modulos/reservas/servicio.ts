@@ -490,16 +490,45 @@ function ventana(barberia: Barberia, instante: Date) {
   };
 }
 
+// D-112: citas activas del usuario autenticado como cliente en cualquier barberia (RN-08), en una
+// sola consulta por rango. El fin se amplia con duracionMs para no perder cruces de inicios cuyo
+// servicio termina despues del fin del rango pedido.
+async function cargarCitasDelCliente(
+  clienteId: string,
+  inicio: Date,
+  finConDuracion: Date,
+  instante: Date,
+  excluirCitaId?: string,
+): Promise<Intervalo[]> {
+  const citas = await baseDatos.cita.findMany({
+    where: {
+      clienteId,
+      ...(excluirCitaId ? { id: { not: excluirCitaId } } : {}),
+      iniciaEn: { lt: finConDuracion },
+      terminaEn: { gt: inicio },
+      ...filtroCitaActiva(instante),
+    },
+    select: { iniciaEn: true, terminaEn: true },
+  });
+  return citas.map((cita) => ({
+    inicio: cita.iniciaEn.getTime(),
+    fin: cita.terminaEn.getTime(),
+  }));
+}
+
 // Calcula los dias locales [desde, hasta] (AAAA-MM-DD) en la zona de la barberia. RN-07 y D5:
 // solo de hoy local a hoy + diasMaxAnticipacion. D-110: cerrado indica que ningun candidato tiene
-// jornada restante utilizable ese dia (horario, cierre/bloqueo, ventana u hoy ya pasado).
+// jornada restante utilizable ese dia (horario, cierre/bloqueo, ventana u hoy ya pasado). D-112:
+// si clienteParaCruces viene informado, carga una sola vez las citas activas del cliente en todo
+// el rango (ampliado con duracionMs) y marca en `cruces` los inicios que solapan (RN-08).
 async function calcular(
   preparacion: Preparacion,
   desde: string,
   hasta: string,
   soloUno: boolean,
   excluirCitaId?: string,
-): Promise<{ fecha: string; inicios: number[]; cerrado: boolean }[]> {
+  clienteParaCruces?: string,
+): Promise<{ fecha: string; inicios: number[]; cruces: Set<number>; cerrado: boolean }[]> {
   const { barberia, duracionMs, candidatos } = preparacion;
   const zona = barberia.zonaHoraria;
   const instante = ahora();
@@ -519,23 +548,41 @@ async function calcular(
   const primera = desde > hoyFecha ? desde : hoyFecha;
   const ultima = hasta < ultimaFecha ? hasta : ultimaFecha;
   if (primera > ultima || candidatos.length === 0) {
-    return fechas.map((fecha) => ({ fecha, inicios: [], cerrado: true }));
+    return fechas.map((fecha) => ({
+      fecha,
+      inicios: [],
+      cruces: new Set<number>(),
+      cerrado: true,
+    }));
   }
 
   const inicioRango = DateTime.fromISO(primera, { zone: zona }).startOf('day');
   const finRango = DateTime.fromISO(ultima, { zone: zona }).plus({ days: 1 }).startOf('day');
-  const datos = await cargarRango(
-    baseDatos,
-    barberia.id,
-    candidatos,
-    inicioRango.toJSDate(),
-    finRango.toJSDate(),
-    instante,
-    excluirCitaId,
-  );
+  const [datos, citasCliente] = await Promise.all([
+    cargarRango(
+      baseDatos,
+      barberia.id,
+      candidatos,
+      inicioRango.toJSDate(),
+      finRango.toJSDate(),
+      instante,
+      excluirCitaId,
+    ),
+    clienteParaCruces
+      ? cargarCitasDelCliente(
+          clienteParaCruces,
+          inicioRango.toJSDate(),
+          new Date(finRango.toMillis() + duracionMs),
+          instante,
+          excluirCitaId,
+        )
+      : Promise.resolve<Intervalo[]>([]),
+  ]);
 
   return fechas.map((fecha) => {
-    if (fecha < primera || fecha > ultima) return { fecha, inicios: [], cerrado: true };
+    if (fecha < primera || fecha > ultima) {
+      return { fecha, inicios: [], cruces: new Set<number>(), cerrado: true };
+    }
     const local = diaLocal(DateTime.fromISO(fecha, { zone: zona }).startOf('day'));
     // Cualquiera disponible: union de los candidatos sin repetir inicios.
     const union = new Set<number>();
@@ -555,7 +602,22 @@ async function calcular(
       }
       if (soloUno && union.size > 0) break;
     }
-    return { fecha, inicios: [...union].sort((a, b) => a - b), cerrado: !algunoAtiende };
+    const inicios = [...union].sort((a, b) => a - b);
+    const cruces = new Set<number>();
+    if (citasCliente.length > 0 && inicios.length > 0) {
+      const inicioDiaMs = local.dia.toMillis();
+      const finDiaConDuracionMs = local.dia.plus({ days: 1 }).toMillis() + duracionMs;
+      const citasDia = citasCliente.filter(
+        (cita) => cita.fin > inicioDiaMs && cita.inicio < finDiaConDuracionMs,
+      );
+      for (const inicio of inicios) {
+        const finServicio = inicio + duracionMs;
+        if (citasDia.some((cita) => cita.inicio < finServicio && cita.fin > inicio)) {
+          cruces.add(inicio);
+        }
+      }
+    }
+    return { fecha, inicios, cruces, cerrado: !algunoAtiende };
   });
 }
 
@@ -581,7 +643,7 @@ export async function prepararReserva(
   return preparar(baseDatos, id, consulta);
 }
 
-// RES-04: inicios libres de una fecha local, ascendentes en ISO UTC, sin barbero asignado (D1).
+// RES-04, D-112: inicios libres de una fecha local, ascendentes en ISO UTC, sin barbero asignado (D1).
 export async function disponibilidad(
   id: string,
   consulta: ConsultaDisponibilidad,
@@ -593,10 +655,21 @@ export async function disponibilidad(
     consulta.excluirCitaId,
     usuarioId,
   );
-  const [dia] = await calcular(preparacion, consulta.fecha, consulta.fecha, false, excluir);
+  const considerar = consulta.considerarMisCitas === true;
+  const [dia] = await calcular(
+    preparacion,
+    consulta.fecha,
+    consulta.fecha,
+    false,
+    excluir,
+    considerar ? usuarioId : undefined,
+  );
   return {
     fecha: consulta.fecha,
-    horarios: (dia?.inicios ?? []).map((inicio) => ({ iniciaEn: new Date(inicio).toISOString() })),
+    horarios: (dia?.inicios ?? []).map((inicio) => ({
+      iniciaEn: new Date(inicio).toISOString(),
+      ...(considerar ? { cruzaConTuCita: dia?.cruces.has(inicio) ?? false } : {}),
+    })),
   };
 }
 
@@ -621,7 +694,7 @@ export async function primerHorarioHoy(
   }
 }
 
-// RES-03, D-110: un elemento por dia del rango con disponible, libres, cerrado y primerInicio.
+// RES-03, D-110, D-112: un elemento por dia del rango con disponible, libres, cerrado y primerInicio.
 export async function diasDisponibles(
   id: string,
   consulta: ConsultaDiasDisponibles,
@@ -633,14 +706,30 @@ export async function diasDisponibles(
     consulta.excluirCitaId,
     usuarioId,
   );
-  const dias = await calcular(preparacion, consulta.desde, consulta.hasta, false, excluir);
-  return dias.map((dia) => ({
-    fecha: dia.fecha,
-    disponible: dia.inicios.length > 0,
-    libres: dia.inicios.length,
-    cerrado: dia.cerrado,
-    primerInicio: dia.inicios[0] !== undefined ? new Date(dia.inicios[0]).toISOString() : null,
-  }));
+  const considerar = consulta.considerarMisCitas === true;
+  const dias = await calcular(
+    preparacion,
+    consulta.desde,
+    consulta.hasta,
+    false,
+    excluir,
+    considerar ? usuarioId : undefined,
+  );
+  return dias.map((dia) => {
+    const elegibles = considerar
+      ? dia.inicios.filter((inicio) => !dia.cruces.has(inicio))
+      : dia.inicios;
+    return {
+      fecha: dia.fecha,
+      disponible: elegibles.length > 0,
+      libres: elegibles.length,
+      cerrado: dia.cerrado,
+      primerInicio: elegibles[0] !== undefined ? new Date(elegibles[0]).toISOString() : null,
+      ...(considerar
+        ? { soloCruzaConTusCitas: dia.inicios.length > 0 && elegibles.length === 0 }
+        : {}),
+    };
+  });
 }
 
 // Agenda (T4.2, AGE-01, HU-AGE-01): jornada efectiva y tramos libres de un barbero por fecha local,
