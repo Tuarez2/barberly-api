@@ -18,6 +18,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | CREDENCIALES_INVALIDAS | 401 | Sin uso desde D-40 (era: correo o contraseña incorrectos) |
 | CODIGO_INVALIDO | 422 | Sin uso desde D-40 (era: código de recuperación inválido, D-01) |
 | HORARIO_OCUPADO | 409 | El horario ya fue reservado, o un bloqueo cae sobre citas activas (`detalles` = las citas, D-42) |
+| BLOQUEO_REPETIDO | 409 | El rango que se intenta bloquear ya está cubierto por completo por bloqueos existentes (`APROBADO` o `PENDIENTE`, RN-AGE-C, D-113) |
 | HORARIO_PASADO | 422 | El horario ya pasó |
 | ANTICIPACION_INSUFICIENTE | 422 | No cumple la anticipación mínima |
 | FECHA_DEMASIADO_LEJANA | 422 | Supera la anticipación máxima |

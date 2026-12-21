@@ -414,11 +414,6 @@ describe('D-113 (T10.135): texto rangoLocal en avisos de bloqueos', () => {
         esperado: 'lun 28 dic, día completo',
       },
       {
-        iniciaEn: fechaUtc('2026-12-28', '00:00', '+01:00').toISOString(),
-        terminaEn: fechaUtc('2027-01-04', '00:00', '+01:00').toISOString(),
-        esperado: 'lun 28 dic a dom 3 ene',
-      },
-      {
         iniciaEn: fechaUtc('2026-12-23', '14:15', '+01:00').toISOString(),
         terminaEn: fechaUtc('2026-12-28', '00:00', '+01:00').toISOString(),
         esperado: 'mié 23 dic, 14:15 a dom 27 dic',
@@ -438,12 +433,24 @@ describe('D-113 (T10.135): texto rangoLocal en avisos de bloqueos', () => {
         terminaEn: fechaUtc('2026-12-06', '09:00', '+01:00').toISOString(),
         esperado: 'sáb 5 dic, 00:00 a dom 6 dic, 09:00',
       },
+      {
+        iniciaEn: fechaUtc('2026-12-28', '00:00', '+01:00').toISOString(),
+        terminaEn: fechaUtc('2027-01-04', '00:00', '+01:00').toISOString(),
+        esperado: 'lun 28 dic a dom 3 ene',
+      },
     ];
 
     let bloqueoRechazableId = '';
     for (const caso of casos) {
       const creado = await crear({ iniciaEn: caso.iniciaEn, terminaEn: caso.terminaEn });
-      if (caso.esperado === 'lun 28 dic a dom 3 ene') bloqueoRechazableId = creado.id;
+      if (caso.esperado === 'lun 28 dic a dom 3 ene') {
+        bloqueoRechazableId = creado.id;
+      }
+      // RN-AGE-C (T10.142): los casos comparten fechas para probar los formatos de rangoLocal,
+      // así que limpiamos los bloqueos previos antes del siguiente caso (salvo el que se rechaza).
+      if (creado.id !== bloqueoRechazableId) {
+        await baseDatos.bloqueo.delete({ where: { id: creado.id } });
+      }
     }
     await esperarAvisosBloqueoEnCurso();
 
