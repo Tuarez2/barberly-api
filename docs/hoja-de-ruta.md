@@ -454,7 +454,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.124 | App: detalles visuales del Resumen (subrayado uniforme en los tres «Cambiar») y fondo sólido detrás de la barra de estado en `PantallaPaso` | RES-05, D-100, D-110 | `tarea/reserva-premium-detalles-visuales` | T10.123 | hecha |
 | T10.125 | Docs: decisión D-111 y hoja de ruta de «Pulido transversal: teclado y barra de estado» (E4D.AC) | D-26, D-53, D-100, D-111 | `tarea/pulido-teclado-barra-estado-docs` | E4D.AB | hecha |
 | T10.126 | App: `react-native-keyboard-controller` (`KeyboardProvider`, `KeyboardAwareScrollView`, `KeyboardStickyView`) en contenedores compartidos y las 17 pantallas con campos, retirando `KeyboardAvoidingView` y validando `HojaInferior` en `Modal` Android | D-26, D-53, D-100, D-111 | `tarea/pulido-teclado-controlador` | T10.125 | hecha |
-| T10.127 | App: `FondoBarraEstado` en `PantallaNotificaciones` y el resto de pantallas con desplazamiento auditadas (excluyendo pantallas con portada/foto bajo la barra de estado) | D-100, D-111 | `tarea/pulido-fondo-barra-estado` | T10.126 | pendiente |
+| T10.127 | App: `FondoBarraEstado` en `PantallaNotificaciones` y el resto de pantallas con desplazamiento auditadas (excluyendo pantallas con portada/foto bajo la barra de estado) | D-100, D-111 | `tarea/pulido-fondo-barra-estado` | T10.126 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
