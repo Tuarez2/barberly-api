@@ -124,6 +124,7 @@ Reglas añadidas al especificar la agenda (docs/especificaciones/agenda.md).
 | --- | --- | --- |
 | RN-AGE-A | Al llegar una cita a un estado final (cancelar, completar, ausencia o anticipo vencido), `archivoFotoReferencia` pasa a nulo en la misma transacción y el archivo se elimina tras el commit (RN-31). | — |
 | RN-AGE-B | Un bloqueo no se crea sobre citas activas del rango; el barbero las cancela con motivo antes (AGE-08, HU-AGE-03). | HORARIO_OCUPADO (D-42) |
+| RN-AGE-C | Al crear un bloqueo, se rechaza si la unión de bloqueos existentes (`APROBADO` y `PENDIENTE`) ya cubre por completo su rango; el solape parcial se permite. Un bloqueo personal considera los suyos y los de toda la barbería; un cierre de toda la barbería, solo otros cierres de toda la barbería (AGE-08, D-113). | BLOQUEO_REPETIDO (409) |
 
 ## Administración (D-07, D-40)
 

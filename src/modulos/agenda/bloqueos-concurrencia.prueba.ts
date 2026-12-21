@@ -284,4 +284,23 @@ describe('RN-26, RN-11, D-42: bloqueo y cita simultaneos nunca coexisten', () =>
     },
     OPCIONES_LENTAS,
   );
+
+  it(
+    'RN-AGE-C (T10.142): dos solicitudes simultaneas del mismo bloqueo crean exactamente uno (201) y rechazan la otra con 409 BLOQUEO_REPETIDO',
+    async () => {
+      const fecha = DIAS[0]!;
+
+      const [primera, segunda] = await Promise.all([bloquear(fecha), bloquear(fecha)]);
+
+      const detalle = resumen([primera!, segunda!]);
+      const exitosas = [primera!, segunda!].filter((r) => r.status === 201);
+      const repetidas = [primera!, segunda!].filter(
+        (r) => r.status === 409 && r.body.error?.codigo === 'BLOQUEO_REPETIDO',
+      );
+      expect(exitosas, detalle).toHaveLength(1);
+      expect(repetidas, detalle).toHaveLength(1);
+      expect(await baseDatos.bloqueo.count(), detalle).toBe(1);
+    },
+    OPCIONES_LENTAS,
+  );
 });

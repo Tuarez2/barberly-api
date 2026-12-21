@@ -398,7 +398,7 @@ describe('AGE-08, HU-AGE-03: POST /api/v1/barberias/:id/bloqueos (rango)', () =>
     expect((await auditoriasDe(creado.id))[0]).toMatchObject({ actorId: PROPIETARIO });
   });
 
-  it('bloqueos solapados entre si se permiten', async () => {
+  it('bloqueos con solape parcial entre si se permiten', async () => {
     await crear();
     await crear(rango({ iniciaEn: iso(MIERCOLES, '14:30'), terminaEn: iso(MIERCOLES, '16:00') }));
 
@@ -1088,5 +1088,127 @@ describe('AGE-08, D-41: DELETE /api/v1/barberias/:id/bloqueos/:bloqueoId', () =>
 
     esperarError(respuesta, 401, 'AUTENTICACION_REQUERIDA');
     expect(await baseDatos.bloqueo.count()).toBe(1);
+  });
+});
+
+describe('RN-AGE-C, D-113, T10.142: bloqueos repetidos o cubiertos (BLOQUEO_REPETIDO)', () => {
+  it('rango identico responde 409 BLOQUEO_REPETIDO y no crea fila ni auditoria nueva', async () => {
+    await crear(rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }));
+
+    const respuesta = await bloquear(
+      rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }),
+    );
+
+    esperarError(respuesta, 409, 'BLOQUEO_REPETIDO');
+    expect(await bloqueosEnBase()).toHaveLength(1);
+    expect(await baseDatos.registroAuditoria.count()).toBe(1);
+  });
+
+  it('rango contenido dentro de un bloqueo existente responde 409 BLOQUEO_REPETIDO', async () => {
+    await crear(rango({ iniciaEn: iso(MIERCOLES, '14:00'), terminaEn: iso(MIERCOLES, '17:00') }));
+
+    const respuesta = await bloquear(
+      rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }),
+    );
+
+    esperarError(respuesta, 409, 'BLOQUEO_REPETIDO');
+    expect(await bloqueosEnBase()).toHaveLength(1);
+  });
+
+  it('union de dos bloqueos (incluyendo PENDIENTE) que cubren el rango responde 409 BLOQUEO_REPETIDO', async () => {
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      iniciaEn: local(MIERCOLES, '14:00'),
+      terminaEn: local(MIERCOLES, '15:00'),
+      estado: 'APROBADO',
+    });
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      iniciaEn: local(MIERCOLES, '15:00'),
+      terminaEn: local(MIERCOLES, '16:00'),
+      estado: 'PENDIENTE',
+    });
+
+    const respuesta = await bloquear(
+      rango({ iniciaEn: iso(MIERCOLES, '14:30'), terminaEn: iso(MIERCOLES, '15:30') }),
+    );
+
+    esperarError(respuesta, 409, 'BLOQUEO_REPETIDO');
+    expect(await bloqueosEnBase()).toHaveLength(2);
+  });
+
+  it('solape parcial (15:00-17:00 sobre 15:00-16:00) se permite: 201', async () => {
+    await crear(rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }));
+
+    await crear(rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '17:00') }));
+
+    expect(await bloqueosEnBase()).toHaveLength(2);
+  });
+
+  it('cierre general sobre un bloqueo personal del mismo rango se permite (201), pero otro cierre general igual da 409', async () => {
+    await crear(rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }));
+
+    // Propietario sin barberoId = cierre de toda la barberia: solo cuenta otros cierres generales.
+    await crear(
+      rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }),
+      PROPIETARIO,
+    );
+    expect(await bloqueosEnBase()).toHaveLength(2);
+
+    const cierreRepetido = await bloquear(
+      rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }),
+      PROPIETARIO,
+    );
+    esperarError(cierreRepetido, 409, 'BLOQUEO_REPETIDO');
+    expect(await bloqueosEnBase()).toHaveLength(2);
+  });
+
+  it('bloqueo personal dentro de un cierre de toda la barberia responde 409 BLOQUEO_REPETIDO', async () => {
+    await crear(
+      rango({ iniciaEn: iso(MIERCOLES, '14:00'), terminaEn: iso(MIERCOLES, '17:00') }),
+      PROPIETARIO,
+    );
+
+    const respuesta = await bloquear(
+      rango({ iniciaEn: iso(MIERCOLES, '15:00'), terminaEn: iso(MIERCOLES, '16:00') }),
+    );
+
+    esperarError(respuesta, 409, 'BLOQUEO_REPETIDO');
+    expect(await bloqueosEnBase()).toHaveLength(1);
+  });
+
+  it('orden de validaciones: permiso (403), HORARIO_PASADO (422) y HORARIO_OCUPADO (409) van antes que BLOQUEO_REPETIDO', async () => {
+    // 1. Permiso antes que BLOQUEO_REPETIDO: cierre general de miercoles ya existe, barbero sin
+    // permiso intenta dia completo del miercoles -> 403 ACCESO_DENEGADO.
+    await crear(diaCompleto(MIERCOLES, JUEVES), PROPIETARIO);
+    esperarError(await bloquear(diaCompleto(MIERCOLES, JUEVES)), 403, 'ACCESO_DENEGADO');
+
+    // 2. HORARIO_PASADO antes que BLOQUEO_REPETIDO: rango en el pasado cubierto por un bloqueo.
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      iniciaEn: local(HOY, '07:00'),
+      terminaEn: local(HOY, '08:00'),
+    });
+    esperarError(
+      await bloquear(rango({ iniciaEn: iso(HOY, '07:00'), terminaEn: iso(HOY, '08:00') })),
+      422,
+      'HORARIO_PASADO',
+    );
+
+    // 3. HORARIO_OCUPADO antes que BLOQUEO_REPETIDO: bloqueo y cita coexistentes (p. ej. datos previos).
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      iniciaEn: local(JUEVES, '14:00'),
+      terminaEn: local(JUEVES, '15:00'),
+    });
+    const ocupada = await cita(local(JUEVES, '14:30'));
+    esperarOcupado(
+      await bloquear(rango({ iniciaEn: iso(JUEVES, '14:00'), terminaEn: iso(JUEVES, '15:00') })),
+      [ocupada],
+    );
   });
 });

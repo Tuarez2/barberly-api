@@ -277,6 +277,26 @@ function tocaMasDeUnaFechaLocal(inicio: Date, fin: Date, zona: string): boolean 
   return fechaInicio !== fechaFin;
 }
 
+// D-113 (RN-AGE-C, T10.142): true si la union de `bloqueos` (ordenados por `iniciaEn` ascendente)
+// cubre por completo [inicio, fin). Un solape parcial devuelve false.
+function rangoCubiertoPorBloqueos(
+  inicio: Date,
+  fin: Date,
+  bloqueos: readonly { iniciaEn: Date; terminaEn: Date }[],
+): boolean {
+  let cubiertoHasta = inicio.getTime();
+  const objetivo = fin.getTime();
+  for (const bloqueo of bloqueos) {
+    if (bloqueo.iniciaEn.getTime() > cubiertoHasta) return false;
+    const finBloqueo = bloqueo.terminaEn.getTime();
+    if (finBloqueo > cubiertoHasta) {
+      cubiertoHasta = finBloqueo;
+      if (cubiertoHasta >= objetivo) return true;
+    }
+  }
+  return cubiertoHasta >= objetivo;
+}
+
 // Pasos comunes de crear y editar un bloqueo (RN-11, RN-26, RN-AGE-B, D-42), dentro de la
 // transaccion: 1. FOR UPDATE del PerfilBarbero (cierre: todos los de la barberia por id); 2. la hora
 // tras esperar el bloqueo: HORARIO_PASADO si el inicio ya paso (al editar, solo si cambia: un bloqueo
@@ -416,6 +436,25 @@ export async function crearBloqueo(
                 : 'APROBADO';
             // 1 y 2. FOR UPDATE de los perfiles, HORARIO_PASADO y RN-AGE-B.
             await ocuparRangoBloqueo(tx, idBarberia, perfilId, inicio, fin);
+            // 2b. RN-AGE-C (D-113, T10.142): rechaza si bloqueos existentes (APROBADO y PENDIENTE)
+            // ya cubren todo el rango. Un bloqueo personal considera los suyos y los de toda la
+            // barberia; un cierre de toda la barberia, solo otros cierres de toda la barberia.
+            const bloqueosSolapados = await tx.bloqueo.findMany({
+              where: {
+                barberiaId: idBarberia,
+                estado: { in: ['APROBADO', 'PENDIENTE'] },
+                ...(perfilId === null
+                  ? { perfilBarberoId: null }
+                  : { OR: [{ perfilBarberoId: perfilId }, { perfilBarberoId: null }] }),
+                iniciaEn: { lt: fin },
+                terminaEn: { gt: inicio },
+              },
+              orderBy: [{ iniciaEn: 'asc' }, { terminaEn: 'asc' }],
+              select: { iniciaEn: true, terminaEn: true },
+            });
+            if (rangoCubiertoPorBloqueos(inicio, fin, bloqueosSolapados)) {
+              throw new ErrorNegocio('BLOQUEO_REPETIDO', 409, 'Ese horario ya está bloqueado');
+            }
             // 3. Insertar y auditar.
             const fila = await tx.bloqueo.create({
               data: {
