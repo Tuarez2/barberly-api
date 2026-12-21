@@ -268,6 +268,35 @@ function esMedianocheLocal(instante: Date, zona: string): boolean {
   return local.hour === 0 && local.minute === 0 && local.second === 0 && local.millisecond === 0;
 }
 
+// D-113 (AGE-09): un bloqueo toca mas de una fecha local si la fecha local de `iniciaEn` difiere
+// de la de `terminaEn - 1 ms` en la zona de la barberia. Terminar en medianoche del dia siguiente
+// cuenta como la misma fecha (23:59:59.999 del dia de inicio).
+function tocaMasDeUnaFechaLocal(inicio: Date, fin: Date, zona: string): boolean {
+  const fechaInicio = DateTime.fromJSDate(inicio, { zone: zona }).toISODate();
+  const fechaFin = DateTime.fromMillis(fin.getTime() - 1, { zone: zona }).toISODate();
+  return fechaInicio !== fechaFin;
+}
+
+// D-113 (RN-AGE-C, T10.142): true si la union de `bloqueos` (ordenados por `iniciaEn` ascendente)
+// cubre por completo [inicio, fin). Un solape parcial devuelve false.
+function rangoCubiertoPorBloqueos(
+  inicio: Date,
+  fin: Date,
+  bloqueos: readonly { iniciaEn: Date; terminaEn: Date }[],
+): boolean {
+  let cubiertoHasta = inicio.getTime();
+  const objetivo = fin.getTime();
+  for (const bloqueo of bloqueos) {
+    if (bloqueo.iniciaEn.getTime() > cubiertoHasta) return false;
+    const finBloqueo = bloqueo.terminaEn.getTime();
+    if (finBloqueo > cubiertoHasta) {
+      cubiertoHasta = finBloqueo;
+      if (cubiertoHasta >= objetivo) return true;
+    }
+  }
+  return cubiertoHasta >= objetivo;
+}
+
 // Pasos comunes de crear y editar un bloqueo (RN-11, RN-26, RN-AGE-B, D-42), dentro de la
 // transaccion: 1. FOR UPDATE del PerfilBarbero (cierre: todos los de la barberia por id); 2. la hora
 // tras esperar el bloqueo: HORARIO_PASADO si el inicio ya paso (al editar, solo si cambia: un bloqueo
@@ -357,11 +386,12 @@ export async function crearBloqueo(
     const propio = await perfilPropio(contexto);
     if (barberoId !== undefined && barberoId !== propio.id) throw noEncontrado();
     const diaCompleto = esMedianocheLocal(inicio, zona) && esMedianocheLocal(fin, zona);
-    if (diaCompleto && !propio.puedeEditarHorario) {
+    const variosDias = tocaMasDeUnaFechaLocal(inicio, fin, zona);
+    if ((diaCompleto || variosDias) && !propio.puedeEditarHorario) {
       throw new ErrorNegocio(
         'ACCESO_DENEGADO',
         403,
-        'No tienes permiso para bloquear días completos',
+        'No tienes permiso para bloquear días completos ni varios días',
       );
     }
     perfilId = propio.id;
@@ -406,6 +436,25 @@ export async function crearBloqueo(
                 : 'APROBADO';
             // 1 y 2. FOR UPDATE de los perfiles, HORARIO_PASADO y RN-AGE-B.
             await ocuparRangoBloqueo(tx, idBarberia, perfilId, inicio, fin);
+            // 2b. RN-AGE-C (D-113, T10.142): rechaza si bloqueos existentes (APROBADO y PENDIENTE)
+            // ya cubren todo el rango. Un bloqueo personal considera los suyos y los de toda la
+            // barberia; un cierre de toda la barberia, solo otros cierres de toda la barberia.
+            const bloqueosSolapados = await tx.bloqueo.findMany({
+              where: {
+                barberiaId: idBarberia,
+                estado: { in: ['APROBADO', 'PENDIENTE'] },
+                ...(perfilId === null
+                  ? { perfilBarberoId: null }
+                  : { OR: [{ perfilBarberoId: perfilId }, { perfilBarberoId: null }] }),
+                iniciaEn: { lt: fin },
+                terminaEn: { gt: inicio },
+              },
+              orderBy: [{ iniciaEn: 'asc' }, { terminaEn: 'asc' }],
+              select: { iniciaEn: true, terminaEn: true },
+            });
+            if (rangoCubiertoPorBloqueos(inicio, fin, bloqueosSolapados)) {
+              throw new ErrorNegocio('BLOQUEO_REPETIDO', 409, 'Ese horario ya está bloqueado');
+            }
             // 3. Insertar y auditar.
             const fila = await tx.bloqueo.create({
               data: {

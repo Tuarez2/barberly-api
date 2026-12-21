@@ -71,7 +71,7 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
     tags: ['agenda'],
     summary: 'Bloquear un rango, días completos o toda la barbería (AGE-08, AGE-09, ADM-07)',
     description:
-      'Barbero: `barberoId` omitido o el suyo. Propietario: un barbero de su barbería, u omitido = cierre de toda la barbería (`barberoId` nulo). Extremos ISO 8601 con zona en bloques de 15 min (RN-10), `terminaEn` posterior a `iniciaEn`, `motivo` de hasta 200. Día libre (D-42) = ambos extremos en medianoche local de la barbería; el barbero necesita `puedeEditarHorario`. Una sola transacción: `FOR UPDATE` sobre el PerfilBarbero (cierre: todos los de la barbería por `id`), luego citas activas e inserción; POST /citas revalida RN-26 tras su propio `FOR UPDATE`, así que una cita y un bloqueo simultáneos nunca coexisten. Audita BLOQUEO_CREADO. D-80: si la barbería tiene `modoBloqueos` APROBAR, el bloqueo del barbero nace `estado` PENDIENTE (ocupa el horario igual) y los propietarios ACTIVO reciben BLOQUEO_POR_APROBAR; con AVISAR nace APROBADO y reciben BLOQUEO_CREADO. El del propietario nace APROBADO y no avisa.',
+      'Barbero: `barberoId` omitido o el suyo. Propietario: un barbero de su barbería, u omitido = cierre de toda la barbería (`barberoId` nulo). Extremos ISO 8601 con zona en bloques de 15 min (RN-10), `terminaEn` posterior a `iniciaEn`, `motivo` de hasta 200. Día libre (D-42) = ambos extremos en medianoche local de la barbería; el barbero necesita `puedeEditarHorario` tanto para días completos como para cualquier bloqueo que toque más de una fecha local (comparando `iniciaEn` con `terminaEn - 1 ms` en la zona de la barbería; terminar en la medianoche siguiente cuenta como la misma fecha, D-113). Una sola transacción: `FOR UPDATE` sobre el PerfilBarbero (cierre: todos los de la barbería por `id`), luego `HORARIO_PASADO`, citas activas (`HORARIO_OCUPADO`), cobertura completa por bloqueos existentes (`BLOQUEO_REPETIDO`, RN-AGE-C: solape parcial sí se permite) e inserción; POST /citas revalida RN-26 tras su propio `FOR UPDATE`, así que una cita y un bloqueo simultáneos nunca coexisten. Audita BLOQUEO_CREADO. D-80: si la barbería tiene `modoBloqueos` APROBAR, el bloqueo del barbero nace `estado` PENDIENTE (ocupa el horario igual) y los propietarios ACTIVO reciben BLOQUEO_POR_APROBAR; con AVISAR nace APROBADO y reciben BLOQUEO_CREADO. El del propietario nace APROBADO y no avisa.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
@@ -84,13 +84,13 @@ export const registrarAgenda: RegistrarDocumentacion = (registro) => {
       },
       401: respuestaError(ERROR_401),
       403: respuestaError(
-        'ACCESO_DENEGADO: barbero sin `puedeEditarHorario` que bloquea días completos (CU-14 A2)',
+        'ACCESO_DENEGADO: barbero sin `puedeEditarHorario` que bloquea un día completo o un rango que toca más de una fecha local (CU-14 A2, D-113)',
       ),
       404: respuestaError(
         `${ERROR_404_BARBERIA}; \`barberoId\` de otra barbería o inexistente; para el barbero, el de un compañero (D-41)`,
       ),
       409: respuestaError(
-        'HORARIO_OCUPADO: citas activas en el rango; `detalles` = `[{ id, iniciaEn, terminaEn }]` (D-42, RN-04)',
+        'HORARIO_OCUPADO: citas activas en el rango; `detalles` = `[{ id, iniciaEn, terminaEn }]` (D-42, RN-04). BLOQUEO_REPETIDO: bloqueos existentes (APROBADO o PENDIENTE) ya cubren por completo el rango solicitado (RN-AGE-C, D-113)',
       ),
       422: respuestaError(
         'DATOS_INVALIDOS (campo extra, fechas inválidas o fuera de bloque de 15, fin no posterior, motivo largo) o HORARIO_PASADO (empieza antes de ahora)',
