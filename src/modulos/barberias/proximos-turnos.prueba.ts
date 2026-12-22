@@ -362,12 +362,25 @@ describe('D-123: forma de la respuesta y consultas', () => {
     expect(() => esquemaRespuestaProximosTurnos.parse(respuesta.body)).not.toThrow();
   });
 
-  it('un barbero inactivo o sin servicios activos no aparece', async () => {
+  it('un barbero con la membresía inactiva no aparece', async () => {
     await crearBarbero(LUIS, 'Luis', [CORTE]);
     await baseDatos.membresia.updateMany({
       where: { perfilBarbero: { id: LUIS } },
       data: { estado: 'INACTIVO' },
     });
+
+    const respuesta = await pedir();
+    expect(respuesta.body.datos.map((fila: { barberoId: string }) => fila.barberoId)).toEqual([
+      CARLOS,
+    ]);
+  });
+
+  it('un barbero sin servicios activos no aparece', async () => {
+    await crearBarbero(MATEO, 'Mateo', [BARBA]);
+    await baseDatos.servicioBarbero.deleteMany({
+      where: { perfilBarberoId: CARLOS, servicioId: BARBA },
+    });
+    await baseDatos.servicio.update({ where: { id: BARBA }, data: { activo: false } });
 
     const respuesta = await pedir();
     expect(respuesta.body.datos.map((fila: { barberoId: string }) => fila.barberoId)).toEqual([

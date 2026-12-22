@@ -714,6 +714,22 @@ export async function perfilBarbero(
   };
 }
 
+// Listado publico de barberos (BUS-07, D-33): una sola definicion para `/barberos` y
+// `/barberos/proximos-turnos` (D-123), que deben devolver los mismos barberos y en el mismo orden.
+const servicioActivoDe = (barberiaId: string) =>
+  ({ barberiaId, servicio: { barberiaId, activo: true } }) as const;
+const barberoPublicoDe = (barberiaId: string) =>
+  ({
+    barberiaId,
+    atiende: true,
+    membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
+    servicios: { some: servicioActivoDe(barberiaId) },
+  }) as const;
+const ORDEN_BARBEROS_PUBLICOS: Prisma.PerfilBarberoOrderByWithRelationInput[] = [
+  { nombreVisible: 'asc' },
+  { id: 'asc' },
+];
+
 // D-123: hasta 2 estilos mas repetidos del portafolio publico de cada barbero. Desempate: la foto mas
 // reciente del estilo y luego el codigo. Con menos de MINIMO_TRABAJOS_ESPECIALIDAD trabajos, ninguno.
 const MINIMO_TRABAJOS_ESPECIALIDAD = 3;
@@ -782,15 +798,10 @@ export async function listarBarberos(
     estilo === undefined && etiquetasEstilo.length > 0
       ? Prisma.sql`CASE WHEN fp."estilo" IN (${Prisma.join(etiquetasEstilo)}) THEN 0 ELSE 1 END,`
       : Prisma.empty;
-  const servicioActivo = { barberiaId, servicio: { barberiaId, activo: true } } as const;
+  const servicioActivo = servicioActivoDe(barberiaId);
   const perfiles = await baseDatos.perfilBarbero.findMany({
-    where: {
-      barberiaId,
-      atiende: true,
-      membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
-      servicios: { some: servicioActivo },
-    },
-    orderBy: [{ nombreVisible: 'asc' }, { id: 'asc' }],
+    where: barberoPublicoDe(barberiaId),
+    orderBy: ORDEN_BARBEROS_PUBLICOS,
     select: {
       id: true,
       nombreVisible: true,
@@ -934,7 +945,7 @@ export async function proximosTurnos(
 ): Promise<RespuestaProximosTurnos> {
   const barberiaId = await barberiaVisible(id, usuarioId);
   const { servicioId } = consulta;
-  const servicioActivo = { barberiaId, servicio: { barberiaId, activo: true } } as const;
+  const servicioActivo = servicioActivoDe(barberiaId);
   const [servicio, perfiles] = await Promise.all([
     servicioId
       ? baseDatos.servicio.findFirst({
@@ -943,13 +954,8 @@ export async function proximosTurnos(
         })
       : Promise.resolve(undefined),
     baseDatos.perfilBarbero.findMany({
-      where: {
-        barberiaId,
-        atiende: true,
-        membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
-        servicios: { some: servicioActivo },
-      },
-      orderBy: [{ nombreVisible: 'asc' }, { id: 'asc' }],
+      where: barberoPublicoDe(barberiaId),
+      orderBy: ORDEN_BARBEROS_PUBLICOS,
       select: {
         id: true,
         servicios: {
