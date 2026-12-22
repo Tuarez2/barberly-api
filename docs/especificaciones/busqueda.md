@@ -15,7 +15,7 @@ Que el cliente encuentre una barbería y vea su detalle (datos, horario, servici
 | BUS-07 | Mostrar los barberos con foto opcional y los servicios que ofrecen | Debe |
 | BUS-08 | Mostrar el horario semanal y las excepciones visibles | Debe |
 | BUS-09 | Marcar y quitar barberías favoritas (corazón en tarjeta/detalle y lista en Perfil / acceso rápido, D-58) | Podría |
-| BUS-10 | Botón Reservar en el detalle (barra fija `"Desde $X"`) y en cada servicio (solo app) | Debe |
+| BUS-10 | Botón Reservar en el detalle (barra fija `"Desde $X"` o con el servicio elegido, D-122) (solo app) | Debe |
 
 ## Reglas aplicables
 RN-21 (un servicio desactivado no se muestra), D-07 (listado solo con `activo` y `publicada`), RN-BUS-A (ubicación usada solo durante la consulta, nunca almacenada) y RN-BUS-B (mínimo 3 reseñas para Mejor valoradas; sin coordenadas al final en cercanía). Ver docs/reglas.md.
@@ -119,7 +119,7 @@ Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos d
 - BUS-07: Dado un barbero ACTIVO con 2 servicios y otro INACTIVO, cuando GET /barberias/:id/barberos, entonces solo el activo, con sus 2 ids y `urlFoto` null sin foto.
 - BUS-07 (D-33): Dado un barbero con membresía ACTIVO y Usuario inactivo, cuando GET /barberias/:id/barberos, entonces no aparece y `meta.total` no lo cuenta.
 - BUS-07 (T10.58): Dado un servicio con etiquetas y trabajos coincidentes más antiguos que otros trabajos, cuando se envía `servicioId`, entonces van primero las coincidencias de cada barbero y se completa hasta tres sin repetir. Con `estilo` explícito solo aparecen los trabajos de ese estilo.
-- BUS-10: Dado el detalle abierto, cuando toca Reservar en el servicio "Corte", entonces la app abre la reserva con ese servicio elegido.
+- BUS-10: Dado el detalle abierto, cuando marca el servicio "Corte" y toca Reservar en la barra, entonces la app abre directo la elección de barbero con ese servicio; sin servicio marcado, abre el paso Servicio (D-122).
 
 ## Pruebas
 - Casos PO: §15.1 no asigna ninguno; se verifica con aceptación y SEG-02 (no ver otra barbería no publicada).
