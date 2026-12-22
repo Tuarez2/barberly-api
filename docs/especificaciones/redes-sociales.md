@@ -5,7 +5,7 @@ Instagram, Facebook, TikTok y YouTube son opcionales. Se guarda como máximo un 
 | Espacio | Edición | Visibilidad |
 | --- | --- | --- |
 | Barbería | Propietario activo, en Barbería del panel | Ficha del local |
-| Barbero | Su propia membresía activa, en Mi perfil | Portafolio visible para clientes de esa barbería |
+| Barbero | Su propia membresía activa, en Perfil → Mis redes («Mis *redes.*», D-114) | Portafolio visible para clientes de esa barbería |
 | Propietario | Su propia membresía activa, en Perfil del panel | Redes del propietario en la ficha del local si activa Mostrar mis redes. Por defecto quedan privadas |
 | Barlis | Configuración del sitio comercial | Pie de `/para-barberias` |
 
