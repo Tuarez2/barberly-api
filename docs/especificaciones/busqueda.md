@@ -26,7 +26,7 @@ Referencia: DERCAS §9.2 y ampliaciones D-57, D-58. Tablas: Barberia, HorarioAte
 - `Favorito` (`favoritos`, D-58): `usuarioId` (UUID, FK a `Usuario`), `barberiaId` (UUID, FK a `Barberia`), `creadoEn` (`Timestamptz(3)`). Clave primaria compuesta `(usuarioId, barberiaId)`, índice `(usuarioId, creadoEn DESC)`.
 - Visible al público: Barberia con `activo` y `publicada` verdaderos (D-07). Las URL (`urlPortada`, `urlFoto`) se generan al leer con AlmacenArchivos; nunca se expone la clave del archivo.
 - `abierta` se calcula en `zonaHoraria` de la barbería con el horario general (`perfilBarberoId` nulo): hay un HorarioAtencion del `diaSemana` de hoy con `horaApertura` <= ahora < `horaCierre`, fuera de `inicioPausa`-`finPausa`, y sin Bloqueo de la barbería (`perfilBarberoId` nulo) que cubra el instante. `diaSemana`: 0 = domingo a 6 = sábado. `cierraA` = hora local `HH:mm` de fin del tramo actual (`inicioPausa` si está antes de la pausa, o `horaCierre`), o `null` si está cerrada. "Hoy", `abierta`, `cierraA` y `proximoHorarioHoy` se calculan siempre con la fecha y hora locales de la `zonaHoraria` de cada barbería, no con las de UTC ni las del servidor (a las 23:30 en America/Guayaquil ya es el día siguiente en UTC).
-- Todas las rutas exigen sesión (Pub, §10.2): sin token, AUTENTICACION_REQUERIDA.
+- D-115: `GET /barberias`, `/:id`, `/:id/servicios`, `/:id/barberos`, `/:id/barberos/:perfilId` (con `/portafolio`) y `/:id/resenas` aceptan invitado (sin cabecera `Authorization`, middleware `autenticarOpcional`): solo ven barberías activas y publicadas, `esFavorita` es siempre `false`, nunca reciben `publicada` ni `activo` y `favoritas=true` responde 401 `AUTENTICACION_REQUERIDA`. Con cabecera `Authorization` el token se valida igual que siempre (un token malo nunca es invitado). Límites por IP solo para invitados: 120 por minuto sumando esos GET y 30 por minuto con `libreHoy=true`. El resto de las rutas exige sesión (Pub, §10.2): sin token, AUTENTICACION_REQUERIDA.
 
 Listado, GET /barberias (BUS-01 a BUS-04, BUS-09, D-58):
 - Query:
@@ -65,7 +65,7 @@ Barberos, GET /barberias/:id/barberos (BUS-07):
 - Con `?estilo=` se conserva el filtro exacto de las miniaturas, sin completar con otros estilos, y se ordenan los barberos por `cantidadTrabajosEstilo` descendente, conservando el orden original en empates. Si también se envía `servicioId`, se valida la pertenencia del servicio y prevalece el filtro exacto. Un `servicioId` mal formado da `DATOS_INVALIDOS` (422), y un servicio inexistente o de otra barbería da `NO_ENCONTRADO` (404). `servicioId` solo cambia las miniaturas, la reserva sigue validando qué barberos ofrecen el servicio.
 
 ## API
-Prefijo /api/v1. Pub = cualquier usuario autenticado.
+Prefijo /api/v1. Pub = cualquier usuario autenticado; los siete GET de lectura de arriba también aceptan invitado (D-115).
 | Método | Ruta | Rol | Éxito |
 | --- | --- | --- | --- |
 | GET | /barberias | Pub | 200 |
