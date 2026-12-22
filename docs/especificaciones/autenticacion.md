@@ -168,7 +168,7 @@ Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 
 ## Modo invitado (D-115)
 - El invitado vive solo en memoria (`ProveedorSesion.invitado`): reabrir la app, cerrar sesión o una sesión vencida llevan siempre a la Bienvenida. Entrar con cuenta lo limpia.
-- La API lo atiende con `autenticarOpcional` en siete GET públicos (sin `Authorization` es invitado; con cabecera se valida igual que `autenticar`, así que un token malo nunca es invitado). Todo lo demás exige sesión. Respuestas con `Cache-Control: private, no-store`.
+- La API lo atiende con `autenticarOpcional` en ocho GET públicos (los siete de D-115 y `/barberos/proximos-turnos`, D-123) (sin `Authorization` es invitado; con cabecera se valida igual que `autenticar`, así que un token malo nunca es invitado). Todo lo demás exige sesión. Respuestas con `Cache-Control: private, no-store`.
 - La app solo abre Explorar, Ver todas, Detalle de barbería, Perfil del barbero y sus trabajos; cualquier otra ruta lleva a la Bienvenida. Las acciones que piden cuenta abren `HojaPedirCuenta` (Crear cuenta, Continuar con Google, «¿Ya tienes cuenta? Inicia sesión»; D-116). Crear cuenta e Inicia sesión rearman la pila a `(autenticacion)` = `[bienvenida, registro | iniciar-sesion]`; Google se hace dentro de la hoja. En Explorar, el atrás de Android del invitado lleva a la Bienvenida.
 - Destino: al pedir cuenta desde una barbería o un perfil de barbero se guarda esa ruta; desde Explorar o Ver todas se limpia. Tras acceso, perfil, términos y «¿Cómo usarás Barlis?» se abre ese destino con Explorar debajo (un barbero con rol activo va a su inicio, salvo el perfil de barbero de D-109). La pila raíz no conserva pantallas del invitado ni de acceso.
 

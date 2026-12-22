@@ -12,10 +12,10 @@ Que el cliente encuentre una barbería y vea su detalle (datos, horario, servici
 | BUS-04 | Ordenar por nombre (predeterminado), cercanía (`lat`/`lng` sin almacenar) o mejor valoradas (`totalResenas >= 3`, D-58) | Podría |
 | BUS-05 | Mostrar el detalle 2.0: descripción, dirección, coordenadas, teléfono, estado `"Abierto · cierra HH:MM"`, estrellas, horario por día, servicios, barberos y reseñas | Debe |
 | BUS-06 | Mostrar el catálogo de servicios activos con descripción corta, precio y duración | Debe |
-| BUS-07 | Mostrar los barberos con foto opcional y los servicios que ofrecen | Debe |
+| BUS-07 | Mostrar los barberos con foto opcional, calificación, especialidad y próximo turno (D-123) | Debe |
 | BUS-08 | Mostrar el horario semanal y las excepciones visibles | Debe |
 | BUS-09 | Marcar y quitar barberías favoritas (corazón en tarjeta/detalle y lista en Perfil / acceso rápido, D-58) | Podría |
-| BUS-10 | Botón Reservar en el detalle (barra fija `"Desde $X"` o con el servicio elegido, D-122) (solo app) | Debe |
+| BUS-10 | Botón Reservar en el detalle (barra fija `"Desde $X"`, con el servicio elegido (D-122), con el barbero elegido o con ambos (D-123)) (solo app) | Debe |
 
 ## Reglas aplicables
 RN-21 (un servicio desactivado no se muestra), D-07 (listado solo con `activo` y `publicada`), RN-BUS-A (ubicación usada solo durante la consulta, nunca almacenada) y RN-BUS-B (mínimo 3 reseñas para Mejor valoradas; sin coordenadas al final en cercanía). Ver docs/reglas.md.
@@ -60,19 +60,28 @@ Detalle, GET /barberias/:id (BUS-05, BUS-08, D-58):
 Servicios, GET /barberias/:id/servicios (BUS-06):
 - 200 `{ datos: [{ id, nombre, descripcion, precio, duracionMinutos }], meta: { total } }`: solo `activo` verdadero, por nombre, sin paginar. `precio` es texto con dos decimales ("25.00"); `descripcion` null si no hay. No expone `etiquetasEstilo`. Si hay una foto pública cuyo estilo coincide con alguna de sus etiquetas, incluye `urlMiniatura` con la coincidencia más reciente. Aplica el filtro de la galería pública del portafolio (D-74, D-99). Misma visibilidad y NO_ENCONTRADO que el detalle.
 
+Próximos turnos, GET /barberias/:id/barberos/proximos-turnos?servicioId= (BUS-07, D-123):
+- 200 `{ datos: [{ barberoId, proximoTurno }], meta: { total } }`: un elemento por cada barbero del listado público de `/barberos`, en su mismo orden, y nada más (sin citas, ocupación ni motivos). `proximoTurno` es el primer inicio libre en ISO 8601 UTC o `null`.
+- Ventana: hoy y los 6 días siguientes en la zona horaria de la barbería, sin pasar de `diasMaxAnticipacion`. Respeta horario general y del barbero, descansos, bloqueos, citas activas y `minutosMinAnticipacion`: usa el mismo cálculo que `/disponibilidad` (el `proximoTurno` de un barbero con `servicioId` es el primer inicio que `/disponibilidad` devuelve para ese servicio y barbero).
+- Con `?servicioId=<UUID>` usa la duración de ese servicio; los barberos que no lo ofrecen devuelven `null`. Si no es un servicio activo de la barbería: 404 `NO_ENCONTRADO`; mal formado: 422 `DATOS_INVALIDOS`. Sin `servicioId`, la duración de cada barbero es la de su servicio activo más corto.
+- Barbería pausada o sin publicar: todos `null`. Barbería no visible: 404 (misma visibilidad que el detalle).
+- No considera las citas del propio cliente (D-112); ese cruce se sigue avisando en Fecha y hora. Carga horarios, bloqueos y citas una sola vez para todos los barberos y pasa por el semáforo del cálculo de disponibilidad. Misma cadena de lectura pública que `/barberos` (D-115): con o sin sesión, límite por IP de invitados, `Cache-Control: private, no-store`.
+
 Barberos, GET /barberias/:id/barberos (BUS-07):
 - 200 `{ datos: [{ id, nombreVisible, urlFoto, servicios: [servicioId] }], meta: { total } }`: `id` es el PerfilBarbero (§10.1); solo membresía ACTIVO, con el Usuario `activo` verdadero (D-33: la cuenta desactivada, D-05, se oculta aunque la membresía sea ACTIVO) y con al menos un servicio activo asignado; `servicios` solo trae ids de servicios activos. Por `nombreVisible`, sin paginar. Nunca expone correo ni teléfono del barbero. Misma visibilidad que el detalle.
+- Cada perfil incluye `estilosFrecuentes` (D-123): hasta 2 códigos de `ESTILOS_CORTE`, los más repetidos en su portafolio público; en empate gana el de la foto más reciente y luego el código; vacío con menos de 3 trabajos.
 - Cada perfil incluye hasta tres `miniaturasPortafolio`, ordenadas por `creadaEn DESC, id DESC`. Con `?servicioId=<UUID>` se sitúan primero las fotos cuyo `estilo` coincide con alguna `etiquetasEstilo` del servicio de esa barbería y se completa con los trabajos recientes del mismo barbero. La prioridad se aplica antes del límite y se conserva el orden por fecha e id dentro de cada grupo. Sin etiquetas o sin coincidencias se devuelven los trabajos más recientes.
 - Con `?estilo=` se conserva el filtro exacto de las miniaturas, sin completar con otros estilos, y se ordenan los barberos por `cantidadTrabajosEstilo` descendente, conservando el orden original en empates. Si también se envía `servicioId`, se valida la pertenencia del servicio y prevalece el filtro exacto. Un `servicioId` mal formado da `DATOS_INVALIDOS` (422), y un servicio inexistente o de otra barbería da `NO_ENCONTRADO` (404). `servicioId` solo cambia las miniaturas, la reserva sigue validando qué barberos ofrecen el servicio.
 
 ## API
-Prefijo /api/v1. Pub = cualquier usuario autenticado; los siete GET de lectura de arriba también aceptan invitado (D-115).
+Prefijo /api/v1. Pub = cualquier usuario autenticado; los GET de lectura públicos (los siete de D-115 y `/barberos/proximos-turnos`, D-123) también aceptan invitado.
 | Método | Ruta | Rol | Éxito |
 | --- | --- | --- | --- |
 | GET | /barberias | Pub | 200 |
 | GET | /barberias/:id | Pub | 200 |
 | GET | /barberias/:id/servicios | Pub | 200 |
 | GET | /barberias/:id/barberos | Pub | 200 |
+| GET | /barberias/:id/barberos/proximos-turnos (BUS-07, D-123) | Pub | 200 |
 | PUT | /barberias/:id/favorito (BUS-09, D-58) | Pub | 204 |
 | DELETE | /barberias/:id/favorito (BUS-09, D-58) | Pub | 204 |
 
@@ -119,7 +128,10 @@ Explorar 2.0: búsqueda con espera de 300 ms tras la última tecla, esqueletos d
 - BUS-07: Dado un barbero ACTIVO con 2 servicios y otro INACTIVO, cuando GET /barberias/:id/barberos, entonces solo el activo, con sus 2 ids y `urlFoto` null sin foto.
 - BUS-07 (D-33): Dado un barbero con membresía ACTIVO y Usuario inactivo, cuando GET /barberias/:id/barberos, entonces no aparece y `meta.total` no lo cuenta.
 - BUS-07 (T10.58): Dado un servicio con etiquetas y trabajos coincidentes más antiguos que otros trabajos, cuando se envía `servicioId`, entonces van primero las coincidencias de cada barbero y se completa hasta tres sin repetir. Con `estilo` explícito solo aparecen los trabajos de ese estilo.
+- BUS-07 (D-123): Dado un barbero con 3 trabajos de «fade» y 1 de otro estilo, cuando GET /barberias/:id/barberos, entonces `estilosFrecuentes` es `['fade', …]`; con menos de 3 trabajos, `[]`; con empate gana el de la foto más reciente.
+- BUS-07 (D-123): Dado un barbero con un hueco hoy, cuando GET /barberias/:id/barberos/proximos-turnos?servicioId=, entonces su `proximoTurno` es el primer inicio de `/disponibilidad` para ese servicio y barbero; con descanso, bloqueo, día cerrado o anticipación mínima se salta ese tramo; sin turnos en 7 días es `null`; un barbero que no ofrece el servicio es `null`; un servicio ajeno o inactivo da 404; con la barbería pausada todos son `null`.
 - BUS-10: Dado el detalle abierto, cuando marca el servicio "Corte" y toca Reservar en la barra, entonces la app abre directo la elección de barbero con ese servicio; sin servicio marcado, abre el paso Servicio (D-122).
+- BUS-10 (D-123): Dado el detalle con el servicio «Buzz cut» y el barbero «Bryan V.» marcados, cuando toca Reservar, entonces la app abre Fecha y hora con ambos (Atrás vuelve al detalle con todo marcado); con solo el barbero abre el paso Servicio con sus servicios (D-109).
 
 ## Pruebas
 - Casos PO: §15.1 no asigna ninguno; se verifica con aceptación y SEG-02 (no ver otra barbería no publicada).
