@@ -131,6 +131,9 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 ### Reglas de pantalla
 
 - Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
+- **Tipos de botón de tinta (D-119):** `tinta` (fondo `colorTinta`, texto e íconos `colorFondo`, sin borde) es la acción principal que no es reservar ni confirmar, como «Cambiar cita»; `textoNeutro` (texto en `colorTextoSecundario`) es la salida discreta, como «Cancelar cita» o «Quitar»; `textoTinta` (texto en `colorTinta`, sin fondo ni borde) es una acción de texto que debe leerse, como «Cambiar» la foto. Los tipos `primario` (rojo), `secundario`, `peligro`, `texto` y `textoPeligro` no cambian.
+- **Colores de estado de una cita:** verde para confirmada o abierta (`EtiquetaEstado`, Mis citas y el barbero), latón para pendiente donde ya se use y rojo para cancelada. En el ticket del detalle el sello confirmado o completado va en `colorTinta`, el cancelado en `colorError` y el pendiente o ausente en `colorTextoSecundario`, y el ticket no lleva resplandor de latón.
+- **Acciones destructivas:** no van en rojo mientras comparten pantalla con otra acción; el rojo aparece en el botón de peligro de su hoja de confirmación.
 - Espacios, radios, colores y textos solo con tokens. Márgenes izquierdo y derecho iguales.
 - Latón como acento, en un solo elemento por zona.
 - Carga con esqueleto; vacío con ilustración, texto y acción; error con qué pasó y qué hacer; éxito con confirmación y vibración corta.
