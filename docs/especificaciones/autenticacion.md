@@ -210,7 +210,7 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - D-40: Dado un token mal formado, vencido o de otro proyecto (verifyIdToken simulado), entonces AUTENTICACION_REQUERIDA 401; un usuario inactivo recibe la misma respuesta; sin `idToken` o con un campo extra, DATOS_INVALIDOS.
 - D-40: Dado un correo ya vinculado con otro `firebaseUid`, cuando canjea, entonces CORREO_REGISTRADO 409.
 - D-40: Dado el límite de canjes por IP, cuando llega la solicitud siguiente, entonces DEMASIADAS_SOLICITUDES 429.
-- HU-AUT-02: Dado un canje correcto, cuando entra, entonces llega a la pantalla de su rol, o a Completa tu perfil si falta el teléfono.
+- HU-AUT-02: Dado un canje correcto, cuando entra, entonces llega a la pantalla de su rol, o a Completa tu perfil si falta algo: el nombre, o el teléfono solo en cuentas con membresía (D-116).
 - HU-AUT-02: Dada una sesión vigente, cuando reabre la app, entonces sigue dentro.
 - D-116: Dado un registro con correo o con Google, cuando termina, entonces no se pidió el teléfono, el cliente sin membresías no pasa por «Completa tu perfil» (si el nombre es válido) y ve una sola vez «¿Cómo usarás Barlis?» antes de abrir su destino.
 - D-116: Dado un barbero o propietario sin teléfono, cuando entra, entonces «Completa tu perfil» le pide el teléfono; una cuenta antigua con teléfono entra directo a su inicio.
