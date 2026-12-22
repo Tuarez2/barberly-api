@@ -529,8 +529,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.187 | Docs: decisión D-123, hoja de ruta E4D.AO, `identidad-visual.md`, `pantallas.md` y especificaciones de búsqueda y reservas | BUS-07, D-123 | `funcionalidad/barberos-comparar` | T10.186 | hecha |
 | T10.188 | API: `GET /barberias/:id/barberos/proximos-turnos` (próximo turno por barbero, con `servicioId` opcional, sobre el cálculo de disponibilidad) | BUS-07, D-123 | `funcionalidad/barberos-comparar` | T10.187 | hecha |
 | T10.189 | API: `estilosFrecuentes` en `GET /barberias/:id/barberos` y contrato idéntico en los tres repositorios | BUS-07, D-123 | `funcionalidad/barberos-comparar` | T10.188 | hecha |
-| T10.190 | App: fila de barbero como tarjeta (foto 72, especialidad, próximo turno, «Trabajos» discreto) y calificación 0/1/2/3 reseñas en toda la app | BUS-07, D-123 | `funcionalidad/barberos-comparar` | T10.189 | pendiente |
-| T10.191 | App: elegir barbero en el detalle (barra, «Reservar», atenuado, turnos con esqueleto y recarga) | BUS-07, BUS-10, D-123 | `funcionalidad/barberos-comparar` | T10.190 | pendiente |
+| T10.190 | App: fila de barbero como tarjeta (foto 72, especialidad, próximo turno, «Trabajos» discreto) y calificación 0/1/2/3 reseñas en toda la app | BUS-07, D-123 | `funcionalidad/barberos-comparar` | T10.189 | hecha |
+| T10.191 | App: elegir barbero en el detalle (barra, «Reservar», atenuado, turnos con esqueleto y recarga) | BUS-07, BUS-10, D-123 | `funcionalidad/barberos-comparar` | T10.190 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
