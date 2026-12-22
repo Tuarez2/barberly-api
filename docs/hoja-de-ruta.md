@@ -575,3 +575,4 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - Panel, confirmaciones (D-105; sin implementar): revisar «Guardar horarios» cuando hay citas afectadas (Figma 18:1424, `PUT /barberias/:id/horarios`) y qué confirma hoy.
 - Panel, confirmaciones (D-105; sin implementar): confirmar al conectar PayPhone real (junto con las suscripciones reales con PayPhone, P0 de la auditoría funcional del 16 dic); el modo de prueba (D-24) no lo necesita.
 - Suscripciones (D-94): definir la eliminación o anonimización tras los 90 días de retención.
+- Textos legales (D-114): `legal-lopdp.md` menciona Perfil → Notificaciones y Perfil → Asesor de estilo, rutas que ya no existen; corregir al revisar los textos legales, antes de publicar en Play Store.
