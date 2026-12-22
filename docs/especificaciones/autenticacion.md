@@ -169,8 +169,15 @@ Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 ## Modo invitado (D-115)
 - El invitado vive solo en memoria (`ProveedorSesion.invitado`): reabrir la app, cerrar sesión o una sesión vencida llevan siempre a la Bienvenida. Entrar con cuenta lo limpia.
 - La API lo atiende con `autenticarOpcional` en siete GET públicos (sin `Authorization` es invitado; con cabecera se valida igual que `autenticar`, así que un token malo nunca es invitado). Todo lo demás exige sesión. Respuestas con `Cache-Control: private, no-store`.
-- La app solo abre Explorar, Ver todas, Detalle de barbería, Perfil del barbero y sus trabajos; cualquier otra ruta lleva a la Bienvenida. Las acciones que piden cuenta abren `HojaPedirCuenta`.
+- La app solo abre Explorar, Ver todas, Detalle de barbería, Perfil del barbero y sus trabajos; cualquier otra ruta lleva a la Bienvenida. Las acciones que piden cuenta abren `HojaPedirCuenta` (Crear cuenta, Continuar con Google, «¿Ya tienes cuenta? Inicia sesión»; D-116). Crear cuenta e Inicia sesión rearman la pila a `(autenticacion)` = `[bienvenida, registro | iniciar-sesion]`; Google se hace dentro de la hoja. En Explorar, el atrás de Android del invitado lleva a la Bienvenida.
 - Destino: al pedir cuenta desde una barbería o un perfil de barbero se guarda esa ruta; desde Explorar o Ver todas se limpia. Tras acceso, perfil, términos y «¿Cómo usarás Barlis?» se abre ese destino con Explorar debajo (un barbero con rol activo va a su inicio, salvo el perfil de barbero de D-109). La pila raíz no conserva pantallas del invitado ni de acceso.
+
+## Registro sin fricción (D-116)
+- El teléfono ya no se pide al crear la cuenta (correo ni Google): se pide al confirmar la primera cita (`TELEFONO_REQUERIDO`, ver reservas.md) y a quien tiene una membresía de barbero o propietario. La API crea el usuario con teléfono nulo como siempre y `perfilCompleto` sigue siendo «teléfono no nulo» (el panel lo usa).
+- App: «Completa tu perfil» aparece solo si falta algo: a un cliente sin membresías solo si falta un nombre válido; a una cuenta con alguna membresía también si falta el teléfono. Un cliente que acepta una invitación de barbero sin teléfono lo escribe ahí y luego va a su inicio de barbero.
+- «¿Cómo usarás Barlis?» se activa al entrar con una cuenta sin membresías, sin teléfono y sin `bienvenidaUsoVista`; se ve una sola vez (sobrevive a cerrar la app), decide antes de abrir el destino pendiente y las cuentas antiguas con teléfono no la ven.
+- Registro sin Google: la pantalla solo ofrece correo (Nombre, Correo, Contraseña, términos); Google queda en Bienvenida, Iniciar sesión y la hoja del invitado.
+- Flujos: Google → aceptar términos → ¿Cómo usarás Barlis? → destino guardado o Explorar; correo → registro → verificar correo → ¿Cómo usarás Barlis? → destino guardado o Explorar.
 
 ## Errores
 DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, TOKEN_VENCIDO, REAUTENTICACION_REQUERIDA (D-56), TERMINOS_PENDIENTES (D-53), CORREO_REGISTRADO, CORREO_NO_VERIFICADO (D-40), PROPIETARIO_CON_BARBERIA_ACTIVA (D-56), CUENTA_BARBERO_CON_CITAS (D-56), DEMASIADAS_SOLICITUDES, NO_ENCONTRADO. CREDENCIALES_INVALIDAS y CODIGO_INVALIDO quedan sin uso (D-40). Ver docs/errores.md.
@@ -180,7 +187,7 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta. Toda p
 
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
-| Bienvenida (con "Continuar con Google", D-40) | 54:18 | (autenticacion)/bienvenida |
+| Bienvenida (con "Continuar con Google", D-40; atrás de Registro e Iniciar sesión desde la hoja, D-116) | 54:18 | (autenticacion)/bienvenida |
 | Inicio de sesión (credenciales inválidas 67:201, demasiados intentos 67:251) | 67:172 | (autenticacion)/iniciar-sesion |
 | Registro (con errores 67:324; mejoras E4B.C) | 67:286 | (autenticacion)/registro |
 | Recuperar clave, Verifica tu correo, Completa tu perfil, Aceptar términos y ¿Cómo usarás Barlis? | sin nodo (base 67:286 / App 2.0) | (autenticacion)/recuperar-clave, .../verificar-correo, .../completar-perfil, .../aceptar-terminos, .../como-usaras |
@@ -204,10 +211,15 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - D-40: Dado un token mal formado, vencido o de otro proyecto (verifyIdToken simulado), entonces AUTENTICACION_REQUERIDA 401; un usuario inactivo recibe la misma respuesta; sin `idToken` o con un campo extra, DATOS_INVALIDOS.
 - D-40: Dado un correo ya vinculado con otro `firebaseUid`, cuando canjea, entonces CORREO_REGISTRADO 409.
 - D-40: Dado el límite de canjes por IP, cuando llega la solicitud siguiente, entonces DEMASIADAS_SOLICITUDES 429.
-- HU-AUT-02: Dado un canje correcto, cuando entra, entonces llega a la pantalla de su rol, o a Completa tu perfil si falta el teléfono.
+- HU-AUT-02: Dado un canje correcto, cuando entra, entonces llega a la pantalla de su rol, o a Completa tu perfil si falta algo: el nombre, o el teléfono solo en cuentas con membresía (D-116).
 - HU-AUT-02: Dada una sesión vigente, cuando reabre la app, entonces sigue dentro.
-- AUT-11 (D-115): Dado un invitado en una barbería que toca «Reservar» y luego «Crear cuenta», cuando vuelve atrás desde Registro, entonces sigue en esa barbería sin que se desmonte.
-- AUT-11 (D-115): Dado un invitado en una barbería que inicia sesión desde la hoja, cuando termina el acceso, entonces se abre esa barbería una sola vez, «atrás» lleva a Explorar y la pila no conserva pantallas del invitado ni de acceso; desde Explorar queda un solo Explorar.
+- D-116: Dado un registro con correo o con Google, cuando termina, entonces no se pidió el teléfono, el cliente sin membresías no pasa por «Completa tu perfil» (si el nombre es válido) y ve una sola vez «¿Cómo usarás Barlis?» antes de abrir su destino.
+- D-116: Dado un barbero o propietario sin teléfono, cuando entra, entonces «Completa tu perfil» le pide el teléfono; una cuenta antigua con teléfono entra directo a su inicio.
+- D-116: Dado un cliente sin teléfono que acepta una invitación de barbero, cuando termina, entonces «Completa tu perfil» le pide el teléfono y luego lo lleva a su inicio de barbero sin repetir «¿Cómo usarás Barlis?».
+- AUT-11 (D-115, D-116): Dado un invitado en una barbería que inicia sesión desde la hoja (Inicia sesión o Google), cuando termina el acceso, entonces se abre esa barbería una sola vez, «atrás» lleva a Explorar y la pila no conserva pantallas del invitado ni de acceso; desde Explorar queda un solo Explorar.
+- AUT-11 (D-116): Dado un invitado en una barbería que toca «Reservar» y luego «Crear cuenta» o «Inicia sesión», cuando vuelve atrás (flecha o Android), entonces llega a la Bienvenida (la pila no tiene `(cliente)` debajo), el destino sigue guardado y «Explorar sin cuenta» abre esa barbería con Explorar debajo; cambiar entre Registro e Iniciar sesión no cambia ese atrás.
+- AUT-11 (D-116): Dado un invitado en la hoja que toca «Continuar con Google», cuando cancela, entonces la hoja sigue abierta, sin aviso y sin destino guardado; si falla, ve el aviso dentro de la hoja; si acierta, sigue términos → ¿Cómo usarás Barlis? → esa barbería una sola vez.
+- AUT-11 (D-116): Dado un invitado en Explorar, cuando usa el atrás de Android (sin hoja ni teclado abiertos), entonces llega a la Bienvenida y termina el modo invitado; con sesión no cambia.
 - AUT-11 (D-115): Dado un invitado que entra con una cuenta con rol de barbero activo, cuando termina el acceso, entonces va a su inicio de barbero y el destino guardado se borra (salvo el perfil de barbero, D-109).
 - AUT-11 (D-115): Dada una sesión vencida, cuando la app lo detecta, entonces va a la Bienvenida y no al modo invitado.
 - HU-AUT-02: Dado un token de renovación revocado, cuando se renueva la sesión, entonces se le pide iniciar sesión.

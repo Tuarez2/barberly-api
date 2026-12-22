@@ -39,7 +39,7 @@ export const rutasCitas = Router();
 
 // RES-06 (Pub, D-31): cualquier usuario autenticado reserva como cliente, sin membresia.
 // autenticar (401) → validar el cuerpo (422) → servicio: idempotencia (200), barberia, servicio y
-// barbero (404, 409, 422) y la transaccion con bloqueo (§8.5, skill reservas-concurrencia).
+// teléfono del cliente (409 TELEFONO_REQUERIDO, D-116), barbero (404, 409, 422) y la transaccion con bloqueo (§8.5, skill reservas-concurrencia).
 rutasCitas.post('/', autenticar, validar(esquemaCrearCita), controlador.crearCita);
 
 // RES-07, RES-08 (C): cualquier usuario autenticado ve sus propias citas como cliente (SEG-05).

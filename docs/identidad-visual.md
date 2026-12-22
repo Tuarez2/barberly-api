@@ -116,6 +116,14 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 - **Interruptores:** encendidos en `colorTinta` con el pulgar en `colorFondo` (apagados en `colorBorde`). Nunca se encienden en rojo (`colorPrimario`): el rojo queda reservado al botón principal y el corte.
 - **Formato de teléfono local:** en la base y la API el teléfono se guarda en formato internacional (`+593…`), pero en pantalla se formatea para lectura local: fijos de Ecuador `+59342510101` → `04 251 0101` y celulares `+593981000101` → `098 100 0101`. Los números fuera de Ecuador se muestran tal cual. En campos de edición móvil se usa prefijo `+593` fijo.
 
+### Registro, casilla de términos y enlace de dos tonos (D-116)
+
+- **Registro:** `PantallaFormulario encabezado="premium"`; sin Google ni separador (Google solo en Bienvenida, Iniciar sesión y la hoja del invitado): campos, requisitos de contraseña, casilla y un único botón rojo. Sin botón fijo sobre el teclado: el campo enfocado siempre queda visible.
+- **Requisitos de contraseña (`RequisitosClave`):** lista bajo el campo, visible desde el inicio; cada requisito cumplido pasa a `colorExito` con marca (✓) y los pendientes quedan en `colorTextoSecundario` con círculo vacío, así que el estado no depende solo del color; anuncia el cambio de cada requisito al lector de pantalla. Se comparte con Cambiar contraseña.
+- **Casilla de términos (`CasillaTerminos`):** una sola frase «Acepto los Términos de uso y la Política de privacidad» con los enlaces dentro del texto, en `colorTinta` y subrayados (nunca en rojo). Tocar cualquier parte de la fila marca la casilla, salvo los enlaces, que abren su documento sin marcarla; alto mínimo de 44 puntos; el borde del cuadro sin marcar usa `colorBordeSecundario`. La casilla y cada enlace se usan por separado con el lector de pantalla. Se comparte con Aceptar términos y Completa tu perfil.
+- **Enlace de dos tonos (`EnlaceDosTonos`):** la pregunta en `colorTextoSecundario` y la acción en `colorTextoPrimario` y negrita, de 44 puntos como mínimo. Se usa en Bienvenida, Registro, Iniciar sesión y al pie de `HojaPedirCuenta`.
+- **`HojaPedirCuenta` (D-116):** `HojaInferior` con título destacado, texto, «Crear cuenta» como único botón primario, «Continuar con Google» secundario con borde `colorBordeSecundario` e `IconoGoogle`, y el enlace de dos tonos; sin «Ahora no». El aviso de Google, si lo hay, va sobre los botones.
+
 ### Reglas de pantalla
 
 - Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
