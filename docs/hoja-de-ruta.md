@@ -538,9 +538,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.194 | App: primer turno sobre la tabla, «Reservar ese turno» y comprobación de la hora en Fecha y hora | BUS-08, BUS-10, RES-03, D-124 | `funcionalidad/horario-primer-turno` | T10.193 | hecha |
 | T10.195 | App: toda la tarjeta de barbero elige al barbero | BUS-07, D-124 | `funcionalidad/horario-primer-turno` | T10.194 | hecha |
 | T10.196 | Docs: decisión D-125, hoja de ruta E4D.AQ, `identidad-visual.md`, `pantallas.md` y especificaciones de reseñas, búsqueda y reservas | BUS-05, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.195 | hecha |
-| T10.197 | App: tarjeta de resumen con distribución y filtro por barbero en Reseñas | BUS-05, E4B.F-04, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.196 | pendiente |
-| T10.198 | App: fila de reseña con fecha relativa y «Reservar este corte»; la reseña deja de ser tocable | BUS-05, BUS-10, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.197 | pendiente |
-| T10.199 | App: menú de tu reseña (editar dentro del plazo y eliminar con confirmación) | E4B.F-02, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.198 | pendiente |
+| T10.197 | App: tarjeta de resumen con distribución y filtro por barbero en Reseñas | BUS-05, E4B.F-04, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.196 | hecha |
+| T10.198 | App: fila de reseña con fecha relativa y «Reservar este corte»; la reseña deja de ser tocable | BUS-05, BUS-10, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.197 | hecha |
+| T10.199 | App: menú de tu reseña (editar dentro del plazo y eliminar con confirmación) | E4B.F-02, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.198 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
