@@ -1000,6 +1000,9 @@ export const esquemaBarberoBarberia = z.object({
   totalTrabajos: z.number().int().min(0),
   miniaturasPortafolio: z.array(esquemaMiniaturaPortafolio),
   cantidadTrabajosEstilo: z.number().int().min(0).optional(),
+  // D-123: hasta 2 estilos más repetidos en su portafolio público (vacío con menos de 3 trabajos).
+  // Opcional en el contrato: la API siempre lo envía y la app trata su ausencia como vacío.
+  estilosFrecuentes: z.array(esquemaCodigoEstiloCorte).max(2).optional(),
 });
 
 export type BarberoBarberia = z.infer<typeof esquemaBarberoBarberia>;
@@ -1010,6 +1013,35 @@ export const esquemaRespuestaBarberosBarberia = z.object({
 });
 
 export type RespuestaBarberosBarberia = z.infer<typeof esquemaRespuestaBarberosBarberia>;
+
+// GET /barberias/:id/barberos/proximos-turnos (BUS-07, D-123): primer inicio libre de cada barbero del
+// listado público en hoy y los 6 días siguientes (zona de la barbería), ISO 8601 UTC o null. Con
+// servicioId usa su duración y los barberos que no lo ofrecen devuelven null. Solo estos dos campos.
+export const esquemaConsultaProximosTurnos = z.strictObject(
+  { servicioId: esquemaUuid.optional() },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros enviados',
+  },
+);
+
+export type ConsultaProximosTurnos = z.infer<typeof esquemaConsultaProximosTurnos>;
+
+export const esquemaProximoTurnoBarbero = z.strictObject({
+  barberoId: z.uuid(),
+  proximoTurno: z.iso.datetime().nullable(),
+});
+
+export type ProximoTurnoBarbero = z.infer<typeof esquemaProximoTurnoBarbero>;
+
+export const esquemaRespuestaProximosTurnos = z.object({
+  datos: z.array(esquemaProximoTurnoBarbero),
+  meta: esquemaMetaTotal,
+});
+
+export type RespuestaProximosTurnos = z.infer<typeof esquemaRespuestaProximosTurnos>;
 
 // D-109: detalle para reservar con un perfil concreto, aunque no tenga servicios activos.
 export const esquemaPerfilBarberoReserva = esquemaBarberoBarberia

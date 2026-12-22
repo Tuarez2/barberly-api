@@ -1,0 +1,20 @@
+meta {
+  name: Próximos turnos de los barberos (invitado)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/proximos-turnos
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+}
+
+docs {
+  D-115, D-123. Sin Authorization responde igual que con sesión.
+}

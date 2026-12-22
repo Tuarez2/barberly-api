@@ -3,6 +3,7 @@ import { baseDatos } from '../../compartido/base-datos';
 import {
   esCodigoEstiloCorte,
   esquemaUuid,
+  type CodigoEstiloCorte,
   type MiniaturaPortafolio,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
@@ -20,7 +21,7 @@ import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import { reglasCompletas, reglasPublicas, SELECCION_REGLAS } from '../administracion/reglas';
-import { primerHorarioHoy } from '../reservas/servicio';
+import { primerHorarioHoy, primerosTurnos } from '../reservas/servicio';
 import { proximasAperturas } from './proxima-apertura';
 import type {
   BarberiaListada,
@@ -28,10 +29,12 @@ import type {
   BarberoBarberia,
   ConsultaBarberias,
   ConsultaBarberosBarberia,
+  ConsultaProximosTurnos,
   DetalleBarberia,
   EntradaRegistroBarberia,
   PerfilBarberoReserva,
   RespuestaBarberosBarberia,
+  RespuestaProximosTurnos,
   RespuestaListadoBarberias,
   RespuestaServiciosBarberia,
 } from './esquemas';
@@ -711,6 +714,65 @@ export async function perfilBarbero(
   };
 }
 
+// Listado publico de barberos (BUS-07, D-33): una sola definicion para `/barberos` y
+// `/barberos/proximos-turnos` (D-123), que deben devolver los mismos barberos y en el mismo orden.
+const servicioActivoDe = (barberiaId: string) =>
+  ({ barberiaId, servicio: { barberiaId, activo: true } }) as const;
+const barberoPublicoDe = (barberiaId: string) =>
+  ({
+    barberiaId,
+    atiende: true,
+    membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
+    servicios: { some: servicioActivoDe(barberiaId) },
+  }) as const;
+const ORDEN_BARBEROS_PUBLICOS: Prisma.PerfilBarberoOrderByWithRelationInput[] = [
+  { nombreVisible: 'asc' },
+  { id: 'asc' },
+];
+
+// D-123: hasta 2 estilos mas repetidos del portafolio publico de cada barbero. Desempate: la foto mas
+// reciente del estilo y luego el codigo. Con menos de MINIMO_TRABAJOS_ESPECIALIDAD trabajos, ninguno.
+const MINIMO_TRABAJOS_ESPECIALIDAD = 3;
+const MAXIMO_ESTILOS_FRECUENTES = 2;
+
+function estilosFrecuentesPorBarbero(
+  grupos: {
+    perfilBarberoId: string;
+    estilo: string;
+    _count: { _all: number };
+    _max: { creadaEn: Date | null };
+  }[],
+  totales: Map<string, number>,
+): Map<string, CodigoEstiloCorte[]> {
+  const porBarbero = new Map<
+    string,
+    { estilo: CodigoEstiloCorte; cantidad: number; reciente: number }[]
+  >();
+  for (const grupo of grupos) {
+    if (!esCodigoEstiloCorte(grupo.estilo)) continue;
+    if ((totales.get(grupo.perfilBarberoId) ?? 0) < MINIMO_TRABAJOS_ESPECIALIDAD) continue;
+    const lista = porBarbero.get(grupo.perfilBarberoId) ?? [];
+    lista.push({
+      estilo: grupo.estilo,
+      cantidad: grupo._count._all,
+      reciente: grupo._max.creadaEn?.getTime() ?? 0,
+    });
+    porBarbero.set(grupo.perfilBarberoId, lista);
+  }
+  return new Map(
+    [...porBarbero].map(([perfilId, lista]) => [
+      perfilId,
+      lista
+        .sort(
+          (a, b) =>
+            b.cantidad - a.cantidad || b.reciente - a.reciente || a.estilo.localeCompare(b.estilo),
+        )
+        .slice(0, MAXIMO_ESTILOS_FRECUENTES)
+        .map((fila) => fila.estilo),
+    ]),
+  );
+}
+
 // BUS-07, RN-21, D-33, D-74: barberos con membresia ACTIVO, Usuario activo y al menos un servicio
 // activo, por nombreVisible y sin paginar. Con ?estilo= ordena primero los que tienen trabajos de
 // ese estilo (cantidadTrabajosEstilo DESC) preservando el orden original en empates; sin ?estilo=
@@ -736,15 +798,10 @@ export async function listarBarberos(
     estilo === undefined && etiquetasEstilo.length > 0
       ? Prisma.sql`CASE WHEN fp."estilo" IN (${Prisma.join(etiquetasEstilo)}) THEN 0 ELSE 1 END,`
       : Prisma.empty;
-  const servicioActivo = { barberiaId, servicio: { barberiaId, activo: true } } as const;
+  const servicioActivo = servicioActivoDe(barberiaId);
   const perfiles = await baseDatos.perfilBarbero.findMany({
-    where: {
-      barberiaId,
-      atiende: true,
-      membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
-      servicios: { some: servicioActivo },
-    },
-    orderBy: [{ nombreVisible: 'asc' }, { id: 'asc' }],
+    where: barberoPublicoDe(barberiaId),
+    orderBy: ORDEN_BARBEROS_PUBLICOS,
     select: {
       id: true,
       nombreVisible: true,
@@ -758,9 +815,9 @@ export async function listarBarberos(
     },
   });
   const perfilIds = perfiles.map((perfil) => perfil.id);
-  const [promedios, totalesTrabajos, conteosEstilo, filasMiniaturas] =
+  const [promedios, totalesTrabajos, conteosEstilo, gruposEstilo, filasMiniaturas] =
     perfilIds.length === 0
-      ? [[], [], [], []]
+      ? [[], [], [], [], []]
       : await Promise.all([
           baseDatos.resena.groupBy({
             by: ['perfilBarberoId'],
@@ -791,6 +848,13 @@ export async function listarBarberos(
                 _count: { _all: true },
               })
             : Promise.resolve([]),
+          // D-123: una sola consulta agrupada para `estilosFrecuentes`.
+          baseDatos.fotoPortafolio.groupBy({
+            by: ['perfilBarberoId', 'estilo'],
+            where: { barberiaId, perfilBarberoId: { in: perfilIds } },
+            _count: { _all: true },
+            _max: { creadaEn: true },
+          }),
           baseDatos.$queryRaw<
             { perfilBarberoId: string; id: string; clave: string; estilo: string }[]
           >`
@@ -829,6 +893,7 @@ export async function listarBarberos(
   const cantidadEstiloPorBarbero = new Map(
     conteosEstilo.map((fila) => [fila.perfilBarberoId, fila._count._all]),
   );
+  const estilosPorBarbero = estilosFrecuentesPorBarbero(gruposEstilo, totalTrabajosPorBarbero);
   const miniaturasPorBarbero = new Map<string, MiniaturaPortafolio[]>();
   for (const fila of filasMiniaturas) {
     if (!esCodigoEstiloCorte(fila.estilo)) continue;
@@ -852,6 +917,7 @@ export async function listarBarberos(
       totalResenas: resenas?.totalResenas ?? 0,
       totalTrabajos: totalTrabajosPorBarbero.get(perfil.id) ?? 0,
       miniaturasPortafolio: miniaturasPorBarbero.get(perfil.id) ?? [],
+      estilosFrecuentes: estilosPorBarbero.get(perfil.id) ?? [],
       ...(estilo !== undefined
         ? { cantidadTrabajosEstilo: cantidadEstiloPorBarbero.get(perfil.id) ?? 0 }
         : {}),
@@ -864,6 +930,63 @@ export async function listarBarberos(
     datos.sort((a, b) => (b.cantidadTrabajosEstilo ?? 0) - (a.cantidadTrabajosEstilo ?? 0));
   }
 
+  return { datos, meta: { total: datos.length } };
+}
+
+// BUS-07, D-123: primer turno libre de cada barbero del listado publico (los mismos de /barberos y en
+// su orden) en hoy y los 6 dias siguientes. Con servicioId usa su duracion (404 si no es un servicio
+// activo de la barberia) y los barberos que no lo ofrecen quedan en null; sin el, la duracion de cada
+// barbero es la de su servicio activo mas corto. Lee horarios, bloqueos y citas una sola vez para todos
+// y pasa por el semaforo del calculo de disponibilidad. Solo barberoId y proximoTurno.
+export async function proximosTurnos(
+  id: string,
+  usuarioId: string | null,
+  consulta: ConsultaProximosTurnos = {},
+): Promise<RespuestaProximosTurnos> {
+  const barberiaId = await barberiaVisible(id, usuarioId);
+  const { servicioId } = consulta;
+  const servicioActivo = servicioActivoDe(barberiaId);
+  const [servicio, perfiles] = await Promise.all([
+    servicioId
+      ? baseDatos.servicio.findFirst({
+          where: { id: servicioId, barberiaId, activo: true },
+          select: { id: true, duracionMinutos: true },
+        })
+      : Promise.resolve(undefined),
+    baseDatos.perfilBarbero.findMany({
+      where: barberoPublicoDe(barberiaId),
+      orderBy: ORDEN_BARBEROS_PUBLICOS,
+      select: {
+        id: true,
+        servicios: {
+          where: servicioActivo,
+          select: { servicioId: true, servicio: { select: { duracionMinutos: true } } },
+        },
+      },
+    }),
+  ]);
+  if (servicio === null)
+    throw new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos ese servicio');
+
+  const barberos = perfiles.map((perfil) => {
+    const duraciones = perfil.servicios.map((asignado) => asignado.servicio.duracionMinutos);
+    const ofrece = servicio
+      ? perfil.servicios.some((asignado) => asignado.servicioId === servicio.id)
+      : duraciones.length > 0;
+    return {
+      id: perfil.id,
+      duracionMinutos: !ofrece
+        ? null
+        : servicio
+          ? servicio.duracionMinutos
+          : Math.min(...duraciones),
+    };
+  });
+  const turnos = await conSemaforo(() => primerosTurnos(barberiaId, barberos));
+  const datos = barberos.map((barbero) => ({
+    barberoId: barbero.id,
+    proximoTurno: turnos.get(barbero.id) ?? null,
+  }));
   return { datos, meta: { total: datos.length } };
 }
 

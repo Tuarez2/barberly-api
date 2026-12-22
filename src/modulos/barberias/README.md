@@ -4,16 +4,27 @@ Registro de la barbería por su propietario, listado y detalle públicos y, más
 
 ## Endpoints
 
-| Método | Ruta                                     | Rol | Éxito | Errores                                                                                | Tarea   |
-| ------ | ---------------------------------------- | --- | ----- | -------------------------------------------------------------------------------------- | ------- |
-| GET    | /api/v1/barberias                        | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T2.8    |
-| POST   | /api/v1/barberias                        | Pub | 201   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T1.9    |
-| GET    | /api/v1/barberias/:id                    | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
-| GET    | /api/v1/barberias/:id/servicios          | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
-| GET    | /api/v1/barberias/:id/barberos           | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
-| GET    | /api/v1/barberias/:id/barberos/:perfilId | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T10.115 |
-| PUT    | /api/v1/barberias/:id/favorito           | Pub | 204   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T8.18   |
-| DELETE | /api/v1/barberias/:id/favorito           | Pub | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T8.18   |
+| Método | Ruta                                           | Rol | Éxito | Errores                                                                                | Tarea   |
+| ------ | ---------------------------------------------- | --- | ----- | -------------------------------------------------------------------------------------- | ------- |
+| GET    | /api/v1/barberias                              | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T2.8    |
+| POST   | /api/v1/barberias                              | Pub | 201   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T1.9    |
+| GET    | /api/v1/barberias/:id                          | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/servicios                | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/barberos                 | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/barberos/proximos-turnos | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T10.188 |
+| GET    | /api/v1/barberias/:id/barberos/:perfilId       | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T10.115 |
+| PUT    | /api/v1/barberias/:id/favorito                 | Pub | 204   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T8.18   |
+| DELETE | /api/v1/barberias/:id/favorito                 | Pub | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T8.18   |
+
+### GET /barberias/:id/barberos/proximos-turnos (D-123)
+
+Misma cadena de lectura pública que `/barberos` (invitado o sesión, sin caché). Consulta opcional `?servicioId=` (UUID de un servicio activo de la barbería; otro, inexistente o inactivo → 404). Devuelve `{ datos: [{ barberoId, proximoTurno }], meta: { total } }`: un elemento por barbero del listado público, en su mismo orden, con el primer inicio libre en ISO UTC o `null`. Solo esos dos campos. La ventana es hoy y los 6 días siguientes en la zona de la barbería, sin pasar de `diasMaxAnticipacion`.
+
+La lógica vive en `primerosTurnos` (`reservas/servicio.ts`) y reutiliza el cálculo de disponibilidad (`ventana`, `diaLocal`, `cargarRango` y `evaluarDiaDeBarbero`): lee horarios, bloqueos y citas una sola vez para todos los barberos (6 consultas en total, 7 con `servicioId`, sin importar cuántos barberos haya) y pasa por el semáforo `conSemaforo`. Con `servicioId` usa su duración y quien no lo ofrece devuelve `null`; sin él, cada barbero usa su servicio activo más corto. Barbería pausada o sin publicar: todos `null`. No considera las citas del propio cliente (D-112).
+
+### `estilosFrecuentes` en GET /barberias/:id/barberos (D-123)
+
+Hasta 2 códigos de `ESTILOS_CORTE` con más trabajos en el portafolio público del barbero (un solo `groupBy`). Empate: gana el de la foto más reciente y luego el código. Con menos de 3 trabajos, `[]`. No depende de `?estilo=`.
 
 ### GET /barberias/:id/barberos/:perfilId (D-109)
 
@@ -75,9 +86,9 @@ Respuesta 200:
 
 ### Lectura pública sin sesión (D-115)
 
-Siete GET aceptan invitado con `autenticarOpcional`: `/barberias`, `/barberias/:id`, `/servicios`, `/barberos`, `/barberos/:perfilId`, `/barberos/:perfilId/portafolio` y `/barberias/:id/resenas`. Sin cabecera `Authorization` siguen sin `req.usuario`; con cabecera (cualquier valor) se comportan igual que `autenticar` (TOKEN_VENCIDO, usuario inactivo, TERMINOS_PENDIENTES): un token malo nunca es invitado. Los servicios reciben `usuarioId: string | null`; con `null` no se agregan las ramas de membresía, propietario ni barbero dueño (con `undefined` Prisma ignoraría el filtro y mostraría barberías sin publicar). El invitado: `esFavorita` siempre `false`, solo reglas públicas, nunca `publicada` ni `activo`, y `favoritas=true` → 401 AUTENTICACION_REQUERIDA. Límites por IP (`req.ip` respetando `trust proxy`, IPv6 por subred) solo para invitados: 120 por minuto sumando esos siete GET y 30 por minuto con `libreHoy=true`; con sesión conservan los suyos. Disponibilidad, citas, favoritos, asesor y `incluirInactivos` siguen exigiendo sesión.
+Ocho GET aceptan invitado con `autenticarOpcional` (los siete de D-115 y `/barberos/proximos-turnos`, D-123): `/barberias`, `/barberias/:id`, `/servicios`, `/barberos`, `/barberos/proximos-turnos`, `/barberos/:perfilId`, `/barberos/:perfilId/portafolio` y `/barberias/:id/resenas`. Sin cabecera `Authorization` siguen sin `req.usuario`; con cabecera (cualquier valor) se comportan igual que `autenticar` (TOKEN_VENCIDO, usuario inactivo, TERMINOS_PENDIENTES): un token malo nunca es invitado. Los servicios reciben `usuarioId: string | null`; con `null` no se agregan las ramas de membresía, propietario ni barbero dueño (con `undefined` Prisma ignoraría el filtro y mostraría barberías sin publicar). El invitado: `esFavorita` siempre `false`, solo reglas públicas, nunca `publicada` ni `activo`, y `favoritas=true` → 401 AUTENTICACION_REQUERIDA. Límites por IP (`req.ip` respetando `trust proxy`, IPv6 por subred) solo para invitados: 120 por minuto sumando esos ocho GET y 30 por minuto con `libreHoy=true`; con sesión conservan los suyos. Disponibilidad, citas, favoritos, asesor y `incluirInactivos` siguen exigiendo sesión.
 
-La cadena `lecturaPublica` (`src/compartido/lectura-publica.ts`) es común a los siete GET: `sinCache` (`Cache-Control: private, no-store`, antes de todo para que salga también en 401, 403, 404 y 429) → `autenticarOpcional` → límite por IP solo de invitados.
+La cadena `lecturaPublica` (`src/compartido/lectura-publica.ts`) es común a los ocho GET: `sinCache` (`Cache-Control: private, no-store`, antes de todo para que salga también en 401, 403, 404 y 429) → `autenticarOpcional` → límite por IP solo de invitados.
 
 ### Visibilidad de GET /barberias/:id, /servicios y /barberos (D-07, D-32, D-115)
 

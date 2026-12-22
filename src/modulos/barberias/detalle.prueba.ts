@@ -758,6 +758,7 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
           totalResenas: 0,
           totalTrabajos: 0,
           miniaturasPortafolio: [],
+          estilosFrecuentes: [],
         },
       ],
       meta: { total: 1 },
@@ -925,6 +926,7 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
           totalResenas: 0,
           totalTrabajos: 0,
           miniaturasPortafolio: [],
+          estilosFrecuentes: [],
         },
       ],
       meta: { total: 1 },
@@ -974,6 +976,7 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
     for (const barbero of respuesta.body.datos) {
       expect(Object.keys(barbero).sort()).toEqual([
         'calificacionPromedio',
+        'estilosFrecuentes',
         'id',
         'miniaturasPortafolio',
         'nombreVisible',
@@ -1003,6 +1006,7 @@ describe('BUS-07: GET /api/v1/barberias/:id/barberos', () => {
         totalResenas: 0,
         totalTrabajos: 0,
         miniaturasPortafolio: [],
+        estilosFrecuentes: [],
       },
     ]);
   });

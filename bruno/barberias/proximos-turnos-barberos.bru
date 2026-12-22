@@ -1,0 +1,29 @@
+meta {
+  name: Próximos turnos de los barberos
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}/barberos/proximos-turnos
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~servicioId: {{servicioId}}
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos: isArray
+  res.body.meta.total: isNumber
+}
+
+docs {
+  BUS-07, D-123. Primer turno libre de cada barbero del listado público (`barberoId`, `proximoTurno` en ISO UTC o null) en hoy y los 6 días siguientes. Con `servicioId` usa su duración y los barberos que no lo ofrecen quedan en null; un servicio inexistente, inactivo o ajeno responde 404. Funciona también sin sesión (D-115). No considera las citas del propio cliente.
+}
