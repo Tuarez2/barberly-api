@@ -481,7 +481,10 @@ function evaluarDiaDeBarbero(
 }
 
 // RN-06, RN-07, D5: primer inicio permitido y fechas locales de hoy a hoy + diasMaxAnticipacion.
-function ventana(barberia: Barberia, instante: Date) {
+function ventana(
+  barberia: Pick<Barberia, 'zonaHoraria' | 'minutosMinAnticipacion' | 'diasMaxAnticipacion'>,
+  instante: Date,
+) {
   const hoy = DateTime.fromJSDate(instante, { zone: barberia.zonaHoraria }).startOf('day');
   return {
     hoyFecha: hoy.toISODate() ?? '',
@@ -692,6 +695,82 @@ export async function primerHorarioHoy(
     if (error instanceof ErrorNegocio) return null;
     throw error;
   }
+}
+
+// D-123: dias que mira el proximo turno de cada barbero: hoy y los 6 siguientes (zona de la barberia).
+export const DIAS_PROXIMO_TURNO = 7;
+
+// D-123, BUS-07: primer inicio libre de cada barbero en hoy y los 6 dias siguientes (sin pasar de
+// diasMaxAnticipacion), ISO UTC o null. Reutiliza el calculo de /disponibilidad (ventana, diaLocal,
+// cargarRango y evaluarDiaDeBarbero, sin copiar sus reglas) pero lee horarios, bloqueos y citas UNA
+// sola vez para todos los barberos: el numero de consultas no crece con ellos. `duracionMinutos` null
+// = el barbero no ofrece el servicio pedido (sin turno). Barberia pausada, sin publicar o que dejo de
+// ser valida (carrera): todos null. No considera las citas del propio cliente (D-112).
+export async function primerosTurnos(
+  barberiaId: string,
+  barberos: { id: string; duracionMinutos: number | null }[],
+): Promise<Map<string, string | null>> {
+  const resultado = new Map<string, string | null>(barberos.map((barbero) => [barbero.id, null]));
+  const elegibles = barberos.filter((barbero) => barbero.duracionMinutos !== null);
+  if (elegibles.length === 0) return resultado;
+
+  const barberia = await baseDatos.barberia.findFirst({
+    where: { id: barberiaId, activo: true },
+    select: {
+      id: true,
+      activo: true,
+      publicada: true,
+      visibleParaClientes: true,
+      suscripcion: { select: SELECCION_VIGENCIA_RESERVAS },
+      zonaHoraria: true,
+      minutosMinAnticipacion: true,
+      diasMaxAnticipacion: true,
+    },
+  });
+  if (!barberia || !barberiaAceptaReservas(barberia)) return resultado;
+  if (!IANAZone.isValidZone(barberia.zonaHoraria)) {
+    throw new Error(`Zona horaria no valida en la barberia ${barberia.id}`);
+  }
+
+  const instante = ahora();
+  const { hoyFecha, ultimaFecha, minimoInicio } = ventana(barberia, instante);
+  const hoy = DateTime.fromISO(hoyFecha, { zone: barberia.zonaHoraria }).startOf('day');
+  const dias: ReturnType<typeof diaLocal>[] = [];
+  for (let k = 0; k < DIAS_PROXIMO_TURNO; k += 1) {
+    const dia = hoy.plus({ days: k }).startOf('day');
+    if ((dia.toISODate() ?? '') > ultimaFecha) break;
+    dias.push(diaLocal(dia));
+  }
+  const ultimo = dias[dias.length - 1];
+  if (!ultimo) return resultado;
+
+  const datos = await cargarRango(
+    baseDatos,
+    barberia.id,
+    elegibles.map((barbero) => barbero.id).sort(),
+    hoy.toJSDate(),
+    ultimo.dia.plus({ days: 1 }).startOf('day').toJSDate(),
+    instante,
+  );
+  for (const barbero of elegibles) {
+    const duracionMs = (barbero.duracionMinutos ?? 0) * MS_MINUTO;
+    for (const local of dias) {
+      const { inicios } = evaluarDiaDeBarbero(
+        barbero.id,
+        local,
+        datos,
+        duracionMs,
+        minimoInicio,
+        true,
+      );
+      const inicio = inicios[0];
+      if (inicio !== undefined) {
+        resultado.set(barbero.id, new Date(inicio).toISOString());
+        break;
+      }
+    }
+  }
+  return resultado;
 }
 
 // RES-03, D-110, D-112: un elemento por dia del rango con disponible, libres, cerrado y primerInicio.

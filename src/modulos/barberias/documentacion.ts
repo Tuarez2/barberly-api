@@ -10,10 +10,12 @@ import {
 import {
   esquemaConsultaBarberias,
   esquemaConsultaBarberosBarberia,
+  esquemaConsultaProximosTurnos,
   esquemaParametrosPerfilBarbero,
   esquemaRegistroBarberia,
   esquemaRespuestaBarberiaRegistrada,
   esquemaRespuestaBarberosBarberiaDoc,
+  esquemaRespuestaProximosTurnosDoc,
   esquemaRespuestaDetalleBarberiaDoc,
   esquemaRespuestaListadoBarberiasDoc,
   esquemaRespuestaPerfilBarberoReservaDoc,
@@ -154,7 +156,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/barberos',
     tags: ['barberias'],
     summary: 'Barberos de una barbería con sus servicios y muestras de portafolio (BUS-07, D-74)',
-    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio. \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`). El portafolio incluye \`totalTrabajos\` y hasta 3 \`miniaturasPortafolio\` por fecha e id descendentes. Con \`?servicioId=\` van primero las fotos cuyo estilo coincide con las etiquetas de ese servicio y se completa con trabajos recientes del mismo barbero. Con \`?estilo=\` prevalece el filtro exacto, sin completar con otros estilos, incluye \`cantidadTrabajosEstilo\` y ordena por ese conteo descendente, conservando \`nombreVisible\` en empates. Sin \`?estilo=\`, los barberos van por \`nombreVisible\`. Sin paginar, sin correo ni teléfono.`,
+    description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio. \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`). \`estilosFrecuentes\` trae hasta 2 códigos de estilo, los más repetidos en su portafolio público (vacío con menos de 3 trabajos, D-123). El portafolio incluye \`totalTrabajos\` y hasta 3 \`miniaturasPortafolio\` por fecha e id descendentes. Con \`?servicioId=\` van primero las fotos cuyo estilo coincide con las etiquetas de ese servicio y se completa con trabajos recientes del mismo barbero. Con \`?estilo=\` prevalece el filtro exacto, sin completar con otros estilos, incluye \`cantidadTrabajosEstilo\` y ordena por ese conteo descendente, conservando \`nombreVisible\` en empates. Sin \`?estilo=\`, los barberos van por \`nombreVisible\`. Sin paginar, sin correo ni teléfono.`,
     security: SEGURIDAD_OPCIONAL,
     request: { params: parametrosBarberia, query: esquemaConsultaBarberosBarberia },
     responses: {
@@ -165,6 +167,27 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
       401: ERROR_SESION_OPCIONAL,
       404: respuestaError(
         'NO_ENCONTRADO: barbería no visible o servicio inexistente o de otra barbería',
+      ),
+      422: ERROR_CONSULTA,
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/barberias/{id}/barberos/proximos-turnos',
+    tags: ['barberias'],
+    summary: 'Primer turno libre de cada barbero de la barbería (BUS-07, D-123)',
+    description: `${VISIBILIDAD} Un elemento por cada barbero del listado público de \`/barberos\`, en su mismo orden, con solo \`barberoId\` y \`proximoTurno\` (ISO 8601 UTC o null). Mira hoy y los 6 días siguientes en la zona horaria de la barbería, sin pasar de \`diasMaxAnticipacion\`, con el mismo cálculo de \`/disponibilidad\` (horarios, descansos, bloqueos, citas activas y anticipación mínima). Con \`?servicioId=\` usa la duración de ese servicio y los barberos que no lo ofrecen quedan en null; sin él, la de su servicio activo más corto. Barbería pausada o sin publicar: todos null. No considera las citas del propio cliente (D-112).`,
+    security: SEGURIDAD_OPCIONAL,
+    request: { params: parametrosBarberia, query: esquemaConsultaProximosTurnos },
+    responses: {
+      200: {
+        description: 'Próximo turno por barbero',
+        content: { 'application/json': { schema: esquemaRespuestaProximosTurnosDoc } },
+      },
+      401: ERROR_SESION_OPCIONAL,
+      404: respuestaError(
+        'NO_ENCONTRADO: barbería no visible o servicio inexistente, inactivo o de otra barbería',
       ),
       422: ERROR_CONSULTA,
     },

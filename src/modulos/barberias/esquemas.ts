@@ -5,17 +5,24 @@ import {
   ESTADOS_MEMBRESIA,
   esquemaConsultaBarberias,
   esquemaConsultaBarberosBarberia,
+  esquemaConsultaProximosTurnos,
   esquemaRegistroBarberia,
   esquemaRespuestaBarberosBarberia,
   esquemaRespuestaDetalleBarberia,
   esquemaRespuestaListadoBarberias,
   esquemaRespuestaPerfilBarberoReserva,
+  esquemaRespuestaProximosTurnos,
   esquemaRespuestaServiciosBarberia,
   esquemaRespuestaServiciosGestion,
   ROLES_MEMBRESIA,
 } from '../../compartido/contrato';
 
-export { esquemaConsultaBarberias, esquemaConsultaBarberosBarberia, esquemaRegistroBarberia };
+export {
+  esquemaConsultaBarberias,
+  esquemaConsultaBarberosBarberia,
+  esquemaConsultaProximosTurnos,
+  esquemaRegistroBarberia,
+};
 export type {
   BarberiaListada,
   BarberiaRegistrada,
@@ -23,6 +30,7 @@ export type {
   CierreBarberia,
   ConsultaBarberias,
   ConsultaBarberosBarberia,
+  ConsultaProximosTurnos,
   DetalleBarberia,
   EntradaRegistroBarberia,
   HorarioBarberia,
@@ -31,6 +39,7 @@ export type {
   RespuestaDetalleBarberia,
   RespuestaListadoBarberias,
   RespuestaPerfilBarberoReserva,
+  RespuestaProximosTurnos,
   RespuestaServiciosBarberia,
   ServicioBarberia,
 } from '../../compartido/contrato';
@@ -83,6 +92,9 @@ export const esquemaConsultaServiciosDoc = z.strictObject({
 });
 export const esquemaRespuestaBarberosBarberiaDoc = esquemaRespuestaBarberosBarberia.meta({
   id: 'RespuestaBarberosBarberia',
+});
+export const esquemaRespuestaProximosTurnosDoc = esquemaRespuestaProximosTurnos.meta({
+  id: 'RespuestaProximosTurnos',
 });
 export const esquemaRespuestaPerfilBarberoReservaDoc = esquemaRespuestaPerfilBarberoReserva.meta({
   id: 'RespuestaPerfilBarberoReserva',

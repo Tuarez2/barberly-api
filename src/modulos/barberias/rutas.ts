@@ -7,6 +7,7 @@ import * as controlador from './controlador';
 import {
   esquemaConsultaBarberias,
   esquemaConsultaBarberosBarberia,
+  esquemaConsultaProximosTurnos,
   esquemaParametroBarberia,
   esquemaParametrosPerfilBarbero,
   esquemaConsultaSinParametros,
@@ -16,7 +17,7 @@ import {
 export const rutasBarberias = Router();
 
 // D-115: lectura publica sin sesion. La cadena compartida `lecturaPublica` (sinCache, autenticarOpcional y
-// limite por IP de invitados) se define en src/compartido/lectura-publica.ts y cubre las siete lecturas.
+// limite por IP de invitados) se define en src/compartido/lectura-publica.ts y cubre las ocho lecturas.
 
 // BUS-01 a BUS-04: listado publico, con o sin sesion (Pub, D-115).
 // autenticarOpcional (401 si el token es malo) → validar la consulta (422) → servicio (favoritas=true
@@ -57,6 +58,13 @@ rutasBarberias.get(
   ...lecturaPublica,
   validar(esquemaConsultaBarberosBarberia, 'query'),
   controlador.listarBarberos,
+);
+// D-123: antes de '/:id/barberos/:perfilId' para que 'proximos-turnos' no se lea como perfilId.
+rutasBarberias.get(
+  '/:id/barberos/proximos-turnos',
+  ...lecturaPublica,
+  validar(esquemaConsultaProximosTurnos, 'query'),
+  controlador.proximosTurnos,
 );
 rutasBarberias.get(
   '/:id/barberos/:perfilId',

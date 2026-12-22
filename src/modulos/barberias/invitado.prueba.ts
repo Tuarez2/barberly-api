@@ -1,4 +1,4 @@
-// E4D.AG (D-115, T10.155): lectura publica sin sesion. Los siete GET aceptan invitado; un token malo
+// E4D.AG (D-115, T10.155): lectura publica sin sesion. Los ocho GET aceptan invitado; un token malo
 // nunca se degrada a invitado; el invitado solo ve barberias activas y publicadas; las demas rutas
 // siguen exigiendo sesion; limites por IP solo para invitados.
 import { randomUUID } from 'node:crypto';
@@ -37,12 +37,13 @@ const BARBERO = IDS_PRUEBA.barbero;
 const RUTA = '/api/v1/barberias';
 const proxiesOriginales = configuracion.PROXIES_CONFIABLES;
 
-// Las siete lecturas publicas (D-115) de la barberia `id`.
+// Las ocho lecturas publicas (D-115, D-123) de la barberia `id`.
 const lecturas = (id: string = CENTRO, perfilId: string = CARLOS): [string, string][] => [
   ['listado', `${RUTA}`],
   ['detalle', `${RUTA}/${id}`],
   ['servicios', `${RUTA}/${id}/servicios`],
   ['barberos', `${RUTA}/${id}/barberos`],
+  ['próximos turnos', `${RUTA}/${id}/barberos/proximos-turnos`],
   ['perfil del barbero', `${RUTA}/${id}/barberos/${perfilId}`],
   ['portafolio', `${RUTA}/${id}/barberos/${perfilId}/portafolio`],
   ['reseñas', `${RUTA}/${id}/resenas`],
@@ -310,7 +311,7 @@ describe('D-115: lo privado sigue exigiendo sesión', () => {
   });
 });
 
-describe('D-115: Cache-Control private, no-store en las siete lecturas públicas', () => {
+describe('D-115: Cache-Control private, no-store en las ocho lecturas públicas', () => {
   const NO_GUARDAR = 'private, no-store';
   const INEXISTENTE = '00000000-0000-4000-8000-0000000000ff';
 

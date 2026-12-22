@@ -6,9 +6,11 @@ import type {
   BarberiaRegistrada,
   ConsultaBarberias,
   ConsultaBarberosBarberia,
+  ConsultaProximosTurnos,
   EntradaRegistroBarberia,
   ParametrosPerfilBarbero,
   RespuestaBarberosBarberia,
+  RespuestaProximosTurnos,
   RespuestaDetalleBarberia,
   RespuestaListadoBarberias,
   RespuestaPerfilBarberoReserva,
@@ -56,6 +58,18 @@ export async function listarServicios(
   res: Response<RespuestaServiciosBarberia>,
 ): Promise<void> {
   const { datos, meta } = await servicio.listarServicios(idRuta(req), req.usuario?.id ?? null);
+  res.status(200).json({ datos, meta });
+}
+
+export async function proximosTurnos(
+  req: Request,
+  res: Response<RespuestaProximosTurnos>,
+): Promise<void> {
+  const { datos, meta } = await servicio.proximosTurnos(
+    idRuta(req),
+    req.usuario?.id ?? null,
+    req.validado as ConsultaProximosTurnos,
+  );
   res.status(200).json({ datos, meta });
 }
 

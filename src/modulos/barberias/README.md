@@ -4,16 +4,27 @@ Registro de la barbería por su propietario, listado y detalle públicos y, más
 
 ## Endpoints
 
-| Método | Ruta                                     | Rol | Éxito | Errores                                                                                | Tarea   |
-| ------ | ---------------------------------------- | --- | ----- | -------------------------------------------------------------------------------------- | ------- |
-| GET    | /api/v1/barberias                        | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T2.8    |
-| POST   | /api/v1/barberias                        | Pub | 201   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T1.9    |
-| GET    | /api/v1/barberias/:id                    | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
-| GET    | /api/v1/barberias/:id/servicios          | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
-| GET    | /api/v1/barberias/:id/barberos           | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
-| GET    | /api/v1/barberias/:id/barberos/:perfilId | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T10.115 |
-| PUT    | /api/v1/barberias/:id/favorito           | Pub | 204   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T8.18   |
-| DELETE | /api/v1/barberias/:id/favorito           | Pub | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T8.18   |
+| Método | Ruta                                           | Rol | Éxito | Errores                                                                                | Tarea   |
+| ------ | ---------------------------------------------- | --- | ----- | -------------------------------------------------------------------------------------- | ------- |
+| GET    | /api/v1/barberias                              | Pub | 200   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T2.8    |
+| POST   | /api/v1/barberias                              | Pub | 201   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T1.9    |
+| GET    | /api/v1/barberias/:id                          | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/servicios                | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/barberos                 | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T2.9    |
+| GET    | /api/v1/barberias/:id/barberos/proximos-turnos | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T10.188 |
+| GET    | /api/v1/barberias/:id/barberos/:perfilId       | Pub | 200   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T10.115 |
+| PUT    | /api/v1/barberias/:id/favorito                 | Pub | 204   | NO_ENCONTRADO 404, DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401 | T8.18   |
+| DELETE | /api/v1/barberias/:id/favorito                 | Pub | 204   | DATOS_INVALIDOS 422, AUTENTICACION_REQUERIDA 401, TOKEN_VENCIDO 401                    | T8.18   |
+
+### GET /barberias/:id/barberos/proximos-turnos (D-123)
+
+Misma cadena de lectura pública que `/barberos` (invitado o sesión, sin caché). Consulta opcional `?servicioId=` (UUID de un servicio activo de la barbería; otro, inexistente o inactivo → 404). Devuelve `{ datos: [{ barberoId, proximoTurno }], meta: { total } }`: un elemento por barbero del listado público, en su mismo orden, con el primer inicio libre en ISO UTC o `null`. Solo esos dos campos. La ventana es hoy y los 6 días siguientes en la zona de la barbería, sin pasar de `diasMaxAnticipacion`.
+
+La lógica vive en `primerosTurnos` (`reservas/servicio.ts`) y reutiliza el cálculo de disponibilidad (`ventana`, `diaLocal`, `cargarRango` y `evaluarDiaDeBarbero`): lee horarios, bloqueos y citas una sola vez para todos los barberos (6 consultas en total, 7 con `servicioId`, sin importar cuántos barberos haya) y pasa por el semáforo `conSemaforo`. Con `servicioId` usa su duración y quien no lo ofrece devuelve `null`; sin él, cada barbero usa su servicio activo más corto. Barbería pausada o sin publicar: todos `null`. No considera las citas del propio cliente (D-112).
+
+### `estilosFrecuentes` en GET /barberias/:id/barberos (D-123)
+
+Hasta 2 códigos de `ESTILOS_CORTE` con más trabajos en el portafolio público del barbero (un solo `groupBy`). Empate: gana el de la foto más reciente y luego el código. Con menos de 3 trabajos, `[]`. No depende de `?estilo=`.
 
 ### GET /barberias/:id/barberos/:perfilId (D-109)
 
