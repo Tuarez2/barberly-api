@@ -71,7 +71,7 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta.
 
 | Pantalla | Nodo de Figma | Ruta |
 | --- | --- | --- |
-| Reserva 1 Servicio | 69:261 | (cliente)/barberias/[id]/reserva/servicio |
+| Reserva 1 Servicio (fila única con el detalle de la barbería, D-122) | 69:261 | (cliente)/barberias/[id]/reserva/servicio |
 | Reserva 2 Barbero | 69:341 | (cliente)/barberias/[id]/reserva/barbero |
 | Reserva 3 Fecha y hora (horario ocupado 69:432) | 57:109 | (cliente)/barberias/[id]/reserva/fecha-hora |
 | Reserva 4 Resumen | 70:410 | (cliente)/barberias/[id]/reserva/resumen |
