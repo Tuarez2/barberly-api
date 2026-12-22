@@ -20,9 +20,11 @@ export async function listar(
   req: Request,
   res: Response<RespuestaListadoBarberias>,
 ): Promise<void> {
-  // autenticar va antes en la ruta; esto solo protege si alguien la quita.
-  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
-  const { datos, meta } = await servicio.listar(req.validado as ConsultaBarberias, req.usuario.id);
+  // D-115: sin sesion (req.usuario ausente) es un invitado; el servicio decide que puede ver.
+  const { datos, meta } = await servicio.listar(
+    req.validado as ConsultaBarberias,
+    req.usuario?.id ?? null,
+  );
   res.status(200).json({ datos, meta });
 }
 
@@ -45,8 +47,7 @@ export async function detalle(
   req: Request,
   res: Response<RespuestaDetalleBarberia>,
 ): Promise<void> {
-  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
-  const datos = await servicio.detalle(idRuta(req), req.usuario.id);
+  const datos = await servicio.detalle(idRuta(req), req.usuario?.id ?? null);
   res.status(200).json({ datos });
 }
 
@@ -54,8 +55,7 @@ export async function listarServicios(
   req: Request,
   res: Response<RespuestaServiciosBarberia>,
 ): Promise<void> {
-  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
-  const { datos, meta } = await servicio.listarServicios(idRuta(req), req.usuario.id);
+  const { datos, meta } = await servicio.listarServicios(idRuta(req), req.usuario?.id ?? null);
   res.status(200).json({ datos, meta });
 }
 
@@ -63,10 +63,9 @@ export async function listarBarberos(
   req: Request,
   res: Response<RespuestaBarberosBarberia>,
 ): Promise<void> {
-  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const { datos, meta } = await servicio.listarBarberos(
     idRuta(req),
-    req.usuario.id,
+    req.usuario?.id ?? null,
     req.validado as ConsultaBarberosBarberia,
   );
   res.status(200).json({ datos, meta });
@@ -76,10 +75,9 @@ export async function perfilBarbero(
   req: Request,
   res: Response<RespuestaPerfilBarberoReserva>,
 ): Promise<void> {
-  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const { id, perfilId } = req.validado as ParametrosPerfilBarbero;
-  const datos = await servicio.perfilBarbero(id, perfilId, req.usuario.id);
-  res.set('Cache-Control', 'private, no-store').status(200).json({ datos });
+  const datos = await servicio.perfilBarbero(id, perfilId, req.usuario?.id ?? null);
+  res.status(200).json({ datos });
 }
 
 // BUS-09, D-58: 204 sin cuerpo; el id ya llega validado como UUID (DATOS_INVALIDOS si no).

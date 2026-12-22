@@ -53,6 +53,22 @@ export async function autenticar(req: Request, _res: Response, next: NextFunctio
   next();
 }
 
+// D-115: lectura publica sin sesion. Sin cabecera Authorization sigue como invitado (sin
+// req.usuario). Con cabecera, cualquiera que sea su valor, se comporta EXACTAMENTE como `autenticar`
+// (TOKEN_VENCIDO, usuario inactivo, TERMINOS_PENDIENTES): un token malo nunca se degrada a invitado.
+export async function autenticarOpcional(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  if (req.headers.authorization === undefined) {
+    next();
+    return;
+  }
+  await verificarUsuario(req, true);
+  next();
+}
+
 // D-53, RN-CTA-A: lista blanca para las rutas que deben responder aun con terminos pendientes
 // (GET /usuarios/yo, POST /usuarios/yo/aceptar-terminos, POST /autenticacion/cerrar-sesion,
 // DELETE /usuarios/yo/token-push y DELETE /usuarios/yo).

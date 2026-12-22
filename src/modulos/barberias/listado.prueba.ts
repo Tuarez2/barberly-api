@@ -697,12 +697,11 @@ describe('BUS-01: validacion de la consulta', () => {
   });
 });
 
-describe('SEG-02: sesion en GET /barberias (Pub)', () => {
-  it('sin token responde 401 AUTENTICACION_REQUERIDA', async () => {
+describe('SEG-02, D-115: sesion en GET /barberias (Pub)', () => {
+  it('sin token responde 200 como invitado (D-115)', async () => {
     const respuesta = await request(app).get(RUTA);
 
-    expect(respuesta.status).toBe(401);
-    expect(respuesta.body.error.codigo).toBe('AUTENTICACION_REQUERIDA');
+    expect(respuesta.status).toBe(200);
   });
 
   it('con un token invalido responde 401 AUTENTICACION_REQUERIDA', async () => {
@@ -789,6 +788,6 @@ describe('§10.7: documentacion de GET /barberias', () => {
     const listado = body.paths['/barberias']?.get;
     expect(listado).toBeDefined();
     expect(Object.keys(listado.responses)).toEqual(expect.arrayContaining(['200', '401', '422']));
-    expect(listado.security).toEqual([{ bearer: [] }]);
+    expect(listado.security).toEqual([{}, { bearer: [] }]);
   });
 });

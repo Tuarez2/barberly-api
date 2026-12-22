@@ -19,6 +19,7 @@ Sigue al sistema por defecto (claro u oscuro); la persona puede elegir Claro, Os
 | `colorTinta` | `#1B1A17` | `#F4EFE6` | Texto principal |
 | `colorTextoSecundario` | `#5C574E` | `#B5AE9F` | Texto de apoyo |
 | `colorBorde` | `#DDD5C6` | `#34312B` | Bordes de 1 px |
+| `colorBordeSecundario` | `#A89F8E` | `#5C574E` | Borde de 1 px de todos los botones secundarios (D-115); `peligro` conserva `colorError` |
 | `colorPrimario` | `#9E2A2B` | `#B3262E` | Botón principal, el corte |
 | `colorPrimarioPresionado` | `#7F1F20` | `#8F1F25` | Estado presionado |
 | `colorSobrePrimario` | `#F4EFE6` | `#F4EFE6` | Texto sobre el botón primario |
@@ -111,9 +112,20 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 - **Control segmentado único (`Segmentado`):** barra en `colorSuperficie` con borde de 1 px (`colorBorde`) y relleno interno `espacio1`. En claro, el segmento, día, hora o chip de duración elegidos usan `coloresDeSeleccion` (D-100: `colorPrimario` al 8 %, borde `colorPrimario` y contenido `colorTextoPrimario`). En oscuro conservan la selección en `colorTinta` con contenido `colorFondo`. Los segmentos inactivos van transparentes con `colorTextoSecundario`, y admite opciones deshabilitadas (D-113).
 - **Franja del día (`FranjaDia`, D-113):** barra horizontal decorativa (oculta al lector de pantalla; la fila que la contiene lleva la descripción accesible) que representa tramos de un día sobre un eje de minutos `[inicio, fin]`. Pista en `colorFondo` con borde de 1 px en `colorBorde`. Tipos de tramo cerrados: `cita` (`colorAcentoTexto`), `bloqueoNuevo` y marca `ahora` (`colorPrimario`), `horario` (`colorTinta`), `noDisponible` (pausa o bloqueo) y `citaPasada` con `conAlfa(colorTextoSecundario, …)` (alfas de referencia: `0.40` y `0.70` en oscuro; `0.33` y `0.53` en claro). Altos: `10` en Semana, `16` en Bloquear y Editar mi día, `8` en Mi disponibilidad.
 - **Menú flotante compartido (D-100):** cliente y barbero usan las mismas medidas, velo y píldora roja activa. En claro, fondo `colorSuperficie`, borde `colorBorde` y sombra tenue. En oscuro, fondo `colorFondo` y el tratamiento de la barra de Explorar. Los íconos inactivos usan `colorTextoSecundario`. El espacio inferior de las pantallas sigue la altura medida del menú, incluidos los cambios por escala de letra, y respeta la zona segura.
-- **Bienvenida (D-100):** la portada ocupa el espacio disponible con un mínimo de 260 puntos. Se funde hacia `colorFondo` bajo el logo, el lema y la descripción. Las acciones siguen al pie y forman parte del desplazamiento en pantallas pequeñas.
+- **Bienvenida (D-100, D-115):** la portada ocupa el espacio disponible con un mínimo de 260 puntos. Se funde hacia `colorFondo` bajo el logo, el lema y la descripción; el logo (106×43, corte rojo) queda a `espacio5` del título. Las acciones siguen al pie y forman parte del desplazamiento en pantallas pequeñas, con un solo botón rojo («Iniciar sesión»), un secundario con borde `colorBordeSecundario` y dos enlaces de 44 puntos (la pregunta «¿No tienes cuenta?» en `colorTextoSecundario` y «Crear cuenta» en `colorTextoPrimario` y negrita; «Explorar sin cuenta» en `colorTextoSecundario`). La barra de estado lleva un degradado oscuro suave fijo (`colorVelo`, inset superior + `espacio5`) con íconos claros en ambos temas solo mientras la pantalla está enfocada.
 - **Interruptores:** encendidos en `colorTinta` con el pulgar en `colorFondo` (apagados en `colorBorde`). Nunca se encienden en rojo (`colorPrimario`): el rojo queda reservado al botón principal y el corte.
 - **Formato de teléfono local:** en la base y la API el teléfono se guarda en formato internacional (`+593…`), pero en pantalla se formatea para lectura local: fijos de Ecuador `+59342510101` → `04 251 0101` y celulares `+593981000101` → `098 100 0101`. Los números fuera de Ecuador se muestran tal cual. En campos de edición móvil se usa prefijo `+593` fijo.
+
+### Reglas de pantalla
+
+- Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
+- Espacios, radios, colores y textos solo con tokens. Márgenes izquierdo y derecho iguales.
+- Latón como acento, en un solo elemento por zona.
+- Carga con esqueleto; vacío con ilustración, texto y acción; error con qué pasó y qué hacer; éxito con confirmación y vibración corta.
+- Animaciones funcionales de 150 a 250 ms, salvo las excepciones de marca de la sección 6.1.
+- Textos de acción cortos: «Reservar», no frases largas.
+
+Estas reglas no reducen la escala tipográfica ni los radios existentes.
 
 ### Perfil y Bandeja Premium (D-114)
 

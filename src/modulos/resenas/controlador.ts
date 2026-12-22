@@ -34,7 +34,7 @@ export async function eliminar(req: Request, res: Response): Promise<void> {
 
 export async function listar(req: Request, res: Response): Promise<void> {
   const respuesta = await servicio.listarResenasBarberia(
-    req.usuario!.id,
+    req.usuario?.id ?? null, // D-115: sin sesion es un invitado
     String(req.params.id ?? ''),
     req.validado as ConsultaResenas,
   );

@@ -58,11 +58,6 @@ function contextoDe(req: Request): servicio.ContextoPortafolio {
   return { usuarioId: req.usuario.id, ...req.contextoBarberia };
 }
 
-function usuarioDe(req: Request): string {
-  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
-  return req.usuario.id;
-}
-
 function parametroRuta(req: Request, nombre: string): string {
   const valor = req.params[nombre];
   return typeof valor === 'string' ? valor : '';
@@ -153,7 +148,7 @@ export async function listarPortafolio(
   const respuesta = await servicio.listarPortafolio(
     parametroRuta(req, 'id'),
     parametroRuta(req, 'perfilId'),
-    usuarioDe(req),
+    req.usuario?.id ?? null, // D-115: sin sesion es un invitado
     req.validado as ConsultaPortafolio,
   );
   res.status(200).json(respuesta);

@@ -1,0 +1,20 @@
+meta {
+  name: Favoritas sin sesión (401)
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{urlBase}}/barberias?favoritas=true
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.error.codigo: eq AUTENTICACION_REQUERIDA
+}
+
+docs {
+  D-115, E4D.AG. `favoritas=true` exige sesión: sin `Authorization` responde 401 AUTENTICACION_REQUERIDA.
+}

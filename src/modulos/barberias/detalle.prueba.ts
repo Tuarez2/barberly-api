@@ -1012,12 +1012,11 @@ describe.each([
   ['detalle', `/${CENTRO}`],
   ['servicios', `/${CENTRO}/servicios`],
   ['barberos', `/${CENTRO}/barberos`],
-])('SEG-02: sesion en GET /barberias/:id (%s)', (_nombre, ruta) => {
-  it('sin token responde 401 AUTENTICACION_REQUERIDA', async () => {
+])('SEG-02, D-115: sesion en GET /barberias/:id (%s)', (_nombre, ruta) => {
+  it('sin token responde 200 como invitado (D-115)', async () => {
     const respuesta = await request(app).get(`${RUTA}${ruta}`);
 
-    expect(respuesta.status).toBe(401);
-    expect(respuesta.body.error.codigo).toBe('AUTENTICACION_REQUERIDA');
+    expect(respuesta.status).toBe(200);
   });
 
   it('con un token invalido responde 401 AUTENTICACION_REQUERIDA', async () => {
@@ -1038,8 +1037,17 @@ describe.each([
     expect(respuesta.body.error.codigo).toBe('TOKEN_VENCIDO');
   });
 
-  it('sin token y con un id inexistente responde 401 antes que 404', async () => {
+  it('sin token y con un id inexistente responde 404 (D-115)', async () => {
     const respuesta = await request(app).get(`${RUTA}${ruta.replace(CENTRO, idPrueba(999))}`);
+
+    expect(respuesta.status).toBe(404);
+    expect(respuesta.body.error.codigo).toBe('NO_ENCONTRADO');
+  });
+
+  it('con un token inválido y un id inexistente responde 401 antes que 404', async () => {
+    const respuesta = await request(app)
+      .get(`${RUTA}${ruta.replace(CENTRO, idPrueba(999))}`)
+      .set({ Authorization: 'Bearer no-es-un-jwt' });
 
     expect(respuesta.status).toBe(401);
     expect(respuesta.body.error.codigo).toBe('AUTENTICACION_REQUERIDA');
@@ -1065,7 +1073,7 @@ describe('Solo lectura', () => {
 
 describe('§10.7: documentacion de GET /barberias/:id y sus subrutas', () => {
   it.each(['/barberias/{id}', '/barberias/{id}/servicios', '/barberias/{id}/barberos'])(
-    'GET /api/v1/documentacion incluye GET %s con token de acceso y 200, 401 y 404',
+    'GET /api/v1/documentacion incluye GET %s con token opcional y 200, 401 y 404',
     async (ruta) => {
       const { body } = await request(app).get('/api/v1/documentacion');
 
@@ -1074,7 +1082,7 @@ describe('§10.7: documentacion de GET /barberias/:id y sus subrutas', () => {
       expect(Object.keys(operacion.responses)).toEqual(
         expect.arrayContaining(['200', '401', '404']),
       );
-      expect(operacion.security).toEqual([{ bearer: [] }]);
+      expect(operacion.security).toEqual([{}, { bearer: [] }]);
     },
   );
 });

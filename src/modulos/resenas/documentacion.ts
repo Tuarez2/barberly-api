@@ -5,6 +5,7 @@ import {
   type RegistrarDocumentacion,
   respuestaError,
   SEGURIDAD_BEARER,
+  SEGURIDAD_OPCIONAL,
 } from '../../compartido/documentacion';
 import {
   esquemaCrearResenaDoc,
@@ -85,7 +86,7 @@ export const registrarResenas: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/resenas',
     tags: ['resenas'],
     summary: 'Listar reseñas visibles de una barbería (más recientes primero)',
-    security: SEGURIDAD_BEARER,
+    security: SEGURIDAD_OPCIONAL,
     request: {
       params: parametroId,
       query: z.object({
@@ -101,7 +102,9 @@ export const registrarResenas: RegistrarDocumentacion = (registro) => {
           'Listado paginado y filtrable con promedio global, distribución 1–5 y promedio por barbero',
         content: { 'application/json': { schema: esquemaRespuestaResenasDoc } },
       },
-      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      401: respuestaError(
+        'TOKEN_VENCIDO o AUTENTICACION_REQUERIDA solo si se envía `Authorization` con un token malo (D-115: sin cabecera se atiende como invitado)',
+      ),
       403: respuestaError('TERMINOS_PENDIENTES'),
       404: respuestaError('NO_ENCONTRADO (barbería inexistente o no visible)'),
       422: respuestaError('DATOS_INVALIDOS'),

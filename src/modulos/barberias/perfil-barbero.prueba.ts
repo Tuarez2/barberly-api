@@ -164,10 +164,14 @@ describe('T10.115 (D-109): perfil de barbero', () => {
     esperarNoEncontrado(await consultarPerfil(IDS_PRUEBA.propietario, centro, perfil.id));
   });
 
-  it('exige sesión y valida ambos UUID y la consulta', async () => {
+  it('acepta invitado (D-115), rechaza un token malo y valida ambos UUID y la consulta', async () => {
     const sinSesion = await request(app).get(rutaPerfil(centro, carlos));
-    expect(sinSesion.status).toBe(401);
-    expect(sinSesion.body.error.codigo).toBe('AUTENTICACION_REQUERIDA');
+    expect(sinSesion.status).toBe(200);
+    const tokenMalo = await request(app)
+      .get(rutaPerfil(centro, carlos))
+      .set({ Authorization: 'Bearer no-es-un-jwt' });
+    expect(tokenMalo.status).toBe(401);
+    expect(tokenMalo.body.error.codigo).toBe('AUTENTICACION_REQUERIDA');
 
     for (const respuesta of [
       await consultarPerfil(IDS_PRUEBA.cliente, 'invalido'),

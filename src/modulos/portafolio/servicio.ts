@@ -356,24 +356,29 @@ export async function subirFoto(
 export async function listarPortafolio(
   barberiaIdRuta: string,
   perfilIdRuta: string,
-  usuarioId: string,
+  usuarioId: string | null,
   consulta: ConsultaPortafolio,
 ): Promise<RespuestaPortafolio> {
   const barberiaId = normalizarUuid(barberiaIdRuta);
   const perfilId = normalizarUuid(perfilIdRuta);
 
-  const membresia = await baseDatos.membresia.findFirst({
-    where: {
-      usuarioId,
-      barberiaId,
-      estado: 'ACTIVO',
-      barberia: { activo: true },
-    },
-    select: {
-      rol: true,
-      perfilBarbero: { select: { id: true } },
-    },
-  });
+  // D-115: un invitado nunca tiene membresia. Con usuarioId undefined Prisma ignoraria el filtro y
+  // devolveria la de cualquiera, por eso ni se consulta.
+  const membresia =
+    usuarioId === null
+      ? null
+      : await baseDatos.membresia.findFirst({
+          where: {
+            usuarioId,
+            barberiaId,
+            estado: 'ACTIVO',
+            barberia: { activo: true },
+          },
+          select: {
+            rol: true,
+            perfilBarbero: { select: { id: true } },
+          },
+        });
 
   const esPropietario = membresia?.rol === 'PROPIETARIO';
   const esBarberoDueno = membresia?.rol === 'BARBERO' && membresia.perfilBarbero?.id === perfilId;
