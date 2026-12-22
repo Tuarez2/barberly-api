@@ -116,6 +116,17 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 - **Interruptores:** encendidos en `colorTinta` con el pulgar en `colorFondo` (apagados en `colorBorde`). Nunca se encienden en rojo (`colorPrimario`): el rojo queda reservado al botón principal y el corte.
 - **Formato de teléfono local:** en la base y la API el teléfono se guarda en formato internacional (`+593…`), pero en pantalla se formatea para lectura local: fijos de Ecuador `+59342510101` → `04 251 0101` y celulares `+593981000101` → `098 100 0101`. Los números fuera de Ecuador se muestran tal cual. En campos de edición móvil se usa prefijo `+593` fijo.
 
+### Reglas de pantalla
+
+- Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
+- Espacios, radios, colores y textos solo con tokens. Márgenes izquierdo y derecho iguales.
+- Latón como acento, en un solo elemento por zona.
+- Carga con esqueleto; vacío con ilustración, texto y acción; error con qué pasó y qué hacer; éxito con confirmación y vibración corta.
+- Animaciones funcionales de 150 a 250 ms, salvo las excepciones de marca de la sección 6.1.
+- Textos de acción cortos: «Reservar», no frases largas.
+
+Estas reglas no reducen la escala tipográfica ni los radios existentes.
+
 ### Perfil y Bandeja Premium (D-114)
 
 - `EncabezadoPantalla` usa botón atrás circular de 44, `tituloDetalle` (32/36), último tramo en cursiva y tinta del tema. Admite subtítulo, acción derecha y respaldo de navegación. `PantallaFormulario encabezado="premium"` mantiene 24 puntos de margen lateral y 28 puntos entre encabezado y contenido.

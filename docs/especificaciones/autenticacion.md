@@ -15,6 +15,7 @@ Identificar a los usuarios con Firebase Authentication y canjear su ID token por
 | AUT-08 | Consultar las membresías tras iniciar sesión y mostrar la interfaz del rol | Debe |
 | AUT-09 | Elegir la barbería activa si el usuario pertenece a varias | Debería |
 | AUT-10 | Registrar una barbería nueva y quedar como su propietario | Debe |
+| AUT-11 | Modo invitado (D-115): explorar sin cuenta en la app (Explorar, Ver todas, Detalle de barbería, Perfil del barbero y sus trabajos) y pedir crear la cuenta al reservar, guardar favoritas, usar el asesor, ver citas o tener perfil | Debe |
 | E4B.C-01 | Términos y Política de privacidad LOPDP obligatorios con versionado (`terminosAceptadosEn`, `versionTerminos`), mejoras de Registro / Completa tu perfil y pantalla inicial "¿Cómo usarás Barlis?" (D-53) | Debe |
 | E4B.E-01 | Foto de perfil del cliente (`Usuario.archivoFoto`), Perfil 2.0 ampliado y accesibilidad transversal (D-56) | Debe |
 | E4B.E-02 | Eliminación de cuenta exigida por Google Play con confirmación, reautenticación Firebase, bloqueos y anonimización (D-56) | Debe |
@@ -165,6 +166,12 @@ Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 | PATCH | /invitaciones/:id | Pub | 200 |
 | POST | /barberias (AUT-10; §10.2 Administración) | Pub | 201 |
 
+## Modo invitado (D-115)
+- El invitado vive solo en memoria (`ProveedorSesion.invitado`): reabrir la app, cerrar sesión o una sesión vencida llevan siempre a la Bienvenida. Entrar con cuenta lo limpia.
+- La API lo atiende con `autenticarOpcional` en siete GET públicos (sin `Authorization` es invitado; con cabecera se valida igual que `autenticar`, así que un token malo nunca es invitado). Todo lo demás exige sesión. Respuestas con `Cache-Control: private, no-store`.
+- La app solo abre Explorar, Ver todas, Detalle de barbería, Perfil del barbero y sus trabajos; cualquier otra ruta lleva a la Bienvenida. Las acciones que piden cuenta abren `HojaPedirCuenta`.
+- Destino: al pedir cuenta desde una barbería o un perfil de barbero se guarda esa ruta; desde Explorar o Ver todas se limpia. Tras acceso, perfil, términos y «¿Cómo usarás Barlis?» se abre ese destino con Explorar debajo (un barbero con rol activo va a su inicio, salvo el perfil de barbero de D-109). La pila raíz no conserva pantallas del invitado ni de acceso.
+
 ## Errores
 DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, TOKEN_VENCIDO, REAUTENTICACION_REQUERIDA (D-56), TERMINOS_PENDIENTES (D-53), CORREO_REGISTRADO, CORREO_NO_VERIFICADO (D-40), PROPIETARIO_CON_BARBERIA_ACTIVA (D-56), CUENTA_BARBERO_CON_CITAS (D-56), DEMASIADAS_SOLICITUDES, NO_ENCONTRADO. CREDENCIALES_INVALIDAS y CODIGO_INVALIDO quedan sin uso (D-40). Ver docs/errores.md.
 
@@ -199,6 +206,10 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - D-40: Dado el límite de canjes por IP, cuando llega la solicitud siguiente, entonces DEMASIADAS_SOLICITUDES 429.
 - HU-AUT-02: Dado un canje correcto, cuando entra, entonces llega a la pantalla de su rol, o a Completa tu perfil si falta el teléfono.
 - HU-AUT-02: Dada una sesión vigente, cuando reabre la app, entonces sigue dentro.
+- AUT-11 (D-115): Dado un invitado en una barbería que toca «Reservar» y luego «Crear cuenta», cuando vuelve atrás desde Registro, entonces sigue en esa barbería sin que se desmonte.
+- AUT-11 (D-115): Dado un invitado en una barbería que inicia sesión desde la hoja, cuando termina el acceso, entonces se abre esa barbería una sola vez, «atrás» lleva a Explorar y la pila no conserva pantallas del invitado ni de acceso; desde Explorar queda un solo Explorar.
+- AUT-11 (D-115): Dado un invitado que entra con una cuenta con rol de barbero activo, cuando termina el acceso, entonces va a su inicio de barbero y el destino guardado se borra (salvo el perfil de barbero, D-109).
+- AUT-11 (D-115): Dada una sesión vencida, cuando la app lo detecta, entonces va a la Bienvenida y no al modo invitado.
 - HU-AUT-02: Dado un token de renovación revocado, cuando se renueva la sesión, entonces se le pide iniciar sesión.
 - HU-AUT-02: Dado un propietario, cuando inicia sesión en la app, entonces entra como cliente, o como barbero si tiene esa membresía, y ve el aviso para usar el panel web (D-10).
 - HU-AUT-02: Dado un usuario sin membresía PROPIETARIO activa, cuando inicia sesión en el panel web, entonces ve Sin acceso y no llega a ninguna pantalla de administración (D-10).

@@ -75,6 +75,8 @@ Respuesta 200:
 
 Siete GET aceptan invitado con `autenticarOpcional`: `/barberias`, `/barberias/:id`, `/servicios`, `/barberos`, `/barberos/:perfilId`, `/barberos/:perfilId/portafolio` y `/barberias/:id/resenas`. Sin cabecera `Authorization` siguen sin `req.usuario`; con cabecera (cualquier valor) se comportan igual que `autenticar` (TOKEN_VENCIDO, usuario inactivo, TERMINOS_PENDIENTES): un token malo nunca es invitado. Los servicios reciben `usuarioId: string | null`; con `null` no se agregan las ramas de membresía, propietario ni barbero dueño (con `undefined` Prisma ignoraría el filtro y mostraría barberías sin publicar). El invitado: `esFavorita` siempre `false`, solo reglas públicas, nunca `publicada` ni `activo`, y `favoritas=true` → 401 AUTENTICACION_REQUERIDA. Límites por IP (`req.ip` respetando `trust proxy`, IPv6 por subred) solo para invitados: 120 por minuto sumando esos siete GET y 30 por minuto con `libreHoy=true`; con sesión conservan los suyos. Disponibilidad, citas, favoritos, asesor y `incluirInactivos` siguen exigiendo sesión.
 
+La cadena `lecturaPublica` (`src/compartido/lectura-publica.ts`) es común a los siete GET: `sinCache` (`Cache-Control: private, no-store`, antes de todo para que salga también en 401, 403, 404 y 429) → `autenticarOpcional` → límite por IP solo de invitados.
+
 ### Visibilidad de GET /barberias/:id, /servicios y /barberos (D-07, D-32, D-115)
 
 Aceptan sesión opcional (ver arriba); no reciben parámetros de consulta (uno desconocido es DATOS_INVALIDOS, como en el listado). Orden: `autenticarOpcional` (401 si el token es malo) → consulta vacía (422) → visibilidad (404).
