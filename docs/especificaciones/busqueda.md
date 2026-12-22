@@ -48,7 +48,7 @@ Listado, GET /barberias (BUS-01 a BUS-04, BUS-09, D-58):
 Favoritas (BUS-09, D-58):
 - `PUT /barberias/:id/favorito` (Pub): barbería inexistente, inactiva o no publicada (no visible, incluso para un miembro) → `NO_ENCONTRADO` 404; `:id` no UUID → `DATOS_INVALIDOS`. Upsert idempotente en `Favorito`; responde `204`.
 - `DELETE /barberias/:id/favorito` (Pub): elimina `(usuarioId, barberiaId)` si existe; responde `204` siempre (idempotente).
-- El listado de favoritas usa `GET /barberias?favoritas=true`, reutilizando la misma tarjeta con estrellas, distancia y `proximoHorarioHoy`.
+- El listado de favoritas usa `GET /barberias?favoritas=true`, reutilizando `TarjetaBarberia` y `EsqueletoTarjetaBarberia` con `portadaRecta` (al igual que Ver todas, `barberias/index.tsx`, D-114). En la app usa `EncabezadoPantalla` («Tus *favoritas.*» sin rojo y respaldo al Perfil del cliente), manejo mutuamente excluyente de error inicial (`error-favoritas`), error de refresco conservando la lista (`error-refresco`) y error al cargar más páginas (`error-mas` con Reintentar), y en el estado vacío «Explorar barberías» navega con `irAExplorarSinDuplicar` (`resetearPilaAtomica`) para activar la pestaña Explorar sin duplicar `(pestanas)`.
 - Eliminación de cuenta (D-56, RN-CTA-C): al agregar la tabla `Favorito` en E4B.G (T8.18), `DELETE /usuarios/yo` elimina las filas de `Favorito` del usuario dentro de su transacción de eliminación (verificado en reglas.md, RN-CTA-C "favoritas"; con prueba).
 
 Detalle, GET /barberias/:id (BUS-05, BUS-08, D-58):
