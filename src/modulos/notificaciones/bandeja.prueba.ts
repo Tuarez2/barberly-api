@@ -19,6 +19,7 @@ import {
   instalarEnvioNotificacionesDePrueba,
 } from '../../pruebas/envio-notificaciones';
 import {
+  crearCitaDePrueba,
   crearDispositivoPushDePrueba,
   crearHorarioDePrueba,
   crearUsuarioDePrueba,
@@ -96,7 +97,7 @@ describe('T8.9 (E4B.D, D-54): guardado automatico en bandeja en todo envio', () 
     expect(bandeja.body.datos).toHaveLength(1);
     expect(bandeja.body.datos[0]).toMatchObject({
       tipo: 'CITA_CREADA',
-      titulo: 'Nueva cita',
+      titulo: 'Cita confirmada',
       datos: { tipo: 'CITA_CREADA', citaId },
       leidaEn: null,
     });
@@ -108,21 +109,34 @@ describe('T8.9 (E4B.D, D-54): guardado automatico en bandeja en todo envio', () 
   });
 
   it('RN-NOT-C: registra en bandeja los 4 tipos actuales (CITA_CREADA, CITA_CANCELADA, RECORDATORIO_CITA, HORARIO_LIBERADO)', async () => {
-    const citaId = randomUUID();
+    // D-126: un aviso por cita; cada tipo va con su propia cita (los de vigencia, con una real).
+    const cita = (hora: string) =>
+      crearCitaDePrueba({
+        barberiaId: IDS_PRUEBA.barberia,
+        perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+        servicioId: IDS_PRUEBA.servicioCorte,
+        clienteId: IDS_PRUEBA.cliente,
+        iniciaEn: new Date(`2026-12-08T${hora}:00.000Z`),
+      });
+    const [creada, cancelada, recordada] = [
+      await cita('15:00'),
+      await cita('16:00'),
+      await cita('17:00'),
+    ];
     await enviarAvisoAUsuario(IDS_PRUEBA.cliente, {
-      titulo: 'Nueva cita',
-      cuerpo: 'Nueva cita: Corte clasico',
-      datos: { tipo: 'CITA_CREADA', citaId },
+      titulo: 'Cita confirmada',
+      cuerpo: 'Corte clasico en Barberia Centro',
+      datos: { tipo: 'CITA_CREADA', citaId: creada.id },
     });
     await enviarAvisoAUsuario(IDS_PRUEBA.cliente, {
       titulo: 'Cita cancelada',
       cuerpo: 'Cita cancelada: Corte clasico',
-      datos: { tipo: 'CITA_CANCELADA', citaId },
+      datos: { tipo: 'CITA_CANCELADA', citaId: cancelada.id },
     });
     await enviarAvisoAUsuario(IDS_PRUEBA.cliente, {
-      titulo: 'Recordatorio de cita',
+      titulo: 'Tu cita es mañana',
       cuerpo: 'Corte clasico en Barberia Centro',
-      datos: { tipo: 'RECORDATORIO_CITA', citaId },
+      datos: { tipo: 'RECORDATORIO_CITA', citaId: recordada.id },
     });
     await enviarAvisoAUsuario(IDS_PRUEBA.cliente, {
       titulo: 'Se liberó un horario',

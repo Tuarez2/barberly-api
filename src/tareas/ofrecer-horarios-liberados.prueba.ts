@@ -124,7 +124,7 @@ describe('NOT-04, D-52: ofrecerHorariosLiberados', () => {
     expect(resultado).toEqual({ avisados: 3, descartados: 0 });
     const esperadoConBarbero: AvisoPush = {
       titulo: 'Se liberó un horario',
-      cuerpo: 'Hay espacio para Corte clasico en Barberia Centro, vie 4 dic',
+      cuerpo: 'Hay espacio para Corte clasico en Barberia Centro, viernes 4 dic',
       datos: {
         tipo: 'HORARIO_LIBERADO',
         barberiaId: CENTRO,
@@ -135,7 +135,7 @@ describe('NOT-04, D-52: ofrecerHorariosLiberados', () => {
     };
     const esperadoCualquiera: AvisoPush = {
       titulo: 'Se liberó un horario',
-      cuerpo: 'Hay espacio para Corte clasico en Barberia Centro, vie 4 dic',
+      cuerpo: 'Hay espacio para Corte clasico en Barberia Centro, viernes 4 dic',
       datos: {
         tipo: 'HORARIO_LIBERADO',
         barberiaId: CENTRO,

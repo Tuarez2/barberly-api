@@ -26,6 +26,7 @@ import {
   IDS_PRUEBA,
   idPrueba,
   limpiarBase,
+  POLITICA_ANTICIPO_DE_PRUEBA,
 } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
 
@@ -56,9 +57,11 @@ const AHORA = new Date(`2026-12-01T10:00:00${GUAYAQUIL}`);
 const MARTES = '2026-12-08';
 const MINUTO = 60_000;
 const local = (hora: string, fecha: string = MARTES) => new Date(`${fecha}T${hora}:00${GUAYAQUIL}`);
-// "mar 8 dic, 10:00" en la zona de la barberia: en UTC serian las 15:00.
-const TEXTO_CREADA = 'Corte clasico · mar 8 dic, 10:00.';
-const TEXTO_CANCELADA = 'Corte clasico · mar 8 dic, 10:00.';
+// "martes 8 dic, 10:00" en la zona de la barberia (D-126): en UTC serian las 15:00.
+const TEXTO_CREADA = 'Corte clasico · martes 8 dic, 10:00.';
+const TEXTO_CANCELADA = 'Corte clasico · martes 8 dic, 10:00.';
+// D-126: todo aviso al cliente sobre una cita nombra la barberia.
+const TEXTO_CLIENTE_CONFIRMADA = 'Corte clasico en Barberia Centro · martes 8 dic, 10:00';
 
 let numeroPrueba = 0;
 let ip = '10.6.0.1';
@@ -200,20 +203,28 @@ describe('NOT-02: aviso CITA_CREADA con POST /citas', () => {
       () => avisosA(T_CARLOS).length > 0 && avisosA(T_CLIENTE).length > 0,
       'CITA_CREADA para Carlos y el cliente',
     );
-    for (const token of [T_CARLOS, T_CARLOS_2, T_CLIENTE]) {
+    for (const token of [T_CARLOS, T_CARLOS_2]) {
       expect(avisosA(token), token).toEqual([
         {
-          titulo: expect.any(String),
+          titulo: 'Nueva cita',
           cuerpo: TEXTO_CREADA,
           datos: { tipo: 'CITA_CREADA', citaId: cita.id },
         },
       ]);
     }
+    // D-126: el cliente recibe «Cita confirmada» con la barberia.
+    expect(avisosA(T_CLIENTE)).toEqual([
+      {
+        titulo: 'Cita confirmada',
+        cuerpo: TEXTO_CLIENTE_CONFIRMADA,
+        datos: { tipo: 'CITA_CREADA', citaId: cita.id },
+      },
+    ]);
     // Solo los dispositivos activos del barbero y del cliente; ni el inactivo ni terceros.
     expect(destinos()).toEqual([T_CARLOS, T_CARLOS_2, T_CLIENTE].sort());
   });
 
-  it('NOT-02: el texto usa la hora local de la barberia ("mar 8 dic, 10:00", no 15:00 UTC) y un titulo no vacio', async () => {
+  it('NOT-02: el texto usa la hora local de la barberia ("martes 8 dic, 10:00", no 15:00 UTC) y un titulo no vacio', async () => {
     await crear();
 
     await envio.esperar(() => avisosA(T_CARLOS).length > 0, 'CITA_CREADA para Carlos');
@@ -445,30 +456,40 @@ describe('NOT-02, RN-34: la PENDIENTE vencida que POST /citas cancela avisa al c
       iniciaEn: local('10:00'),
       estado: 'PENDIENTE',
       anticipoVenceEn: new Date(AHORA.getTime() - MINUTO),
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
     });
 
     const nueva = await crear();
 
     await envio.esperar(
       () =>
-        avisosA(T_CARLOS).length >= 2 && avisosA(T_ANA).length > 0 && avisosA(T_CLIENTE).length > 0,
-      'CITA_CANCELADA para Ana y Carlos y CITA_CREADA para Carlos y el cliente',
+        avisosA(T_CARLOS).length >= 1 && avisosA(T_ANA).length > 0 && avisosA(T_CLIENTE).length > 0,
+      'Tu reserva venció para Ana y CITA_CREADA para Carlos y el cliente',
     );
-    const cancelada = {
-      titulo: expect.any(String),
-      cuerpo: TEXTO_CANCELADA,
-      datos: { tipo: 'CITA_CANCELADA', citaId: vencida.id },
-    };
-    const creada = {
-      titulo: expect.any(String),
-      cuerpo: TEXTO_CREADA,
-      datos: { tipo: 'CITA_CREADA', citaId: nueva.id },
-    };
-    expect(avisosA(T_ANA)).toEqual([cancelada]);
-    expect(avisosA(T_CLIENTE)).toEqual([creada]);
+    // D-126: una reserva que nunca se confirmó avisa solo a su cliente («Tu reserva venció»); el
+    // barbero no se entera. La creada nueva (sin anticipo) avisa a Carlos y al cliente.
+    expect(avisosA(T_ANA)).toEqual([
+      {
+        titulo: 'Tu reserva venció',
+        cuerpo: `No recibimos el anticipo a tiempo. ${TEXTO_CLIENTE_CONFIRMADA}.`,
+        datos: { tipo: 'CITA_CANCELADA', citaId: vencida.id },
+      },
+    ]);
+    expect(avisosA(T_CLIENTE)).toEqual([
+      {
+        titulo: 'Cita confirmada',
+        cuerpo: TEXTO_CLIENTE_CONFIRMADA,
+        datos: { tipo: 'CITA_CREADA', citaId: nueva.id },
+      },
+    ]);
     for (const token of [T_CARLOS, T_CARLOS_2]) {
-      expect(avisosA(token), token).toHaveLength(2);
-      expect(avisosA(token), token).toEqual(expect.arrayContaining([cancelada, creada]));
+      expect(avisosA(token), token).toEqual([
+        {
+          titulo: 'Nueva cita',
+          cuerpo: TEXTO_CREADA,
+          datos: { tipo: 'CITA_CREADA', citaId: nueva.id },
+        },
+      ]);
     }
     esperarSinAvisos(T_CARLOS_INACTIVO, T_PROPIETARIO, T_ANDRES, T_PROPIETARIA_OTRA);
   });
@@ -482,6 +503,7 @@ describe('NOT-02, RN-34: la PENDIENTE vencida que POST /citas cancela avisa al c
       iniciaEn: local('10:00'),
       estado: 'PENDIENTE',
       anticipoVenceEn: new Date(AHORA.getTime() - MINUTO),
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
     });
     envio.alEnviar(({ aviso }) =>
       'citaId' in aviso.datos
@@ -509,6 +531,7 @@ describe('NOT-02, RN-34: la PENDIENTE vencida que POST /citas cancela avisa al c
       iniciaEn: local('10:00'),
       estado: 'PENDIENTE',
       anticipoVenceEn: new Date(AHORA.getTime() + 10 * MINUTO),
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
     });
 
     // Otra hora para que la reserva no choque con la vigente.

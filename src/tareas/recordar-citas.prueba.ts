@@ -1,7 +1,7 @@
 // Pruebas de recordarCitas (T4.9, NOT-01, RN-NOT-A, D-21, D-22, D-51).
 // Funcion pura probada directamente contra barberly_prueba, sin arrancar pg-boss.
 // Todas las citas fijan `creadoEn` explicito (la base usa su propio now(), no fijarAhora).
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { baseDatos } from '../compartido/base-datos';
 import {
@@ -25,7 +25,7 @@ import {
   idPrueba,
   limpiarBase,
 } from '../pruebas/fabricas';
-import { recordarCitas } from './recordar-citas';
+import { recordarCitas, tituloRecordatorio } from './recordar-citas';
 
 const CENTRO = IDS_PRUEBA.barberia;
 const NORTE = IDS_PRUEBA.otraBarberia;
@@ -96,8 +96,8 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
 
     expect(resultado).toEqual({ enviados24h: 1, enviados1h: 0 });
     const esperado: AvisoPush = {
-      titulo: 'Recordatorio de cita',
-      cuerpo: 'Corte clasico en Barberia Centro, vie 4 dic, 10:00',
+      titulo: 'Tu cita es mañana',
+      cuerpo: 'Corte clasico en Barberia Centro · viernes 4 dic, 10:00',
       datos: { tipo: 'RECORDATORIO_CITA', citaId: cita.id },
     };
     expect(avisosA(T_CLIENTE_1)).toEqual([esperado]);
@@ -118,7 +118,7 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     expect(fila.recordatorio1hEnviadoEn).toBeNull();
   });
 
-  it('NOT-01: envia el recordatorio de 1 h con titulo "Tu cita es pronto" y cuerpo con fecha completa', async () => {
+  it('NOT-01, D-126: envia el recordatorio de 1 h con titulo "Tu cita es hoy a las 10:00" y cuerpo con la fecha completa', async () => {
     const cita = await crearCitaDePrueba({
       barberiaId: CENTRO,
       perfilBarberoId: CARLOS,
@@ -134,8 +134,8 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
 
     expect(resultado).toEqual({ enviados24h: 0, enviados1h: 1 });
     const esperado: AvisoPush = {
-      titulo: 'Tu cita es pronto',
-      cuerpo: 'Corte clasico en Barberia Centro, vie 4 dic, 10:00',
+      titulo: 'Tu cita es hoy a las 10:00',
+      cuerpo: 'Corte clasico en Barberia Centro · viernes 4 dic, 10:00',
       datos: { tipo: 'RECORDATORIO_CITA', citaId: cita.id },
     };
     expect(avisosA(T_CLIENTE_1)).toEqual([esperado]);
@@ -162,7 +162,7 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
 
     expect(resultado).toEqual({ enviados24h: 0, enviados1h: 1 });
     expect(avisosA(T_CLIENTE_1)).toEqual([
-      expect.objectContaining({ titulo: 'Tu cita es pronto' }),
+      expect.objectContaining({ titulo: 'Tu cita es hoy a las 10:00' }),
     ]);
     const fila = await baseDatos.cita.findUniqueOrThrow({ where: { id: cita.id } });
     expect(fila.recordatorio24hEnviadoEn).toBeNull();
@@ -197,7 +197,7 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     expect(await recordarCitas()).toEqual({ enviados24h: 0, enviados1h: 1 });
     expect(avisosA(T_CLIENTE_1)).toEqual([
       expect.objectContaining({
-        titulo: 'Tu cita es pronto',
+        titulo: 'Tu cita es hoy a las 10:00',
         datos: { tipo: 'RECORDATORIO_CITA', citaId: cita23h.id },
       }),
     ]);
@@ -206,7 +206,7 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     expect(filaExacta.recordatorio1hEnviadoEn).toBeNull();
   });
 
-  it('NOT-01 (limites exactos): creada 24 h exactas recibe 24 h; creada 1 h 01 min recibe 1 h; a 24 h 01 min aun no envia', async () => {
+  it('NOT-01, D-126 (limites exactos): creada 24 h exactas recibe 24 h; creada 3 h exactas recibe 1 h; a 24 h 01 min aun no envia', async () => {
     const cita24hExacta = await crearCitaDePrueba({
       barberiaId: CENTRO,
       perfilBarberoId: CARLOS,
@@ -215,13 +215,13 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
       iniciaEn: INICIO_CITA,
       creadoEn: new Date(INICIO_CITA.getTime() - 24 * HORA),
     });
-    const cita61min = await crearCitaDePrueba({
+    const cita3h = await crearCitaDePrueba({
       barberiaId: NORTE,
       perfilBarberoId: ANDRES,
       servicioId: CORTE_NORTE,
       clienteId: ANA,
       iniciaEn: INICIO_CITA,
-      creadoEn: new Date(INICIO_CITA.getTime() - HORA - MINUTO),
+      creadoEn: new Date(INICIO_CITA.getTime() - 3 * HORA),
     });
 
     // Faltan 24 h y 1 min: todavia fuera de ventana.
@@ -239,7 +239,7 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     fijarAhora(new Date(INICIO_CITA.getTime() - HORA));
     expect(await recordarCitas()).toEqual({ enviados24h: 0, enviados1h: 2 });
     expect(avisosA(T_ANA).map((a) => ('citaId' in a.datos ? a.datos.citaId : null))).toEqual([
-      cita61min.id,
+      cita3h.id,
     ]);
   });
 
@@ -415,11 +415,114 @@ describe('NOT-01, D-51: recordatorio de 24 h y 1 h en recordarCitas', () => {
     await recordarCitas();
 
     expect(avisosA(T_CLIENTE_1)).toEqual([
-      expect.objectContaining({ cuerpo: 'Corte clasico en Barberia Centro, vie 4 dic, 10:00' }),
+      expect.objectContaining({
+        titulo: 'Tu cita es mañana',
+        cuerpo: 'Corte clasico en Barberia Centro · viernes 4 dic, 10:00',
+      }),
     ]);
     expect(avisosA(T_ANA)).toEqual([
-      expect.objectContaining({ cuerpo: 'Corte clasico en Barberia Norte, vie 4 dic, 09:00' }),
+      expect.objectContaining({
+        titulo: 'Tu cita es mañana',
+        cuerpo: 'Corte clasico en Barberia Norte · viernes 4 dic, 09:00',
+      }),
     ]);
+  });
+
+  it('D-126: 1 h solo si se reservo con 3 h o mas: 2 h 59 min no recibe, 3 h exactas si, y mas de 24 h tambien', async () => {
+    const reservada = (
+      anticipacion: number,
+      perfil: string,
+      servicio: string,
+      barberia: string,
+      cliente: string,
+    ) =>
+      crearCitaDePrueba({
+        barberiaId: barberia,
+        perfilBarberoId: perfil,
+        servicioId: servicio,
+        clienteId: cliente,
+        iniciaEn: INICIO_CITA,
+        creadoEn: new Date(INICIO_CITA.getTime() - anticipacion),
+      });
+    const sinRecordatorio = await reservada(3 * HORA - MINUTO, CARLOS, CORTE, CENTRO, CLIENTE);
+    const conRecordatorio = await reservada(3 * HORA, ANDRES, CORTE_NORTE, NORTE, ANA);
+    fijarAhora(new Date(INICIO_CITA.getTime() - 30 * MINUTO));
+
+    expect(await recordarCitas()).toEqual({ enviados24h: 0, enviados1h: 1 });
+
+    expect(avisosA(T_CLIENTE_1)).toEqual([]);
+    expect(avisosA(T_ANA)).toEqual([
+      expect.objectContaining({ datos: { tipo: 'RECORDATORIO_CITA', citaId: conRecordatorio.id } }),
+    ]);
+    const fila = await baseDatos.cita.findUniqueOrThrow({ where: { id: sinRecordatorio.id } });
+    expect(fila.recordatorio1hEnviadoEn).toBeNull();
+  });
+
+  it('D-126: «hoy» y «mañana» salen del dia local de la barberia al enviar (envio atrasado y cruce de medianoche)', async () => {
+    // Cita viernes 4 dic 10:00 (Guayaquil). Un envio atrasado el mismo dia dice «hoy»; el cruce
+    // de medianoche (jueves 23:30 -> viernes 00:30) cambia «mañana» por «hoy».
+    const cita = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: CLIENTE,
+      iniciaEn: INICIO_CITA,
+      creadoEn: new Date(INICIO_CITA.getTime() - 48 * HORA),
+    });
+    fijarAhora(new Date(`2026-12-04T00:30:00${GUAYAQUIL}`));
+    expect(await recordarCitas()).toEqual({ enviados24h: 1, enviados1h: 0 });
+    expect(avisosA(T_CLIENTE_1)).toEqual([
+      expect.objectContaining({
+        titulo: 'Tu cita es hoy a las 10:00',
+        datos: { tipo: 'RECORDATORIO_CITA', citaId: cita.id },
+      }),
+    ]);
+    expect(
+      tituloRecordatorio(
+        INICIO_CITA,
+        'America/Guayaquil',
+        new Date(`2026-12-03T23:30:00${GUAYAQUIL}`),
+      ),
+    ).toBe('Tu cita es mañana');
+    // Otra zona: el dia local de la barberia manda (en Auckland la cita es el sabado 5 a las 04:00
+    // y el viernes 4 a las 23:00 todavia es «mañana»).
+    expect(
+      tituloRecordatorio(INICIO_CITA, 'Pacific/Auckland', new Date('2026-12-04T10:00:00.000Z')),
+    ).toBe('Tu cita es mañana');
+    expect(
+      tituloRecordatorio(
+        INICIO_CITA,
+        'America/Guayaquil',
+        new Date(`2026-12-02T10:00:00${GUAYAQUIL}`),
+      ),
+    ).toBe('Tu cita es el viernes 4 dic');
+  });
+
+  it('D-126: un recordatorio en curso de una cita que se cancela ni se guarda ni se envia', async () => {
+    const cita = await crearCitaDePrueba({
+      barberiaId: CENTRO,
+      perfilBarberoId: CARLOS,
+      servicioId: CORTE,
+      clienteId: CLIENTE,
+      iniciaEn: INICIO_CITA,
+      creadoEn: new Date(INICIO_CITA.getTime() - 30 * HORA),
+    });
+    fijarAhora(new Date(INICIO_CITA.getTime() - 24 * HORA));
+    // La cita se cancela justo despues de reclamar el recordatorio y antes de guardarlo.
+    const reclamar = baseDatos.cita.updateMany.bind(baseDatos.cita);
+    const espia = vi.spyOn(baseDatos.cita, 'updateMany').mockImplementation(((args: never) =>
+      reclamar(args).then(async (resultado) => {
+        await baseDatos.cita.update({ where: { id: cita.id }, data: { estado: 'CANCELADA' } });
+        return resultado;
+      })) as never);
+    try {
+      expect(await recordarCitas()).toEqual({ enviados24h: 1, enviados1h: 0 });
+    } finally {
+      espia.mockRestore();
+    }
+
+    expect(envio.enviados).toEqual([]);
+    expect(await baseDatos.notificacion.count({ where: { usuarioId: CLIENTE } })).toBe(0);
   });
   it('D-67: una cita registrada por el personal (clienteId nulo) se ignora: ni 24 h ni 1 h, ni marca de envio', async () => {
     const cita = await crearCitaDePrueba({

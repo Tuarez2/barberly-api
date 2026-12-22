@@ -2,21 +2,31 @@
 // Funcion pura: se prueba sin arrancar pg-boss. Marca atomicamente antes de enviar (sin FOR UPDATE
 // durante el envio); si Expo falla, registra en el log y no reintenta (mejor uno de menos que uno
 // repetido). Un fallo en una cita no impide procesar las demas.
+import { DateTime } from 'luxon';
+
 import { baseDatos } from '../compartido/base-datos';
 import type { AvisoPush } from '../compartido/envio-notificaciones';
 import { registro } from '../compartido/registro';
 import { ahora } from '../compartido/reloj';
-import { enviarAvisoAUsuario, fechaLocal } from '../modulos/notificaciones/servicio';
+import { diaLocalTexto, enviarAvisoAUsuario, fechaLocal } from '../modulos/notificaciones/servicio';
 
 const MS_HORA = 60 * 60 * 1000;
 const MS_24H = 24 * MS_HORA;
+// D-126: el recordatorio de 1 h solo tiene sentido si la cita se reservó con tiempo; 3 h exactas cuentan.
+const MS_ANTICIPACION_MINIMA_1H = 3 * MS_HORA;
 
 type VentanaRecordatorio = '24H' | '1H';
 
-const TITULOS_RECORDATORIO: Record<VentanaRecordatorio, string> = {
-  '24H': 'Recordatorio de cita',
-  '1H': 'Tu cita es pronto',
-};
+// D-126: «hoy» y «mañana» se calculan al enviar con el día local de la barbería, de modo que sigan
+// siendo ciertos si el envío se atrasa o cruza la medianoche. Si no es ninguno de los dos, nombra el día.
+export function tituloRecordatorio(iniciaEn: Date, zonaHoraria: string, instante: Date): string {
+  const cita = DateTime.fromJSDate(iniciaEn, { zone: zonaHoraria });
+  const hoy = DateTime.fromJSDate(instante, { zone: zonaHoraria }).startOf('day');
+  const dias = Math.round(cita.startOf('day').diff(hoy, 'days').days);
+  if (dias === 0) return `Tu cita es hoy a las ${cita.toFormat('HH:mm')}`;
+  if (dias === 1) return 'Tu cita es mañana';
+  return `Tu cita es el ${diaLocalTexto(cita.toISODate() ?? '', zonaHoraria)}`;
+}
 
 export interface ResultadoRecordatorios {
   enviados24h: number;
@@ -44,11 +54,11 @@ function ventanaAplicable(
   ) {
     return '24H';
   }
-  // 1 h: iniciaEn > ahora, iniciaEn - ahora <= 1 h, iniciaEn - creadoEn > 1 h.
+  // 1 h: iniciaEn > ahora, iniciaEn - ahora <= 1 h, iniciaEn - creadoEn >= 3 h (D-126).
   if (
     restanteMs > 0 &&
     restanteMs <= MS_HORA &&
-    anticipacionMs > MS_HORA &&
+    anticipacionMs >= MS_ANTICIPACION_MINIMA_1H &&
     cita.recordatorio1hEnviadoEn === null
   ) {
     return '1H';
@@ -116,11 +126,13 @@ export async function recordarCitas(): Promise<ResultadoRecordatorios> {
       if (!reclamado) continue;
 
       const aviso: AvisoPush = {
-        titulo: TITULOS_RECORDATORIO[ventana],
-        cuerpo: `${cita.servicio.nombre} en ${cita.barberia.nombre}, ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}`,
+        titulo: tituloRecordatorio(cita.iniciaEn, cita.barberia.zonaHoraria, ahora()),
+        cuerpo: `${cita.servicio.nombre} en ${cita.barberia.nombre} · ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}`,
         datos: { tipo: 'RECORDATORIO_CITA', citaId: cita.id },
       };
-      await enviarAvisoAUsuario(cita.clienteId, aviso);
+      // D-126: con el bloqueo tomado se relee la cita; si se canceló o cambió de hora en el
+      // intervalo, el recordatorio ni se guarda ni se envía.
+      await enviarAvisoAUsuario(cita.clienteId, aviso, { iniciaEn: cita.iniciaEn });
       if (ventana === '24H') enviados24h += 1;
       else enviados1h += 1;
     } catch (error) {

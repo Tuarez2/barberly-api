@@ -543,10 +543,10 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.198 | App: fila de reseña con fecha relativa y «Reservar este corte»; la reseña deja de ser tocable | BUS-05, BUS-10, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.197 | hecha |
 | T10.199 | App: menú de tu reseña (editar dentro del plazo y eliminar con confirmación) | E4B.F-02, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.198 | hecha |
 | T10.200 | Docs: decisión D-126, hoja de ruta E4D.AR, `reglas.md` (RN-NOT-B y RN-NOT-C), especificaciones de notificaciones y pagos, `identidad-visual.md` (regla de íconos) y `pantallas.md` | NOT-01, NOT-02, D-126 | `funcionalidad/avisos-claros` | T10.199 | hecha |
-| T10.201 | API: sin pago no hay aviso (PENDIENTE silenciosa; confirmar, vencer, rechazar y pago tardío con su destinatario) | NOT-02, PAG-06, D-126 | `funcionalidad/avisos-claros` | T10.200 | pendiente |
-| T10.202 | API: textos al cliente con barbería, fechas con día completo y recordatorios por zona (1 h solo con 3 h de anticipación) | NOT-01, NOT-02, D-126 | `funcionalidad/avisos-claros` | T10.201 | pendiente |
-| T10.203 | API: un aviso por cita en la bandeja de la app, con relectura bajo bloqueo | NOT-02, RN-NOT-B, RN-NOT-C, D-126 | `funcionalidad/avisos-claros` | T10.202 | pendiente |
-| T10.204 | App: bandeja de cliente y barbero con filas iguales, barra «sin leer», tuerca y hora corta | NOT-02, D-114, D-126 | `funcionalidad/avisos-claros` | T10.203 | pendiente |
+| T10.201 | API: sin pago no hay aviso (PENDIENTE silenciosa; confirmar, vencer, rechazar y pago tardío con su destinatario) | NOT-02, PAG-06, D-126 | `funcionalidad/avisos-claros` | T10.200 | hecha |
+| T10.202 | API: textos al cliente con barbería, fechas con día completo y recordatorios por zona (1 h solo con 3 h de anticipación) | NOT-01, NOT-02, D-126 | `funcionalidad/avisos-claros` | T10.201 | hecha |
+| T10.203 | API: un aviso por cita en la bandeja de la app, con relectura bajo bloqueo | NOT-02, RN-NOT-B, RN-NOT-C, D-126 | `funcionalidad/avisos-claros` | T10.202 | hecha |
+| T10.204 | App: bandeja de cliente y barbero con filas iguales, barra «sin leer», tuerca y hora corta | NOT-02, D-114, D-126 | `funcionalidad/avisos-claros` | T10.203 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
