@@ -132,7 +132,18 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 
 - Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
 - **Tipos de botón de tinta (D-119):** `tinta` (fondo `colorTinta`, texto e íconos `colorFondo`, sin borde) es la acción principal que no es reservar ni confirmar, como «Cambiar cita»; `textoNeutro` (texto en `colorTextoSecundario`) es la salida discreta, como «Cancelar cita» o «Quitar»; `textoTinta` (texto en `colorTinta`, sin fondo ni borde) es una acción de texto que debe leerse, como «Cambiar» la foto. Los tipos `primario` (rojo), `secundario`, `peligro`, `texto` y `textoPeligro` no cambian.
-- **Colores de estado de una cita:** verde para confirmada o abierta (`EtiquetaEstado`, Mis citas y el barbero), latón para pendiente donde ya se use y rojo para cancelada. En el ticket del detalle el sello confirmado o completado va en `colorTinta`, el cancelado en `colorError` y el pendiente o ausente en `colorTextoSecundario`, y el ticket no lleva resplandor de latón.
+- **Estados de una cita (D-120):** una sola tabla, la de `tonoEstadoCita`, para la etiqueta, la tarjeta destacada, la fila, el sello del ticket del detalle y el detalle del barbero. El estado siempre lleva texto, nunca solo color. El sello RESERVADO de «Cita lista» no es un estado: conserva el rojo de marca (borde `colorPrimario`, texto `colorTextoPrimario`). El ticket del detalle no lleva resplandor de latón.
+
+  | Estado | Tono | Color |
+  | ------ | ---- | ----- |
+  | `CONFIRMADA` | `exito` | `colorExito` (verde) |
+  | `PENDIENTE` | `aviso` | `colorAviso` (ámbar) |
+  | `CANCELADA` | `error` | `colorError` (rojo) |
+  | `COMPLETADA` | `neutro` | `colorTextoSecundario` |
+  | `AUSENTE` | `neutro` | `colorTextoSecundario` |
+
+- **Etiqueta de días en Mis citas (D-120):** roja (`colorPrimario`) solo para «Hoy» y «Mañana»; «En N días» con fondo `colorSuperficie`, texto `colorTinta` y borde `colorBorde`. En las filas, el mes del bloque de fecha va en `colorTextoSecundario`.
+- **Enlaces del Historial (D-120):** «Reservar de nuevo» en `colorTinta` negrita; «Califica tu visita» y «Ver tu reseña» en `colorTextoSecundario` negrita; sin latón ni rojo y con 44 de alto.
 - **Acciones destructivas:** no van en rojo mientras comparten pantalla con otra acción; el rojo aparece en el botón de peligro de su hoja de confirmación.
 - Espacios, radios, colores y textos solo con tokens. Márgenes izquierdo y derecho iguales.
 - Latón como acento, en un solo elemento por zona.
