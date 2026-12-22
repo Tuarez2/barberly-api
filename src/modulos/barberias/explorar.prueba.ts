@@ -265,11 +265,10 @@ describe('BUS-04 (RN-BUS-A, D-58): orden por cercania', () => {
     expect(filas(await listar({ lat: '90', lng: '-180' }))).toHaveLength(3);
   });
 
-  it('BUS-01: sin token, AUTENTICACION_REQUERIDA', async () => {
+  it('BUS-01, D-115: sin token es invitado y también puede ordenar por cercanía', async () => {
     const respuesta = await request(app).get(RUTA).query({ orden: 'cercania', lat: LAT, lng: LNG });
 
-    expect(respuesta.status).toBe(401);
-    expect(respuesta.body.error.codigo).toBe('AUTENTICACION_REQUERIDA');
+    expect(respuesta.status).toBe(200);
   });
 });
 

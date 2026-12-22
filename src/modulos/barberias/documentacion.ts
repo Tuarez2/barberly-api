@@ -2,7 +2,11 @@
 import { z } from 'zod';
 
 import type { RegistrarDocumentacion } from '../../compartido/documentacion';
-import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
+import {
+  respuestaError,
+  SEGURIDAD_BEARER,
+  SEGURIDAD_OPCIONAL,
+} from '../../compartido/documentacion';
 import {
   esquemaConsultaBarberias,
   esquemaConsultaBarberosBarberia,
@@ -30,6 +34,10 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
   const ERROR_SESION = respuestaError(
     'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
   );
+  // D-115: lectura publica; sin cabecera Authorization se atiende como invitado.
+  const ERROR_SESION_OPCIONAL = respuestaError(
+    'TOKEN_VENCIDO, AUTENTICACION_REQUERIDA o TERMINOS_PENDIENTES: solo si se envía `Authorization` y el token está vencido, es inválido, la cuenta está inactiva o faltan los términos; un token malo nunca se trata como invitado (D-115)',
+  );
   const ERROR_CONSULTA = respuestaError(
     'DATOS_INVALIDOS: la ruta no recibe parámetros de consulta',
   );
@@ -43,8 +51,8 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     tags: ['barberias'],
     summary: 'Listar y buscar barberías publicadas (BUS-01 a BUS-04, BUS-09)',
     description:
-      'Solo barberías activas y publicadas (D-07), para cualquier usuario autenticado. `q` (nombre o dirección) y `servicio` (nombre de un servicio activo) buscan sin tildes ni mayúsculas, en cualquier parte del texto y con `%` y `_` literales. `abierta=true` deja solo las abiertas ahora según el horario general y los bloqueos de la barbería en su zona horaria (D-31). `favoritas=true` deja las marcadas por el usuario (aún publicadas y activas). `libreHoy=true` deja las que tienen un horario libre hoy: prefiltro SQL y disponibilidad de solo las 100 primeras candidatas en el orden pedido (`total` cuenta las que pasaron). `orden`: `nombre` (defecto), `cercania` (exige `lat` y `lng`; sin coordenadas al final) o `valoracion` (mínimo 3 reseñas). `lat` y `lng` van juntos, en rango, y solo se usan durante la consulta (RN-BUS-A): devuelven `distanciaKm` (1 decimal). Cada fila trae `esFavorita`, `distanciaKm`, `proximoHorarioHoy` (ISO UTC del primer hueco de hoy en la zona de la barbería, solo página devuelta) y `precioDesde`. Orden por nombre y luego id; `pagina` y `limite` por defecto 1 y 10, máximo 50. Sin coincidencias: `datos` vacío y `total` 0.',
-    security: SEGURIDAD_BEARER,
+      'Solo barberías activas y publicadas (D-07), con o sin sesión (D-115: sin cabecera `Authorization` se atiende como invitado, con `esFavorita` siempre `false`, y `favoritas=true` exige sesión). `q` (nombre o dirección) y `servicio` (nombre de un servicio activo) buscan sin tildes ni mayúsculas, en cualquier parte del texto y con `%` y `_` literales. `abierta=true` deja solo las abiertas ahora según el horario general y los bloqueos de la barbería en su zona horaria (D-31). `favoritas=true` deja las marcadas por el usuario (aún publicadas y activas). `libreHoy=true` deja las que tienen un horario libre hoy: prefiltro SQL y disponibilidad de solo las 100 primeras candidatas en el orden pedido (`total` cuenta las que pasaron). `orden`: `nombre` (defecto), `cercania` (exige `lat` y `lng`; sin coordenadas al final) o `valoracion` (mínimo 3 reseñas). `lat` y `lng` van juntos, en rango, y solo se usan durante la consulta (RN-BUS-A): devuelven `distanciaKm` (1 decimal). Cada fila trae `esFavorita`, `distanciaKm`, `proximoHorarioHoy` (ISO UTC del primer hueco de hoy en la zona de la barbería, solo página devuelta) y `precioDesde`. Orden por nombre y luego id; `pagina` y `limite` por defecto 1 y 10, máximo 50. Sin coincidencias: `datos` vacío y `total` 0.',
+    security: SEGURIDAD_OPCIONAL,
     request: { query: esquemaConsultaBarberias },
     responses: {
       200: {
@@ -52,7 +60,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
         content: { 'application/json': { schema: esquemaRespuestaListadoBarberiasDoc } },
       },
       401: respuestaError(
-        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
+        'AUTENTICACION_REQUERIDA con `favoritas=true` sin sesión; TOKEN_VENCIDO o AUTENTICACION_REQUERIDA si se envía `Authorization` con un token vencido, inválido o de cuenta inactiva (nunca se trata como invitado, D-115)',
       ),
       422: respuestaError(
         'DATOS_INVALIDOS: parámetro desconocido, `limite` fuera de 1 a 50, `pagina` menor de 1, `q` o `servicio` vacíos o de más de 80, `orden` desconocido, `lat` sin `lng` o fuera de rango, `orden=cercania` sin `lat` y `lng`, o una bandera distinta de true y false',
@@ -96,14 +104,14 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     tags: ['barberias'],
     summary: 'Detalle de una barbería con horario y cierres (BUS-05, BUS-08)',
     description: `${VISIBILIDAD} \`horarios\`: horario general por día (0 = domingo), horas locales HH:mm; los días sin fila no atienden. \`cierres\`: bloqueos de toda la barbería que no terminaron y empiezan dentro de \`diasMaxAnticipacion\` (días locales, inclusive), por \`iniciaEn\`, sin motivo. \`abierta\` como en el listado (D-31); \`cierraA\` es la hora local HH:mm en que termina el tramo actual (inicio de la pausa o cierre), null si está cerrada; \`precioDesde\` el servicio activo más económico; \`latitud\` y \`longitud\` (número o null, D-58); \`esFavorita\` del usuario autenticado. \`zonaHoraria\` (IANA) es la zona de la barbería, en la que la app muestra las horas de la disponibilidad (T3.2). Solo los miembros ACTIVO reciben además \`publicada\` y \`activo\`. No incluye servicios ni barberos.`,
-    security: SEGURIDAD_BEARER,
+    security: SEGURIDAD_OPCIONAL,
     request: { params: parametrosBarberia },
     responses: {
       200: {
         description: 'Detalle de la barbería',
         content: { 'application/json': { schema: esquemaRespuestaDetalleBarberiaDoc } },
       },
-      401: ERROR_SESION,
+      401: ERROR_SESION_OPCIONAL,
       404: ERROR_NO_ENCONTRADA,
       422: ERROR_CONSULTA,
     },
@@ -115,7 +123,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     tags: ['barberias'],
     summary: 'Servicios de una barbería (BUS-06, HU-BUS-02; Gestión: Hueco 3)',
     description: `${VISIBILIDAD} Solo servicios activos (RN-21), por nombre y sin paginar; \`precio\` como texto con 2 decimales y \`descripcion\` null si no hay. Incluye \`urlMiniatura\` para la foto pública coincidente más reciente (D-74, D-99). Con \`incluirInactivos=true\` (Hueco 3, ADM-02) es la lista de Gestión: solo el propietario con membresía ACTIVO en una barbería activa (barbero: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404), activos e inactivos por nombre, cada uno con \`etiquetasEstilo\` (códigos de ESTILOS_CORTE, D-49) y \`activo\`.`,
-    security: SEGURIDAD_BEARER,
+    security: SEGURIDAD_OPCIONAL,
     request: { params: parametrosBarberia, query: esquemaConsultaServiciosDoc },
     responses: {
       200: {
@@ -130,7 +138,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
           },
         },
       },
-      401: ERROR_SESION,
+      401: ERROR_SESION_OPCIONAL,
       403: respuestaError('ACCESO_DENEGADO: con incluirInactivos, un barbero de la barbería'),
       404: ERROR_NO_ENCONTRADA,
       422: respuestaError(
@@ -145,14 +153,14 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     tags: ['barberias'],
     summary: 'Barberos de una barbería con sus servicios y muestras de portafolio (BUS-07, D-74)',
     description: `${VISIBILIDAD} \`id\` es el PerfilBarbero. Solo membresía ACTIVO con al menos un servicio activo; \`servicios\` trae solo ids de servicios activos, por nombre del servicio. \`calificacionPromedio\` y \`totalResenas\` reflejan las reseñas visibles (\`oculta = false\`). El portafolio incluye \`totalTrabajos\` y hasta 3 \`miniaturasPortafolio\` por fecha e id descendentes. Con \`?servicioId=\` van primero las fotos cuyo estilo coincide con las etiquetas de ese servicio y se completa con trabajos recientes del mismo barbero. Con \`?estilo=\` prevalece el filtro exacto, sin completar con otros estilos, incluye \`cantidadTrabajosEstilo\` y ordena por ese conteo descendente, conservando \`nombreVisible\` en empates. Sin \`?estilo=\`, los barberos van por \`nombreVisible\`. Sin paginar, sin correo ni teléfono.`,
-    security: SEGURIDAD_BEARER,
+    security: SEGURIDAD_OPCIONAL,
     request: { params: parametrosBarberia, query: esquemaConsultaBarberosBarberia },
     responses: {
       200: {
         description: 'Barberos con sus servicios y muestras de portafolio',
         content: { 'application/json': { schema: esquemaRespuestaBarberosBarberiaDoc } },
       },
-      401: ERROR_SESION,
+      401: ERROR_SESION_OPCIONAL,
       404: respuestaError(
         'NO_ENCONTRADO: barbería no visible o servicio inexistente o de otra barbería',
       ),
@@ -167,14 +175,14 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     summary: 'Perfil de un barbero para reservar (D-109)',
     description:
       'Requiere una barbería activa y no pausada. Si no está publicada, solo pueden consultar el perfil su propietario activo y el propio barbero activo, con aceptaReservas=false. El objeto barberia contiene solo id y nombre. Los servicios activos asignados se devuelven por nombre y pueden estar vacíos. El catálogo de barberos mantiene su propio filtro.',
-    security: SEGURIDAD_BEARER,
+    security: SEGURIDAD_OPCIONAL,
     request: { params: esquemaParametrosPerfilBarbero },
     responses: {
       200: {
         description: 'Datos públicos del perfil y sus servicios activos',
         content: { 'application/json': { schema: esquemaRespuestaPerfilBarberoReservaDoc } },
       },
-      401: ERROR_SESION,
+      401: ERROR_SESION_OPCIONAL,
       404: respuestaError('NO_ENCONTRADO: perfil inexistente, ajeno, inactivo o no visible'),
       422: respuestaError('DATOS_INVALIDOS: ambos parámetros de ruta deben ser UUID, sin consulta'),
     },

@@ -1,0 +1,20 @@
+meta {
+  name: Detalle de barbería sin sesión (invitado)
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{urlBase}}/barberias/{{barberiaId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.esFavorita: eq false
+}
+
+docs {
+  D-115, E4D.AG. Sin `Authorization`: `esFavorita` es `false` y nunca trae `publicada` ni `activo`. Una barbería inactiva o sin publicar responde 404 al invitado.
+}

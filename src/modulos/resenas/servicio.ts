@@ -64,7 +64,7 @@ export const SELECCION_RESENA = {
 
 export type FilaResena = Prisma.ResenaGetPayload<{ select: typeof SELECCION_RESENA }>;
 
-export function aResena(fila: FilaResena, usuarioAutenticadoId: string): Resena {
+export function aResena(fila: FilaResena, usuarioAutenticadoId: string | null): Resena {
   const esPropia = fila.clienteId === usuarioAutenticadoId;
   return {
     id: fila.id,
@@ -367,7 +367,7 @@ export async function eliminarResena(usuarioId: string, resenaIdParam: string): 
 // ---------------------------------------------------------------------------------------------
 // GET /barberias/:id/resenas (E4B.F-04, RN-RES-C, D-32, D-57).
 export async function listarResenasBarberia(
-  usuarioId: string,
+  usuarioId: string | null,
   barberiaIdParam: string,
   consulta: ConsultaResenas,
 ): Promise<RespuestaResenas> {
@@ -378,9 +378,13 @@ export async function listarResenasBarberia(
   const barberia = await baseDatos.barberia.findFirst({
     where: {
       id: barberiaId,
+      // D-115: sin sesion solo las publicas; sin usuarioId no se agrega la rama de membresia
+      // (con undefined Prisma ignoraria el filtro y abriria barberias sin publicar).
       OR: [
         { activo: true, publicada: true },
-        { membresias: { some: { usuarioId, estado: 'ACTIVO' } } },
+        ...(usuarioId === null
+          ? []
+          : [{ membresias: { some: { usuarioId, estado: 'ACTIVO' as const } } }]),
       ],
     },
     select: { id: true, calificacionPromedio: true, totalResenas: true },

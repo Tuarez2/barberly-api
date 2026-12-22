@@ -20,6 +20,8 @@ import { registrarReservas } from '../modulos/reservas/documentacion';
 export type RegistrarDocumentacion = (registro: OpenAPIRegistry) => void;
 
 export const SEGURIDAD_BEARER = [{ bearer: [] }];
+// D-115: lectura publica; el token es opcional, pero si llega debe ser valido.
+export const SEGURIDAD_OPCIONAL: Record<string, string[]>[] = [{}, { bearer: [] }];
 
 // §10.1: forma unica de los errores; los codigos estan en docs/errores.md.
 export const esquemaRespuestaError = z

@@ -71,9 +71,13 @@ Respuesta 200:
 - Las filas salen de `aBarberiaListada` (`esquemaBarberiaListada`), también usada por `GET /asesor-estilo/barberias` (`listadasPorIds`).
 - Página sin resultados o sin coincidencias: `datos` vacío con el `total` real (no es error).
 
-### Visibilidad de GET /barberias/:id, /servicios y /barberos (D-07, D-32)
+### Lectura pública sin sesión (D-115)
 
-Exigen `Authorization: Bearer <token de acceso>`; no reciben parámetros de consulta (uno desconocido es DATOS_INVALIDOS, como en el listado). Orden: `autenticar` (401) → consulta vacía (422) → visibilidad (404).
+Siete GET aceptan invitado con `autenticarOpcional`: `/barberias`, `/barberias/:id`, `/servicios`, `/barberos`, `/barberos/:perfilId`, `/barberos/:perfilId/portafolio` y `/barberias/:id/resenas`. Sin cabecera `Authorization` siguen sin `req.usuario`; con cabecera (cualquier valor) se comportan igual que `autenticar` (TOKEN_VENCIDO, usuario inactivo, TERMINOS_PENDIENTES): un token malo nunca es invitado. Los servicios reciben `usuarioId: string | null`; con `null` no se agregan las ramas de membresía, propietario ni barbero dueño (con `undefined` Prisma ignoraría el filtro y mostraría barberías sin publicar). El invitado: `esFavorita` siempre `false`, solo reglas públicas, nunca `publicada` ni `activo`, y `favoritas=true` → 401 AUTENTICACION_REQUERIDA. Límites por IP (`req.ip` respetando `trust proxy`, IPv6 por subred) solo para invitados: 120 por minuto sumando esos siete GET y 30 por minuto con `libreHoy=true`; con sesión conservan los suyos. Disponibilidad, citas, favoritos, asesor y `incluirInactivos` siguen exigiendo sesión.
+
+### Visibilidad de GET /barberias/:id, /servicios y /barberos (D-07, D-32, D-115)
+
+Aceptan sesión opcional (ver arriba); no reciben parámetros de consulta (uno desconocido es DATOS_INVALIDOS, como en el listado). Orden: `autenticarOpcional` (401 si el token es malo) → consulta vacía (422) → visibilidad (404).
 
 - Visible si la barbería está `activo` y `publicada`, o si el usuario tiene una membresía `ACTIVO` en ella (propietario o barbero), aunque esté inactiva o sin publicar. Una membresía INVITADO o INACTIVO, o en otra barbería, no cuenta.
 - Id inexistente, que no es UUID, o barbería no visible: NO_ENCONTRADO 404 (nunca DATOS_INVALIDOS ni 403, para no revelar que existe).
@@ -186,4 +190,4 @@ Respuesta 201:
 
 ## Pruebas
 
-`barberias.prueba.ts`: criterios de HU-AUT-03, cada validación con sus límites, la sesión (sin token, vencido, usuario inactivo o inexistente) y el aislamiento con la otra barbería. `listado.prueba.ts`: criterios de HU-BUS-01 y HU-BUS-03, los filtros, `abierta` en sus límites y en hora local, la validación de la consulta, la sesión y el aislamiento (D-07, D-32). `detalle.prueba.ts`: criterios de BUS-05 a BUS-08 y HU-BUS-02, la visibilidad para público y miembros según su estado, el aislamiento con la otra barbería, la sesión y la documentación. Bruno: `bruno/barberias/` (el entorno `local` trae `barberiaId` de la Barbería Centro de las semillas).
+`barberias.prueba.ts`: criterios de HU-AUT-03, cada validación con sus límites, la sesión (sin token, vencido, usuario inactivo o inexistente) y el aislamiento con la otra barbería. `listado.prueba.ts`: criterios de HU-BUS-01 y HU-BUS-03, los filtros, `abierta` en sus límites y en hora local, la validación de la consulta, la sesión y el aislamiento (D-07, D-32). `invitado.prueba.ts`: lectura pública sin sesión, token malo, visibilidad, límites por IP y rutas que siguen privadas (D-115). `detalle.prueba.ts`: criterios de BUS-05 a BUS-08 y HU-BUS-02, la visibilidad para público y miembros según su estado, el aislamiento con la otra barbería, la sesión y la documentación. Bruno: `bruno/barberias/` (el entorno `local` trae `barberiaId` de la Barbería Centro de las semillas).

@@ -5,6 +5,7 @@ import {
   type RegistrarDocumentacion,
   respuestaError,
   SEGURIDAD_BEARER,
+  SEGURIDAD_OPCIONAL,
 } from '../../compartido/documentacion';
 import {
   esquemaEditarFotoPortafolioDoc,
@@ -103,7 +104,7 @@ export const registrarPortafolio: RegistrarDocumentacion = (registro) => {
     path: '/barberias/{id}/barberos/{perfilId}/portafolio',
     tags: ['portafolio'],
     summary: 'Listar portafolio de un barbero (paginado por cursor, más recientes primero)',
-    security: SEGURIDAD_BEARER,
+    security: SEGURIDAD_OPCIONAL,
     request: {
       params: parametrosPerfil,
       query: z.object({
@@ -118,7 +119,9 @@ export const registrarPortafolio: RegistrarDocumentacion = (registro) => {
           'Fotos del portafolio (con respaldo de consentimiento para propietario y barbero dueño)',
         content: { 'application/json': { schema: esquemaRespuestaPortafolioDoc } },
       },
-      401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
+      401: respuestaError(
+        'TOKEN_VENCIDO o AUTENTICACION_REQUERIDA solo si se envía `Authorization` con un token malo (D-115: sin cabecera se atiende como invitado)',
+      ),
       403: respuestaError('TERMINOS_PENDIENTES'),
       404: respuestaError('NO_ENCONTRADO (barbería no publicada o membresía inactiva)'),
       422: respuestaError('DATOS_INVALIDOS (estilo, cursor o límite inválido)'),

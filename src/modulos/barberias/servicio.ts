@@ -119,12 +119,29 @@ const SQL_BARBERO_ACTIVO_OFRECE = Prisma.sql`EXISTS (
   WHERE sb."barberiaId" = b."id" AND sb."servicioId" = s."id" AND pb."atiende" AND m."estado" = 'ACTIVO' AND u."activo"
 )`;
 
+// D-115: para un invitado (usuarioId nulo) no hay favoritas ni membresia: se devuelve FALSE fijo y
+// nunca se compara contra un uuid nulo.
+function sqlEsFavorita(usuarioId: string | null): Prisma.Sql {
+  if (usuarioId === null) return Prisma.sql`FALSE`;
+  return Prisma.sql`EXISTS (
+        SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
+      )`;
+}
+
+function sqlEsMiembro(usuarioId: string | null): Prisma.Sql {
+  if (usuarioId === null) return Prisma.sql`FALSE`;
+  return Prisma.sql`EXISTS (
+        SELECT 1 FROM "membresias" m
+        WHERE m."barberiaId" = b."id" AND m."usuarioId" = ${usuarioId}::uuid AND m."estado" = 'ACTIVO'
+      )`;
+}
+
 // Columnas de esquemaBarberiaListada que salen de SQL (el unico origen de las filas del listado) para
 // las barberias b (con l de sqlMomentoLocal) que cumplan los filtros.
 // Por defecto usa SQL_BARBERIA_ACEPTA_RESERVAS (O4/D-83, listo para S4); solo favoritas=true incluye
 // barberias pausadas (activas y publicadas) con abierta=false y sin proximoHorarioHoy.
 function sqlFilasBase(
-  usuarioId: string,
+  usuarioId: string | null,
   instanteIso: string,
   coordenadas: { lat: number; lng: number } | undefined,
   filtros: Prisma.Sql[],
@@ -139,9 +156,7 @@ function sqlFilasBase(
       (b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)}) AS "visibleParaClientes",
       CASE WHEN ${sqlSuscripcionPermiteReservas(instanteIso)} THEN b."fechaRegresoEn" END AS "fechaRegresoEn",
       b."calificacionPromedio", b."totalResenas",
-      EXISTS (
-        SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
-      ) AS "esFavorita",
+      ${sqlEsFavorita(usuarioId)} AS "esFavorita",
       ${sqlDistancia(coordenadas)} AS "distanciaExacta",
       (SELECT min(s."precio")::text FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo") AS "precioDesde"
     FROM "barberias" b ${sqlMomentoLocal(instanteIso)}
@@ -268,8 +283,12 @@ export async function listadasPorIds(
 // - libreHoy: prefiltro SQL, disponibilidad de las primeras 100 candidatas y paginacion despues.
 export async function listar(
   consulta: ConsultaBarberias,
-  usuarioId: string,
+  usuarioId: string | null,
 ): Promise<RespuestaListadoBarberias> {
+  // D-115: las favoritas son del usuario; sin sesion no hay a quien mirarlas.
+  if (usuarioId === null && consulta.favoritas === true) {
+    throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  }
   const instanteIso = ahora().toISOString();
   const coordenadas =
     consulta.lat !== undefined && consulta.lng !== undefined
@@ -290,11 +309,7 @@ export async function listar(
         AND unaccent(s."nombre") ILIKE unaccent(${patronContiene(consulta.servicio)}) ESCAPE '\\'
     )`);
   }
-  if (consulta.favoritas === true) {
-    filtros.push(Prisma.sql`EXISTS (
-      SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
-    )`);
-  }
+  if (consulta.favoritas === true) filtros.push(sqlEsFavorita(usuarioId));
   if (consulta.libreHoy === true) {
     // Prefiltro barato: horario general con fila hoy y cierre aun por llegar, sin Bloqueo de toda la
     // barberia vigente y con un servicio activo de un barbero activo.
@@ -377,13 +392,17 @@ function idBarberia(id: string): string {
 
 // D-07, D-32: visible si esta activa y publicada, o si el usuario tiene una membresia ACTIVO en ella
 // (aunque este inactiva o sin publicar). La membresia en otra barberia no cuenta. Si no, 404.
-async function barberiaVisible(id: string, usuarioId: string): Promise<string> {
+// D-115: un invitado (usuarioId nulo) solo ve las activas y publicadas. Sin usuarioId NO se agrega la
+// rama de membresia: con `usuarioId: undefined` Prisma ignora el filtro y mostraria cualquiera.
+async function barberiaVisible(id: string, usuarioId: string | null): Promise<string> {
   const barberia = await baseDatos.barberia.findFirst({
     where: {
       id: idBarberia(id),
       OR: [
         { activo: true, publicada: true },
-        { membresias: { some: { usuarioId, estado: 'ACTIVO' } } },
+        ...(usuarioId === null
+          ? []
+          : [{ membresias: { some: { usuarioId, estado: 'ACTIVO' as const } } }]),
       ],
     },
     select: { id: true },
@@ -420,7 +439,7 @@ interface FilaDetalle {
 // BUS-05, BUS-08, D-31, D-32. Una consulta etiquetada trae la barberia, abierta (sqlAbierta), si el
 // usuario es miembro ACTIVO y el fin de la ventana de cierres: inicio del dia local siguiente al
 // ultimo dia reservable (hoy local + diasMaxAnticipacion, inclusive, como reservas D5).
-export async function detalle(id: string, usuarioId: string): Promise<DetalleBarberia> {
+export async function detalle(id: string, usuarioId: string | null): Promise<DetalleBarberia> {
   const barberiaId = idBarberia(id);
   const instante = ahora();
   const instanteIso = instante.toISOString();
@@ -431,9 +450,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
       CASE WHEN b."visibleParaClientes" AND ${sqlSuscripcionPermiteReservas(instanteIso)} THEN ${sqlAbierta(instanteIso)} ELSE FALSE END AS "abierta",
       b."calificacionPromedio", b."totalResenas",
       b."latitud"::float8 AS "latitud", b."longitud"::float8 AS "longitud",
-      EXISTS (
-        SELECT 1 FROM "favoritos" f WHERE f."barberiaId" = b."id" AND f."usuarioId" = ${usuarioId}::uuid
-      ) AS "esFavorita",
+      ${sqlEsFavorita(usuarioId)} AS "esFavorita",
       (SELECT min(s."precio")::text FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo") AS "precioDesde",
       CASE WHEN ${sqlAbierta(instanteIso)} THEN (
         SELECT to_char(
@@ -444,10 +461,7 @@ export async function detalle(id: string, usuarioId: string): Promise<DetalleBar
           AND h."diaSemana" = EXTRACT(DOW FROM l."momento")::int
         LIMIT 1
       ) END AS "cierraA",
-      EXISTS (
-        SELECT 1 FROM "membresias" m
-        WHERE m."barberiaId" = b."id" AND m."usuarioId" = ${usuarioId}::uuid AND m."estado" = 'ACTIVO'
-      ) AS "miembro",
+      ${sqlEsMiembro(usuarioId)} AS "miembro",
       (
         (date_trunc('day', l."momento") + make_interval(days => b."diasMaxAnticipacion" + 1))
         AT TIME ZONE b."zonaHoraria"
@@ -579,7 +593,7 @@ export async function quitarFavorita(id: string, usuarioId: string): Promise<voi
 // Tambien el propietario ve solo los activos (los inactivos son de Gestion).
 export async function listarServicios(
   id: string,
-  usuarioId: string,
+  usuarioId: string | null,
 ): Promise<RespuestaServiciosBarberia> {
   const barberiaId = await barberiaVisible(id, usuarioId);
   const servicios = await baseDatos.servicio.findMany({
@@ -621,7 +635,7 @@ export async function listarServicios(
 export async function perfilBarbero(
   id: string,
   perfilId: string,
-  usuarioId: string,
+  usuarioId: string | null,
 ): Promise<PerfilBarberoReserva> {
   const barberiaId = id.toLowerCase();
   const perfil = await baseDatos.perfilBarbero.findFirst({
@@ -633,10 +647,21 @@ export async function perfilBarbero(
         visibleParaClientes: true,
         suscripcion: filtroSuscripcionVigente(),
       },
+      // D-115: sin sesion solo la rama publica; no se agregan las de propietario ni barbero dueno.
       OR: [
         { barberia: { publicada: true } },
-        { barberia: { membresias: { some: { usuarioId, rol: 'PROPIETARIO', estado: 'ACTIVO' } } } },
-        { membresia: { usuarioId } },
+        ...(usuarioId === null
+          ? []
+          : [
+              {
+                barberia: {
+                  membresias: {
+                    some: { usuarioId, rol: 'PROPIETARIO' as const, estado: 'ACTIVO' as const },
+                  },
+                },
+              },
+              { membresia: { usuarioId } },
+            ]),
       ],
     },
     select: {
@@ -667,7 +692,7 @@ export async function perfilBarbero(
 // el orden no cambia. id es el PerfilBarbero; sin correo, telefono, usuario ni membresia (RNF-17).
 export async function listarBarberos(
   id: string,
-  usuarioId: string,
+  usuarioId: string | null,
   consulta: ConsultaBarberosBarberia = {},
 ): Promise<RespuestaBarberosBarberia> {
   const barberiaId = await barberiaVisible(id, usuarioId);

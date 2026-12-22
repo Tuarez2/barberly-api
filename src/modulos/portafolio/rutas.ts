@@ -1,6 +1,13 @@
 import { Router } from 'express';
 
-import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
+import { limitarLecturaPublicaPorIp } from '../../compartido/limites';
+import {
+  autenticar,
+  autenticarOpcional,
+  contextoBarberia,
+  exigirRol,
+  validar,
+} from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaConsultaPortafolio,
@@ -31,11 +38,12 @@ rutasPortafolio.post(
   controlador.subirFoto,
 );
 
-// D-74: listado paginado por cursor (publico si barberia publicada + membresia ACTIVO;
-// propietario ACTIVO y barbero dueno ACTIVO ven su barberia aunque no este publicada).
+// D-74, D-115: listado paginado por cursor (publico, tambien sin sesion, si barberia publicada +
+// membresia ACTIVO; propietario ACTIVO y barbero dueno ACTIVO ven su barberia aunque no este publicada).
 rutasPortafolio.get(
   '/:id/barberos/:perfilId/portafolio',
-  autenticar,
+  autenticarOpcional,
+  limitarLecturaPublicaPorIp,
   validar(esquemaConsultaPortafolio, 'query'),
   controlador.listarPortafolio,
 );
