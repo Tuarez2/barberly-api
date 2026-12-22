@@ -118,10 +118,13 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 
 ### Registro, casilla de términos y enlace de dos tonos (D-116)
 
-- **Registro:** `PantallaFormulario encabezado="premium"`; sin Google ni separador (Google solo en Bienvenida, Iniciar sesión y la hoja del invitado): campos, requisitos de contraseña, casilla y un único botón rojo. Sin botón fijo sobre el teclado: el campo enfocado siempre queda visible.
+- **Registro:** `PantallaFormulario` (siempre con `EncabezadoPantalla`; D-117 eliminó la variante clásica); sin Google ni separador (Google solo en Bienvenida, Iniciar sesión y la hoja del invitado): campos, requisitos de contraseña, casilla y un único botón rojo. Sin botón fijo sobre el teclado: el campo enfocado siempre queda visible.
 - **Requisitos de contraseña (`RequisitosClave`):** lista bajo el campo, visible desde el inicio; cada requisito cumplido pasa a `colorExito` con marca (✓) y los pendientes quedan en `colorTextoSecundario` con círculo vacío, así que el estado no depende solo del color; anuncia el cambio de cada requisito al lector de pantalla. Se comparte con Cambiar contraseña.
 - **Casilla de términos (`CasillaTerminos`):** una sola frase «Acepto los Términos de uso y la Política de privacidad» con los enlaces dentro del texto, en `colorTinta` y subrayados (nunca en rojo). Tocar cualquier parte de la fila marca la casilla, salvo los enlaces, que abren su documento sin marcarla; alto mínimo de 44 puntos; el borde del cuadro sin marcar usa `colorBordeSecundario`. La casilla y cada enlace se usan por separado con el lector de pantalla. Se comparte con Aceptar términos y Completa tu perfil.
 - **Enlace de dos tonos (`EnlaceDosTonos`):** la pregunta en `colorTextoSecundario` y la acción en `colorTextoPrimario` y negrita, de 44 puntos como mínimo. Se usa en Bienvenida, Registro, Iniciar sesión y al pie de `HojaPedirCuenta`.
+- **Enlaces del acceso (D-117):**
+  - Para cambiar entre Registro e Iniciar sesión (y en la Bienvenida y la hoja del invitado) va el enlace de dos tonos: pregunta en `colorTextoSecundario` y acción en `colorTextoPrimario` (rojo) y negrita.
+  - Dentro de un formulario («¿Olvidaste tu contraseña?», «Olvidé mi contraseña») va `EnlaceFormulario`: `colorTinta`, subrayado, a la derecha del campo y con 44 puntos de área táctil como mínimo.
 - **`HojaPedirCuenta` (D-116):** `HojaInferior` con título destacado, texto, «Crear cuenta» como único botón primario, «Continuar con Google» secundario con borde `colorBordeSecundario` e `IconoGoogle`, y el enlace de dos tonos; sin «Ahora no». El aviso de Google, si lo hay, va sobre los botones.
 
 ### Reglas de pantalla
@@ -137,7 +140,7 @@ Estas reglas no reducen la escala tipográfica ni los radios existentes.
 
 ### Perfil y Bandeja Premium (D-114)
 
-- `EncabezadoPantalla` usa botón atrás circular de 44, `tituloDetalle` (32/36), último tramo en cursiva y tinta del tema. Admite subtítulo, acción derecha y respaldo de navegación. `PantallaFormulario encabezado="premium"` mantiene 24 puntos de margen lateral y 28 puntos entre encabezado y contenido.
+- `EncabezadoPantalla` usa botón atrás circular de 44, `tituloDetalle` (32/36), último tramo en cursiva y tinta del tema. Admite subtítulo, acción derecha y respaldo de navegación (solo se usa si no hay pantalla anterior) y, en el acceso, `ocultarVolver` para las pantallas a las que no se vuelve (D-117). `PantallaFormulario` (única variante desde D-117) mantiene 24 puntos de margen lateral y 28 puntos entre encabezado y contenido.
 - Perfil usa una cabecera abierta, una tarjeta de rol en latón suave con la acción «Cambiar» y una cuadrícula de accesos con icono en latón. La cuadrícula se convierte en filas si el texto ampliado o el ancho disponible impiden mostrar dos columnas.
 - Bandeja distingue leídas y sin leer con peso del título, fondo e indicador de estado accesible. Avisos conserva los interruptores en tinta y presenta el permiso del teléfono solo cuando corresponde.
 - Lista de espera usa un bloque de fecha con cifras Fraunces, separador punteado y dos acciones independientes del texto que anuncia el lector. Favoritas y Ver todas comparten la portada rectangular.
