@@ -53,6 +53,7 @@ Respuesta 200:
       "esFavorita": false,
       "distanciaKm": 1.2,
       "proximoHorarioHoy": "2026-12-04T20:30:00.000Z",
+      "abreEn": null,
       "precioDesde": "8.00"
     }
   ],
@@ -66,6 +67,7 @@ Respuesta 200:
 - `urlPortada` se genera al leer con `urlPublicaArchivo` de `src/compartido/urls-archivos.ts` y es `null` sin portada; nunca se expone `archivoPortada`. Mientras no exista `AlmacenArchivos`, apunta a `/api/v1/almacen/<clave>`.
 - `q` busca en `nombre` y `direccion`. Orden, distancia (Haversine) y paginación de `nombre`, `cercania` y `valoracion` ocurren en SQL (`Prisma.sql`); sin coordenadas van al final (RN-BUS-B). `lat` y `lng` son parámetros de la consulta: no se guardan ni llegan al registro (solo `req.path`) ni a la auditoría (RN-BUS-A); los mensajes de validación no repiten sus valores.
 - `proximoHorarioHoy`: primer hueco de hoy (día local de la barbería) en ISO UTC o `null`, solo para las barberías de la página. Usa `primerHorarioHoy` de `reservas/servicio.ts` (mismo cálculo de disponibilidad, Cualquiera disponible) con el servicio activo más corto de un barbero activo; hasta 5 cálculos en paralelo.
+- `abreEn` (D-118): próxima apertura (ISO UTC) de una barbería cerrada y visible, o `null` si está abierta, pausada o no abre en 7 días. Lo calcula `proxima-apertura.ts` con el horario general y los bloqueos de toda la barbería de las filas cerradas de la página, con dos consultas por lote; el orden por defecto pone primero las abiertas y al final las pausadas.
 - **Límite de `libreHoy`**: un prefiltro SQL (horario general hoy con cierre por llegar, sin Bloqueo vigente de la barbería y con servicio activo de barbero activo) deja las candidatas en el orden pedido; solo las **100 primeras** pasan por la disponibilidad y la paginación se aplica después. `meta.total` cuenta únicamente las que tienen hueco entre esas 100.
 - **Protección de recursos**: los cálculos de disponibilidad del listado (`proximoHorarioHoy` y `libreHoy`) pasan por un semáforo de módulo de 4 simultáneos en todo el proceso (además de 5 por petición), para no agotar el pool de conexiones. `GET /barberias?libreHoy=true` tiene un límite de tasa por usuario de 30 por minuto (`limitarLibreHoyPorUsuario`, `compartido/limites.ts`; DEMASIADAS_SOLICITUDES 429); sin `libreHoy` no cuenta. No hay caché de resultados (RN-BUS-A).
 - Las filas salen de `aBarberiaListada` (`esquemaBarberiaListada`), también usada por `GET /asesor-estilo/barberias` (`listadasPorIds`).

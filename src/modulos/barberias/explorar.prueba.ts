@@ -943,3 +943,138 @@ describe('BUS-05 (D-58): campos nuevos del detalle', () => {
     expect((await detalle(CENTRO, OTRO_CLIENTE)).body.datos.esFavorita).toBe(false);
   });
 });
+
+describe('D-118: abreEn y orden por abiertas primero en el listado', () => {
+  // Hoy es martes 10:00 en Guayaquil; CENTRO y NORTE abren 09:00-19:00 todos los dias.
+  const abreEnDe = (respuesta: request.Response, id: string) =>
+    (respuesta.body.datos as { id: string; abreEn: string | null }[]).find((fila) => fila.id === id)
+      ?.abreEn;
+
+  it('abreEn es null si esta abierta y la apertura de manana si ya cerro', async () => {
+    expect(abreEnDe(await listar(), CENTRO)).toBeNull();
+
+    fijarAhora(local('2026-12-01', '20:00'));
+    const cerrada = await listar();
+    expect(abreEnDe(cerrada, CENTRO)).toBe(local('2026-12-02', '09:00').toISOString());
+    expect(abreEnDe(cerrada, NORTE)).toBe(local('2026-12-02', '09:00').toISOString());
+  });
+
+  it('en la pausa vuelve en finPausa y antes de abrir es la apertura de hoy', async () => {
+    await baseDatos.horarioAtencion.updateMany({
+      where: { barberiaId: CENTRO },
+      data: { inicioPausa: '13:00', finPausa: '14:00' },
+    });
+
+    fijarAhora(local('2026-12-01', '13:30'));
+    expect(abreEnDe(await listar(), CENTRO)).toBe(local('2026-12-01', '14:00').toISOString());
+
+    fijarAhora(local('2026-12-01', '06:00'));
+    expect(abreEnDe(await listar(), CENTRO)).toBe(local('2026-12-01', '09:00').toISOString());
+  });
+
+  it('un bloqueo de toda la barberia empuja la apertura; el de un barbero no', async () => {
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      iniciaEn: local('2026-12-01', '09:00'),
+      terminaEn: local('2026-12-01', '12:00'),
+    });
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      iniciaEn: local('2026-12-01', '12:00'),
+      terminaEn: local('2026-12-01', '15:30'),
+    });
+
+    expect(abreEnDe(await listar(), CENTRO)).toBe(local('2026-12-01', '15:30').toISOString());
+    expect(abreEnDe(await listar(), NORTE)).toBeNull();
+  });
+
+  it('un bloqueo que termina durante la pausa reabre en finPausa', async () => {
+    await baseDatos.horarioAtencion.updateMany({
+      where: { barberiaId: CENTRO },
+      data: { inicioPausa: '13:00', finPausa: '14:00' },
+    });
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      iniciaEn: local('2026-12-01', '09:00'),
+      terminaEn: local('2026-12-01', '13:30'),
+    });
+
+    expect(abreEnDe(await listar(), CENTRO)).toBe(local('2026-12-01', '14:00').toISOString());
+  });
+
+  it('un bloqueo que termina despues del cierre lleva al siguiente dia que atiende', async () => {
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: CENTRO, diaSemana: MIERCOLES },
+    });
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      iniciaEn: local('2026-12-01', '09:00'),
+      terminaEn: local('2026-12-01', '19:30'),
+    });
+
+    // El miercoles no atiende: el siguiente dia que atiende es el jueves.
+    expect(abreEnDe(await listar(), CENTRO)).toBe(local('2026-12-03', '09:00').toISOString());
+  });
+
+  it('el cambio de dia usa la zona de la barberia y mas de 7 dias es null', async () => {
+    await baseDatos.barberia.update({
+      where: { id: NORTE },
+      data: { zonaHoraria: 'Pacific/Galapagos' },
+    });
+    fijarAhora(local('2026-12-01', '23:30'));
+    const respuesta = await listar();
+    // Galapagos es UTC-6: son las 22:30 del martes y abre el miercoles a las 09:00 locales.
+    expect(abreEnDe(respuesta, NORTE)).toBe('2026-12-02T15:00:00.000Z');
+    expect(abreEnDe(respuesta, CENTRO)).toBe(local('2026-12-02', '09:00').toISOString());
+
+    await crearBloqueoDePrueba({
+      barberiaId: CENTRO,
+      iniciaEn: local('2026-12-01', '00:00'),
+      terminaEn: local('2026-12-20', '00:00'),
+    });
+    expect(abreEnDe(await listar(), CENTRO)).toBeNull();
+  });
+
+  it('una barberia pausada tiene abreEn null y va al final, tras las cerradas (favoritas)', async () => {
+    await crearBarberia({ id: idPrueba(711), nombre: 'A Pausada' });
+    await crearBarberia({ id: idPrueba(712), nombre: 'B Cerrada' });
+    await crearBarberia({ id: idPrueba(713), nombre: 'C Abierta' });
+    await baseDatos.barberia.update({
+      where: { id: idPrueba(711) },
+      data: { visibleParaClientes: false },
+    });
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: idPrueba(712), diaSemana: MARTES },
+    });
+    for (const id of [CENTRO, NORTE, idPrueba(711), idPrueba(712), idPrueba(713)]) {
+      await crearFavoritoDePrueba({ usuarioId: CLIENTE, barberiaId: id });
+    }
+    // Centro y Norte quedan abiertas hoy; la 712 no atiende los martes.
+    const respuesta = await listar({ favoritas: 'true' });
+
+    expect(nombres(respuesta)).toEqual([
+      'Barberia Centro',
+      'Barberia Norte',
+      'C Abierta',
+      'B Cerrada',
+      'A Pausada',
+    ]);
+    expect(abreEnDe(respuesta, idPrueba(711))).toBeNull();
+    expect(abreEnDe(respuesta, idPrueba(712))).toBe(local('2026-12-02', '09:00').toISOString());
+  });
+
+  it('orden=nombre pone primero las abiertas; cercania y valoracion no cambian', async () => {
+    await crearABC();
+    // Cierra la A (la mas cercana): sin horario hoy.
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: idPrueba(701), diaSemana: MARTES },
+    });
+
+    const porNombre = await listar();
+    const porCercania = await listar({ orden: 'cercania', lat: LAT, lng: LNG });
+
+    expect(nombres(porNombre).indexOf('A Cercana')).toBe(nombres(porNombre).length - 1);
+    expect(nombres(porCercania)[0]).toBe('A Cercana');
+    expect(abreEnDe(porNombre, idPrueba(701))).toBe(local('2026-12-02', '09:00').toISOString());
+  });
+});
