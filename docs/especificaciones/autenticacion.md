@@ -179,6 +179,12 @@ Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 - Registro sin Google: la pantalla solo ofrece correo (Nombre, Correo, Contraseña, términos); Google queda en Bienvenida, Iniciar sesión y la hoja del invitado.
 - Flujos: Google → aceptar términos → ¿Cómo usarás Barlis? → destino guardado o Explorar; correo → registro → verificar correo → ¿Cómo usarás Barlis? → destino guardado o Explorar.
 
+## Acceso consistente (D-117)
+- Iniciar sesión, Recuperar contraseña, Verificar correo, Aceptar términos, Completa tu perfil y ¿Cómo usarás Barlis? comparten el encabezado premium del Registro (título con tramo en cursiva). Las tres últimas no tienen flecha; en las demás, la flecha y «atrás» vuelven a la pantalla anterior y el respaldo (`/bienvenida`) solo se usa si no la hay.
+- Iniciar sesión, credenciales incorrectas (`auth/invalid-credential`, `auth/wrong-password`, `auth/user-not-found`): conserva el correo, vacía y enfoca solo la contraseña y deja el aviso hasta que la persona vuelva a escribir. Falta de conexión, espera u otro error: la contraseña se conserva.
+- Google cancelado: sin aviso en la Bienvenida, en Iniciar sesión y en la hoja del invitado. Los errores reales se muestran.
+- Si `GET /usuarios/yo` falla tras entrar con Google desde la hoja, la app va a `/` (error con «Reintentar»), conserva el destino y, al acertar, abre esa barbería con Explorar debajo.
+
 ## Errores
 DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, TOKEN_VENCIDO, REAUTENTICACION_REQUERIDA (D-56), TERMINOS_PENDIENTES (D-53), CORREO_REGISTRADO, CORREO_NO_VERIFICADO (D-40), PROPIETARIO_CON_BARBERIA_ACTIVA (D-56), CUENTA_BARBERO_CON_CITAS (D-56), DEMASIADAS_SOLICITUDES, NO_ENCONTRADO. CREDENCIALES_INVALIDAS y CODIGO_INVALIDO quedan sin uso (D-40). Ver docs/errores.md.
 
@@ -220,6 +226,9 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - AUT-11 (D-116): Dado un invitado en una barbería que toca «Reservar» y luego «Crear cuenta» o «Inicia sesión», cuando vuelve atrás (flecha o Android), entonces llega a la Bienvenida (la pila no tiene `(cliente)` debajo), el destino sigue guardado y «Explorar sin cuenta» abre esa barbería con Explorar debajo; cambiar entre Registro e Iniciar sesión no cambia ese atrás.
 - AUT-11 (D-116): Dado un invitado en la hoja que toca «Continuar con Google», cuando cancela, entonces la hoja sigue abierta, sin aviso y sin destino guardado; si falla, ve el aviso dentro de la hoja; si acierta, sigue términos → ¿Cómo usarás Barlis? → esa barbería una sola vez.
 - AUT-11 (D-116): Dado un invitado en Explorar, cuando usa el atrás de Android (sin hoja ni teclado abiertos), entonces llega a la Bienvenida y termina el modo invitado; con sesión no cambia.
+- HU-AUT-02 (D-117): Dado un intento con credenciales incorrectas, cuando Firebase responde `auth/invalid-credential`, `auth/wrong-password` o `auth/user-not-found`, entonces el correo queda, la contraseña se vacía y se enfoca, y el aviso «Correo o contraseña incorrectos.» sigue visible hasta que la persona escriba de nuevo; con falta de conexión o espera la contraseña se conserva.
+- HU-AUT-02 (D-117): Dada una persona que cancela Google en la Bienvenida o en Iniciar sesión, entonces no ve ningún aviso.
+- AUT-11 (D-117): Dado un invitado que entró con Google desde la hoja y cuyo perfil falla, cuando llega a «/», entonces ve el error con «Reintentar» sin que la app se mueva sola; tras dos fallos seguidos y un éxito, abre la barbería que tenía guardada una sola vez, con Explorar debajo.
 - AUT-11 (D-115): Dado un invitado que entra con una cuenta con rol de barbero activo, cuando termina el acceso, entonces va a su inicio de barbero y el destino guardado se borra (salvo el perfil de barbero, D-109).
 - AUT-11 (D-115): Dada una sesión vencida, cuando la app lo detecta, entonces va a la Bienvenida y no al modo invitado.
 - HU-AUT-02: Dado un token de renovación revocado, cuando se renueva la sesión, entonces se le pide iniciar sesión.

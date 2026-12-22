@@ -329,6 +329,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AE | `funcionalidad/agenda-barbero-premium` | T10.134, T10.135, T10.136, T10.137, T10.138, T10.142, T10.139, T10.141, T10.140, T10.143 | Agenda del barbero Premium (D-113): permiso multi-día, no repetir bloqueos (`BLOQUEO_REPETIDO`) y aviso `rangoLocal` en API; Cierres multi-día en el panel; `FranjaDia`, Semana con navegación ±12, Bloquear (por horas, «Lo que queda de hoy», día completo y varios días con `CalendarioRango`), acceso desde Perfil del barbero a Mi disponibilidad y Editar mi día |
 | E4D.AF | `funcionalidad/perfil-bandeja-premium` | T10.144, T10.145, T10.146, T10.147, T10.148, T10.149, T10.150, T10.151, T10.152 | Perfil y bandeja Premium en la app móvil (D-114): `EncabezadoPantalla`, Perfil abierto con tarjeta de rol y cuadrícula de accesos, Bandeja, Avisos con permiso del sistema, Editar perfil, Contraseña, Favoritas (`portadaRecta`), Lista de espera, Invitaciones, Cambiar rol atómico, Ayuda por rol y cierre |
 | E4D.AG | `funcionalidad/bienvenida-explorar-invitado` | T10.153, T10.154, T10.155, T10.156, T10.157, T10.158 | Bienvenida final y «Explorar sin cuenta» (D-115): lectura pública sin sesión en la API (`autenticarOpcional`, límites por IP), Bienvenida con un solo botón rojo, velo de barra de estado y `colorBordeSecundario`, modo invitado con `HojaPedirCuenta`, destino pendiente y pila atómica al entrar con cuenta |
+| E4D.AI | `funcionalidad/acceso-consistente` | T10.164, T10.165, T10.166 | Iniciar sesión y acceso consistente (D-117): encabezado premium en todo el acceso, `EnlaceFormulario`, contraseña y teclado de Iniciar sesión, Google cancelado sin aviso, correo sin autocorrector y reintento si el perfil falla tras Google desde la hoja |
 | E4D.AH | `funcionalidad/registro-sin-friccion` | T10.159, T10.160, T10.161, T10.162, T10.163 | Registro sin fricción y teléfono en la primera cita (D-116): `TELEFONO_REQUERIDO` en `POST /citas`, Registro sin teléfono ni Google, hoja del invitado con Google y atrás a la Bienvenida, requisitos de contraseña, casilla de términos y enlace de dos tonos compartidos, «Completa tu perfil» solo si falta algo, «¿Cómo usarás Barlis?» al entrar y teléfono en el Resumen |
 
 | ID | Tarea | Códigos | Rama | Depende | Estado |
@@ -496,6 +497,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.161 | App: Registro sin teléfono (sin Google ni separador, requisitos de contraseña, `CasillaTerminos` de una frase y enlace de dos tonos compartidos) | AUT-01, AUT-02, RN-CTA-A, D-116 | `funcionalidad/registro-sin-friccion` | T10.160 | hecha |
 | T10.162 | App: «Completa tu perfil» solo si falta algo (regla única), sin teléfono en `registrarConCorreo`, «¿Cómo usarás Barlis?» al entrar y destino pendiente tras elegir, Editar perfil sin teléfono obligatorio | AUT-08, D-53, D-115, D-116 | `funcionalidad/registro-sin-friccion` | T10.161 | hecha |
 | T10.163 | App: bloque «Tu teléfono» en el Resumen de la reserva, `TELEFONO_REQUERIDO` y pruebas con rutas reales | RES-06, D-116 | `funcionalidad/registro-sin-friccion` | T10.162 | hecha |
+| T10.164 | Docs: decisión D-117, hoja de ruta E4D.AI, `autenticacion.md`, `pantallas.md` e `identidad-visual.md` | AUT-01, AUT-02, D-117 | `funcionalidad/acceso-consistente` | T10.163 | hecha |
+| T10.165 | App: Iniciar sesión (encabezado premium, contraseña con credenciales incorrectas, teclado, Google cancelado sin aviso también en Bienvenida), `EnlaceFormulario` compartido con Cambiar contraseña y correo sin autocorrector | AUT-02, D-117 | `funcionalidad/acceso-consistente` | T10.164 | hecha |
+| T10.166 | App: encabezado premium en Recuperar contraseña, Verificar correo, Aceptar términos, Completa tu perfil y ¿Cómo usarás Barlis? (`ocultarVolver`, sin variante clásica) y reintento en `(cliente)/_layout` si el perfil falla tras Google desde la hoja | AUT-02, AUT-07, D-117 | `funcionalidad/acceso-consistente` | T10.165 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -565,6 +569,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AGE-06, AGE-07, IA-08, IA-09, NOT-05, NOT-06, NOT-07.
 
 Seguridad / despliegue diferidos:
+- Proteger la apertura con huella o rostro (opcional, desde Perfil). La sesión ya se mantiene abierta, así que protege la app en vez de reemplazar el inicio de sesión. Requiere módulo nativo y una compilación nueva (D-117).
 - Token de solo lectura dedicado para el tablero TV (`/tablero`) en lugar de mantener abierta la sesión del propietario en el dispositivo del local (D-82).
 - Android App Links (`https://` verificado con `/.well-known/assetlinks.json`) al tener dominio propio para abrir la app directamente desde los QR de barbería y barbero (D-82, D-109).
 - Enlace corto con nombre y «reservas desde tu enlace» para el barbero cuando haya dominio propio (D-109).
