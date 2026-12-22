@@ -482,7 +482,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.149 | App y docs: Favoritas Premium (`EncabezadoPantalla`, `portadaRecta` también en `barberias/index.tsx`, errores mutuamente excluyentes y `irAExplorarSinDuplicar`) y Lista de espera Premium (`TarjetaListaEspera` con bloque de fecha, separador punteado, `useAvisoBreve`, vacío con Explorar y `rutaFechaHora` compartida con `destinoDeAviso`) | BUS-09, NOT-04, D-52, D-58, D-114 | `tarea/favoritas-lista-espera-premium` | T10.144 | hecha |
 | T10.150 | App: Invitaciones Premium y Cambiar rol («¿Cómo entras *ahora?*» con `OpcionTarjeta` barbero, regreso al tocar opción activa y verificación/corrección con rutas reales, reinicio de pila entre barberías y reemplazo al cambiar de rol) | AUT-08, AUT-09, CU-20, D-06, D-114 | `tarea/invitaciones-cambiar-rol-premium` | T10.145 | hecha |
 | T10.151 | App: Ayuda Premium («¿En qué te *ayudamos?*», preguntas por rol, «Escríbenos» solo con canales configurados y aviso si falla al abrir) y documentación en `frontend/README.md` | AUT-05, D-56, D-114 | `tarea/ayuda-soporte-premium` | T10.144 | hecha |
-| T10.152 | App y docs: cierre E4D.AF (pruebas con rutas reales de todos los accesos desde Perfil cliente/barbero y regreso, revisión claro/oscuro/720×1280/1,3/lector, actualización Maestro `cliente.yaml` y `barbero.yaml`, `pantallas.md`, `identidad-visual.md`, hoja de ruta, suite completa y PRs) | AUT-05, NOT-07, D-26, D-100, D-114 | `tarea/perfil-bandeja-cierre` | T10.145, T10.146, T10.147, T10.148, T10.149, T10.150, T10.151 | pendiente |
+| T10.152 | App y docs: cierre E4D.AF (pruebas con rutas reales de todos los accesos desde Perfil cliente/barbero y regreso, revisión claro/oscuro/720×1280/1,3/lector, actualización Maestro `cliente.yaml` y `barbero.yaml`, `pantallas.md`, `identidad-visual.md`, hoja de ruta, suite completa y PRs) | AUT-05, NOT-07, D-26, D-100, D-114 | `tarea/perfil-bandeja-cierre` | T10.145, T10.146, T10.147, T10.148, T10.149, T10.150, T10.151 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -576,4 +576,6 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - Panel, confirmaciones (D-105; sin implementar): confirmar al conectar PayPhone real (junto con las suscripciones reales con PayPhone, P0 de la auditoría funcional del 16 dic); el modo de prueba (D-24) no lo necesita.
 - Suscripciones (D-94): definir la eliminación o anonimización tras los 90 días de retención.
 - Textos legales (D-114): `legal-lopdp.md` menciona Perfil → Notificaciones y Perfil → Asesor de estilo, rutas que ya no existen; corregir al revisar los textos legales, antes de publicar en Play Store.
-- App, navegación (D-114): `asesor/donde-hacertelo.tsx` va a Explorar con `router.replace` desde fuera de las pestañas; comprobar si duplica `(pestanas)` y, si es así, usar `irAExplorarSinDuplicar`.
+- App, Perfil y Bandeja (D-114): migrar a `EncabezadoPantalla` Premium Ver todas, Mis trabajos y Mi disponibilidad.
+- App, portafolio (D-114): mostrar aviso si falla el refresco de Mis trabajos mientras conserva fotos.
+- App, E4D.AF: revisar en teléfono las pantallas de ambos modos, con claro y oscuro, escala de letra 1,3, lector de pantalla y capturas de Maestro.
