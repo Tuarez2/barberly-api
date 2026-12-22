@@ -115,6 +115,14 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 - **Interruptores:** encendidos en `colorTinta` con el pulgar en `colorFondo` (apagados en `colorBorde`). Nunca se encienden en rojo (`colorPrimario`): el rojo queda reservado al botón principal y el corte.
 - **Formato de teléfono local:** en la base y la API el teléfono se guarda en formato internacional (`+593…`), pero en pantalla se formatea para lectura local: fijos de Ecuador `+59342510101` → `04 251 0101` y celulares `+593981000101` → `098 100 0101`. Los números fuera de Ecuador se muestran tal cual. En campos de edición móvil se usa prefijo `+593` fijo.
 
+### Perfil y Bandeja Premium (D-114)
+
+- `EncabezadoPantalla` usa botón atrás circular de 44, `tituloDetalle` (32/36), último tramo en cursiva y tinta del tema. Admite subtítulo, acción derecha y respaldo de navegación. `PantallaFormulario encabezado="premium"` mantiene 24 puntos de margen lateral y 28 puntos entre encabezado y contenido.
+- Perfil usa una cabecera abierta, una tarjeta de rol en latón suave con la acción «Cambiar» y una cuadrícula de accesos con icono en latón. La cuadrícula se convierte en filas si el texto ampliado o el ancho disponible impiden mostrar dos columnas.
+- Bandeja distingue leídas y sin leer con peso del título, fondo e indicador de estado accesible. Avisos conserva los interruptores en tinta y presenta el permiso del teléfono solo cuando corresponde.
+- Lista de espera usa un bloque de fecha con cifras Fraunces, separador punteado y dos acciones independientes del texto que anuncia el lector. Favoritas y Ver todas comparten la portada rectangular.
+- Contraseña presenta requisitos en vivo con marca de cumplimiento y anuncio accesible cuando cambia cada requisito. Ayuda usa una lista abierta, con una única respuesta expandida y controles de al menos 52 puntos.
+
 ## 5. Logo
 
 Archivos en `assets/marca/`:
