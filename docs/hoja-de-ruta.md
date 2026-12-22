@@ -332,6 +332,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AN | `funcionalidad/detalle-barberia-comparar` | T10.183 a T10.186 | Detalle de barbería: comparar y reservar (D-122): fila de servicio única, servicio elegido en la barra, asesor debajo de la lista, WhatsApp redondo y un solo acento |
 | E4D.AO | `funcionalidad/barberos-comparar` | T10.187 a T10.191 | Barberos: comparar y elegir (D-123): próximo turno y especialidad por barbero, fila nueva, calificación 0/1/2/3 reseñas y barbero elegido en la barra de Reservar |
 | E4D.AP | `funcionalidad/horario-primer-turno` | T10.192 a T10.195 | Horario: saber cuándo ir y reservar ese turno (D-124): tabla de la semana con hoy en su fila y su horario real, primer turno, «Reservar ese turno» y toque en toda la tarjeta de barbero |
+| E4D.AQ | `funcionalidad/resenas-reservar` | T10.196 a T10.199 | Reseñas que llevan a reservar (D-125): resumen con distribución, filtro por barbero, fila con fecha relativa y «Reservar este corte» en cada reseña y menú de tu reseña (editar y eliminar) |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -536,6 +537,10 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.193 | App: tabla de la semana con hoy en su propia fila y su horario real, pausa común como última fila y cierres sin los de hoy | BUS-05, BUS-08, D-124 | `funcionalidad/horario-primer-turno` | T10.192 | hecha |
 | T10.194 | App: primer turno sobre la tabla, «Reservar ese turno» y comprobación de la hora en Fecha y hora | BUS-08, BUS-10, RES-03, D-124 | `funcionalidad/horario-primer-turno` | T10.193 | hecha |
 | T10.195 | App: toda la tarjeta de barbero elige al barbero | BUS-07, D-124 | `funcionalidad/horario-primer-turno` | T10.194 | hecha |
+| T10.196 | Docs: decisión D-125, hoja de ruta E4D.AQ, `identidad-visual.md`, `pantallas.md` y especificaciones de reseñas, búsqueda y reservas | BUS-05, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.195 | hecha |
+| T10.197 | App: tarjeta de resumen con distribución y filtro por barbero en Reseñas | BUS-05, E4B.F-04, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.196 | pendiente |
+| T10.198 | App: fila de reseña con fecha relativa y «Reservar este corte»; la reseña deja de ser tocable | BUS-05, BUS-10, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.197 | pendiente |
+| T10.199 | App: menú de tu reseña (editar dentro del plazo y eliminar con confirmación) | E4B.F-02, E4B.F-07, D-125 | `funcionalidad/resenas-reservar` | T10.198 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

@@ -12,6 +12,7 @@ Permitir que los clientes califiquen y comenten sus citas completadas, mantener 
 | E4B.F-04 | Listar las reseñas visibles de una barbería paginadas por más recientes, mostrando nombre de pila e inicial del apellido | Debe |
 | E4B.F-05 | Enviar push `"¿Cómo te fue?"` (`RESENA_SOLICITADA`) 2 horas después de completar la cita, una sola vez | Debería |
 | E4B.F-06 | Ver reseñas de la barbería en el panel (solo lectura) y reportar una reseña para revisión manual | Debería |
+| E4B.F-07 | En el detalle de la app: resumen con distribución, filtro por barbero, fecha relativa, «Reservar este corte» en cada reseña y, en la propia, menú para editar o eliminar (D-125, solo app) | Debería |
 
 ## Reglas aplicables
 RN-RES-A, RN-RES-B, RN-RES-C, RN-NOT-A, RN-NOT-C, RN-NOT-D, RN-BUS-B y D-57. Ver `docs/reglas.md`.
@@ -91,6 +92,8 @@ Tomadas de `docs/pantallas.md`. Todas las pantallas nuevas usan los tres estados
 - E4B.F-04 (RN-RES-C): Dadas 12 reseñas visibles (una de una cuenta eliminada) y 1 con `oculta: true` en una barbería, cuando `GET /barberias/:id/resenas?pagina=1&limite=10`, entonces `200` con 10 ordenadas por `creadoEn` descendente, sin la oculta, `meta.total: 12`, autores activos formateados como `"Mateo V."` y la de cuenta eliminada como `"Cliente de Barlis"`, sin exponer correo ni teléfono.
 - E4B.F-05 (`solicitarResenas`): Dada una cita `COMPLETADA` con `completadaEn` hace 2 h y 1 min sin reseña y con preferencia `resenas: true`, cuando corre `solicitarResenas()`, entonces marca `resenaSolicitadaEn`, guarda la `Notificacion` y envía push `RESENA_SOLICITADA`; ejecutarla dos veces en paralelo envía un solo aviso; una cita con `completadaEn` hace 49 h no recibe aviso; si el cliente ya la reseñó o tiene `resenas: false`, no envía push ni crea `Notificacion`.
 - E4B.F-06 (reportes y aislamiento): Dado el propietario activo de la barbería, cuando `POST /barberias/:id/resenas/:resenaId/reportar` con `{ motivo: "Comentario ofensivo" }`, entonces `201` con `estado: "PENDIENTE"` y `Resena.oculta` sigue `false`; repetir el reporte da `RESENA_YA_REPORTADA` 409; un barbero recibe `ACCESO_DENEGADO` 403 y un propietario de otra barbería recibe `NO_ENCONTRADO` 404.
+
+- E4B.F-07 (D-125, app): Dado el detalle con 8 reseñas de 2 barberos, cuando abre Reseñas, entonces ve la tarjeta de resumen con las cinco filas de la distribución (cada una anunciada como «5 estrellas, 6 reseñas»), «Todas son de citas completadas en Barlis» una sola vez y el filtro «Todas» y cada barbero; al elegir un barbero la app pide `GET /barberias/:id/resenas?barberoId=<id>` con su propia paginación y el resumen no cambia. Cada reseña muestra su fecha («Hoy», «Ayer», «hace 6 días», «15 nov») y «Reservar este corte», que abre Fecha y hora con el servicio y el barbero de la reseña; en la reseña propia, el menú ofrece «Editar reseña» solo dentro de `editableHastaEn` y «Eliminar reseña» siempre, con confirmación; tras eliminar, la lista, el resumen y la calificación de la cabecera se actualizan.
 
 ## Pruebas
 - Casos PO: aislamiento entre barberías y clientes (PO-06, PO-07).
