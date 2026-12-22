@@ -1,7 +1,8 @@
 import { type NextFunction, type Request, Router } from 'express';
 
-import { limitarLecturaPublicaPorIp, limitarLibreHoyPorUsuario } from '../../compartido/limites';
-import { autenticar, autenticarOpcional, validar } from '../../compartido/middleware';
+import { lecturaPublica } from '../../compartido/lectura-publica';
+import { limitarLibreHoyPorUsuario } from '../../compartido/limites';
+import { autenticar, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaConsultaBarberias,
@@ -14,10 +15,8 @@ import {
 
 export const rutasBarberias = Router();
 
-// D-115: lectura publica sin sesion. autenticarOpcional deja pasar sin cabecera Authorization (invitado,
-// sin req.usuario); con cabecera se comporta igual que autenticar (un token malo nunca es invitado).
-// Los invitados cuentan en un limite por IP compartido por estas siete rutas de lectura.
-const lecturaPublica = [autenticarOpcional, limitarLecturaPublicaPorIp];
+// D-115: lectura publica sin sesion. La cadena compartida `lecturaPublica` (sinCache, autenticarOpcional y
+// limite por IP de invitados) se define en src/compartido/lectura-publica.ts y cubre las siete lecturas.
 
 // BUS-01 a BUS-04: listado publico, con o sin sesion (Pub, D-115).
 // autenticarOpcional (401 si el token es malo) → validar la consulta (422) → servicio (favoritas=true

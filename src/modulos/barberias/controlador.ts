@@ -25,8 +25,7 @@ export async function listar(
     req.validado as ConsultaBarberias,
     req.usuario?.id ?? null,
   );
-  // D-115: la respuesta cambia según haya o no Authorization; no se guarda en cachés compartidas.
-  res.set('Cache-Control', 'private, no-store').status(200).json({ datos, meta });
+  res.status(200).json({ datos, meta });
 }
 
 export async function registrar(
@@ -49,7 +48,7 @@ export async function detalle(
   res: Response<RespuestaDetalleBarberia>,
 ): Promise<void> {
   const datos = await servicio.detalle(idRuta(req), req.usuario?.id ?? null);
-  res.set('Cache-Control', 'private, no-store').status(200).json({ datos });
+  res.status(200).json({ datos });
 }
 
 export async function listarServicios(
@@ -78,7 +77,7 @@ export async function perfilBarbero(
 ): Promise<void> {
   const { id, perfilId } = req.validado as ParametrosPerfilBarbero;
   const datos = await servicio.perfilBarbero(id, perfilId, req.usuario?.id ?? null);
-  res.set('Cache-Control', 'private, no-store').status(200).json({ datos });
+  res.status(200).json({ datos });
 }
 
 // BUS-09, D-58: 204 sin cuerpo; el id ya llega validado como UUID (DATOS_INVALIDOS si no).

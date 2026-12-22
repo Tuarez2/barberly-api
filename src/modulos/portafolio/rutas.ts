@@ -1,13 +1,7 @@
 import { Router } from 'express';
 
-import { limitarLecturaPublicaPorIp } from '../../compartido/limites';
-import {
-  autenticar,
-  autenticarOpcional,
-  contextoBarberia,
-  exigirRol,
-  validar,
-} from '../../compartido/middleware';
+import { lecturaPublica } from '../../compartido/lectura-publica';
+import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaConsultaPortafolio,
@@ -42,8 +36,7 @@ rutasPortafolio.post(
 // membresia ACTIVO; propietario ACTIVO y barbero dueno ACTIVO ven su barberia aunque no este publicada).
 rutasPortafolio.get(
   '/:id/barberos/:perfilId/portafolio',
-  autenticarOpcional,
-  limitarLecturaPublicaPorIp,
+  ...lecturaPublica,
   validar(esquemaConsultaPortafolio, 'query'),
   controlador.listarPortafolio,
 );

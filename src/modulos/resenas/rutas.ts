@@ -2,14 +2,8 @@
 // Se montan en src/rutas.ts bajo /citas, /resenas y /barberias.
 import { Router } from 'express';
 
-import { limitarLecturaPublicaPorIp } from '../../compartido/limites';
-import {
-  autenticar,
-  autenticarOpcional,
-  contextoBarberia,
-  exigirRol,
-  validar,
-} from '../../compartido/middleware';
+import { lecturaPublica } from '../../compartido/lectura-publica';
+import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaConsultaResenas,
@@ -32,8 +26,7 @@ export const rutasResenasBarberia = Router();
 // D-115: lectura publica, tambien sin sesion.
 rutasResenasBarberia.get(
   '/:id/resenas',
-  autenticarOpcional,
-  limitarLecturaPublicaPorIp,
+  ...lecturaPublica,
   validar(esquemaConsultaResenas, 'query'),
   controlador.listar,
 );

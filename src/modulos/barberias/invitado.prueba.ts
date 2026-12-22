@@ -310,6 +310,65 @@ describe('D-115: lo privado sigue exigiendo sesión', () => {
   });
 });
 
+describe('D-115: Cache-Control private, no-store en las siete lecturas públicas', () => {
+  const NO_GUARDAR = 'private, no-store';
+  const INEXISTENTE = '00000000-0000-4000-8000-0000000000ff';
+
+  it.each(lecturas())('GET %s sin token (200) lo lleva', async (_n, ruta) => {
+    const respuesta = await request(app).get(ruta);
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers['cache-control']).toBe(NO_GUARDAR);
+  });
+
+  it.each(lecturas())('GET %s con sesión (200) lo lleva', async (_n, ruta) => {
+    const respuesta = await request(app)
+      .get(ruta)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers['cache-control']).toBe(NO_GUARDAR);
+  });
+
+  it.each(lecturas(INEXISTENTE, INEXISTENTE).slice(1))(
+    'GET %s de una barbería inexistente (404) lo lleva',
+    async (_n, ruta) => {
+      const respuesta = await request(app).get(ruta);
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.headers['cache-control']).toBe(NO_GUARDAR);
+    },
+  );
+
+  it.each(lecturas())('GET %s con token vencido (401) lo lleva', async (_n, ruta) => {
+    const respuesta = await request(app)
+      .get(ruta)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE, -60)));
+
+    expect(respuesta.status).toBe(401);
+    expect(respuesta.headers['cache-control']).toBe(NO_GUARDAR);
+  });
+
+  it('favoritas=true sin sesión (401 AUTENTICACION_REQUERIDA) lo lleva', async () => {
+    const respuesta = await request(app).get(`${RUTA}?favoritas=true`);
+
+    expect(respuesta.status).toBe(401);
+    expect(respuesta.headers['cache-control']).toBe(NO_GUARDAR);
+  });
+
+  it('el límite por IP (429) también lo lleva', async () => {
+    configuracion.PROXIES_CONFIABLES = 1;
+    const desde = () =>
+      request(app).get(`${RUTA}/no-es-uuid`).set('X-Forwarded-For', '203.0.113.50');
+
+    for (let i = 0; i < LIMITE_LECTURA_PUBLICA_POR_MINUTO; i += 1) await desde();
+    const excedida = await desde();
+
+    expect(excedida.status).toBe(429);
+    expect(excedida.headers['cache-control']).toBe(NO_GUARDAR);
+  });
+});
+
 describe('D-115: límites por IP solo para invitados', () => {
   const rutaBarata = (n: number) =>
     // Un id que no es UUID responde 404 sin tocar la base: cuenta igual en el límite.
