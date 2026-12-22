@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import request from 'supertest';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
@@ -450,5 +450,48 @@ describe('D-115: límites por IP solo para invitados', () => {
     }
 
     expect((await libreHoy('2001:db8:abcd:12:ffff:0:0:1')).status).toBe(429);
+  });
+
+  it('libreHoy: IPv6 de subredes distintas (/56) no comparten cupo', async () => {
+    configuracion.PROXIES_CONFIABLES = 1;
+    const libreHoy = (ip: string) =>
+      request(app).get(`${RUTA}?libreHoy=true`).set('X-Forwarded-For', ip);
+
+    for (let i = 0; i < 30; i += 1) {
+      expect((await libreHoy(`2001:db8:abcd:12:0:0:0:${i + 1}`)).status).toBe(200);
+    }
+
+    expect((await libreHoy('2001:db8:abcd:12:0:0:0:99')).status).toBe(429);
+    // Cambia el tercer grupo (dentro del /56 sigue siendo el mismo) y el segundo bloque de 56 bits.
+    expect((await libreHoy('2001:db8:abcd:1300:0:0:0:1')).status).toBe(200);
+    expect((await libreHoy('2001:db8:abce:12:0:0:0:1')).status).toBe(200);
+  });
+
+  it('lectura pública: IPv6 de la misma subred comparten límite y las de otra subred no', async () => {
+    configuracion.PROXIES_CONFIABLES = 1;
+    const desde = (ip: string, ruta: string) => request(app).get(ruta).set('X-Forwarded-For', ip);
+
+    for (let i = 0; i < LIMITE_LECTURA_PUBLICA_POR_MINUTO; i += 1) {
+      expect((await desde(`2001:db8:abcd:12:0:0:0:${i + 1}`, rutaBarata(i))).status).toBe(404);
+    }
+
+    expect((await desde('2001:db8:abcd:12:ffff:0:0:1', rutaBarata(0))).status).toBe(429);
+    expect((await desde('2001:db8:abce:12:0:0:0:1', rutaBarata(0))).status).toBe(404);
+  });
+
+  it('crear los limitadores no emite ERR_ERL_KEY_GEN_IPV6 (la clave ya agrupa IPv6)', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      vi.resetModules();
+      await import('../../compartido/limites');
+      const mensajes = [...error.mock.calls, ...aviso.mock.calls].map((llamada) =>
+        llamada.map(String).join(' '),
+      );
+      expect(mensajes.filter((m) => m.includes('ERR_ERL_KEY_GEN_IPV6'))).toEqual([]);
+    } finally {
+      error.mockRestore();
+      aviso.mockRestore();
+    }
   });
 });
