@@ -980,3 +980,15 @@ describe('SEG-04, RES-16: auditoria y privacidad de POST /barberias/:id/citas', 
     expect(texto).not.toContain(NOMBRE_MANUAL);
   });
 });
+
+describe('D-116: el personal registra citas aunque el cliente no tenga teléfono', () => {
+  it('P registra una cita de un cliente con cuenta y sin teléfono: 201, sin TELEFONO_REQUERIDO', async () => {
+    await citaPrevia(CLIENTE);
+    await baseDatos.usuario.update({ where: { id: CLIENTE }, data: { telefono: null } });
+
+    const respuesta = await registrar(cuerpoConCuenta());
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(201);
+    expect(await baseDatos.cita.count({ where: { clienteId: CLIENTE } })).toBe(2);
+  });
+});

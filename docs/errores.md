@@ -17,6 +17,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | CORREO_NO_VERIFICADO | 403 | El ID token de Firebase no trae el correo verificado (D-40) |
 | CREDENCIALES_INVALIDAS | 401 | Sin uso desde D-40 (era: correo o contraseña incorrectos) |
 | CODIGO_INVALIDO | 422 | Sin uso desde D-40 (era: código de recuperación inválido, D-01) |
+| TELEFONO_REQUERIDO | 409 | El cliente no tiene teléfono al confirmar su primera cita (`POST /citas`); se guarda con `PATCH /usuarios/yo` y se reintenta con la misma `claveIdempotencia` (D-116) |
 | HORARIO_OCUPADO | 409 | El horario ya fue reservado, o un bloqueo cae sobre citas activas (`detalles` = las citas, D-42) |
 | BLOQUEO_REPETIDO | 409 | El rango que se intenta bloquear ya está cubierto por completo por bloqueos existentes (`APROBADO` o `PENDIENTE`, RN-AGE-C, D-113) |
 | HORARIO_PASADO | 422 | El horario ya pasó |

@@ -1303,6 +1303,17 @@ export async function crearCita(clienteId: string, entrada: EntradaCrearCita): P
   const existente = await buscarPorClave(baseDatos, clienteId, clave);
   if (existente) return { cita: aCita(existente, ahora()), creada: false };
 
+  // D-116: el teléfono se pide al confirmar la primera cita, no al crear la cuenta. Va después de la
+  // clave de idempotencia (una cita ya creada se devuelve igual) y antes de preparar. Solo la cita
+  // del propio cliente: las que registra el personal, reprogramar, cancelar y cambiar servicio no.
+  const cliente = await baseDatos.usuario.findUnique({
+    where: { id: clienteId },
+    select: { telefono: true },
+  });
+  if (!cliente?.telefono) {
+    throw new ErrorNegocio('TELEFONO_REQUERIDO', 409, 'Agrega tu teléfono para confirmar la cita');
+  }
+
   // Candidatos a bloquear (CU-07 A3), antes de abrir la transaccion. Sus errores (pasos 3 y 4 de
   // §8.5) salen aqui sin bloquear a nadie; dentro se vuelven a validar con lecturas actuales.
   const { candidatos } = await preparar(baseDatos, entrada.barberiaId, entrada);

@@ -1355,6 +1355,53 @@ describe('PO-05, HU-RES-04, RN-11, D-19: concurrencia real', () => {
   );
 });
 
+describe('D-116: el teléfono se pide al confirmar la primera cita', () => {
+  const sinTelefono = () =>
+    baseDatos.usuario.update({ where: { id: CLIENTE }, data: { telefono: null } });
+
+  it('sin teléfono responde 409 TELEFONO_REQUERIDO y no crea la cita', async () => {
+    await sinTelefono();
+
+    const respuesta = await reservar(cuerpo());
+
+    esperarError(respuesta, 409, 'TELEFONO_REQUERIDO');
+    expect(respuesta.body.error.mensaje).toBe('Agrega tu teléfono para confirmar la cita');
+    expect(await baseDatos.cita.count()).toBe(0);
+  });
+
+  it('con el teléfono guardado crea la cita (201) con la misma clave del intento rechazado', async () => {
+    await sinTelefono();
+    const datos = cuerpo();
+    esperarError(await reservar(datos), 409, 'TELEFONO_REQUERIDO');
+
+    await baseDatos.usuario.update({ where: { id: CLIENTE }, data: { telefono: '+593991234567' } });
+    const creada = await reservar(datos);
+
+    expect(creada.status, JSON.stringify(creada.body)).toBe(201);
+    expect(await baseDatos.cita.count()).toBe(1);
+  });
+
+  it('una clave ya usada devuelve la cita existente (200) aunque el cliente ya no tenga teléfono', async () => {
+    const datos = cuerpo();
+    const primera = await crear(datos);
+    await sinTelefono();
+
+    const repetida = await reservar(datos);
+
+    expect(repetida.status, JSON.stringify(repetida.body)).toBe(200);
+    expect(repetida.body.datos.id).toBe(primera.id);
+    expect(await baseDatos.cita.count()).toBe(1);
+  });
+
+  it('el teléfono se comprueba antes de validar la cita: un horario inválido sin teléfono también es TELEFONO_REQUERIDO', async () => {
+    await sinTelefono();
+
+    const respuesta = await reservar(cuerpo({ iniciaEn: iso(MIERCOLES, '03:00') }));
+
+    esperarError(respuesta, 409, 'TELEFONO_REQUERIDO');
+  });
+});
+
 describe('§10.7: documentacion de POST /citas', () => {
   it('GET /api/v1/documentacion incluye POST /citas con token de acceso y 200, 201, 401, 404, 409 y 422', async () => {
     const { body } = await request(app).get('/api/v1/documentacion');
