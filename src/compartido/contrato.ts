@@ -626,6 +626,9 @@ export const esquemaBarberiaListada = z.object({
   distanciaKm: z.number().nullable(),
   // Primer hueco libre de hoy (hora local de la barberia) en ISO UTC; null si no hay.
   proximoHorarioHoy: z.iso.datetime().nullable(),
+  // D-118: proxima apertura (ISO UTC) de una barberia cerrada y visible; null si esta abierta,
+  // pausada o no abre en los proximos 7 dias.
+  abreEn: z.iso.datetime().nullable(),
   // Servicio activo mas economico, texto con 2 decimales.
   precioDesde: z.string().regex(/^\d+\.\d{2}$/),
   // O4 (D-83): siempre true en Explorar/busqueda; puede ser false en favoritas=true.

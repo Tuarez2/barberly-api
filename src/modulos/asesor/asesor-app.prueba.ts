@@ -771,6 +771,7 @@ describe('D-48, D-49: GET /api/v1/asesor-estilo/barberias ("Donde hacertelo")', 
       distanciaKm: null,
       proximoHorarioHoy: '2026-12-01T20:30:00.000Z',
       precioDesde: '5.00',
+      abreEn: null,
       visibleParaClientes: true,
       fechaRegresoEn: null,
     });

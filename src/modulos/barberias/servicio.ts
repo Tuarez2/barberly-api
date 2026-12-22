@@ -21,6 +21,7 @@ import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import { reglasCompletas, reglasPublicas, SELECCION_REGLAS } from '../administracion/reglas';
 import { primerHorarioHoy } from '../reservas/servicio';
+import { proximasAperturas } from './proxima-apertura';
 import type {
   BarberiaListada,
   BarberiaRegistrada,
@@ -168,6 +169,7 @@ function sqlFilasBase(
 export function aBarberiaListada(
   fila: FilaListado,
   proximoHorarioHoy: string | null,
+  abreEn: string | null = null,
 ): BarberiaListada {
   return {
     id: fila.id,
@@ -181,6 +183,8 @@ export function aBarberiaListada(
     esFavorita: fila.esFavorita,
     distanciaKm: fila.distanciaExacta === null ? null : Math.round(fila.distanciaExacta * 10) / 10,
     proximoHorarioHoy: fila.visibleParaClientes ? proximoHorarioHoy : null,
+    // D-118: solo una barberia cerrada y visible tiene proxima apertura.
+    abreEn: fila.visibleParaClientes && !fila.abierta ? abreEn : null,
     precioDesde: new Prisma.Decimal(fila.precioDesde ?? 0).toFixed(2),
     visibleParaClientes: fila.visibleParaClientes,
     fechaRegresoEn: fila.fechaRegresoEn ? new Date(fila.fechaRegresoEn).toISOString() : null,
@@ -256,6 +260,16 @@ async function proximosHorariosHoy(ids: string[]): Promise<Map<string, string | 
   return new Map(evaluados);
 }
 
+// D-118: abreEn de las cerradas y visibles de las filas (la pagina devuelta), por lote.
+function aperturasDeCerradas(filas: FilaListado[]): Promise<Map<string, string | null>> {
+  return proximasAperturas(
+    filas
+      .filter((fila) => fila.visibleParaClientes && !fila.abierta)
+      .map((fila) => ({ id: fila.id, zonaHoraria: fila.zonaHoraria })),
+    ahora(),
+  );
+}
+
 // Barberias visibles con esos ids (con esFavorita, precioDesde y proximoHorarioHoy; sin distancia):
 // las filas del listado para GET /asesor-estilo/barberias, por el mismo constructor.
 export async function listadasPorIds(
@@ -270,8 +284,12 @@ export async function listadasPorIds(
     ]),
   );
   const proximos = await proximosHorariosHoy(filas.map((fila) => fila.id));
+  const aperturas = await aperturasDeCerradas(filas);
   return new Map(
-    filas.map((fila) => [fila.id, aBarberiaListada(fila, proximos.get(fila.id) ?? null)]),
+    filas.map((fila) => [
+      fila.id,
+      aBarberiaListada(fila, proximos.get(fila.id) ?? null, aperturas.get(fila.id) ?? null),
+    ]),
   );
 }
 
@@ -345,7 +363,8 @@ export async function listar(
       ? Prisma.sql`c."distanciaExacta" ASC NULLS LAST, c."nombre" ASC, c."id" ASC`
       : consulta.orden === 'valoracion'
         ? Prisma.sql`c."calificacionPromedio" DESC, c."totalResenas" DESC, c."nombre" ASC, c."id" ASC`
-        : Prisma.sql`c."nombre" ASC, c."id" ASC`;
+        : // D-118: primero las abiertas, luego las cerradas y al final las pausadas.
+          Prisma.sql`CASE WHEN c."abierta" THEN 0 WHEN c."visibleParaClientes" THEN 1 ELSE 2 END ASC, c."nombre" ASC, c."id" ASC`;
 
   if (consulta.libreHoy === true) {
     const filas = await baseDatos.$queryRaw<FilaListado[]>`
@@ -356,8 +375,11 @@ export async function listar(
     const libres = filas.filter((fila) => (proximos.get(fila.id) ?? null) !== null);
     const desplazamiento = (consulta.pagina - 1) * consulta.limite;
     const pagina = libres.slice(desplazamiento, desplazamiento + consulta.limite);
+    const aperturas = await aperturasDeCerradas(pagina);
     return {
-      datos: pagina.map((fila) => aBarberiaListada(fila, proximos.get(fila.id) ?? null)),
+      datos: pagina.map((fila) =>
+        aBarberiaListada(fila, proximos.get(fila.id) ?? null, aperturas.get(fila.id) ?? null),
+      ),
       meta: { pagina: consulta.pagina, limite: consulta.limite, total: libres.length },
     };
   }
@@ -375,8 +397,11 @@ export async function listar(
   const proximos = await proximosHorariosHoy(
     filas.filter((fila) => fila.visibleParaClientes).map((fila) => fila.id),
   );
+  const aperturas = await aperturasDeCerradas(filas);
   return {
-    datos: filas.map((fila) => aBarberiaListada(fila, proximos.get(fila.id) ?? null)),
+    datos: filas.map((fila) =>
+      aBarberiaListada(fila, proximos.get(fila.id) ?? null, aperturas.get(fila.id) ?? null),
+    ),
     meta: { pagina: consulta.pagina, limite: consulta.limite, total: conteo[0]?.total ?? 0 },
   };
 }

@@ -141,6 +141,7 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           esFavorita: false,
           distanciaKm: null,
           proximoHorarioHoy: null,
+          abreEn: null,
           precioDesde: '5.00',
           visibleParaClientes: true,
           fechaRegresoEn: null,
@@ -157,6 +158,7 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
           esFavorita: false,
           distanciaKm: null,
           proximoHorarioHoy: null,
+          abreEn: null,
           precioDesde: '8.00',
           visibleParaClientes: true,
           fechaRegresoEn: null,
@@ -282,6 +284,7 @@ describe('HU-BUS-01: GET /api/v1/barberias', () => {
     for (const barberia of respuesta.body.datos) {
       expect(Object.keys(barberia).sort()).toEqual([
         'abierta',
+        'abreEn',
         'calificacionPromedio',
         'direccion',
         'distanciaKm',
@@ -452,6 +455,7 @@ describe('BUS-03: abierta ahora (zona America/Guayaquil, horario general)', () =
       esFavorita: false,
       distanciaKm: null,
       proximoHorarioHoy: null,
+      abreEn: null,
       precioDesde: '5.00',
       visibleParaClientes: true,
       fechaRegresoEn: null,
