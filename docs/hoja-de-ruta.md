@@ -533,9 +533,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.190 | App: fila de barbero como tarjeta (foto 72, especialidad, próximo turno, «Trabajos» discreto) y calificación 0/1/2/3 reseñas en toda la app | BUS-07, D-123 | `funcionalidad/barberos-comparar` | T10.189 | hecha |
 | T10.191 | App: elegir barbero en el detalle (barra, «Reservar», atenuado, turnos con esqueleto y recarga) | BUS-07, BUS-10, D-123 | `funcionalidad/barberos-comparar` | T10.190 | hecha |
 | T10.192 | Docs: decisión D-124, hoja de ruta E4D.AP, `identidad-visual.md`, `pantallas.md` y especificaciones de búsqueda y reservas | BUS-08, BUS-10, D-124 | `funcionalidad/horario-primer-turno` | T10.191 | hecha |
-| T10.193 | App: tabla de la semana con hoy en su propia fila y su horario real, pausa común como última fila y cierres sin los de hoy | BUS-05, BUS-08, D-124 | `funcionalidad/horario-primer-turno` | T10.192 | pendiente |
-| T10.194 | App: primer turno sobre la tabla, «Reservar ese turno» y comprobación de la hora en Fecha y hora | BUS-08, BUS-10, RES-03, D-124 | `funcionalidad/horario-primer-turno` | T10.193 | pendiente |
-| T10.195 | App: toda la tarjeta de barbero elige al barbero | BUS-07, D-124 | `funcionalidad/horario-primer-turno` | T10.194 | pendiente |
+| T10.193 | App: tabla de la semana con hoy en su propia fila y su horario real, pausa común como última fila y cierres sin los de hoy | BUS-05, BUS-08, D-124 | `funcionalidad/horario-primer-turno` | T10.192 | hecha |
+| T10.194 | App: primer turno sobre la tabla, «Reservar ese turno» y comprobación de la hora en Fecha y hora | BUS-08, BUS-10, RES-03, D-124 | `funcionalidad/horario-primer-turno` | T10.193 | hecha |
+| T10.195 | App: toda la tarjeta de barbero elige al barbero | BUS-07, D-124 | `funcionalidad/horario-primer-turno` | T10.194 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
