@@ -187,7 +187,7 @@ Reglas añadidas al especificar Explorar 2.0 (`docs/especificaciones/busqueda.md
 
 | Código | Regla | Error |
 | --- | --- | --- |
-| RN-BUS-A | Las coordenadas del cliente (`lat`, `lng`) se usan solo durante la consulta (parámetros de SQL) para ordenar y calcular distancia; nunca se almacenan en base de datos, caché, registro ni auditoría (LOPDP, D-58). Van siempre juntas y en rango. | DATOS_INVALIDOS |
+| RN-BUS-A | Las coordenadas del cliente (`lat`, `lng`) se usan solo durante la consulta (parámetros de SQL) para ordenar y calcular distancia; nunca se almacenan en base de datos, caché, registro ni auditoría (LOPDP, D-58). Van siempre juntas y en rango. El permiso de ubicación de la app solo se pide al tocar «Cerca de ti»; si ya está concedido, Explorar usa la posición en segundo plano (3 decimales, solo en memoria) para mostrar la distancia, sin pedirlo ni cambiar el orden (D-118). | DATOS_INVALIDOS |
 | RN-BUS-B | El orden "Mejor valoradas" solo incluye barberías con al menos 3 reseñas visibles; el orden por cercanía coloca al final las barberías sin coordenadas (D-58). | — |
 
 ## Visibilidad temporal y cambio de servicio (E4D.H; D-83)
