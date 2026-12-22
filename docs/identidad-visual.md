@@ -143,7 +143,8 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
   | `AUSENTE` | `neutro` | `colorTextoSecundario` |
 
 - **Etiqueta de días en Mis citas (D-120):** roja (`colorPrimario`) solo para «Hoy» y «Mañana»; «En N días» con fondo `colorSuperficie`, texto `colorTinta` y borde `colorBorde`. En las filas, el mes del bloque de fecha va en `colorTextoSecundario`.
-- **Enlaces del Historial (D-120):** «Reservar de nuevo» en `colorTinta` negrita; «Califica tu visita» y «Ver tu reseña» en `colorTextoSecundario` negrita; sin latón ni rojo y con 44 de alto.
+- **Enlaces del Historial (D-120, D-121):** «Reservar de nuevo» en `colorTinta` negrita, a la izquierda; «Califica tu visita» y «Ver tu reseña» en `colorTextoSecundario` negrita, a la derecha (si no caben, en otra línea a la izquierda); 44 de alto y separación mínima de `espacio4`. «Califica tu visita» lleva antes una estrella pequeña y rellena en `colorAcentoTexto`, igual que las demás estrellas de calificación, oculta al lector de pantalla; «Ver tu reseña» no lleva estrella.
+- **Latón en el Historial (D-121):** se permite en la estrella de calificación y nunca como color de texto en las tarjetas de Historial. La línea del servicio de una cita completada termina con el precio en `colorTextoSecundario`, y la etiqueta de estado solo se ve con el filtro «Todas».
 - **Acciones destructivas:** no van en rojo mientras comparten pantalla con otra acción; el rojo aparece en el botón de peligro de su hoja de confirmación.
 - Espacios, radios, colores y textos solo con tokens. Márgenes izquierdo y derecho iguales.
 - Latón como acento, en un solo elemento por zona.
