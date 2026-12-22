@@ -138,7 +138,9 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
           },
         },
       },
-      401: ERROR_SESION_OPCIONAL,
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA con `incluirInactivos` sin sesión (es de Gestión); TOKEN_VENCIDO o AUTENTICACION_REQUERIDA solo si se envía `Authorization` con un token malo (D-115)',
+      ),
       403: respuestaError('ACCESO_DENEGADO: con incluirInactivos, un barbero de la barbería'),
       404: ERROR_NO_ENCONTRADA,
       422: respuestaError(

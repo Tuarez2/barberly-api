@@ -368,6 +368,18 @@ describe('D-115: límites por IP solo para invitados', () => {
     expect(conSesion.status).toBe(200);
   });
 
+  it('sin proxies confiables un X-Forwarded-For inventado no cambia de cupo', async () => {
+    configuracion.PROXIES_CONFIABLES = 0;
+    const libreHoy = (ip: string) =>
+      request(app).get(`${RUTA}?libreHoy=true`).set('X-Forwarded-For', ip);
+
+    for (let i = 0; i < 30; i += 1) {
+      expect((await libreHoy(`198.51.100.${i + 1}`)).status).toBe(200);
+    }
+
+    expect((await libreHoy('198.51.100.200')).status).toBe(429);
+  });
+
   it('las direcciones IPv6 de una misma subred comparten cupo', async () => {
     configuracion.PROXIES_CONFIABLES = 1;
     const libreHoy = (ip: string) =>

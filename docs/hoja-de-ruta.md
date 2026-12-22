@@ -488,7 +488,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.154 | App: Bienvenida (Iniciar sesión como único botón rojo, enlace «¿No tienes cuenta? Crear cuenta», velo y íconos claros en la barra de estado, logo a `espacio5` del título) y token `colorBordeSecundario` en los botones secundarios | AUT-02, D-40, D-100, D-115 | `funcionalidad/bienvenida-explorar-invitado` | T10.153 | hecha |
 | T10.155 | API: `autenticarOpcional` y lectura pública sin sesión en los siete GET (listado, detalle, servicios, barberos, perfil del barbero, portafolio y reseñas), `usuarioId` nulo sin ramas de membresía, `favoritas=true` sin sesión → 401, límites por IP de invitados (120/min y 30/min con `libreHoy`), OpenAPI con seguridad opcional, Bruno y pruebas | AUT-08, SEG-02, SEG-09, BUS-01, BUS-05 a BUS-08, D-115 | `funcionalidad/bienvenida-explorar-invitado` | T10.153 | hecha |
 | T10.156 | App: modo invitado (`invitado` y `entrarComoInvitado` en `ProveedorSesion`, «Explorar sin cuenta», guardia de rutas del cliente, Explorar sin perfil ni consultas privadas, `HojaPedirCuenta` y barra del invitado) | AUT-08, D-82, D-109, D-115 | `funcionalidad/bienvenida-explorar-invitado` | T10.154, T10.155 | hecha |
-| T10.157 | Cierre E4D.AG: revisión de seguridad de la API, verificación local y PRs | D-115 | `funcionalidad/bienvenida-explorar-invitado` | T10.156 | pendiente |
+| T10.157 | Cierre E4D.AG: revisión de seguridad de la API, verificación local y PRs | D-115 | `funcionalidad/bienvenida-explorar-invitado` | T10.156 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -585,5 +585,6 @@ Mejoras `[API]` diferidas de E4B.P para evaluar después:
 - App, Perfil y Bandeja (D-114): migrar a `EncabezadoPantalla` Premium Ver todas, Mis trabajos y Mi disponibilidad.
 - App, portafolio (D-114): mostrar aviso si falla el refresco de Mis trabajos mientras conserva fotos.
 - App, E4D.AG: revisar en teléfono la Bienvenida (claro y oscuro, escala de letra 1,3, lector de pantalla), «Explorar sin cuenta», la hoja «Crea tu cuenta para…» y que los botones secundarios sobre la foto sigan legibles con `colorBordeSecundario`.
+- API, E4D.AG (D-115): `libreHoy=true` sin sesión (30 por minuto por IP) puede ocupar la cola de 4 cálculos simultáneos con muchas IP; evaluar un tope global para invitados.
 - App, E4D.AG (D-115): el texto de `HojaPedirCuenta` («Es gratis y toma menos de un minuto.») y sus botones son provisionales; confirmar el copy.
 - App, E4D.AF: revisar en teléfono las pantallas de ambos modos, con claro y oscuro, escala de letra 1,3, lector de pantalla y capturas de Maestro.
