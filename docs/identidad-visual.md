@@ -48,7 +48,7 @@ Sigue al sistema por defecto (claro u oscuro); la persona puede elegir Claro, Os
 - **Detalle de barbería (D-122):** el latón queda solo en las estrellas de calificación y en el ícono del asesor; el pin de la dirección va en `colorTextoSecundario` y el día actual del horario en `colorTinta`. La fila de servicio es una sola para el detalle, el paso Servicio y «Nueva cita»: miniatura de 72 con `radioBoton` (sin columna si ningún servicio tiene foto), nombre, descripción y duración al centro, precio en negrita y `colorTinta` a la derecha, relleno `espacio3`, alto mínimo 96 y sin flecha; en reposo, borde de 1 en `colorBorde`; seleccionada, borde de 2 en `colorTinta` y fondo `colorSuperficie`, con el relleno compensado (1 más en reposo) para que la fila mida lo mismo.
 - **Fila de barbero (D-123):** misma tarjeta de `FilaServicio` (fondo `colorSuperficie`, borde 1 en `colorBorde` y 2 en `colorTinta` al elegirla, relleno compensado). Foto redonda de 72 alineada arriba con el nombre, o la inicial del mismo tamaño. Línea de especialidad en `colorTextoSecundario`; punto de próximo turno en `colorExito` (gris `colorTextoSecundario` sin turnos) y esqueleto pequeño mientras carga. «Trabajos (N)» en `colorTextoSecundario` con ícono, sin píldora ni rojo. Calificación del barbero: «Nuevo», «1 reseña», «2 reseñas» o estrella `colorAcentoTexto` con promedio y total (desde 3). Con un servicio marcado, el barbero que no lo ofrece va atenuado.
 - **Un solo acento en Explorar (D-118):** el rojo es el acento y el latón queda solo en el ícono del asesor. «PRÓXIMA CITA» y las líneas del ticket, la tarjeta del asesor (borde, caja del ícono y flecha), «Ver todas» (`colorTextoSecundario` en negrita) y el ícono de filtros (`colorTinta`, sin círculo, con punto rojo si hay filtros activos) son neutros. El `Chip` ya no tiene variante `acento`: el elegido lleva borde y texto en `colorTinta`, como los del historial de Mis citas.
-- **Temas de la app (D-100):** tarjetas, tickets y controles de portada usan los tokens del tema elegido. Las excepciones oscuras son la cámara del Asesor (con su menú) y el aviso breve: el resto del Asesor y sus recomendaciones siguen el tema. En claro, los bordes y puntos de estado en latón usan `colorAcentoTexto`, que da contraste suficiente. El aviso breve usa fondo oscuro y texto claro en ambos temas para destacar mientras aparece. Los velos translúcidos de fotos y modales protegen el contraste o distinguen el plano modal. Las casillas e interruptores conservan la tinta temática como indicador de estado.
+- **Temas de la app (D-100):** tarjetas, tickets y controles de portada usan los tokens del tema elegido. Las excepciones oscuras son la cámara del Asesor (sin menú inferior, D-127) y el aviso breve: el resto del Asesor y sus recomendaciones siguen el tema. En claro, los bordes y puntos de estado en latón usan `colorAcentoTexto`, que da contraste suficiente. El aviso breve usa fondo oscuro y texto claro en ambos temas para destacar mientras aparece. Los velos translúcidos de fotos y modales protegen el contraste o distinguen el plano modal. Las casillas e interruptores conservan la tinta temática como indicador de estado.
 
 ## 3. Tipografía
 
@@ -185,14 +185,15 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 - No cambiar el ángulo, el color ni el espacio del corte, y no agregar sombras ni degradados.
 - El ícono es un borrador listo para probar. Para publicar en Play Store hay que adaptarlo al formato adaptativo de Android (primer plano y fondo por separado).
 
-## 6. El corte en la app (máximo cuatro usos)
+## 6. El corte en la app (máximo tres usos)
 
 1. **Portada del detalle de barbería** (App 2.0, 56:192): el filo rojo sobre el corte de 9° de la portada. Antes iba bajo el saludo de Explorar, que en la App 2.0 ya no lo lleva.
 2. **Confirmación de cita:** el corte se dibuja sobre el ticket de «Cita lista».
 3. **Carga:** una línea diagonal que atraviesa el espacio mientras se espera.
-4. **Escaneo del asesor (D-103, T10.83):** una línea diagonal de latón a 9° barre de arriba abajo dentro de las esquinas que siguen el rostro como progreso de la estabilidad, y da un barrido rápido al tomar la foto. Con «reducir movimiento» no se anima: el progreso llena las esquinas de color.
 
-**Variante para tarjetas con portada baja** (la cita destacada de Mis citas, portada de 120): en lugar del corte de 9°, un remate de unos 3° (18 de alto) al pie de la foto, del color de la superficie, sin filo rojo, para que la foto se vea casi completa. No cuenta entre los cuatro usos. El corte de 9° sigue siendo la firma en el resto.
+**Variante para tarjetas con portada baja** (la cita destacada de Mis citas, portada de 120): en lugar del corte de 9°, un remate de unos 3° (18 de alto) al pie de la foto, del color de la superficie, sin filo rojo, para que la foto se vea casi completa. No cuenta entre los tres usos. El corte de 9° sigue siendo la firma en el resto.
+
+La cámara del Asesor no usa el corte (D-127): su guía es un trazo claro que pasa a `colorExito`, y su único dorado es la barrita del paso activo.
 
 Si se repite en más lugares pierde el efecto. Por eso no se colocan líneas decorativas rojas ni de latón bajo títulos, logos ni en esquinas de tarjetas (Bienvenida, Iniciar sesión, Editar perfil, Perfil ni acceso del panel).
 
@@ -214,7 +215,7 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 | `escalaEntradaPortada` | 0,96 | Escala inicial del fundido alternativo |
 | `duracionCifras` | 600 ms | Conteo ascendente de las tres cifras de Hoy |
 
-- El corte de 9° se dibuja de izquierda a derecha en los tres primeros usos de la sección 6; el del escaneo del asesor (uso 4) barre de arriba abajo.
+- El corte de 9° se dibuja de izquierda a derecha en los tres usos de la sección 6.
 - El ticket sube y gira de 75° a 0° con perspectiva 1000 y `resorteSuave`. Sigue el dibujo del corte durante `duracionLenta`. El sello RESERVADO cae de escala 1,4 a 1 en `duracionRapida`, girado −8°, con háptica de éxito al hacer contacto. El resplandor de latón es radial y estático.
 - La portada de Explorar se expande desde la posición de la foto de origen. Al desplazar el detalle, la foto se mueve al 50 % de la velocidad del scroll y se estira al tirar hacia abajo. La cabecera compacta entra con un fundido. La opción `entradaPortada.modo` permite usar un fundido de escala 0,96 a 1.
 - Boton, Tarjeta, FilaOpcion y Chip pasan a escala 0,97 y cambian de tono en `duracionRapida`. Conservan la respuesta háptica al pulsar.
