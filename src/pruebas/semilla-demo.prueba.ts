@@ -1,262 +1,615 @@
-// Pruebas de la semilla de demostración (chore/semilla-demo): guardia de entorno, conteos,
-// restricciones de BD, citas hoy/pasadas/futuras, clientes inactivos (D-69), vinculación Firebase,
-// rotación y fallback de imágenes locales, y limpieza de AlmacenLocal.
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+// Pruebas de la semilla de demostración (D-132): protecciones, datos que la API podría producir, los
+// casos para probar cada flujo, una pasada de las tareas automáticas sin llamadas externas y fechas
+// límite. Usa volumen reducido e imágenes pequeñas; las fotos reales no se versionan.
+import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { DateTime } from 'luxon';
 import sharp from 'sharp';
-import request from 'supertest';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { sembrarDemo, verificarEntornoDemo } from '../../prisma/semilla-demo';
-import { app } from '../app';
 import {
-  AlmacenLocal,
-  fijarAlmacenArchivos,
-  restaurarAlmacenArchivos,
-} from '../compartido/almacen-archivos';
+  sembrarDemo,
+  verificarEntornoDemo,
+  verificarPasarelaDemo,
+  type OpcionesSemillaDemo,
+} from '../../prisma/semilla-demo';
+import { fijarAlmacenArchivos, restaurarAlmacenArchivos } from '../compartido/almacen-archivos';
 import { baseDatos } from '../compartido/base-datos';
-import { ESTILOS_CORTE, VERSION_TERMINOS_VIGENTE } from '../compartido/contrato';
+import { configuracion } from '../compartido/configuracion';
+import { ESTILOS_CORTE, TIPOS_NOTIFICACION } from '../compartido/contrato';
+import { crearEnvioCorreoMemoria, fijarEnvioCorreo } from '../compartido/envio-correo';
+import {
+  fijarEnvioNotificaciones,
+  restaurarEnvioNotificaciones,
+} from '../compartido/envio-notificaciones';
+import { fijarAhora, restaurarAhora } from '../compartido/reloj';
+import { cancelarCita, disponibilidad } from '../modulos/reservas/servicio';
+import { revisarSuscripciones } from '../modulos/suscripcion/servicio';
+import {
+  avisarOperacionPanel,
+  limpiarArchivos,
+  limpiarNotificaciones,
+  ofrecerHorariosLiberados,
+  recordarCitas,
+  recordarVolver,
+  resumirSemana,
+  solicitarResenas,
+  vencerAnticipos,
+} from '../tareas';
 import { AlmacenArchivosDePrueba } from './almacen-archivos';
-import { crearSesionDePrueba } from './fabricas';
 
-// Lunes 2026-12-07 10:30 America/Guayaquil (15:30 UTC): dentro de jornada de todas las barberías.
-const LUNES_EN_JORNADA = new Date('2026-12-07T15:30:00.000Z');
-// Domingo 2026-12-06 07:15 America/Guayaquil (12:15 UTC): antes de apertura en domingo.
-const DOMINGO_ANTES_APERTURA = new Date('2026-12-06T12:15:00.000Z');
+const ZONA = 'America/Guayaquil';
+const enGuayaquil = (iso: string) => DateTime.fromISO(iso, { zone: ZONA }).toJSDate();
+// Miércoles a media mañana: hay cita en curso.
+const MIERCOLES = enGuayaquil('2026-12-23T10:40:00');
+const VOLUMEN = 0.3;
+const CORREOS = {
+  correosPropietarios: ['dueno.real@correo.com'],
+  correosBarberos: ['barbero.real@correo.com'],
+  correosClientes: ['cliente.real@correo.com'],
+};
 
-// La semilla solo usa fotos reales del portafolio (no genera recuadros, A12). Las fotos locales de
-// prisma/semilla-imagenes no se versionan, asi que las pruebas crean su propia carpeta temporal.
-async function jpgDePrueba() {
-  return sharp({
-    create: { width: 32, height: 32, channels: 3, background: { r: 20, g: 30, b: 40 } },
-  })
-    .jpeg()
-    .toBuffer();
-}
+const original = {
+  PASARELA_PAGOS: configuracion.PASARELA_PAGOS,
+  PAGOS_CLAVE_CIFRADO: configuracion.PAGOS_CLAVE_CIFRADO,
+  PAGOS_SECRETO_WEBHOOK: configuracion.PAGOS_SECRETO_WEBHOOK,
+};
+let carpetaImagenes: string;
 
-async function carpetaConPortafolio(): Promise<string> {
+async function carpetaDeImagenes(): Promise<string> {
   const carpeta = await mkdtemp(join(tmpdir(), 'barberly-semilla-fotos-'));
-  const jpg = await jpgDePrueba();
-  for (const estilo of ESTILOS_CORTE) {
-    await mkdir(join(carpeta, 'portafolio', estilo.codigo), { recursive: true });
-    await writeFile(join(carpeta, 'portafolio', estilo.codigo, '01.jpg'), jpg);
+  let n = 0;
+  // Cada archivo tiene su propio color, para detectar fotos repetidas.
+  const jpg = (lado: number) => {
+    n += 1;
+    return sharp({
+      create: {
+        width: lado,
+        height: lado,
+        channels: 3,
+        background: { r: (n * 37) % 256, g: (n * 11) % 256, b: n % 256 },
+      },
+    })
+      .jpeg()
+      .toBuffer();
+  };
+  for (const { codigo } of ESTILOS_CORTE) {
+    await mkdir(join(carpeta, 'portafolio', codigo), { recursive: true });
+    await writeFile(join(carpeta, 'portafolio', codigo, 'a-chica.jpg'), await jpg(24));
+    await writeFile(join(carpeta, 'portafolio', codigo, 'b-grande.jpg'), await jpg(48));
   }
+  await mkdir(join(carpeta, 'portadas'), { recursive: true });
+  await writeFile(join(carpeta, 'portadas', 'uno.jpg'), await jpg(48));
+  await writeFile(
+    join(carpeta, 'asignacion-demo.json'),
+    JSON.stringify({
+      barberias: [{ alias: 'barberia-demo-01', portada: 'portadas/uno.jpg', barberos: [] }],
+    }),
+  );
   return carpeta;
 }
 
-describe('Semilla de demostración (chore/semilla-demo)', () => {
-  afterEach(() => {
-    restaurarAlmacenArchivos();
+function sembrar(opciones: OpcionesSemillaDemo = {}) {
+  return sembrarDemo({
+    tamanoImagen: 48,
+    carpetaImagenes,
+    ahora: MIERCOLES,
+    volumen: VOLUMEN,
+    silencioso: true,
+    ...opciones,
+  });
+}
+
+const cuenta = (nombre: string) =>
+  baseDatos.usuario.findUniqueOrThrow({ where: { correo: `${nombre}@barberly.test` } });
+
+const minutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+// Reglas que cumple cualquier dato que la API pueda producir.
+async function comprobarCoherencia() {
+  const [citas, horarios, bloqueos, barberias] = await Promise.all([
+    baseDatos.cita.findMany({ include: { servicio: true } }),
+    baseDatos.horarioAtencion.findMany(),
+    baseDatos.bloqueo.findMany(),
+    baseDatos.barberia.findMany({ include: { resenas: true } }),
+  ]);
+  const activas = citas.filter((c) => c.estado !== 'CANCELADA');
+
+  // Sin solapes por barbero ni por cliente (también entre barberías, RN-08).
+  for (const clave of ['perfilBarberoId', 'clienteId'] as const) {
+    const grupos = new Map<string, typeof activas>();
+    for (const cita of activas) {
+      const id = cita[clave];
+      if (id) grupos.set(id, [...(grupos.get(id) ?? []), cita]);
+    }
+    for (const lista of grupos.values()) {
+      lista.sort((a, b) => a.iniciaEn.getTime() - b.iniciaEn.getTime());
+      for (let i = 1; i < lista.length; i += 1) {
+        expect(lista[i]!.iniciaEn.getTime()).toBeGreaterThanOrEqual(
+          lista[i - 1]!.terminaEn.getTime(),
+        );
+      }
+    }
+  }
+
+  // Dentro del horario general y del barbero, fuera de pausas y bloqueos, en la rejilla de 15 min.
+  const fuera: string[] = [];
+  for (const cita of activas) {
+    const inicio = DateTime.fromJSDate(cita.iniciaEn, { zone: ZONA });
+    const desde = inicio.hour * 60 + inicio.minute;
+    const hasta = desde + cita.duracionReserva;
+    if (inicio.minute % 15 !== 0 || cita.duracionReserva !== cita.servicio.duracionMinutos) {
+      fuera.push(`${cita.id}: rejilla o duración`);
+    }
+    for (const perfil of [null, cita.perfilBarberoId]) {
+      const h = horarios.find(
+        (x) =>
+          x.barberiaId === cita.barberiaId &&
+          x.perfilBarberoId === perfil &&
+          x.diaSemana === inicio.weekday % 7,
+      );
+      const enPausa =
+        h?.inicioPausa && h.finPausa
+          ? desde < minutos(h.finPausa) && hasta > minutos(h.inicioPausa)
+          : false;
+      if (!h || desde < minutos(h.horaApertura) || hasta > minutos(h.horaCierre) || enPausa) {
+        fuera.push(`${cita.id}: fuera de horario`);
+      }
+    }
+    const bloqueada = bloqueos.some(
+      (b) =>
+        b.barberiaId === cita.barberiaId &&
+        (b.perfilBarberoId === null || b.perfilBarberoId === cita.perfilBarberoId) &&
+        cita.iniciaEn < b.terminaEn &&
+        cita.terminaEn > b.iniciaEn,
+    );
+    if (bloqueada) fuera.push(`${cita.id}: en un bloqueo`);
+  }
+  expect(fuera).toEqual([]);
+
+  // Ningún cliente supera las citas activas que permite la barbería.
+  for (const barberia of barberias) {
+    const porCliente = new Map<string, number>();
+    for (const cita of activas) {
+      if (cita.barberiaId !== barberia.id || !cita.clienteId) continue;
+      if (cita.iniciaEn < MIERCOLES || !['CONFIRMADA', 'PENDIENTE'].includes(cita.estado)) continue;
+      porCliente.set(cita.clienteId, (porCliente.get(cita.clienteId) ?? 0) + 1);
+    }
+    expect(Math.max(0, ...porCliente.values())).toBeLessThanOrEqual(barberia.maxCitasActivas);
+
+    const visibles = barberia.resenas.filter((r) => !r.oculta);
+    const promedio = visibles.length
+      ? visibles.reduce((s, r) => s + r.calificacion, 0) / visibles.length
+      : 0;
+    expect(barberia.totalResenas).toBe(visibles.length);
+    expect(barberia.calificacionPromedio.toFixed(2)).toBe(promedio.toFixed(2));
+  }
+}
+
+beforeAll(async () => {
+  configuracion.PASARELA_PAGOS = 'simulada';
+  configuracion.PAGOS_CLAVE_CIFRADO = randomBytes(32).toString('base64');
+  configuracion.PAGOS_SECRETO_WEBHOOK = randomBytes(32).toString('hex');
+  carpetaImagenes = await carpetaDeImagenes();
+}, 60_000);
+
+afterAll(async () => {
+  Object.assign(configuracion, original);
+  await rm(carpetaImagenes, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  restaurarAhora();
+  restaurarAlmacenArchivos();
+  restaurarEnvioNotificaciones();
+  vi.restoreAllMocks();
+});
+
+describe('Semilla de demostración: protecciones (D-132)', () => {
+  it('rechaza producción y bases que no sean locales', () => {
+    const local = 'postgresql://u:c@localhost:5432/barberly';
+    expect(() => verificarEntornoDemo('production', local)).toThrow(/producción/i);
+    expect(() =>
+      verificarEntornoDemo('development', 'postgresql://u:c@db.remota.com:5432/barberly'),
+    ).toThrow(/localhost o 127\.0\.0\.1/);
+    expect(() => verificarEntornoDemo('development', local)).not.toThrow();
   });
 
-  it('verificarEntornoDemo rechaza producción y hosts no locales', () => {
+  it('solo admite la pasarela de prueba y nombra la variable que falta sin mostrar valores', () => {
+    const base = { ...configuracion };
+    expect(() => verificarPasarelaDemo({ ...base, PASARELA_PAGOS: 'payphone' })).toThrow(
+      /PASARELA_PAGOS/,
+    );
+    expect(() => verificarPasarelaDemo({ ...base, PAGOS_CLAVE_CIFRADO: undefined })).toThrow(
+      /PAGOS_CLAVE_CIFRADO.*openssl rand -base64 32/,
+    );
     expect(() =>
-      verificarEntornoDemo('production', 'postgresql://user:pass@localhost:5432/barberly'),
-    ).toThrow(/producción/i);
-    expect(() =>
-      verificarEntornoDemo('development', 'postgresql://user:pass@db.remota.com:5432/barberly'),
-    ).toThrow(/localhost|127\.0\.0\.1/);
-    expect(() =>
-      verificarEntornoDemo('development', 'postgresql://user:pass@localhost:5432/barberly'),
-    ).not.toThrow();
-    expect(() =>
-      verificarEntornoDemo('test', 'postgresql://user:pass@127.0.0.1:5432/barberly_prueba'),
-    ).not.toThrow();
+      verificarPasarelaDemo({
+        ...base,
+        NODE_ENV: 'development',
+        PAGOS_SECRETO_WEBHOOK: undefined,
+      }),
+    ).toThrow(/PAGOS_SECRETO_WEBHOOK.*openssl rand -hex 32/);
+    let mensaje = '';
+    try {
+      verificarPasarelaDemo({ ...base, PAGOS_SECRETO_WEBHOOK: base.JWT_SECRETO });
+    } catch (error) {
+      mensaje = (error as Error).message;
+    }
+    expect(mensaje).toContain('PAGOS_SECRETO_WEBHOOK');
+    expect(mensaje).not.toContain(base.JWT_SECRETO);
   });
+});
 
-  it('siembra 5 barberías, servicios, barberos, portafolios, citas, pagos, reseñas, inactivos y cuentas vinculadas', async () => {
-    const almacen = new AlmacenArchivosDePrueba();
+describe('Semilla de demostración: datos (D-132)', () => {
+  const almacen = new AlmacenArchivosDePrueba();
+  let resultado: Awaited<ReturnType<typeof sembrarDemo>>;
+
+  beforeAll(async () => {
     fijarAlmacenArchivos(almacen);
-    const carpetaImagenes = await carpetaConPortafolio();
-    onTestFinished(() => rm(carpetaImagenes, { recursive: true, force: true }));
+    const inicio = Date.now();
+    resultado = await sembrar(CORREOS);
+    console.log(`Semilla con volumen ${VOLUMEN}: ${Date.now() - inicio} ms`, resultado.conteos);
+    restaurarAlmacenArchivos();
+  }, 180_000);
 
-    const resultado = await sembrarDemo({
-      tamanoImagen: 64,
-      carpetaImagenes,
-      ahora: LUNES_EN_JORNADA,
-      correosPropietarios: ['dueno.real@correo.com', 'dueno2.real@correo.com'],
-      correosBarberos: ['dueno.real@correo.com', 'barbero.real@correo.com'],
-      correosClientes: ['cliente.real@correo.com', 'cliente2.real@correo.com'],
-      silencioso: true,
-    });
-
-    // 5 barberías: 4 publicadas y 1 sin publicar (Cuenca)
-    expect(resultado.conteos.barberias).toBe(5);
-    expect(resultado.conteos.barberiasPublicadas).toBe(4);
+  it('deja datos coherentes: horarios, solapes, citas activas y promedios', async () => {
+    await comprobarCoherencia();
+    expect(resultado.avisos).toEqual([]);
     expect(resultado.citaEnCursoCreada).toBe(true);
+  });
 
-    const barberias = await baseDatos.barberia.findMany({ orderBy: { nombre: 'asc' } });
-    expect(barberias).toHaveLength(5);
-    expect(barberias.filter((b) => !b.publicada)).toHaveLength(1);
-    expect(barberias.every((b) => b.archivoPortada?.startsWith(`barberias/${b.id}/portada-`))).toBe(
+  it('cubre todos los estados de citas, pagos, devoluciones, bloqueos y reportes', async () => {
+    const [citas, pagos, bloqueos, reportes, resenas] = await Promise.all([
+      baseDatos.cita.findMany(),
+      baseDatos.pago.findMany(),
+      baseDatos.bloqueo.findMany(),
+      baseDatos.reporteResena.findMany(),
+      baseDatos.resena.findMany(),
+    ]);
+    const unicos = <T>(lista: T[]) => [...new Set(lista)].sort();
+    expect(unicos(citas.map((c) => c.estado))).toEqual(
+      ['AUSENTE', 'CANCELADA', 'COMPLETADA', 'CONFIRMADA', 'PENDIENTE'].sort(),
+    );
+    expect(unicos(pagos.map((p) => p.estado))).toEqual(
+      ['APROBADO', 'FALLIDO', 'PENDIENTE', 'REEMBOLSADO'].sort(),
+    );
+    expect(unicos(pagos.filter((p) => p.tipo === 'FINAL').map((p) => p.metodo))).toEqual(
+      ['DEUNA', 'EFECTIVO', 'TRANSFERENCIA'].sort(),
+    );
+    expect(unicos(pagos.map((p) => p.metodo))).toContain('TARJETA');
+    expect(pagos.some((p) => p.motivoAjuste)).toBe(true);
+    expect(unicos(pagos.flatMap((p) => p.devolucionEstado ?? []))).toEqual(
+      ['EN_REVERSO', 'MARCADA', 'PENDIENTE', 'RECIBIDA', 'RECLAMADA', 'REVERTIDA'].sort(),
+    );
+    const pendientes = pagos.filter((p) => p.devolucionEstado === 'PENDIENTE');
+    expect(pendientes.some((p) => p.devolucionVenceEn! < MIERCOLES)).toBe(true);
+    expect(pendientes.some((p) => p.devolucionVenceEn! > MIERCOLES)).toBe(true);
+    expect(unicos(bloqueos.map((b) => b.estado))).toEqual(['APROBADO', 'PENDIENTE']);
+    expect(bloqueos.some((b) => b.perfilBarberoId === null)).toBe(true);
+    expect(unicos(reportes.map((r) => r.estado))).toEqual(
+      ['DESCARTADO', 'PENDIENTE', 'REVISADO'].sort(),
+    );
+    expect(resenas.some((r) => r.oculta)).toBe(true);
+    expect(resenas.some((r) => r.comentario === null)).toBe(true);
+
+    // Cancelaciones del cliente (siempre a tiempo) y de la barbería, a tiempo y tarde.
+    const antelacion = (c: (typeof citas)[number]) =>
+      (c.iniciaEn.getTime() - c.canceladaEn!.getTime()) / 60_000;
+    const canceladas = citas.filter((c) => c.estado === 'CANCELADA' && c.canceladaPorId);
+    const delCliente = canceladas.filter((c) => c.canceladaPorId === c.clienteId);
+    const delLocal = canceladas.filter((c) => c.canceladaPorId !== c.clienteId);
+    expect(delCliente.length).toBeGreaterThan(0);
+    expect(delCliente.every((c) => antelacion(c) >= 120)).toBe(true);
+    expect(delLocal.some((c) => antelacion(c) >= 120)).toBe(true);
+    expect(delLocal.some((c) => antelacion(c) < 120)).toBe(true);
+    // Citas pasadas sin cerrar y sin cuenta.
+    expect(citas.some((c) => c.estado === 'CONFIRMADA' && c.terminaEn < MIERCOLES)).toBe(true);
+    expect(citas.some((c) => c.clienteId === null && c.telefonoCliente)).toBe(true);
+    expect(citas.some((c) => c.archivoFotoReferencia !== null)).toBe(false);
+  });
+
+  it('marca cortes válidos, ninguno en barba, con las barberías de Manabí comparables', async () => {
+    const barberias = await baseDatos.barberia.findMany({
+      include: { servicios: true, suscripcion: true },
+    });
+    expect(barberias).toHaveLength(9);
+    expect(barberias.filter((b) => b.publicada)).toHaveLength(8);
+
+    const validos = new Set<string>(ESTILOS_CORTE.map((e) => e.codigo));
+    const servicios = barberias.flatMap((b) => b.servicios);
+    expect(servicios.flatMap((s) => s.etiquetasEstilo).every((c) => validos.has(c))).toBe(true);
+    const soloBarba = servicios.filter((s) =>
+      /^(perfilado|arreglo|afeitado|barba)/i.test(s.nombre),
+    );
+    expect(soloBarba.length).toBeGreaterThanOrEqual(8);
+    expect(soloBarba.every((s) => s.etiquetasEstilo.length === 0)).toBe(true);
+    const sinCortes = barberias.find((b) => b.nombre.includes('Señorío'))!;
+    expect(sinCortes.servicios.every((s) => s.etiquetasEstilo.length === 0)).toBe(true);
+    const ofrecidos = new Set(servicios.flatMap((s) => s.etiquetasEstilo));
+    expect(ofrecidos.size).toBeGreaterThan(70);
+    expect(ofrecidos.size).toBeLessThan(validos.size);
+
+    // Tres publicadas en Manabí que aceptan reservas, dos en Manta, con cortes a precios distintos.
+    const manabi = barberias.filter(
+      (b) =>
+        b.publicada &&
+        b.visibleParaClientes &&
+        b.suscripcion!.estado !== 'SUSPENDIDA' &&
+        Number(b.latitud) < -0.8 &&
+        Number(b.latitud) > -1.2,
+    );
+    expect(manabi).toHaveLength(3);
+    expect(manabi.filter((b) => b.direccion.endsWith('Manta'))).toHaveLength(2);
+    const precios = manabi.map(
+      (b) =>
+        new Set(
+          b.servicios
+            .filter((s) => s.etiquetasEstilo.includes('fade'))
+            .map((s) => String(s.precio)),
+        ),
+    );
+    expect(precios.every((p) => p.size > 0)).toBe(true);
+    expect(new Set(precios.flatMap((p) => [...p])).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('reparte el portafolio sin repetir fotos y con la de mayor resolución primero', async () => {
+    const fotos = await baseDatos.fotoPortafolio.findMany({
+      orderBy: [{ creadaEn: 'desc' }, { id: 'desc' }],
+    });
+    const porBarbero = new Map<string, typeof fotos>();
+    for (const foto of fotos) {
+      porBarbero.set(foto.perfilBarberoId, [...(porBarbero.get(foto.perfilBarberoId) ?? []), foto]);
+    }
+    const cantidades = [...porBarbero.values()].map((l) => l.length);
+    expect(Math.max(...cantidades)).toBe(30);
+    expect(cantidades).toContain(1);
+    expect(porBarbero.size).toBeLessThan(await baseDatos.perfilBarbero.count());
+
+    const contenidos = fotos.map((f) => almacen.guardados.find((g) => g.clave === f.clave)!);
+    expect(new Set(contenidos.map((g) => g.contenido.toString('base64'))).size).toBe(fotos.length);
+    for (const lista of porBarbero.values()) {
+      const anchos = await Promise.all(
+        lista.map(async (f) => {
+          const guardado = almacen.guardados.find((g) => g.clave === f.clave)!;
+          return (await sharp(guardado.contenido).metadata()).width;
+        }),
+      );
+      expect(anchos).toEqual([...anchos].sort((a, b) => b - a));
+    }
+  });
+
+  it('tiene un aviso de cada tipo, leídos y sin leer, y más de 50 para paginar', async () => {
+    const avisos = await baseDatos.notificacion.findMany();
+    expect([...new Set(avisos.map((a) => a.tipo))].sort()).toEqual([...TIPOS_NOTIFICACION].sort());
+    expect(avisos.some((a) => a.leidaEn)).toBe(true);
+    expect(avisos.some((a) => !a.leidaEn)).toBe(true);
+    const paginado = await cuenta('cliente.avisos');
+    expect(avisos.filter((a) => a.usuarioId === paginado.id).length).toBeGreaterThan(50);
+    const citas = new Set(
+      (await baseDatos.cita.findMany({ select: { id: true } })).map((c) => c.id),
+    );
+    for (const aviso of avisos) {
+      const { citaId } = aviso.datos as { citaId?: string };
+      if (citaId) expect(citas.has(citaId)).toBe(true);
+    }
+  });
+
+  it('prepara cada cuenta para su caso', async () => {
+    const de = async (nombre: string) => {
+      const usuario = await cuenta(nombre);
+      return baseDatos.cita.findMany({ where: { clienteId: usuario.id } });
+    };
+    expect(await de('cliente.nuevo')).toEqual([]);
+    expect((await cuenta('cliente.sintelefono')).telefono).toBeNull();
+    expect((await de('cliente.ausente')).filter((c) => c.estado === 'AUSENTE')).toHaveLength(4);
+    const maximo = await de('cliente.maximo');
+    expect(maximo.filter((c) => c.estado === 'CONFIRMADA' && c.iniciaEn > MIERCOLES)).toHaveLength(
+      3,
+    );
+    expect((await cuenta('cliente.largo')).nombre.length).toBeGreaterThan(40);
+
+    const sinCitas = await cuenta('barbero.sincitas');
+    expect(
+      await baseDatos.cita.count({
+        where: { perfilBarbero: { membresia: { usuarioId: sinCitas.id } } },
+      }),
+    ).toBe(0);
+    const dos = await cuenta('barbero.dosbarberias');
+    expect(await baseDatos.membresia.count({ where: { usuarioId: dos.id } })).toBe(2);
+    const invitado = await cuenta('barbero.invitado');
+    const invitacion = await baseDatos.membresia.findFirstOrThrow({
+      where: { usuarioId: invitado.id },
+    });
+    expect(invitacion.estado).toBe('INVITADO');
+
+    // Día completo: hoy no le queda ni un turno de 30 minutos.
+    const lleno = await cuenta('barbero.lleno');
+    const perfil = await baseDatos.perfilBarbero.findFirstOrThrow({
+      where: { membresia: { usuarioId: lleno.id } },
+      include: { servicios: { include: { servicio: true } } },
+    });
+    const corto = perfil.servicios.find((s) => s.servicio.duracionMinutos === 30)!;
+    fijarAhora(MIERCOLES);
+    const libres = await disponibilidad(perfil.barberiaId, {
+      servicioId: corto.servicioId,
+      barberoId: perfil.id,
+      fecha: '2026-12-23',
+    });
+    expect(libres.horarios).toEqual([]);
+
+    const analisis = await cuenta('cliente.analisis');
+    expect(await baseDatos.consultaEstilo.count({ where: { usuarioId: analisis.id } })).toBe(
+      configuracion.IA_LIMITE_ANALISIS_DIARIO,
+    );
+    const simulaciones = await cuenta('cliente.simulaciones');
+    expect(await baseDatos.usoPruebatelo.count({ where: { usuarioId: simulaciones.id } })).toBe(
+      configuracion.IA_LIMITE_PRUEBATELO_MENSUAL,
+    );
+    expect(
+      await baseDatos.consultaEstilo.count({ where: { citaId: { not: null } } }),
+    ).toBeGreaterThan(0);
+
+    const anticipo = await cuenta('cliente.anticipo');
+    const pendiente = await baseDatos.cita.findUniqueOrThrow({
+      where: { id: resultado.anticipoPendienteCitaId! },
+    });
+    expect(pendiente.clienteId).toBe(anticipo.id);
+    expect(pendiente.estado).toBe('PENDIENTE');
+    expect(pendiente.anticipoVenceEn!.getTime() - MIERCOLES.getTime()).toBe(60 * 60_000);
+  });
+
+  it('vincula tus correos con contenido y sin gastar los límites del asesor', async () => {
+    const demanda = await baseDatos.barberia.findFirstOrThrow({
+      where: { nombre: 'Fades del Malecón' },
+    });
+    const buscar = (correo: string) =>
+      baseDatos.usuario.findUniqueOrThrow({
+        where: { correo },
+        include: {
+          membresias: { include: { perfilBarbero: true } },
+          citas: true,
+          resenas: true,
+          favoritos: true,
+          notificaciones: true,
+          consultasEstilo: true,
+        },
+      });
+    const dueno = await buscar('dueno.real@correo.com');
+    expect(dueno.membresias.map((m) => [m.barberiaId, m.rol])).toEqual([
+      [demanda.id, 'PROPIETARIO'],
+    ]);
+    expect(dueno.notificaciones.length).toBeGreaterThan(0);
+
+    const barbero = await buscar('barbero.real@correo.com');
+    expect(barbero.membresias.map((m) => m.barberiaId)).toEqual([demanda.id]);
+    const perfilId = barbero.membresias[0]!.perfilBarbero!.id;
+    const agenda = await baseDatos.cita.findMany({ where: { perfilBarberoId: perfilId } });
+    const dias = new Set(
+      agenda.map((c) => DateTime.fromJSDate(c.iniciaEn, { zone: ZONA }).toISODate()),
+    );
+    for (const dia of ['21', '22', '23', '24', '25', '26', '27']) {
+      expect(dias).toContain(`2026-12-${dia}`);
+    }
+    expect(await baseDatos.fotoPortafolio.count({ where: { perfilBarberoId: perfilId } })).toBe(8);
+    expect(await baseDatos.resena.count({ where: { perfilBarberoId: perfilId } })).toBeGreaterThan(
+      0,
+    );
+
+    const cliente = await buscar('cliente.real@correo.com');
+    expect(cliente.claveHash).toBeNull();
+    expect(cliente.citas.some((c) => c.estado === 'CONFIRMADA' && c.iniciaEn > MIERCOLES)).toBe(
       true,
     );
+    expect(cliente.citas.some((c) => c.estado === 'COMPLETADA')).toBe(true);
+    expect(cliente.resenas.length).toBeGreaterThan(0);
+    expect(cliente.favoritos.length).toBeGreaterThan(0);
+    expect(cliente.notificaciones.length).toBeGreaterThan(0);
+    expect(cliente.consultasEstilo).toEqual([]);
+    expect(resultado.cuentasVinculadas).toHaveLength(3);
+  });
 
-    // Servicios (4 a 6 por barbería)
-    const conteoServicios = await baseDatos.servicio.groupBy({
-      by: ['barberiaId'],
-      _count: { _all: true },
-    });
-    for (const fila of conteoServicios) {
-      expect(fila._count._all).toBeGreaterThanOrEqual(4);
-      expect(fila._count._all).toBeLessThanOrEqual(7);
+  it('una pasada de las tareas automáticas no avisa en cadena ni llama a servicios externos', async () => {
+    const push = vi.fn(async () => ({ tokensInvalidos: [] }));
+    fijarEnvioNotificaciones({ enviar: push });
+    const correo = crearEnvioCorreoMemoria();
+    fijarEnvioCorreo(correo);
+    const red = vi.spyOn(globalThis, 'fetch');
+    const antes = await baseDatos.notificacion.findMany({ select: { id: true } });
+    const suscripciones = await baseDatos.suscripcion.findMany({ orderBy: { barberiaId: 'asc' } });
+
+    fijarAhora(MIERCOLES);
+    for (const tarea of [
+      revisarSuscripciones,
+      vencerAnticipos,
+      recordarCitas,
+      ofrecerHorariosLiberados,
+      solicitarResenas,
+      recordarVolver,
+      avisarOperacionPanel,
+      resumirSemana,
+      limpiarNotificaciones,
+      limpiarArchivos,
+    ]) {
+      await tarea();
     }
 
-    // Barberos (1 inactivo con portafolio + activos + 2 barberos vinculados)
-    expect(resultado.conteos.barberosInactivos).toBe(1);
-    expect(resultado.conteos.barberosActivos).toBeGreaterThanOrEqual(14);
-    expect(resultado.conteos.fotosPortafolio).toBeGreaterThanOrEqual(90);
-
-    // Citas en todos los estados, sin cuenta y con notas; sin ConsultaEstilo, UsoPruebatelo ni foto de referencia
-    const { citasPorEstado } = resultado.conteos;
-    expect(citasPorEstado.COMPLETADA).toBeGreaterThanOrEqual(35);
-    expect(citasPorEstado.CONFIRMADA).toBeGreaterThanOrEqual(5);
-    expect(citasPorEstado.PENDIENTE).toBeGreaterThanOrEqual(5);
-    expect(citasPorEstado.CANCELADA).toBeGreaterThanOrEqual(4);
-    expect(citasPorEstado.AUSENTE).toBeGreaterThanOrEqual(4);
-    expect(resultado.conteos.pagos).toBe(citasPorEstado.COMPLETADA);
-
-    const [
-      citasSinCuenta,
-      citasConNotas,
-      citasConFotoRef,
-      consultasEstilo,
-      usosPruebatelo,
-      usuariosSinTerminos,
-      notifsLeidas,
-      notifsNoLeidas,
-    ] = await Promise.all([
-      baseDatos.cita.count({ where: { clienteId: null, nombreCliente: { not: null } } }),
-      baseDatos.cita.count({ where: { notas: { not: null } } }),
-      baseDatos.cita.count({ where: { archivoFotoReferencia: { not: null } } }),
-      baseDatos.consultaEstilo.count(),
-      baseDatos.usoPruebatelo.count(),
-      baseDatos.usuario.count({
-        where: {
-          OR: [
-            { versionTerminos: { not: VERSION_TERMINOS_VIGENTE } },
-            { terminosAceptadosEn: null },
-          ],
-        },
-      }),
-      baseDatos.notificacion.count({ where: { leidaEn: { not: null } } }),
-      baseDatos.notificacion.count({ where: { leidaEn: null } }),
-    ]);
-    expect(citasSinCuenta).toBeGreaterThanOrEqual(4);
-    expect(citasConNotas).toBeGreaterThanOrEqual(5);
-    expect(citasConFotoRef).toBe(0);
-    expect(consultasEstilo).toBe(0);
-    expect(usosPruebatelo).toBe(0);
-    expect(usuariosSinTerminos).toBe(0);
-    expect(notifsLeidas).toBeGreaterThanOrEqual(2);
-    expect(notifsNoLeidas).toBeGreaterThanOrEqual(3);
-
-    // Reseñas, reporte, bloqueos, lista de espera, favoritos e imágenes en almacén
-    expect(resultado.conteos.resenas).toBeGreaterThanOrEqual(20);
-    const resenasSembradas = await baseDatos.resena.findMany({ select: { comentario: true } });
-    const comentarios = resenasSembradas.map((r) => r.comentario).filter(Boolean);
-    expect(new Set(comentarios).size).toBe(comentarios.length);
-    expect(resultado.conteos.reportesResena).toBe(1);
-    expect(resultado.conteos.bloqueos).toBe(2);
-    expect(resultado.conteos.listaEspera).toBe(4);
-    expect(resultado.conteos.favoritos).toBe(10);
-    expect(almacen.guardados.length).toBeGreaterThanOrEqual(
-      5 +
-        resultado.conteos.barberosActivos +
-        resultado.conteos.barberosInactivos +
-        resultado.conteos.fotosPortafolio,
+    const nuevas = await baseDatos.notificacion.findMany({
+      where: { id: { notIn: antes.map((a) => a.id) } },
+      select: { tipo: true, titulo: true },
+    });
+    console.log('Avisos nuevos tras una pasada de las tareas:', nuevas);
+    expect(nuevas).toEqual([]);
+    expect(await baseDatos.notificacion.count()).toBe(antes.length);
+    expect(await baseDatos.suscripcion.findMany({ orderBy: { barberiaId: 'asc' } })).toEqual(
+      suscripciones,
     );
-
-    // Vinculación Firebase: 2 clientes + 2 propietarios + 2 barberos = 6 entradas.
-    // dueno.real quedó como PROPIETARIO en Guayaquil y BARBERO en Manta (distinta barbería).
-    expect(resultado.cuentasVinculadas).toHaveLength(6);
-    const duenoReal = await baseDatos.usuario.findUniqueOrThrow({
-      where: { correo: 'dueno.real@correo.com' },
-      include: { membresias: true },
+    expect(correo.enviados()).toHaveLength(0);
+    expect(red).not.toHaveBeenCalled();
+    const pendiente = await baseDatos.cita.findUniqueOrThrow({
+      where: { id: resultado.anticipoPendienteCitaId! },
     });
-    expect(duenoReal.firebaseUid).toBeNull();
-    expect(duenoReal.claveHash).toBeNull();
-    expect(duenoReal.nombre).not.toMatch(/Propietario|Barbero/i);
-    expect(duenoReal.membresias).toHaveLength(2);
-    const barberoReal = await baseDatos.usuario.findUniqueOrThrow({
-      where: { correo: 'barbero.real@correo.com' },
-    });
-    expect(barberoReal.nombre).not.toMatch(/Propietario|Barbero/i);
-    expect(new Set(duenoReal.membresias.map((m) => m.barberiaId)).size).toBe(2);
+    expect(pendiente.estado).toBe('PENDIENTE');
+  }, 60_000);
 
-    // SEMILLA_CORREOS_CLIENTES: el primer cliente real reemplaza a cliente1 y hereda citas pasadas,
-    // citas próximas, reseñas y favoritos, sin clave propia ni firebaseUid.
-    const clienteReal = await baseDatos.usuario.findUniqueOrThrow({
-      where: { correo: 'cliente.real@correo.com' },
-      include: { citas: true, resenas: true, favoritos: true },
-    });
-    expect(clienteReal.firebaseUid).toBeNull();
-    expect(clienteReal.claveHash).toBeNull();
-    expect(clienteReal.citas.some((c) => c.estado === 'COMPLETADA')).toBe(true);
-    expect(
-      clienteReal.citas.some(
-        (c) =>
-          (c.estado === 'PENDIENTE' || c.estado === 'CONFIRMADA') && c.iniciaEn > LUNES_EN_JORNADA,
-      ),
-    ).toBe(true);
-    expect(clienteReal.resenas.length).toBeGreaterThanOrEqual(1);
-    expect(clienteReal.favoritos.length).toBeGreaterThanOrEqual(1);
-
-    // Clientes que no vuelven (D-69) detectados por el endpoint real en Guayaquil
-    const guayaquil = barberias.find((b) => b.nombre === 'Fades del Malecón')!;
-    const propietario1 = await baseDatos.usuario.findUniqueOrThrow({
-      where: { correo: 'propietario1@barberly.test' },
-    });
-    const sesion = await crearSesionDePrueba({ usuarioId: propietario1.id });
-    const resInactivos = await request(app)
-      .get(`/api/v1/barberias/${guayaquil.id}/clientes/inactivos`)
-      .set('Authorization', `Bearer ${sesion.tokenAcceso}`);
-    expect(resInactivos.status).toBe(200);
-    expect((resInactivos.body.datos as unknown[]).length).toBeGreaterThanOrEqual(3);
-  }, 30_000);
-
-  it('omite la cita en curso con aviso fuera de horario (domingo temprano), rota imágenes locales con fallback y limpia AlmacenLocal', async () => {
-    const carpetaTemp = await mkdtemp(join(tmpdir(), 'barberly-semilla-demo-'));
-    const carpetaImagenes = join(carpetaTemp, 'imagenes');
-    const carpetaAlmacen = join(carpetaTemp, 'almacen');
-
-    try {
-      await mkdir(join(carpetaImagenes, 'portadas'), { recursive: true });
-      await mkdir(join(carpetaImagenes, 'portafolio', 'fade'), { recursive: true });
-
-      const jpgValido = await jpgDePrueba();
-
-      await writeFile(join(carpetaImagenes, 'portadas', '01-local.jpg'), jpgValido);
-      await writeFile(join(carpetaImagenes, 'portadas', 'ignorar.txt'), 'no es imagen');
-      // Archivo corrupto con extensión .jpg para probar el aviso y fallback sin abortar
-      await writeFile(join(carpetaImagenes, 'portafolio', 'fade', 'corrupta.jpg'), 'no-es-jpeg');
-
-      const almacenLocal = new AlmacenLocal(carpetaAlmacen);
-      await almacenLocal.guardar('barberias/huerfana/portada-vieja.jpg', jpgValido);
-      fijarAlmacenArchivos(almacenLocal);
-
-      const resultado = await sembrarDemo({
-        tamanoImagen: 64,
-        carpetaImagenes,
-        ahora: DOMINGO_ANTES_APERTURA,
-        silencioso: true,
+  it('al cancelar la cita indicada, cliente.espera recibe un solo «horario liberado»', async () => {
+    fijarAhora(MIERCOLES);
+    const espera = await cuenta('cliente.espera');
+    const activo = await cuenta('cliente.activo');
+    const contar = () =>
+      baseDatos.notificacion.count({
+        where: { usuarioId: espera.id, tipo: 'HORARIO_LIBERADO' },
       });
+    expect(await contar()).toBe(0);
 
-      // Fuera de horario: cita en curso omitida con aviso claro
-      expect(resultado.citaEnCursoCreada).toBe(false);
-      expect(resultado.avisos.some((a) => a.includes('Cita "en curso" omitida'))).toBe(true);
-      // Archivo corrupto generó aviso sin abortar, y sin fotos válidas no se siembran recuadros (A12)
-      expect(resultado.avisos.some((a) => a.includes('corrupta.jpg'))).toBe(true);
+    await cancelarCita(activo.id, resultado.listaEspera.citaId, {});
+    await ofrecerHorariosLiberados();
+    await ofrecerHorariosLiberados();
+
+    expect(await contar()).toBe(1);
+  }, 60_000);
+});
+
+describe('Semilla de demostración: fechas y repetición (D-132)', () => {
+  const fechas = [
+    ['lunes antes de abrir', '2026-12-28T06:30:00'],
+    ['domingo por la noche', '2026-12-27T22:15:00'],
+    ['fin de mes y de año', '2026-12-31T23:30:00'],
+    ['primer día del año', '2027-01-01T00:20:00'],
+  ] as const;
+
+  it.each(fechas)(
+    'siembra sin carpeta de imágenes en %s',
+    async (_nombre, iso) => {
+      fijarAlmacenArchivos(new AlmacenArchivosDePrueba());
+      const resultado = await sembrar({
+        ahora: enGuayaquil(iso),
+        volumen: 0.1,
+        carpetaImagenes: join(carpetaImagenes, 'no-existe'),
+      });
+      expect(resultado.conteos.barberias).toBe(9);
       expect(resultado.conteos.fotosPortafolio).toBe(0);
-      // El almacén local fue limpiado antes de sembrar (la huérfana ya no existe)
-      const clavesFinales = await almacenLocal.listar('');
-      expect(clavesFinales).not.toContain('barberias/huerfana/portada-vieja.jpg');
-      expect(clavesFinales.some((clave) => clave.includes('/portafolio-'))).toBe(false);
-      expect(clavesFinales.some((clave) => clave.startsWith('barberias/'))).toBe(true);
-    } finally {
-      await rm(carpetaTemp, { recursive: true, force: true });
-    }
-  }, 30_000);
+      expect(resultado.anticipoPendienteCitaId).not.toBeNull();
+    },
+    120_000,
+  );
+
+  it('dos ejecuciones seguidas dan los mismos datos', async () => {
+    fijarAlmacenArchivos(new AlmacenArchivosDePrueba());
+    const huella = async () => {
+      const citas = await baseDatos.cita.findMany({
+        where: { estado: { not: 'PENDIENTE' } },
+        orderBy: { id: 'asc' },
+        select: { id: true, iniciaEn: true, estado: true },
+      });
+      return JSON.stringify(citas);
+    };
+    await sembrar({ volumen: 0.1 });
+    const primera = await huella();
+    await sembrar({ volumen: 0.1 });
+    expect(await huella()).toBe(primera);
+  }, 180_000);
 });

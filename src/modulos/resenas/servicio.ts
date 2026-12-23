@@ -95,7 +95,7 @@ function normalizarComentario(comentario: string | null | undefined): string | n
   return limpio.length === 0 ? null : limpio;
 }
 
-async function recalcularCalificacionBarberia(
+export async function recalcularCalificacionBarberia(
   tx: Prisma.TransactionClient,
   barberiaId: string,
 ): Promise<void> {
