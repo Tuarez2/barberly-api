@@ -580,10 +580,10 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.230 | API: corte ofrecido (condición única) y asesor sin barbería | IA-04, RN-29, RN-30, D-131 | `funcionalidad/cortes-completos` | T10.229 | hecha |
 | T10.231 | API: asesor desde una barbería por cortes | IA-03, IA-04, RN-30, D-131 | `funcionalidad/cortes-completos` | T10.230 | hecha |
 | T10.232 | API: estilos con fotos, IA del portafolio y del servicio, y vista en `evaluar:cortes` | IA-10, D-74, D-77, D-131 | `funcionalidad/cortes-completos` | T10.231 | hecha |
-| T10.233 | Panel: selector de cortes del servicio y filtro de trabajos | ADM-02, D-131 | `funcionalidad/cortes-completos` | T10.232 | pendiente |
-| T10.234 | App: asesor con los cortes (aviso sin cortes y desde una barbería) | IA-03, IA-04, D-131 | `funcionalidad/cortes-completos` | T10.233 | pendiente |
-| T10.235 | App: foto según el corte | IA-10, RN-27, D-131 | `funcionalidad/cortes-completos` | T10.234 | pendiente |
-| T10.236 | App: hoja del barbero para elegir estilo y filtro de la galería | D-74, D-131 | `funcionalidad/cortes-completos` | T10.235 | pendiente |
+| T10.233 | Panel: selector de cortes del servicio y filtro de trabajos | ADM-02, D-131 | `funcionalidad/cortes-completos` | T10.232 | hecha |
+| T10.234 | App: asesor con los cortes (aviso sin cortes y desde una barbería) | IA-03, IA-04, D-131 | `funcionalidad/cortes-completos` | T10.233 | hecha |
+| T10.235 | App: foto según el corte | IA-10, RN-27, D-131 | `funcionalidad/cortes-completos` | T10.234 | hecha |
+| T10.236 | App: hoja del barbero para elegir estilo y filtro de la galería | D-74, D-131 | `funcionalidad/cortes-completos` | T10.235 | hecha |
 | T10.237 | App: avisar si la foto de lado está demasiado girada. Señales: (1) el giro pasa de un máximo, (2) el rostro desaparece tras un giro grande, (3) en una foto fija no hay rostro o el giro pasa del máximo. **Condición previa:** medir en el teléfono, con cada cámara, el giro que marca el panel de desarrollo a medio lado, en perfil completo y más allá | IA-02, RN-27, D-131 | por definir | T10.236 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio

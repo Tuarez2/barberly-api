@@ -376,6 +376,18 @@ describe('D-49: etiquetasEstilo con la lista fija ESTILOS_CORTE', () => {
     expect(datos.etiquetasEstilo).toEqual(['fade', 'undercut']);
   });
 
+  it('D-131: un servicio con los 111 cortes se crea y se edita sin pasar el límite del cuerpo', async () => {
+    const todos = ESTILOS_CORTE.map((estilo) => estilo.codigo);
+
+    const datos = await crearBien({ ...SERVICIO_VALIDO, etiquetasEstilo: todos });
+    const editado = await editarBien(datos.id as string, {
+      etiquetasEstilo: [...todos].reverse(),
+    });
+
+    expect(datos.etiquetasEstilo).toHaveLength(111);
+    expect(editado.etiquetasEstilo).toEqual([...todos].reverse());
+  });
+
   it('D-49: omitido o [] da []', async () => {
     const omitido = await crearBien({ ...SERVICIO_VALIDO, nombre: 'Sin etiquetas' });
     const vacio = await crearBien({
