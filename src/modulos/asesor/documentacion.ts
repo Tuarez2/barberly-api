@@ -79,7 +79,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
         'DATOS_INVALIDOS (archivo ausente, > 5 MB, tipo distinto a JPEG/PNG o campos extra) o IMAGEN_NO_VALIDA (no descuenta)',
       ),
       429: respuestaError(
-        'LIMITE_IA_ALCANZADO (con detalles.renuevaEn, RN-29) o DEMASIADAS_SOLICITUDES (otra consulta en curso, RN-IA-C)',
+        'LIMITE_IA_ALCANZADO (con detalles.renuevaEn, RN-29) o DEMASIADAS_SOLICITUDES: tope de intentos por hora o por día (con detalles.renuevaEn, D-129), u otra consulta o subida en curso (sin detalles, RN-IA-C)',
       ),
       503: respuestaError('IA_NO_DISPONIBLE: fallo, salida inválida o timeout; no descuenta'),
     },
@@ -188,7 +188,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
         'DATOS_INVALIDOS (archivo ausente, > 5 MB, no JPEG/PNG o campos extra) o IMAGEN_NO_VALIDA (no descuenta)',
       ),
       429: respuestaError(
-        'LIMITE_IA_ALCANZADO (con detalles.renuevaEn, RN-29) o DEMASIADAS_SOLICITUDES (otra consulta en curso, RN-IA-C)',
+        'LIMITE_IA_ALCANZADO (con detalles.renuevaEn, RN-29) o DEMASIADAS_SOLICITUDES: tope de intentos por hora o por día (con detalles.renuevaEn, D-129), u otra consulta o subida en curso (sin detalles, RN-IA-C)',
       ),
       503: respuestaError(
         'IA_NO_DISPONIBLE: el proveedor falló, devolvió una salida inválida o no respondió a tiempo; no descuenta',

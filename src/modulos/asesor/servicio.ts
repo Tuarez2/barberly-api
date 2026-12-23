@@ -35,6 +35,7 @@ import {
   type RespuestaBarberiasPorEstilo,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { exigirCupoIntentoAsesor } from '../../compartido/limites';
 import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
 import {
   barberiaAceptaReservas,
@@ -70,6 +71,7 @@ import {
 } from './esquemas';
 import type { FormularioPruebatelo } from './imagen';
 import { indicacionSegura } from './indicacion';
+import { exigirClienteConectado } from './cancelacion';
 
 const ESTILOS_POR_CODIGO = new Map<CodigoEstiloCorte, EstiloCorte>(
   ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo]),
@@ -324,30 +326,66 @@ function fallaProveedor(motivo: 'error' | 'tiempo' | 'salida', operacion: string
 
 // CU-16 A4: error (tambien sincrono) o tiempo maximo (IA_TIEMPO_MAXIMO_MS, leido en cada
 // llamada): IA_NO_DISPONIBLE. Una respuesta tardia se ignora. La salida se valida despues.
-async function llamarProveedor(operacion: string, tarea: () => Promise<unknown>): Promise<unknown> {
+// D-129: si el cliente cierra la conexion se deja de esperar; no es una falla del proveedor.
+async function llamarProveedor(
+  operacion: string,
+  tarea: () => Promise<unknown>,
+  senal?: AbortSignal,
+): Promise<unknown> {
   let temporizador: NodeJS.Timeout | undefined;
   const vencida = Symbol('vencida');
   const plazo = new Promise<typeof vencida>((resolver) => {
     temporizador = setTimeout(() => resolver(vencida), configuracion.IA_TIEMPO_MAXIMO_MS);
   });
+  let alCancelar: () => void = () => undefined;
+  const cancelada = new Promise<void>((resolver) => {
+    alCancelar = () => resolver();
+    senal?.addEventListener('abort', alCancelar, { once: true });
+  });
   const llamada = Promise.resolve().then(tarea);
-  // Si vence el plazo, el rechazo tardio no queda sin manejar.
+  // Si vence el plazo o se cancela, el rechazo tardio no queda sin manejar.
   llamada.catch(() => undefined);
   let salida: unknown;
   try {
-    salida = await Promise.race([llamada, plazo]);
+    salida = await Promise.race([llamada, plazo, cancelada]);
   } catch {
+    if (senal) exigirClienteConectado(senal);
     throw fallaProveedor('error', operacion);
   } finally {
     clearTimeout(temporizador);
+    senal?.removeEventListener('abort', alCancelar);
   }
+  if (senal) exigirClienteConectado(senal);
   if (salida === vencida) throw fallaProveedor('tiempo', operacion);
   return salida;
 }
 
+// D-129: a quien se le cuenta el intento y como sabe el servicio que el cliente ya se fue.
+interface ControlConsulta {
+  usuarioId: string;
+  senal: AbortSignal;
+}
+
+// Justo antes de llamar al proveedor: con el cliente desconectado no se llama ni se cuenta; si no,
+// cuenta un intento contra el tope por hora y por dia.
+function contarIntento({ usuarioId, senal }: ControlConsulta): void {
+  exigirClienteConectado(senal);
+  const { inicio, renuevaEn } = diaLimite(ahora());
+  exigirCupoIntentoAsesor(usuarioId, { inicio, renuevaEn });
+}
+
 // Salida fuera del esquema Zod: IA_NO_DISPONIBLE.
-async function analizar(entrada: EntradaAsesorEstilo): Promise<SalidaValidadaAsesorEstilo> {
-  const salida = await llamarProveedor('analizar', () => proveedorAsesorEstilo().analizar(entrada));
+async function analizar(
+  entrada: EntradaAsesorEstilo,
+  control: ControlConsulta,
+): Promise<SalidaValidadaAsesorEstilo> {
+  contarIntento(control);
+  const { senal } = control;
+  const salida = await llamarProveedor(
+    'analizar',
+    () => proveedorAsesorEstilo().analizar(entrada, { senal }),
+    senal,
+  );
   const resultado = esquemaSalidaAsesorEstilo.safeParse(salida);
   if (!resultado.success) throw fallaProveedor('salida', 'analizar');
   return resultado.data;
@@ -355,9 +393,14 @@ async function analizar(entrada: EntradaAsesorEstilo): Promise<SalidaValidadaAse
 
 async function analizarEstilos(
   entrada: EntradaAsesorEstilos,
+  control: ControlConsulta,
 ): Promise<SalidaValidadaAsesorEstilos> {
-  const salida = await llamarProveedor('analizarEstilos', () =>
-    proveedorAsesorEstilo().analizarEstilos(entrada),
+  contarIntento(control);
+  const { senal } = control;
+  const salida = await llamarProveedor(
+    'analizarEstilos',
+    () => proveedorAsesorEstilo().analizarEstilos(entrada, { senal }),
+    senal,
   );
   const resultado = esquemaSalidaAsesorEstilos.safeParse(salida);
   if (!resultado.success) throw fallaProveedor('salida', 'analizarEstilos');
@@ -403,8 +446,12 @@ function filtrarEstilosRecomendados(
 export async function recomendarEstiloApp(
   contexto: ContextoConsultaEstiloApp,
   fotos: readonly FotoAsesorEstilo[],
+  senal: AbortSignal,
 ): Promise<DatosConsultaEstiloApp> {
-  const salida = await analizarEstilos({ fotos, estilos: ESTILOS_CORTE });
+  const salida = await analizarEstilos(
+    { fotos, estilos: ESTILOS_CORTE },
+    { usuarioId: contexto.usuarioId, senal },
+  );
   if (!salida.imagenUtil) {
     throw new ErrorNegocio(
       'IMAGEN_NO_VALIDA',
@@ -420,20 +467,22 @@ export async function recomendarEstiloApp(
     largoCabello: salida.rasgos.largoCabello,
     notas: salida.rasgos.notas ?? null,
   };
-  const [consulta, pruebateloDisponible, pruebas] = await Promise.all([
-    baseDatos.consultaEstilo.create({
-      data: {
-        usuarioId: contexto.usuarioId,
-        barberiaId: null,
-        rasgos,
-        recomendaciones: elegidas,
-        creadoEn: ahora(),
-      },
-      select: { id: true },
-    }),
+  const [pruebateloDisponible, pruebas] = await Promise.all([
     pruebateloActivo(contexto.usuarioId),
     resumenPruebasDelMes(contexto.usuarioId),
   ]);
+  // D-129: se guarda al final y sin esperas en medio; si ya se guardo, la consulta cuenta.
+  exigirClienteConectado(senal);
+  const consulta = await baseDatos.consultaEstilo.create({
+    data: {
+      usuarioId: contexto.usuarioId,
+      barberiaId: null,
+      rasgos,
+      recomendaciones: elegidas,
+      creadoEn: ahora(),
+    },
+    select: { id: true },
+  });
 
   const recomendaciones = elegidas.flatMap(
     ({ codigoEstilo, motivo, indicacionBarbero }): RecomendacionEstiloApp[] => {
@@ -682,6 +731,7 @@ async function barberosPorServicio(
 export async function recomendarEstilo(
   contexto: ContextoConsultaEstilo,
   fotos: readonly FotoAsesorEstilo[],
+  senal: AbortSignal,
 ): Promise<DatosConsultaEstilo> {
   const servicios = await baseDatos.servicio.findMany({
     where: { barberiaId: contexto.barberiaId, activo: true },
@@ -704,7 +754,7 @@ export async function recomendarEstilo(
       : {}),
   }));
 
-  const salida = await analizar({ fotos, catalogo });
+  const salida = await analizar({ fotos, catalogo }, { usuarioId: contexto.usuarioId, senal });
   if (!salida.imagenUtil) {
     throw new ErrorNegocio(
       'IMAGEN_NO_VALIDA',
@@ -721,24 +771,25 @@ export async function recomendarEstilo(
     largoCabello: salida.rasgos.largoCabello,
     notas: salida.rasgos.notas ?? null,
   };
-  const [barberos, consulta, pruebateloDisponible, pruebas] = await Promise.all([
+  const [barberos, pruebateloDisponible, pruebas] = await Promise.all([
     barberosPorServicio(
       contexto.barberiaId,
       elegidas.map((elegida) => elegida.servicioId),
     ),
-    baseDatos.consultaEstilo.create({
-      data: {
-        usuarioId: contexto.usuarioId,
-        barberiaId: contexto.barberiaId,
-        rasgos,
-        recomendaciones: elegidas,
-        creadoEn: ahora(),
-      },
-      select: { id: true },
-    }),
     pruebateloActivo(contexto.usuarioId),
     resumenPruebasDelMes(contexto.usuarioId),
   ]);
+  exigirClienteConectado(senal);
+  const consulta = await baseDatos.consultaEstilo.create({
+    data: {
+      usuarioId: contexto.usuarioId,
+      barberiaId: contexto.barberiaId,
+      rasgos,
+      recomendaciones: elegidas,
+      creadoEn: ahora(),
+    },
+    select: { id: true },
+  });
 
   const recomendaciones = elegidas.flatMap((elegida): RecomendacionEstilo[] => {
     const { servicioId, motivo, indicacionBarbero } = elegida;
