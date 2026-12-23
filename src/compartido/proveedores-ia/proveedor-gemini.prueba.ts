@@ -331,6 +331,7 @@ describe('ProveedorGemini: resiliencia, respaldo unico y logs sin datos sensible
           renuevaEn: new Date('2026-12-07T05:00:00.000Z'),
         },
         [{ rol: 'frente', imagen: IMAGEN_PRUEBA, tipoMime: 'image/jpeg' }],
+        new AbortController().signal,
       ),
     ).rejects.toMatchObject({
       codigo: 'IA_NO_DISPONIBLE',
@@ -650,5 +651,105 @@ describe('ProveedorGemini: costos (D-102, T10.68)', () => {
       ).analizar(ENTRADA_CATALOGO),
     ).rejects.toThrow('Gemini no respondio');
     expect(spyInfo).not.toHaveBeenCalled();
+  });
+});
+
+describe('D-129: cancelacion del cliente en ProveedorGemini', () => {
+  // Una llamada que solo termina si la abortan.
+  const colgada = (init: RequestInit | undefined) =>
+    new Promise<Response>((_resolver, rechazar) => {
+      const abortar = () => rechazar(new DOMException('aborted', 'AbortError'));
+      if (init?.signal?.aborted) abortar();
+      else init?.signal?.addEventListener('abort', abortar, { once: true });
+    });
+
+  const crear = (fetch: typeof globalThis.fetch) =>
+    new ProveedorGemini(CLAVE_PRUEBA, 'gemini-3.8-flash', 'gemini-3.1-flash-image', {
+      modeloRespaldo: 'gemini-2.5-flash',
+      fetch,
+    });
+
+  const usoCancelado = (modelo: string) => [
+    {
+      evento: 'ia_uso',
+      modulo: 'asesor',
+      proveedor: 'gemini',
+      operacion: 'analizarEstilos',
+      modelo,
+      versionInstrucciones: VERSION_INSTRUCCIONES,
+      resultado: 'cancelada',
+    },
+    'Uso de IA',
+  ];
+
+  it('aborta la llamada, no usa el respaldo y deja ia_uso sin tokens', async () => {
+    const control = new AbortController();
+    const fetch = vi.fn<typeof globalThis.fetch>((_entrada, init) => {
+      setImmediate(() => control.abort());
+      return colgada(init);
+    });
+    const info = vi.spyOn(registro, 'info');
+    const aviso = vi.spyOn(registro, 'warn');
+
+    await expect(
+      crear(fetch).analizarEstilos(ENTRADA_ESTILOS, { senal: control.signal }),
+    ).rejects.toThrow();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls).toEqual([usoCancelado('gemini-3.8-flash')]);
+    expect(aviso).not.toHaveBeenCalled();
+  });
+
+  it('aborta tambien el modelo de respaldo', async () => {
+    const control = new AbortController();
+    const fetch = vi.fn<typeof globalThis.fetch>((entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada.toString();
+      if (modeloDeUrl(url) === 'gemini-3.8-flash') {
+        return Promise.resolve(
+          respuestaJson(503, { error: { code: 503, status: 'UNAVAILABLE', message: 'x' } }),
+        );
+      }
+      setImmediate(() => control.abort());
+      return colgada(init);
+    });
+    const info = vi.spyOn(registro, 'info');
+    const aviso = vi.spyOn(registro, 'warn');
+
+    await expect(
+      crear(fetch).analizarEstilos(ENTRADA_ESTILOS, { senal: control.signal }),
+    ).rejects.toThrow();
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(info.mock.calls).toEqual([usoCancelado('gemini-2.5-flash')]);
+    // Solo el 503 del principal: la cancelacion no es un fallo.
+    expect(aviso).toHaveBeenCalledTimes(1);
+  });
+
+  it('con un 503 y el cliente ya desconectado, el respaldo no se llama', async () => {
+    const control = new AbortController();
+    const fetch = vi.fn<typeof globalThis.fetch>(() => {
+      control.abort();
+      return Promise.resolve(
+        respuestaJson(503, { error: { code: 503, status: 'UNAVAILABLE', message: 'x' } }),
+      );
+    });
+
+    await expect(
+      crear(fetch).analizarEstilos(ENTRADA_ESTILOS, { senal: control.signal }),
+    ).rejects.toThrow();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelada antes de salir: no llama ni registra uso', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const info = vi.spyOn(registro, 'info');
+
+    await expect(
+      crear(fetch).analizarEstilos(ENTRADA_ESTILOS, { senal: AbortSignal.abort() }),
+    ).rejects.toThrow();
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
   });
 });

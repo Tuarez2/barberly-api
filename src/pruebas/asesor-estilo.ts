@@ -27,6 +27,7 @@ import { crc32, deflateSync } from 'node:zlib';
 
 import { baseDatos } from '../compartido/base-datos';
 import type { EstiloCorte } from '../compartido/contrato';
+import { reiniciarLimites } from '../compartido/limites';
 import {
   type EntradaAsesorEstilo,
   type EntradaAsesorEstilos,
@@ -389,6 +390,8 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
 export const proveedorAsesorDePrueba = new ProveedorAsesorDePrueba();
 
 export function instalarProveedorAsesorDePrueba(): void {
+  // D-129: cada caso empieza sin intentos al asesor acumulados.
+  reiniciarLimites();
   proveedorAsesorDePrueba.reiniciar();
   contadorConsultas = 0;
   contadorUsos = 0;
@@ -397,6 +400,7 @@ export function instalarProveedorAsesorDePrueba(): void {
 
 // El ProveedorSimulado de produccion, sin doble en medio (PO-11).
 export function instalarProveedorSimulado(): void {
+  reiniciarLimites();
   fijarProveedorAsesorEstilo(new ProveedorSimulado());
 }
 
