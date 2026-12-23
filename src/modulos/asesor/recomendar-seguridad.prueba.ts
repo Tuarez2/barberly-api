@@ -25,6 +25,7 @@ import {
   proveedorAsesorDePrueba as proveedor,
   RASGOS_PRUEBA,
   salidaDePrueba,
+  crearBarberiaQueOfreceDePrueba,
 } from '../../pruebas/asesor-estilo';
 import { escenarioBase, IDS_PRUEBA, limpiarBase } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
@@ -203,6 +204,11 @@ beforeEach(async () => {
   ip = `10.8.${Math.floor(numeroPrueba / 250)}.${(numeroPrueba % 250) + 1}`;
   await limpiarBase();
   await escenarioBase();
+  // D-131: sin cortes marcados el asesor recomienda servicios, que es lo que prueba este archivo; el
+  // flujo por cortes se prueba en barberia-cortes.prueba.ts.
+  await baseDatos.servicio.updateMany({ data: { etiquetasEstilo: [] } });
+  // El asesor sin barberia si necesita cortes ofrecidos.
+  await crearBarberiaQueOfreceDePrueba();
   await baseDatos.usuario.update({
     where: { id: CLIENTE },
     data: { consentimientoIaEn: new Date('2026-11-01T15:00:00.000Z') },
@@ -239,7 +245,7 @@ describe('PO-14, HU-IA-04, RN-27, SEG-13: la foto se procesa en memoria y se des
     const [fila] = await baseDatos.consultaEstilo.findMany();
     expect(fila?.rasgos).toEqual({ ...RASGOS_PRUEBA });
     expect(fila?.recomendaciones).toEqual([
-      { servicioId: CORTE, motivo: expect.any(String), indicacionBarbero: expect.any(String) },
+      { servicioId: CORTE, motivo: expect.any(String), indicacionBarbero: null },
     ]);
   });
 

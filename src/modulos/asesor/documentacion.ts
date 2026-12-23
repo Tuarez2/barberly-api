@@ -190,7 +190,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Analizar una foto y recomendar servicios de la barbería (IA-03, IA-04, IA-07)',
     description:
-      'Flujo desde una barbería (D-48, D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB (drena hasta 20 MB si excede); una consulta descuenta 1. Las fotos solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Cada servicio recomendado incluye etiquetasEstilo para habilitar Pruébatelo en la app.',
+      'Flujo desde una barbería (D-48, D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB (drena hasta 20 MB si excede); una consulta descuenta 1. Las fotos solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Si la barbería marca cortes en sus servicios, la IA elige entre los que ofrece y cada recomendación trae `estilo` y el servicio más barato que lo lleva (D-131); si no, elige entre los servicios y `estilo` es null.',
     security: SEGURIDAD_BEARER,
     request: {
       params: z.object({ id: z.uuid() }),

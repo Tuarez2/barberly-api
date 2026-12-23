@@ -40,6 +40,7 @@ import { exigirCupoIntentoAsesor } from '../../compartido/limites';
 import {
   cortesOfrecidos,
   hayCortesOfrecidos,
+  idsServiciosOfrecidos,
   SQL_SERVICIO_OFRECIDO,
 } from '../../compartido/oferta-cortes';
 import type { TipoCabello } from '../../compartido/fichas-corte/diccionario';
@@ -642,10 +643,13 @@ export async function listarBarberiasPorEstilo(
   };
 }
 
-// D-128: la ficha de un servicio es la de su primera etiqueta; sin etiqueta no tiene.
+// D-128: la ficha de un servicio es la de su primera etiqueta recomendable; sin ella no tiene.
 function fichaDeServicio(etiquetasEstilo: string[]) {
-  const codigo = etiquetasEstilo.find(esCodigoEstiloCorte);
-  return codigo ? (FICHAS_CORTE[codigo] ?? null) : null;
+  for (const codigo of etiquetasEstilo) {
+    const ficha = esCodigoEstiloCorte(codigo) ? FICHAS_CORTE[codigo] : undefined;
+    if (ficha) return ficha;
+  }
+  return null;
 }
 
 // RN-30, T5.13: solo servicios activos de la barberia (el catalogo enviado), sin repetidos, en el
@@ -674,7 +678,8 @@ function filtrarRecomendaciones(
   return elegidas;
 }
 
-// IA-04, D-33: barberos con membresia ACTIVO y Usuario activo que ofrecen cada servicio.
+// IA-04, D-33, D-131: barberos que atienden, con membresia ACTIVO y Usuario activo, que ofrecen cada
+// servicio.
 async function barberosPorServicio(
   barberiaId: string,
   servicioIds: string[],
@@ -686,6 +691,7 @@ async function barberosPorServicio(
   const perfiles = await baseDatos.perfilBarbero.findMany({
     where: {
       barberiaId,
+      atiende: true,
       membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
       servicios: { some: { barberiaId, servicioId: { in: servicioIds } } },
     },
@@ -711,15 +717,11 @@ async function barberosPorServicio(
   return porServicio;
 }
 
-// Tras prepararConsultaEstilo, reservarConsultaEnCurso, confirmarLimiteDiario y leerImagen. Se guarda y descuenta solo si
-// el analisis termina, tambien sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no (RN-IA-A).
-export async function recomendarEstilo(
-  contexto: ContextoConsultaEstilo,
-  fotos: readonly FotoAsesorEstilo[],
-  senal: AbortSignal,
-): Promise<DatosConsultaEstilo> {
-  const servicios = await baseDatos.servicio.findMany({
-    where: { barberiaId: contexto.barberiaId, activo: true },
+type ServicioAsesor = Awaited<ReturnType<typeof serviciosActivos>>[number];
+
+function serviciosActivos(barberiaId: string) {
+  return baseDatos.servicio.findMany({
+    where: { barberiaId, activo: true },
     orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
     select: {
       id: true,
@@ -730,6 +732,63 @@ export async function recomendarEstilo(
       duracionMinutos: true,
     },
   });
+}
+
+// D-131: cada corte recomendable que ofrece la barberia, con su servicio mas barato con barbero.
+// `ids` llega del mas barato al mas caro.
+function servicioDeCadaCorte(
+  servicios: ServicioAsesor[],
+  ids: string[],
+): Map<string, ServicioAsesor> {
+  const porId = new Map(servicios.map((servicio) => [servicio.id, servicio]));
+  const porCorte = new Map<string, ServicioAsesor>();
+  for (const id of ids) {
+    const servicio = porId.get(id);
+    if (!servicio) continue;
+    for (const codigo of servicio.etiquetasEstilo) {
+      if (porCorte.has(codigo) || !esCodigoEstiloCorte(codigo) || !FICHAS_CORTE[codigo]) continue;
+      porCorte.set(codigo, servicio);
+    }
+  }
+  return porCorte;
+}
+
+// Lo que se eligio, con el servicio que lo lleva. Sin corte (`codigoEstilo`), es por servicios.
+type ElegidaBarberia = {
+  servicioId: string;
+  codigoEstilo?: CodigoEstiloCorte;
+  motivo: string;
+  indicacionBarbero: string | null;
+};
+
+interface AnalisisBarberia {
+  operacion: 'analizar' | 'analizarEstilos';
+  salida: { imagenUtil: boolean; rasgos: SalidaValidadaAsesorEstilo['rasgos'] };
+  elegidas: ElegidaBarberia[];
+}
+
+// D-131: la IA elige entre los cortes ofrecidos.
+async function analizarPorCortes(
+  porCorte: Map<string, ServicioAsesor>,
+  fotos: readonly FotoAsesorEstilo[],
+  control: ControlConsulta,
+): Promise<AnalisisBarberia> {
+  const estilos = ESTILOS_CORTE.filter((estilo) => porCorte.has(estilo.codigo));
+  const salida = await analizarEstilos({ fotos, estilos }, control);
+  const elegidas = filtrarEstilosRecomendados(
+    salida.recomendaciones,
+    (codigo): codigo is CodigoEstiloCorte => porCorte.has(codigo),
+    (codigo) => FICHAS_CORTE[codigo]?.indicacionBase ?? '',
+  ).map((elegida) => ({ servicioId: porCorte.get(elegida.codigoEstilo)!.id, ...elegida }));
+  return { operacion: 'analizarEstilos', salida, elegidas };
+}
+
+// Sin ningun corte que ofrecer, la IA elige entre los servicios, como antes de D-131.
+async function analizarPorServicios(
+  servicios: ServicioAsesor[],
+  fotos: readonly FotoAsesorEstilo[],
+  control: ControlConsulta,
+): Promise<AnalisisBarberia> {
   const catalogo: ServicioCatalogoAsesor[] = servicios.map((servicio) => ({
     id: servicio.id,
     nombre: servicio.nombre,
@@ -738,8 +797,33 @@ export async function recomendarEstilo(
       ? { etiquetasEstilo: servicio.etiquetasEstilo.join(',') }
       : {}),
   }));
+  const salida = await analizar({ fotos, catalogo }, control);
+  const porId = new Map(servicios.map((servicio) => [servicio.id, servicio]));
+  return {
+    operacion: 'analizar',
+    salida,
+    elegidas: filtrarRecomendaciones(salida.recomendaciones, porId),
+  };
+}
 
-  const salida = await analizar({ fotos, catalogo }, { usuarioId: contexto.usuarioId, senal });
+// Tras prepararConsultaEstilo, reservarConsultaEnCurso, confirmarLimiteDiario y leerImagen. Se guarda y descuenta solo si
+// el analisis termina, tambien sin coincidencias; IMAGEN_NO_VALIDA e IA_NO_DISPONIBLE no (RN-IA-A).
+export async function recomendarEstilo(
+  contexto: ContextoConsultaEstilo,
+  fotos: readonly FotoAsesorEstilo[],
+  senal: AbortSignal,
+): Promise<DatosConsultaEstilo> {
+  const [servicios, idsOfrecidos] = await Promise.all([
+    serviciosActivos(contexto.barberiaId),
+    idsServiciosOfrecidos(contexto.barberiaId),
+  ]);
+  const porCorte = servicioDeCadaCorte(servicios, idsOfrecidos);
+  const control = { usuarioId: contexto.usuarioId, senal };
+
+  const { operacion, salida, elegidas } =
+    porCorte.size > 0
+      ? await analizarPorCortes(porCorte, fotos, control)
+      : await analizarPorServicios(servicios, fotos, control);
   if (!salida.imagenUtil) {
     throw new ErrorNegocio(
       'IMAGEN_NO_VALIDA',
@@ -749,7 +833,6 @@ export async function recomendarEstilo(
   }
 
   const porId = new Map(servicios.map((servicio) => [servicio.id, servicio]));
-  const elegidas = filtrarRecomendaciones(salida.recomendaciones, porId);
   const rasgos = {
     formaRostro: salida.rasgos.formaRostro,
     tipoCabello: salida.rasgos.tipoCabello,
@@ -757,10 +840,9 @@ export async function recomendarEstilo(
     notas: salida.rasgos.notas ?? null,
   };
   const [barberos, pruebateloDisponible, pruebas] = await Promise.all([
-    barberosPorServicio(
-      contexto.barberiaId,
-      elegidas.map((elegida) => elegida.servicioId),
-    ),
+    barberosPorServicio(contexto.barberiaId, [
+      ...new Set(elegidas.map((elegida) => elegida.servicioId)),
+    ]),
     pruebateloActivo(contexto.usuarioId),
     resumenPruebasDelMes(contexto.usuarioId),
   ]);
@@ -777,10 +859,13 @@ export async function recomendarEstilo(
   });
 
   const recomendaciones = elegidas.flatMap((elegida): RecomendacionEstilo[] => {
-    const { servicioId, motivo, indicacionBarbero } = elegida;
+    const { servicioId, codigoEstilo, motivo, indicacionBarbero } = elegida;
     const servicio = porId.get(servicioId);
     if (!servicio) return [];
-    const ficha = fichaDeServicio(servicio.etiquetasEstilo);
+    const estilo = codigoEstilo ? ESTILOS_POR_CODIGO.get(codigoEstilo) : undefined;
+    const ficha = codigoEstilo
+      ? (FICHAS_CORTE[codigoEstilo] ?? null)
+      : fichaDeServicio(servicio.etiquetasEstilo);
     return [
       {
         servicio: {
@@ -791,6 +876,10 @@ export async function recomendarEstilo(
           duracionMinutos: servicio.duracionMinutos,
           etiquetasEstilo: servicio.etiquetasEstilo.filter(esCodigoEstiloCorte),
         },
+        estilo:
+          estilo && codigoEstilo
+            ? { codigo: codigoEstilo, nombre: estilo.nombre, descripcion: estilo.descripcion }
+            : null,
         motivo,
         indicacionBarbero,
         semanasMantenimiento: ficha?.semanasMantenimiento ?? null,
@@ -803,7 +892,7 @@ export async function recomendarEstilo(
   registro.info(
     {
       modulo: 'asesor',
-      operacion: 'analizar',
+      operacion,
       totalRecomendaciones: recomendaciones.length,
       sinCoincidencias: recomendaciones.length === 0,
     },

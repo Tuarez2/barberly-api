@@ -52,3 +52,13 @@ export async function cortesOfrecidos(): Promise<Estilo[]> {
   const ofrecidos = new Set(filas.map((fila) => fila.codigo));
   return RECOMENDABLES.filter((estilo) => ofrecidos.has(estilo.codigo));
 }
+
+// Los servicios ofrecidos de una barberia que ya se comprobo que acepta reservas, del mas barato al
+// mas caro (empate: duracion, nombre, id): el primero que marca un corte es el que lo lleva.
+export async function idsServiciosOfrecidos(barberiaId: string): Promise<string[]> {
+  const filas = await baseDatos.$queryRaw<{ id: string }[]>`
+    SELECT s."id" FROM "servicios" s
+    WHERE s."barberiaId" = ${barberiaId}::uuid AND ${SQL_SERVICIO_OFRECIDO}
+    ORDER BY s."precio" ASC, s."duracionMinutos" ASC, s."nombre" ASC, s."id" ASC`;
+  return filas.map((fila) => fila.id);
+}

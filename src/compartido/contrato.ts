@@ -3454,6 +3454,13 @@ export type RasgosConsultaEstilo = z.infer<typeof esquemaRasgosConsultaEstilo>;
 // D-128: que pedirle al barbero; la API nunca la entrega con medidas ni mas larga.
 export const MAXIMO_INDICACION_BARBERO = 160;
 
+// Asesor de la app sin barberia, POST /asesor-estilo (D-48, D-49): hasta 3 estilos de ESTILOS_CORTE.
+export const esquemaEstiloRecomendado = z.object({
+  codigo: esquemaCodigoEstiloCorte,
+  nombre: z.string(),
+  descripcion: z.string(),
+});
+
 export const esquemaRecomendacionEstilo = z.object({
   servicio: z.object({
     id: z.uuid(),
@@ -3463,9 +3470,12 @@ export const esquemaRecomendacionEstilo = z.object({
     duracionMinutos: z.number().int(),
     etiquetasEstilo: z.array(esquemaCodigoEstiloCorte),
   }),
+  // D-131: el corte recomendado; null si la barberia no ofrece ninguno marcado y se recomiendan
+  // servicios.
+  estilo: esquemaEstiloRecomendado.nullable(),
   motivo: z.string().max(200),
-  // D-128: salen de la ficha de la primera etiqueta del servicio; sin etiqueta, nulos (la
-  // indicacion es entonces la de la IA, o nula si no sirve).
+  // D-128: salen de la ficha del corte; sin corte, de la primera etiqueta recomendable del
+  // servicio, y sin ella son nulos (la indicacion es entonces la de la IA, o nula si no sirve).
   indicacionBarbero: z.string().max(MAXIMO_INDICACION_BARBERO).nullable(),
   semanasMantenimiento: z.number().int().positive().nullable(),
   minutosPeinado: z.number().int().positive().nullable(),
@@ -3492,13 +3502,6 @@ export type DatosConsultaEstilo = z.infer<typeof esquemaDatosConsultaEstilo>;
 export const esquemaRespuestaConsultaEstilo = z.object({ datos: esquemaDatosConsultaEstilo });
 
 export type RespuestaConsultaEstilo = z.infer<typeof esquemaRespuestaConsultaEstilo>;
-
-// Asesor de la app sin barberia, POST /asesor-estilo (D-48, D-49): hasta 3 estilos de ESTILOS_CORTE.
-export const esquemaEstiloRecomendado = z.object({
-  codigo: esquemaCodigoEstiloCorte,
-  nombre: z.string(),
-  descripcion: z.string(),
-});
 
 export type EstiloRecomendado = z.infer<typeof esquemaEstiloRecomendado>;
 
