@@ -142,7 +142,7 @@ async function analizar(proveedor: ProveedorAsesorEstilo, fotos: readonly FotoAs
     resultado.data.recomendaciones,
     (codigo): codigo is string => recomendables.has(codigo),
     (codigo) => cortePorCodigo(codigo)?.indicacionBarbero ?? '',
-  ).map(({ codigoEstilo, motivo, indicacionBarbero }) => ({
+  ).elegidas.map(({ codigoEstilo, motivo, indicacionBarbero }) => ({
     codigo: codigoEstilo,
     nombre: cortePorCodigo(codigoEstilo)?.nombre ?? codigoEstilo,
     motivo,

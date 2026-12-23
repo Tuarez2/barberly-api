@@ -40,7 +40,9 @@ import type {
   SalidaAsesorEstilos,
   SalidaPruebatelo,
 } from './proveedor';
-import { esquemaSalidaAsesorEstilo, esquemaSalidaAsesorEstilos } from './salida';
+import { CAMBIOS, esquemaSalidaAsesorEstilo, esquemaSalidaAsesorEstilos } from './salida';
+
+const MAXIMO_CANDIDATAS = 5;
 
 // D-130: solo un corte «recomendar» se puede recomendar o dibujar.
 function corteRecomendable(codigo: string) {
@@ -80,6 +82,15 @@ function partesFotos(fotos: readonly FotoAsesorEstilo[]) {
   ]);
 }
 
+// D-134: Gemini escribe en este orden, para que mire el corte que ya se lleva antes de recomendar. Si
+// Google respondiera 400 por propertyOrdering, basta quitar su linea: es la unica.
+function enOrden<Propiedades extends Record<string, unknown>>(properties: Propiedades) {
+  return {
+    properties,
+    propertyOrdering: Object.keys(properties),
+  };
+}
+
 // Esquema de respuesta para Gemini (el mismo de salida.ts, que es el que manda).
 const ESQUEMA_RASGOS = {
   type: 'object',
@@ -93,53 +104,47 @@ const ESQUEMA_RASGOS = {
   },
 } as const;
 
-const ESQUEMA_RESPUESTA = {
+const ZONA = { type: 'string', maxLength: 80 } as const;
+
+const ESQUEMA_CORTE_ACTUAL = {
   type: 'object',
   additionalProperties: false,
-  required: ['imagenUtil', 'rasgos', 'recomendaciones'],
-  properties: {
-    imagenUtil: { type: 'boolean' },
-    rasgos: ESQUEMA_RASGOS,
-    recomendaciones: {
-      type: 'array',
-      maxItems: 3,
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['servicioId', 'motivo', 'indicacionBarbero'],
-        properties: {
-          servicioId: { type: 'string' },
-          motivo: { type: 'string', maxLength: 120 },
-          indicacionBarbero: { type: 'string', maxLength: MAXIMO_INDICACION_BARBERO },
-        },
-      },
-    },
-  },
+  required: ['laterales', 'nuca', 'arriba', 'frente'],
+  ...enOrden({ laterales: ZONA, nuca: ZONA, arriba: ZONA, frente: ZONA }),
 } as const;
 
-const ESQUEMA_RESPUESTA_ESTILOS = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['imagenUtil', 'rasgos', 'recomendaciones'],
-  properties: {
-    imagenUtil: { type: 'boolean' },
-    rasgos: ESQUEMA_RASGOS,
-    recomendaciones: {
-      type: 'array',
-      maxItems: 3,
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['codigoEstilo', 'motivo', 'indicacionBarbero'],
-        properties: {
-          codigoEstilo: { type: 'string' },
-          motivo: { type: 'string', maxLength: 120 },
-          indicacionBarbero: { type: 'string', maxLength: MAXIMO_INDICACION_BARBERO },
+// Los dos analisis solo difieren en la clave con la que se nombra lo recomendado.
+function esquemaRespuesta(clave: 'servicioId' | 'codigoEstilo') {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['imagenUtil', 'rasgos', 'corteActual', 'recomendaciones'],
+    ...enOrden({
+      imagenUtil: { type: 'boolean' },
+      rasgos: ESQUEMA_RASGOS,
+      corteActual: ESQUEMA_CORTE_ACTUAL,
+      recomendaciones: {
+        type: 'array',
+        // D-134: hasta 5 candidatas; la API se queda con 3.
+        maxItems: MAXIMO_CANDIDATAS,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: [clave, 'cambio', 'motivo', 'indicacionBarbero'],
+          ...enOrden({
+            [clave]: { type: 'string' },
+            cambio: { type: 'string', enum: CAMBIOS },
+            motivo: { type: 'string', maxLength: 120 },
+            indicacionBarbero: { type: 'string', maxLength: MAXIMO_INDICACION_BARBERO },
+          }),
         },
       },
-    },
-  },
-} as const;
+    }),
+  };
+}
+
+const ESQUEMA_RESPUESTA = esquemaRespuesta('servicioId');
+const ESQUEMA_RESPUESTA_ESTILOS = esquemaRespuesta('codigoEstilo');
 
 const CODIGOS_REINTENTABLES = new Set([429, 503]);
 const ESTADO_GOOGLE_SEGURO = /^[A-Z][A-Z0-9_ -]{1,39}$/;

@@ -83,7 +83,7 @@ import type { FormularioPruebatelo } from './imagen';
 import { exigirClienteConectado } from './cancelacion';
 import {
   filtrarEstilosRecomendados,
-  MAXIMO_RECOMENDACIONES,
+  seleccionarRecomendaciones,
   recortarMotivo,
 } from './recomendaciones';
 
@@ -451,7 +451,7 @@ export async function recomendarEstiloApp(
     );
   }
 
-  const elegidas = filtrarEstilosRecomendados(
+  const { elegidas, descartadas } = filtrarEstilosRecomendados(
     salida.recomendaciones,
     // D-131: solo lo que se le envio; un codigo valido pero sin barberia que lo haga no sale.
     (codigo): codigo is CodigoEstiloCorte => codigosOfrecidos.has(codigo),
@@ -508,6 +508,7 @@ export async function recomendarEstiloApp(
       modulo: 'asesor',
       operacion: 'analizarEstilos',
       totalRecomendaciones: recomendaciones.length,
+      ...(descartadas > 0 ? { descartadasPorCambio: descartadas } : {}),
       sinCoincidencias: recomendaciones.length === 0,
     },
     'Consulta de estilo completada',
@@ -652,30 +653,27 @@ function fichaDeServicio(etiquetasEstilo: string[]) {
   return null;
 }
 
-// RN-30, T5.13: solo servicios activos de la barberia (el catalogo enviado), sin repetidos, en el
-// orden del proveedor, hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio.
+// RN-30, T5.13, D-134: solo servicios activos de la barberia (el catalogo enviado), seleccionados como
+// los cortes y con el motivo recortado a 120 caracteres en el ultimo espacio.
 function filtrarRecomendaciones(
   recomendaciones: SalidaValidadaAsesorEstilo['recomendaciones'],
   catalogo: Map<string, { etiquetasEstilo: string[] }>,
-): { servicioId: string; motivo: string; indicacionBarbero: string | null }[] {
-  const elegidas: { servicioId: string; motivo: string; indicacionBarbero: string | null }[] = [];
-  for (const recomendacion of recomendaciones) {
-    if (elegidas.length === MAXIMO_RECOMENDACIONES) break;
+) {
+  const { elegidas, descartadas } = seleccionarRecomendaciones(recomendaciones, (recomendacion) => {
     const servicioId = recomendacion.servicioId.trim().toLowerCase();
-    const servicio = catalogo.get(servicioId);
-    if (!servicio) continue;
-    if (elegidas.some((elegida) => elegida.servicioId === servicioId)) continue;
-    const ficha = fichaDeServicio(servicio.etiquetasEstilo);
-    elegidas.push({
+    return catalogo.has(servicioId) ? servicioId : null;
+  });
+  return {
+    elegidas: elegidas.map(({ clave: servicioId, candidata }) => ({
       servicioId,
-      motivo: recortarMotivo(recomendacion.motivo),
+      motivo: recortarMotivo(candidata.motivo),
       indicacionBarbero:
-        indicacionSegura(recomendacion.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
-        ficha?.indicacionBase ??
+        indicacionSegura(candidata.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
+        fichaDeServicio(catalogo.get(servicioId)?.etiquetasEstilo ?? [])?.indicacionBase ??
         null,
-    });
-  }
-  return elegidas;
+    })),
+    descartadas,
+  };
 }
 
 // IA-04, D-33, D-131: barberos que atienden, con membresia ACTIVO y Usuario activo, que ofrecen cada
@@ -765,6 +763,7 @@ interface AnalisisBarberia {
   operacion: 'analizar' | 'analizarEstilos';
   salida: { imagenUtil: boolean; rasgos: SalidaValidadaAsesorEstilo['rasgos'] };
   elegidas: ElegidaBarberia[];
+  descartadas: number;
 }
 
 // D-131: la IA elige entre los cortes ofrecidos.
@@ -775,12 +774,16 @@ async function analizarPorCortes(
 ): Promise<AnalisisBarberia> {
   const estilos = ESTILOS_CORTE.filter((estilo) => porCorte.has(estilo.codigo));
   const salida = await analizarEstilos({ fotos, estilos }, control);
-  const elegidas = filtrarEstilosRecomendados(
+  const filtradas = filtrarEstilosRecomendados(
     salida.recomendaciones,
     (codigo): codigo is CodigoEstiloCorte => porCorte.has(codigo),
     (codigo) => FICHAS_CORTE[codigo]?.indicacionBase ?? '',
-  ).map((elegida) => ({ servicioId: porCorte.get(elegida.codigoEstilo)!.id, ...elegida }));
-  return { operacion: 'analizarEstilos', salida, elegidas };
+  );
+  const elegidas = filtradas.elegidas.map((elegida) => ({
+    servicioId: porCorte.get(elegida.codigoEstilo)!.id,
+    ...elegida,
+  }));
+  return { operacion: 'analizarEstilos', salida, elegidas, descartadas: filtradas.descartadas };
 }
 
 // Sin ningun corte que ofrecer, la IA elige entre los servicios, como antes de D-131.
@@ -802,7 +805,7 @@ async function analizarPorServicios(
   return {
     operacion: 'analizar',
     salida,
-    elegidas: filtrarRecomendaciones(salida.recomendaciones, porId),
+    ...filtrarRecomendaciones(salida.recomendaciones, porId),
   };
 }
 
@@ -820,7 +823,7 @@ export async function recomendarEstilo(
   const porCorte = servicioDeCadaCorte(servicios, idsOfrecidos);
   const control = { usuarioId: contexto.usuarioId, senal };
 
-  const { operacion, salida, elegidas } =
+  const { operacion, salida, elegidas, descartadas } =
     porCorte.size > 0
       ? await analizarPorCortes(porCorte, fotos, control)
       : await analizarPorServicios(servicios, fotos, control);
@@ -894,6 +897,7 @@ export async function recomendarEstilo(
       modulo: 'asesor',
       operacion,
       totalRecomendaciones: recomendaciones.length,
+      ...(descartadas > 0 ? { descartadasPorCambio: descartadas } : {}),
       sinCoincidencias: recomendaciones.length === 0,
     },
     'Consulta de estilo completada',

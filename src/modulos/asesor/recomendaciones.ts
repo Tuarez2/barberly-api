@@ -2,7 +2,7 @@
 // y la herramienta local de evaluacion (D-130), para que se pruebe lo mismo que se usa.
 import { MAXIMO_INDICACION_BARBERO } from '../../compartido/contrato';
 import { indicacionSegura } from '../../compartido/fichas-corte/indicacion';
-import type { SalidaValidadaAsesorEstilos } from '../../compartido/proveedores-ia/salida';
+import type { Cambio, SalidaValidadaAsesorEstilos } from '../../compartido/proveedores-ia/salida';
 
 // RN-30, T5.13
 export const MAXIMO_RECOMENDACIONES = 3;
@@ -26,26 +26,64 @@ export type EstiloElegido<Codigo extends string> = {
   indicacionBarbero: string;
 };
 
-// Solo codigos validos, sin repetidos, en el orden del proveedor, hasta 3 (sin rellenar) y con el
-// motivo recortado. D-128: la indicacion es la de la IA si sirve y, si no, la base del corte.
+// Por que no sale una candidata; la herramienta local lo explica.
+export type MotivoDescarte = 'invalida' | 'repetida' | 'poco' | 'sobra';
+
+// RN-30, D-134: fuera las invalidas y las repetidas; despues las «poco», si queda alguna que se note
+// (si todas son «poco», solo la primera), y al final las 3 primeras. `descartadas` cuenta solo las
+// quitadas por «poco»; `motivos` va en el orden de las candidatas (null: elegida).
+export function seleccionarRecomendaciones<Candidata extends { cambio: Cambio }, Clave>(
+  candidatas: readonly Candidata[],
+  claveDe: (candidata: Candidata) => Clave | null,
+) {
+  const motivos: (MotivoDescarte | null)[] = candidatas.map(() => null);
+  const vistas = new Set<Clave>();
+  const validas: { indice: number; clave: Clave; candidata: Candidata }[] = [];
+  candidatas.forEach((candidata, indice) => {
+    const clave = claveDe(candidata);
+    if (clave === null) motivos[indice] = 'invalida';
+    else if (vistas.has(clave)) motivos[indice] = 'repetida';
+    else {
+      vistas.add(clave);
+      validas.push({ indice, clave, candidata });
+    }
+  });
+  const notorias = validas.filter(({ candidata }) => candidata.cambio !== 'poco');
+  const quedan = notorias.length > 0 ? notorias : validas.slice(0, 1);
+  for (const valida of validas) {
+    if (!quedan.includes(valida)) motivos[valida.indice] = 'poco';
+  }
+  for (const { indice } of quedan.slice(MAXIMO_RECOMENDACIONES)) motivos[indice] = 'sobra';
+  return {
+    elegidas: quedan.slice(0, MAXIMO_RECOMENDACIONES),
+    descartadas: validas.length - quedan.length,
+    motivos,
+  };
+}
+
+// Solo codigos validos, en el orden del proveedor, hasta 3 (sin rellenar) y con el motivo recortado.
+// D-128: la indicacion es la de la IA si sirve y, si no, la base del corte.
 export function filtrarEstilosRecomendados<Codigo extends string>(
   recomendaciones: SalidaValidadaAsesorEstilos['recomendaciones'],
   esCodigo: (codigo: string) => codigo is Codigo,
   indicacionBase: (codigo: Codigo) => string,
-): EstiloElegido<Codigo>[] {
-  const elegidas: EstiloElegido<Codigo>[] = [];
-  for (const recomendacion of recomendaciones) {
-    if (elegidas.length === MAXIMO_RECOMENDACIONES) break;
-    const codigo = recomendacion.codigoEstilo.trim().toLowerCase();
-    if (!esCodigo(codigo)) continue;
-    if (elegidas.some((elegida) => elegida.codigoEstilo === codigo)) continue;
-    elegidas.push({
-      codigoEstilo: codigo,
-      motivo: recortarMotivo(recomendacion.motivo),
+) {
+  const { elegidas, descartadas, motivos } = seleccionarRecomendaciones(
+    recomendaciones,
+    (recomendacion) => {
+      const codigo = recomendacion.codigoEstilo.trim().toLowerCase();
+      return esCodigo(codigo) ? codigo : null;
+    },
+  );
+  return {
+    elegidas: elegidas.map(({ clave, candidata }): EstiloElegido<Codigo> => ({
+      codigoEstilo: clave,
+      motivo: recortarMotivo(candidata.motivo),
       indicacionBarbero:
-        indicacionSegura(recomendacion.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
-        indicacionBase(codigo),
-    });
-  }
-  return elegidas;
+        indicacionSegura(candidata.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
+        indicacionBase(clave),
+    })),
+    descartadas,
+    motivos,
+  };
 }
