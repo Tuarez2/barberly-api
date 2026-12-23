@@ -160,6 +160,9 @@ export class Agenda {
     }
   }
 
+  // Desde que hay una devolución vencida o reclamada, la API no pide más anticipos (D-132).
+  private pausaAnticipos: { barberiaId: string; desde: number } | null = null;
+
   private anticipo(
     barberia: BarberiaDemo,
     servicio: ServicioDemo,
@@ -168,6 +171,8 @@ export class Agenda {
   ): AnticipoDemo | null {
     const plantilla = this.plantillas.get(`${barberia.id}|${servicio.id}`);
     if (!plantilla) return null;
+    const pausa = this.pausaAnticipos;
+    if (pausa?.barberiaId === barberia.id && creadoEn >= pausa.desde) return null;
     const def = BARBERIAS_DEMO.find((b) => b.clave === barberia.clave)!;
     const venceEn = new Date(Math.min(inicio, creadoEn + def.anticipo!.minutos * MINUTO_MS));
     return {
@@ -501,6 +506,14 @@ export class Agenda {
       if (venceDevolucion(porVencer).getTime() - this.ahora.getTime() > 12 * HORA_MS) break;
     }
 
+    // La vencida más reciente posible: así las demás citas son anteriores a la pausa.
+    let vencida = hace(1);
+    for (let k = 1; k <= 30; k += 1) {
+      vencida = hace(k);
+      if (venceDevolucion(vencida) < this.ahora) break;
+    }
+    const pausaDesde = Math.min(venceDevolucion(vencida).getTime(), hace(1).getTime());
+
     const casos: {
       cliente: Persona;
       estado: NonNullable<AnticipoDemo['devolucion']>['estado'];
@@ -509,7 +522,7 @@ export class Agenda {
     }[] = [
       { cliente: clienteDevolucion, estado: 'EN_REVERSO', solicitada: hace(0) },
       { cliente: clienteDevolucion, estado: 'PENDIENTE', solicitada: porVencer },
-      { cliente: clienteDevolucion, estado: 'PENDIENTE', solicitada: hace(14) },
+      { cliente: clienteDevolucion, estado: 'PENDIENTE', solicitada: vencida },
       { cliente: clienteDevolucion, estado: 'MARCADA', solicitada: hace(3), marcada: hace(1) },
       { cliente: clienteDevolucion, estado: 'RECIBIDA', solicitada: hace(12), marcada: hace(9) },
       { cliente: clienteDevolucion, estado: 'RECLAMADA', solicitada: hace(5), marcada: hace(2) },
@@ -536,13 +549,13 @@ export class Agenda {
       this.ocupado.get(barbero.perfilId)!.pop();
       this.ocupadoCliente.get(caso.cliente.id)!.pop();
       const creado = solicitada.getTime() - (estado === 'REVERTIDA' ? 3 * MINUTO_MS : 2 * DIA_MS);
-      cita.creadoEn = new Date(creado - 2 * MINUTO_MS);
+      cita.creadoEn = new Date(Math.min(creado, pausaDesde - HORA_MS) - 2 * MINUTO_MS);
       cita.canceladaEn = solicitada;
       cita.canceladaPorId = owner;
       cita.motivo = 'La barbería tuvo que cerrar ese horario.';
       const anticipo = this.anticipo(barberia, servicio, inicio, cita.creadoEn.getTime())!;
-      anticipo.cobradoEn = new Date(creado);
-      anticipo.aceptadoEn = new Date(creado - MINUTO_MS);
+      anticipo.cobradoEn = new Date(cita.creadoEn.getTime() + 2 * MINUTO_MS);
+      anticipo.aceptadoEn = new Date(cita.creadoEn.getTime() + MINUTO_MS);
       anticipo.estado =
         estado === 'EN_REVERSO' || estado === 'PENDIENTE' ? 'APROBADO' : 'REEMBOLSADO';
 
@@ -584,6 +597,7 @@ export class Agenda {
       };
       cita.anticipo = anticipo;
     }
+    this.pausaAnticipos = { barberiaId: barberia.id, desde: pausaDesde };
   }
 
   // -------------------------------------------------------------------------------------------

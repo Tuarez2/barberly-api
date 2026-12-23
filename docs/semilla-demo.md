@@ -123,7 +123,7 @@ Cuentas `@barberly.test`, contraseña común `Barberly2026`. **App** = teléfono
 | Suscripción suspendida             | `dueno.suspendida`     | Panel y app    | El panel pide activar un plan; los clientes no pueden reservar                                         |
 | Barbería pausada                   | `dueno.dos`            | Panel y app    | El Faro: conserva sus citas y no admite reservas nuevas hasta que la reactives                      |
 | Día cerrado                        | `dueno.dos`            | Panel y app    | La Mariscal tiene un bloqueo general: ese día no hay horarios                                          |
-| Devoluciones (propietario)         | `dueno.dos`            | Panel          | En reverso (pasa a pendiente en el primer minuto), por vencer, vencida, marcada, recibida y reclamada  |
+| Devoluciones (propietario)         | `dueno.dos`            | Panel          | En reverso (pasa a pendiente en el primer minuto), por vencer, vencida, marcada, recibida y reclamada. Con una vencida o reclamada, no pide anticipos |
 | Devoluciones (cliente)             | `cliente.devolucion`   | App            | En la marcada puedes responder si recibiste el dinero                                                  |
 | Límite del plan Básico             | `dueno.basico`         | Panel          | Reactivar a Kevin Zamora se rechaza: Básico admite 3 barberos                                          |
 | Barbería sin actividad             | `dueno.nueva`          | Panel          | Pocas citas, sin reseñas, portafolio vacío                                                             |

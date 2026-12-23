@@ -17,6 +17,7 @@ import { obtenerDemanda, obtenerEstadisticas } from '../src/modulos/estadisticas
 import { recalcularCalificacionBarberia } from '../src/modulos/resenas/servicio';
 import { entradaResumen, plantillaResumen } from '../src/tareas/resumir-semana';
 import {
+  consentimientoIaDemo,
   diaDe,
   fechaIso,
   idDemo,
@@ -188,6 +189,7 @@ async function crearAsesor({ mundo, agenda, ahora }: Contexto) {
     agenda.citas.find(
       (c) => c.clienteId === persona.id && c.estado === 'CONFIRMADA' && c.iniciaEn > ahora,
     )?.id ?? null;
+  const consentidoEn = consentimientoIaDemo(ahora).getTime();
   const consulta = (persona: Persona, n: number, creadoEn: number, citaId: string | null) =>
     consultas.push({
       id: idDemo(`consulta:${persona.id}:${n}`),
@@ -205,7 +207,7 @@ async function crearAsesor({ mundo, agenda, ahora }: Contexto) {
         motivo: 'Equilibra las proporciones de tu rostro y es fácil de mantener.',
         indicacionBarbero: FICHAS_CORTE[codigoEstilo]!.indicacionBase,
       })),
-      creadoEn: new Date(creadoEn),
+      creadoEn: new Date(Math.max(consentidoEn, creadoEn)),
     });
   const uso = (persona: Persona, n: number, creadoEn: number) =>
     usos.push({

@@ -5,6 +5,7 @@ import type { DateTime } from 'luxon';
 
 import type { AlmacenArchivos } from '../src/compartido/almacen-archivos';
 import { baseDatos } from '../src/compartido/base-datos';
+import { configuracion } from '../src/compartido/configuracion';
 import { ESTILOS_CORTE, VERSION_TERMINOS_VIGENTE } from '../src/compartido/contrato';
 import { recalcularPublicada } from '../src/compartido/publicacion';
 import {
@@ -17,6 +18,7 @@ import type { Prisma } from '../src/generado/prisma/client';
 import { conectar } from '../src/modulos/pagos/servicio';
 import { hashClavePrueba } from '../src/pruebas/fabricas';
 import {
+  consentimientoIaDemo,
   DIA_MS,
   enLotes,
   idDemo,
@@ -129,7 +131,8 @@ function filaSuscripcion(
   if (plan === 'PRUEBA_NUEVA') return { barberiaId, ...nuevaPrueba(agregarDias(ahora, -3)) };
   if (plan === 'PRUEBA_POR_VENCER') {
     // Con el aviso de 7 días ya dado, el siguiente es el natural de 3 días.
-    return { barberiaId, ...nuevaPrueba(agregarDias(ahora, -24)), ultimoAvisoPruebaDias: 7 };
+    const inicio = agregarDias(ahora, -Math.max(0, configuracion.SUSCRIPCION_DIAS_PRUEBA - 6));
+    return { barberiaId, ...nuevaPrueba(inicio), ultimoAvisoPruebaDias: 7 };
   }
   const pagada = (inicio: Date) => {
     const fin = agregarMes(inicio, ZONA);
@@ -268,7 +271,7 @@ export async function crearMundo(opciones: OpcionesMundo): Promise<Mundo> {
     usuarios.push({
       ...persona,
       claveHash: extra.clave ? claveHash : null,
-      consentimientoIaEn: extra.consentimiento ? new Date(ahora.getTime() - 3_600_000) : null,
+      consentimientoIaEn: extra.consentimiento ? consentimientoIaDemo(ahora) : null,
       terminosAceptadosEn: creadoEn,
       versionTerminos: VERSION_TERMINOS_VIGENTE,
       creadoEn,

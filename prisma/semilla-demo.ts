@@ -53,12 +53,38 @@ export function verificarEntornoDemo(
   if (nodeEnv === 'production') {
     throw new Error('La semilla de demostración no puede ejecutarse en producción.');
   }
-  const url = new URL(databaseUrl);
-  if (url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    // El error original trae la URL completa, con la clave.
+    throw new Error('DATABASE_URL no es una URL válida: revisa que la clave esté codificada.');
+  }
+  // `pg` prefiere el `?host=` de la URL al de la dirección: también tiene que ser local.
+  const destinos = [url.hostname, ...url.searchParams.getAll('host')];
+  const ajeno = destinos.find((d) => d !== 'localhost' && d !== '127.0.0.1');
+  if (ajeno !== undefined) {
     throw new Error(
-      `La semilla de demostración solo se ejecuta contra una base local (localhost o 127.0.0.1), no contra "${url.hostname}".`,
+      `La semilla de demostración solo se ejecuta contra una base local (localhost o 127.0.0.1), no contra "${ajeno}".`,
     );
   }
+}
+
+// Las imágenes tienen que quedar en `almacen`. Se comprueba antes de borrar nada.
+export function verificarAlmacenDemo(datos = configuracion): void {
+  if (datos.ALMACEN_TIPO !== 'local' && datos.NODE_ENV !== 'test') {
+    throw new Error('La semilla necesita ALMACEN_TIPO=local.');
+  }
+}
+
+// Un error de Prisma puede volcar filas enteras (correos, claveHash): de esos solo se dice el tipo.
+export function mensajeDeError(error: unknown): string {
+  if (!(error instanceof Error)) return 'Error desconocido.';
+  if (!error.name.startsWith('Prisma') && error.name !== 'DriverAdapterError') {
+    return error.message.slice(0, 300);
+  }
+  const { code, meta } = error as { code?: string; meta?: { modelName?: string } };
+  return [error.name, code, meta?.modelName].filter(Boolean).join(' ');
 }
 
 // Los anticipos de la semilla usan solo la pasarela de prueba. Se comprueba antes de borrar nada y
@@ -153,6 +179,7 @@ export async function sembrarDemo(
 ): Promise<ResultadoSemillaDemo> {
   verificarEntornoDemo();
   verificarPasarelaDemo();
+  verificarAlmacenDemo();
 
   const ahora = opciones.ahora ?? new Date();
   const hoy = DateTime.fromJSDate(ahora, { zone: ZONA }).startOf('day');
@@ -244,7 +271,7 @@ const ejecutadoDirecto =
 if (ejecutadoDirecto) {
   sembrarDemo()
     .catch((error: unknown) => {
-      console.error('Error al ejecutar la semilla de demostración:', error);
+      console.error(`Error al ejecutar la semilla de demostración: ${mensajeDeError(error)}`);
       process.exitCode = 1;
     })
     .finally(() => baseDatos.$disconnect());

@@ -12,6 +12,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import {
   sembrarDemo,
+  mensajeDeError,
+  verificarAlmacenDemo,
   verificarEntornoDemo,
   verificarPasarelaDemo,
   type OpcionesSemillaDemo,
@@ -219,6 +221,36 @@ describe('Semilla de demostración: protecciones (D-132)', () => {
     expect(() => verificarEntornoDemo('development', local)).not.toThrow();
   });
 
+  it('rechaza un ?host= ajeno y no muestra la clave de una URL mal escrita', () => {
+    const local = 'postgresql://u:c@localhost:5432/barberly';
+    expect(() => verificarEntornoDemo('development', `${local}?host=db.remota.com`)).toThrow(
+      /base local/,
+    );
+    expect(() => verificarEntornoDemo('development', `${local}?host=/cloudsql/x`)).toThrow(
+      /base local/,
+    );
+    expect(() => verificarEntornoDemo('development', `${local}?host=localhost`)).not.toThrow();
+    let mensaje = '';
+    try {
+      verificarEntornoDemo('development', 'postgresql://u:clave/secreta@localhost:5432/barberly');
+    } catch (error) {
+      mensaje = mensajeDeError(error);
+    }
+    expect(mensaje).toContain('DATABASE_URL');
+    expect(mensaje).not.toContain('secreta');
+  });
+
+  it('exige el almacén local antes de borrar y no vuelca filas de un error de la base', () => {
+    const datos = { ...configuracion, NODE_ENV: 'development' as const };
+    expect(() => verificarAlmacenDemo({ ...datos, ALMACEN_TIPO: 's3' })).toThrow(/ALMACEN_TIPO/);
+    expect(() => verificarAlmacenDemo({ ...datos, ALMACEN_TIPO: 'memoria' })).toThrow();
+    expect(() => verificarAlmacenDemo({ ...datos, ALMACEN_TIPO: 'local' })).not.toThrow();
+    const error = Object.assign(new Error('data: { claveHash: "abc" }'), {
+      name: 'PrismaClientValidationError',
+    });
+    expect(mensajeDeError(error)).toBe('PrismaClientValidationError');
+  });
+
   it('solo admite la pasarela de prueba y nombra la variable que falta sin mostrar valores', () => {
     const base = { ...configuracion };
     expect(() => verificarPasarelaDemo({ ...base, PASARELA_PAGOS: 'payphone' })).toThrow(
@@ -311,6 +343,44 @@ describe('Semilla de demostración: datos (D-132)', () => {
     expect(citas.some((c) => c.estado === 'CONFIRMADA' && c.terminaEn < MIERCOLES)).toBe(true);
     expect(citas.some((c) => c.clienteId === null && c.telefonoCliente)).toBe(true);
     expect(citas.some((c) => c.archivoFotoReferencia !== null)).toBe(false);
+  });
+
+  it('no crea estados que la API no permite: consentimiento, anticipos pausados y rechazos', async () => {
+    const consultas = await baseDatos.consultaEstilo.findMany({
+      select: { creadoEn: true, usuario: { select: { consentimientoIaEn: true } } },
+    });
+    expect(consultas.length).toBeGreaterThan(0);
+    for (const c of consultas) {
+      expect(c.creadoEn.getTime()).toBeGreaterThanOrEqual(c.usuario.consentimientoIaEn!.getTime());
+    }
+
+    // Con una devolución vencida o reclamada, la barbería deja de pedir anticipos.
+    const devoluciones = await baseDatos.pago.findMany({
+      where: { devolucionEstado: { not: null } },
+      select: { barberiaId: true, devolucionEstado: true, devolucionVenceEn: true },
+    });
+    const vencida = devoluciones.find(
+      (d) => d.devolucionEstado === 'PENDIENTE' && d.devolucionVenceEn! < MIERCOLES,
+    )!;
+    expect(
+      await baseDatos.pago.count({
+        where: {
+          barberiaId: vencida.barberiaId,
+          tipo: 'ANTICIPO',
+          cita: { creadoEn: { gt: vencida.devolucionVenceEn! } },
+        },
+      }),
+    ).toBe(0);
+
+    const rechazado = await baseDatos.pago.findFirstOrThrow({
+      where: { estado: 'FALLIDO', cita: { motivoCancelacion: 'Pago rechazado' } },
+    });
+    expect(rechazado.transaccionPasarela).not.toBeNull();
+    expect(
+      await baseDatos.registroAuditoria.count({
+        where: { entidadId: rechazado.id, accion: 'ANTICIPO_RECHAZADO' },
+      }),
+    ).toBe(1);
   });
 
   it('marca cortes válidos, ninguno en barba, con las barberías de Manabí comparables', async () => {
