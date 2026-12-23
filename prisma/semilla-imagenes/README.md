@@ -1,42 +1,42 @@
-# Imágenes opcionales para la semilla de demostración
+# Imágenes de la semilla de demostración
 
-Si quieres usar fotografías reales en lugar de las imágenes generadas automáticamente con `sharp` al correr `npm run semilla:demo`, coloca archivos `.jpg`, `.jpeg` o `.png` en estas subcarpetas:
+Fotos opcionales para `npm run semilla:demo` (guía: [docs/semilla-demo.md](../../docs/semilla-demo.md)). Todo lo de esta carpeta queda fuera de git, salvo este archivo.
+
+## Contenido del paquete (23 dic 2026)
+
+Basado en `diccionario-cortes.json` v2.5 (111 códigos):
+
+- 326 imágenes JPG distintas.
+- 268 de portafolio en 111 carpetas, una por código, con al menos 2 cada una.
+- 10 portadas y 32 retratos de profesionales.
+- 8 pares de asesor (16 archivos). La semilla **no** los usa.
+- 64 fotografías de los archivos aportados, recomprimidas, y 262 imágenes sintéticas.
 
 ```text
 prisma/semilla-imagenes/
-├── portadas/
-│   └── *.jpg | *.jpeg | *.png
 ├── barberos/
-│   └── *.jpg | *.jpeg | *.png
-└── portafolio/
-    ├── fade/
-    ├── fade-bajo/
-    ├── fade-alto/
-    ├── taper/
-    ├── undercut/
-    ├── buzz-cut/
-    ├── pompadour/
-    ├── quiff/
-    ├── crew-cut/
-    ├── french-crop/
-    ├── side-part/
-    ├── slick-back/
-    ├── mohicano/
-    ├── cesar/
-    ├── flat-top/
-    ├── mullet/
-    ├── texturizado/
-    └── afro-natural/
+├── portadas/
+├── portafolio/<código>/     # el mismo código que en el diccionario de cortes
+├── asesor/pares/<id>/       # sin uso en la semilla
+├── manifest.json
+├── inventario-cortes.csv
+├── auditoria-originales.csv
+├── asignacion-demo.json
+└── README.md
 ```
 
-## Cómo se usan
+Para instalarlo, deja las carpetas directamente dentro de `prisma/semilla-imagenes/` (sin un `semilla-imagenes/` anidado).
 
-- La semilla rota las fotos disponibles dentro de cada subcarpeta.
-- Ignora cualquier archivo que no tenga extensión `.jpg`, `.jpeg` o `.png`.
-- Cada imagen se recomprime igual que una subida real (máximo 1024 px, JPEG calidad 80, sin metadatos EXIF/XMP) y se guarda en `AlmacenArchivos`.
-- Si una subcarpeta (por ejemplo `portafolio/<estilo>/`) no existe o está vacía, o si algún archivo no se puede leer, la semilla avisa y usa la imagen generada automáticamente para ese caso.
+## Cómo las usa la semilla
 
-## Licencia y privacidad
+- **Portadas y retratos:** los que indica `asignacion-demo.json` para cada una de sus 8 barberías. Si un archivo falta, se genera una imagen con el nombre.
+- **Portafolio:** fotos de `portafolio/<código>/` (`.jpg`, `.jpeg` o `.png`) según los cortes de cada barbero, sin repetir un archivo. A quien le falten se le completa con fotos que nadie usó. La de mayor resolución aparece primero. Sin carpeta, el portafolio queda vacío: no se generan recuadros.
+- Cada foto se recomprime como una subida real (máximo 1280 px, JPEG 80, sin EXIF ni XMP) y nunca se agranda.
+- Un archivo que no se puede leer se omite y la semilla lo avisa.
+- La carpeta `asesor/` nunca se lee: la semilla no guarda fotos de clientes ni imágenes simuladas (RN-27).
 
-- Usa **únicamente fotos con licencia libre** (por ejemplo, de **Pexels** o **Unsplash**).
-- No subas fotos personales ni de clientes sin permiso; esta carpeta está ignorada en git (excepto este `README.md`).
+## Origen y privacidad
+
+Los archivos `ia-*.jpg` y los pares del asesor son sintéticos, de personas y locales ficticios. Úsalos en pruebas y demostraciones, no como trabajos de barberías reales ni como datos validados para un modelo. Las fotos originales conservan sus nombres de Pexels; no se verificaron sus licencias una por una: revisa los derechos antes de publicarlas. No pongas aquí fotos de personas o clientes sin autorización.
+
+Las etiquetas de estilo de las imágenes generadas son propuestas visuales, sin validación profesional (revisa sobre todo el corte siete, las alturas de taper y fade, los locs y los tratamientos químicos). Las de portafolio suelen medir unos 300 px por lado: sirven para miniaturas y tarjetas, y se ven borrosas en grande.

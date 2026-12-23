@@ -1,9 +1,9 @@
-// Generación y carga opcional de imágenes para la semilla de demostración (chore/semilla-demo).
-// Por defecto genera imágenes JPEG con sharp sin internet (1024 px en uso real, parametrizable
-// para pruebas). Si existen fotos .jpg/.jpeg/.png en prisma/semilla-imagenes/{portadas,barberos,
-// portafolio/<estilo>}/, las rota y recomprime igual que las subidas reales (sin EXIF/XMP).
-import { readdir, readFile } from 'node:fs/promises';
-import { extname, join, resolve } from 'node:path';
+// Imágenes de la semilla de demostración (D-132). Portadas y retratos salen de los archivos que
+// indica prisma/semilla-imagenes/asignacion-demo.json; el portafolio, de portafolio/<código>/. Todo se
+// recomprime como las subidas reales (sin EXIF ni XMP) y nunca se agranda. Sin carpeta de imágenes,
+// portadas y retratos se generan y el portafolio queda vacío. Nunca se usa la carpeta asesor/.
+import { readdir, readFile, realpath } from 'node:fs/promises';
+import { extname, join, relative, resolve, sep } from 'node:path';
 
 import sharp from 'sharp';
 
@@ -46,10 +46,9 @@ export async function generarImagenDemo(opciones: {
   titulo: string;
   subtitulo: string;
   tamano: number;
-  semillaColor?: string;
 }): Promise<Buffer> {
   const { titulo, subtitulo, tamano } = opciones;
-  const indice = hashTexto(opciones.semillaColor ?? `${titulo}-${subtitulo}`);
+  const indice = hashTexto(`${titulo}-${subtitulo}`);
   const fondo = PALETA_FONDOS[indice % PALETA_FONDOS.length] ?? '#1C1917';
   const acento = PALETA_ACENTOS[indice % PALETA_ACENTOS.length] ?? '#C9973E';
 
@@ -72,39 +71,20 @@ export async function generarImagenDemo(opciones: {
     .toBuffer();
 }
 
-async function recomprimirImagen(contenido: Buffer, tamano: number): Promise<Buffer> {
-  return sharp(contenido, { failOn: 'none', limitInputPixels: PIXELES_MAXIMOS })
-    .rotate()
-    .resize({ width: tamano, height: tamano, fit: 'inside', withoutEnlargement: true })
-    .flatten({ background: '#ffffff' })
-    .jpeg({ quality: 80 })
-    .toBuffer();
-}
-
-async function listarImagenesEnCarpeta(rutaCarpeta: string): Promise<string[]> {
-  try {
-    const entradas = await readdir(rutaCarpeta, { withFileTypes: true });
-    return entradas
-      .filter((entrada) => {
-        if (!entrada.isFile()) return false;
-        const ext = extname(entrada.name).toLowerCase();
-        return EXTENSIONES_VALIDAS.has(ext);
-      })
-      .map((entrada) => join(rutaCarpeta, entrada.name))
-      .sort();
-  } catch {
-    return [];
-  }
+export interface FotoDisponible {
+  // Ruta relativa a la carpeta de imágenes.
+  ruta: string;
+  pixeles: number;
 }
 
 export interface ProveedorImagenesDemo {
-  obtener(opciones: {
-    subcarpeta: string;
-    titulo: string;
-    subtitulo: string;
-    semillaColor?: string;
-  }): Promise<Buffer>;
-  obtenerFoto(subcarpeta: string): Promise<Buffer | null>;
+  // Portada o retrato: el archivo asignado; si falta o no se puede leer, una imagen generada.
+  obtener(opciones: { archivo?: string; titulo: string; subtitulo: string }): Promise<Buffer>;
+  // Fotos de un corte, de mayor a menor resolución.
+  fotosDe(codigo: string): Promise<FotoDisponible[]>;
+  // null si el archivo no se puede leer (queda el aviso).
+  leer(ruta: string): Promise<Buffer | null>;
+  asignacion(): Promise<Map<string, { portada: string | null; barberos: string[] }>>;
   avisos: string[];
 }
 
@@ -112,56 +92,106 @@ export function crearProveedorImagenesDemo(opciones: {
   carpetaBase?: string;
   tamanoImagen: number;
 }): ProveedorImagenesDemo {
-  const carpetaBase = opciones.carpetaBase ?? resolve(process.cwd(), 'prisma/semilla-imagenes');
+  const carpetaBase = resolve(opciones.carpetaBase ?? 'prisma/semilla-imagenes');
   const tamano = opciones.tamanoImagen;
-  const cacheCarpetas = new Map<string, string[]>();
-  const indicesRotacion = new Map<string, number>();
-  const cacheGeneradas = new Map<string, Buffer>();
+  const porCodigo = new Map<string, FotoDisponible[]>();
+  const generadas = new Map<string, Buffer>();
   const avisos: string[] = [];
 
-  async function archivosDe(subcarpeta: string): Promise<string[]> {
-    const existente = cacheCarpetas.get(subcarpeta);
-    if (existente) return existente;
-    const encontrados = await listarImagenesEnCarpeta(join(carpetaBase, subcarpeta));
-    cacheCarpetas.set(subcarpeta, encontrados);
-    return encontrados;
+  // Una ruta de la asignación no puede salir de la carpeta de imágenes ni usar asesor/.
+  function rutaSegura(relativa: string): string | null {
+    const absoluta = resolve(carpetaBase, relativa);
+    if (!absoluta.startsWith(carpetaBase + sep)) return null;
+    if (absoluta.slice(carpetaBase.length + 1).startsWith(`asesor${sep}`)) return null;
+    return absoluta;
   }
 
-  async function obtenerFoto(subcarpeta: string): Promise<Buffer | null> {
-    const archivos = await archivosDe(subcarpeta);
-    if (archivos.length === 0) return null;
-    const inicio = indicesRotacion.get(subcarpeta) ?? 0;
-    indicesRotacion.set(subcarpeta, inicio + 1);
-    const ruta = archivos[inicio % archivos.length]!;
+  async function leer(ruta: string): Promise<Buffer | null> {
+    const absoluta = rutaSegura(ruta);
+    if (!absoluta) return null;
     try {
-      return await recomprimirImagen(await readFile(ruta), tamano);
-    } catch {
-      avisos.push(
-        `No se pudo leer o procesar la imagen "${subcarpeta}/${ruta.split('/').pop() ?? ''}".`,
-      );
+      // Un enlace simbólico tampoco puede sacar la lectura de la carpeta ni llevarla a asesor/.
+      const destino = await realpath(absoluta);
+      if (rutaSegura(relative(await realpath(carpetaBase), destino)) === null) return null;
+      return await sharp(await readFile(destino), {
+        failOn: 'none',
+        limitInputPixels: PIXELES_MAXIMOS,
+      })
+        .rotate()
+        .resize({ width: tamano, height: tamano, fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 80 })
+        .toBuffer();
+    } catch (error) {
+      // Un archivo que no existe no es un aviso: la carpeta es opcional.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        avisos.push(`No se pudo leer o procesar la imagen "${ruta}".`);
+      }
       return null;
     }
   }
 
   return {
     avisos,
-    obtenerFoto,
-    async obtener({ subcarpeta, titulo, subtitulo, semillaColor }) {
-      const foto = await obtenerFoto(subcarpeta);
+    leer,
+    async obtener({ archivo, titulo, subtitulo }) {
+      const foto = archivo ? await leer(archivo) : null;
       if (foto) return foto;
-
-      const claveCache = `${tamano}|${titulo}|${subtitulo}|${semillaColor ?? ''}`;
-      const generadaPrevia = cacheGeneradas.get(claveCache);
-      if (generadaPrevia) return generadaPrevia;
-
-      const generada = await generarImagenDemo({
-        titulo,
-        subtitulo,
-        tamano,
-        semillaColor,
-      });
-      cacheGeneradas.set(claveCache, generada);
+      const clave = `${titulo}|${subtitulo}`;
+      const previa = generadas.get(clave);
+      if (previa) return previa;
+      const generada = await generarImagenDemo({ titulo, subtitulo, tamano });
+      generadas.set(clave, generada);
       return generada;
+    },
+    async fotosDe(codigo) {
+      const guardadas = porCodigo.get(codigo);
+      if (guardadas) return guardadas;
+      let nombres: string[] = [];
+      try {
+        const entradas = await readdir(join(carpetaBase, 'portafolio', codigo), {
+          withFileTypes: true,
+        });
+        nombres = entradas
+          .filter((e) => e.isFile() && EXTENSIONES_VALIDAS.has(extname(e.name).toLowerCase()))
+          .map((e) => e.name)
+          .sort();
+      } catch {
+        // Sin carpeta para ese corte.
+      }
+      const fotos: FotoDisponible[] = [];
+      for (const nombre of nombres) {
+        const ruta = `portafolio/${codigo}/${nombre}`;
+        try {
+          const { width = 0, height = 0 } = await sharp(join(carpetaBase, ruta)).metadata();
+          fotos.push({ ruta, pixeles: width * height });
+        } catch {
+          avisos.push(`No se pudo leer o procesar la imagen "${ruta}".`);
+        }
+      }
+      fotos.sort((a, b) => b.pixeles - a.pixeles || a.ruta.localeCompare(b.ruta));
+      porCodigo.set(codigo, fotos);
+      return fotos;
+    },
+    async asignacion() {
+      const mapa = new Map<string, { portada: string | null; barberos: string[] }>();
+      try {
+        const datos = JSON.parse(
+          await readFile(join(carpetaBase, 'asignacion-demo.json'), 'utf8'),
+        ) as { barberias?: { alias?: unknown; portada?: unknown; barberos?: unknown }[] };
+        for (const fila of datos.barberias ?? []) {
+          if (typeof fila.alias !== 'string') continue;
+          mapa.set(fila.alias, {
+            portada: typeof fila.portada === 'string' ? fila.portada : null,
+            barberos: Array.isArray(fila.barberos)
+              ? fila.barberos.filter((r): r is string => typeof r === 'string')
+              : [],
+          });
+        }
+      } catch {
+        // Sin asignación: todo se genera.
+      }
+      return mapa;
     },
   };
 }

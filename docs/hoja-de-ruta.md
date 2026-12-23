@@ -339,6 +339,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AU | `funcionalidad/analizando-estilo` | T10.216 a T10.222 | «Analizando tu estilo» (D-129): pantalla completa con la foto y los puntos del rostro, cancelar de verdad en la API, 45 s en la app, topes de intentos y error con reintento sin repetir las fotos |
 | E4D.AV | `funcionalidad/diccionario-cortes` | T10.223 a T10.228 | Diccionario de cortes v2 y prueba real (D-130): el diccionario en la API, análisis que respeta el largo de hoy, simulación por plantilla y comando local de evaluación. **Entrega siguiente:** unificar los nombres que ve la app («Fade clásico») con los del diccionario («Fade medio») y decidir con las pruebas si los cortes de flequillo se simulan de frente |
 | E4D.AW | `funcionalidad/cortes-completos` | T10.229 a T10.237 | Los 111 cortes en la app y el panel (D-131): lista única, asesor con lo que ofrecen las barberías, foto según el corte y selectores con buscador. **Pendiente:** T10.237, aviso de foto de lado demasiado girada |
+| E4D.AX | `funcionalidad/semilla-completa` | T10.238 a T10.245 | Semilla completa para probar todo el sistema (D-132): 9 barberías, fechas relativas a hoy, cuentas por caso, tareas automáticas sin avalancha y guía `docs/semilla-demo.md` |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -585,6 +586,14 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.235 | App: foto según el corte | IA-10, RN-27, D-131 | `funcionalidad/cortes-completos` | T10.234 | hecha |
 | T10.236 | App: hoja del barbero para elegir estilo y filtro de la galería | D-74, D-131 | `funcionalidad/cortes-completos` | T10.235 | hecha |
 | T10.237 | App: avisar si la foto de lado está demasiado girada. Señales: (1) el giro pasa de un máximo, (2) el rostro desaparece tras un giro grande, (3) en una foto fija no hay rostro o el giro pasa del máximo. **Condición previa:** medir en el teléfono, con cada cámara, el giro que marca el panel de desarrollo a medio lado, en perfil completo y más allá | IA-02, RN-27, D-131 | por definir | T10.236 | pendiente |
+| T10.238 | Decisión D-132 y hoja de ruta | — | `funcionalidad/semilla-completa` | T10.236 | hecha |
+| T10.239 | Semilla: servicios de barba sin cortes marcados | IA-04, D-131, D-132 | `funcionalidad/semilla-completa` | T10.238 | hecha |
+| T10.240 | Semilla dividida por temas: fechas relativas, 9 barberías y cuentas | D-132 | `funcionalidad/semilla-completa` | T10.239 | hecha |
+| T10.241 | Semilla: cortes ofrecidos y portafolio | D-132, D-74 | `funcionalidad/semilla-completa` | T10.240 | hecha |
+| T10.242 | Semilla: citas por volumen, pagos, anticipos y suscripciones | D-132, RN-12, RN-34 | `funcionalidad/semilla-completa` | T10.241 | hecha |
+| T10.243 | Semilla: reseñas, avisos, asesor, listas y casos raros | D-132, RN-27 | `funcionalidad/semilla-completa` | T10.242 | hecha |
+| T10.244 | Semilla: protección frente a tareas automáticas y pruebas | D-132, D-22 | `funcionalidad/semilla-completa` | T10.243 | hecha |
+| T10.245 | Guía `docs/semilla-demo.md` y README | D-132 | `funcionalidad/semilla-completa` | T10.244 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
