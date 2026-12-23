@@ -6,16 +6,17 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import sharp from 'sharp';
 
-// Lo mismo que hace la app antes de subir la foto (D-76): 768 px de ancho y JPEG sin metadatos.
-const ANCHO_FOTO = 768;
-const CALIDAD_FOTO = 80;
+// Como la app antes de subir la foto (D-76, D-133): hasta 1024 px de ancho sin agrandar y JPEG sin
+// metadatos. La herramienta no recorta: se le pasan fotos ya recortadas a cabeza y hombros.
+const ANCHO_FOTO = 1024;
+const CALIDAD_FOTO = 90;
 
 export async function prepararFoto(ruta: string): Promise<Buffer> {
   return (
     sharp(await readFile(ruta))
       // Aplica la orientacion del EXIF antes de que se pierda con los demas metadatos.
       .rotate()
-      .resize({ width: ANCHO_FOTO })
+      .resize({ width: ANCHO_FOTO, withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
       .jpeg({ quality: CALIDAD_FOTO })
       .toBuffer()
