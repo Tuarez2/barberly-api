@@ -36,7 +36,10 @@ import {
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { exigirCupoIntentoAsesor } from '../../compartido/limites';
+import type { TipoCabello } from '../../compartido/fichas-corte/diccionario';
 import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
+import { indicacionSegura } from '../../compartido/fichas-corte/indicacion';
+import { tipoCabelloDe } from '../../compartido/fichas-corte/tipo-cabello';
 import {
   barberiaAceptaReservas,
   errorBarberiaPausada,
@@ -70,8 +73,12 @@ import {
   esquemaCamposPruebatelo,
 } from './esquemas';
 import type { FormularioPruebatelo } from './imagen';
-import { indicacionSegura } from './indicacion';
 import { exigirClienteConectado } from './cancelacion';
+import {
+  filtrarEstilosRecomendados,
+  MAXIMO_RECOMENDACIONES,
+  recortarMotivo,
+} from './recomendaciones';
 
 const ESTILOS_POR_CODIGO = new Map<CodigoEstiloCorte, EstiloCorte>(
   ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo]),
@@ -130,21 +137,6 @@ export async function cambiarConsentimientoIa(
 // D-34, D-76, D-102: los periodos de los limites son el dia (tope de analisis) y el mes calendario
 // (Pruebatelo) de America/Guayaquil, sin importar la barberia.
 const ZONA_LIMITE = 'America/Guayaquil';
-// RN-30, T5.13
-const MAXIMO_RECOMENDACIONES = 3;
-const MAXIMO_MOTIVO = 120;
-
-// Recorta a 120 caracteres en el ultimo espacio y agrega "…" sin cortar palabras a la mitad.
-function recortarMotivo(motivo: string): string {
-  const limpio = motivo.trim();
-  if (limpio.length <= MAXIMO_MOTIVO) return limpio.replace(/\p{Cs}/gu, '');
-  const base = limpio.slice(0, MAXIMO_MOTIVO - 1);
-  const ultimoEspacio = limpio[MAXIMO_MOTIVO - 1] === ' ' ? base.length : base.lastIndexOf(' ');
-  const corte = ultimoEspacio > 0 ? base.slice(0, ultimoEspacio) : base;
-  // El corte por longitud no puede dejar medio emoji: la base no lo guarda.
-  return `${corte.replace(/\p{Cs}/gu, '').trimEnd()}…`;
-}
-
 const noEncontrada = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
 
 const iaNoDisponible = () =>
@@ -417,30 +409,6 @@ function pruebateloActivo(usuarioId: string): Promise<boolean> {
     );
 }
 
-// RN-30, D-49, T5.13: solo codigos de ESTILOS_CORTE, sin repetidos, en el orden del proveedor,
-// hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio. D-128: la indicacion es
-// la de la IA si sirve y, si no, la base de la ficha.
-function filtrarEstilosRecomendados(
-  recomendaciones: SalidaValidadaAsesorEstilos['recomendaciones'],
-): { codigoEstilo: CodigoEstiloCorte; motivo: string; indicacionBarbero: string }[] {
-  const elegidas: { codigoEstilo: CodigoEstiloCorte; motivo: string; indicacionBarbero: string }[] =
-    [];
-  for (const recomendacion of recomendaciones) {
-    if (elegidas.length === MAXIMO_RECOMENDACIONES) break;
-    const codigo = recomendacion.codigoEstilo.trim().toLowerCase();
-    if (!esCodigoEstiloCorte(codigo)) continue;
-    if (elegidas.some((elegida) => elegida.codigoEstilo === codigo)) continue;
-    elegidas.push({
-      codigoEstilo: codigo,
-      motivo: recortarMotivo(recomendacion.motivo),
-      indicacionBarbero:
-        indicacionSegura(recomendacion.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
-        FICHAS_CORTE[codigo].indicacionBase,
-    });
-  }
-  return elegidas;
-}
-
 // POST /asesor-estilo (D-48, D-49, D-76): analiza de 1 a 3 fotos contra ESTILOS_CORTE y guarda ConsultaEstilo
 // con barberiaId = null. Descuenta 1 solo si el analisis termina, con 1, 2 o 3 fotos (RN-IA-A).
 export async function recomendarEstiloApp(
@@ -460,7 +428,11 @@ export async function recomendarEstiloApp(
     );
   }
 
-  const elegidas = filtrarEstilosRecomendados(salida.recomendaciones);
+  const elegidas = filtrarEstilosRecomendados(
+    salida.recomendaciones,
+    esCodigoEstiloCorte,
+    (codigo) => FICHAS_CORTE[codigo].indicacionBase,
+  );
   const rasgos = {
     formaRostro: salida.rasgos.formaRostro,
     tipoCabello: salida.rasgos.tipoCabello,
@@ -934,13 +906,36 @@ export async function reservarPruebatelo(usuarioId: string): Promise<ReservaPrue
   };
 }
 
+// D-130: el tipo de cabello del ultimo analisis de hoy (America/Guayaquil) del mismo usuario. El
+// texto guardado es libre y solo sale de aqui convertido a uno de los cuatro tipos. Si no hay, o la
+// lectura falla, la simulacion sigue sin la frase del cabello.
+async function tipoCabelloDeHoy(usuarioId: string): Promise<TipoCabello | null> {
+  const { inicio, renuevaEn } = diaLimite(ahora());
+  try {
+    const consulta = await baseDatos.consultaEstilo.findFirst({
+      where: { usuarioId, creadoEn: { gte: inicio, lt: renuevaEn } },
+      orderBy: { creadoEn: 'desc' },
+      select: { rasgos: true },
+    });
+    return tipoCabelloDe((consulta?.rasgos as { tipoCabello?: unknown } | undefined)?.tipoCabello);
+  } catch {
+    registro.warn(
+      { modulo: 'asesor', operacion: 'pruebatelo' },
+      'No se pudo leer el tipo de cabello',
+    );
+    return null;
+  }
+}
+
 // Salida fuera del esquema Zod o bytes que no son del tipo declarado: IA_NO_DISPONIBLE.
 async function generar(
   contexto: ContextoPruebatelo,
   { imagen, tipoMime }: ImagenRecibida,
 ): Promise<SalidaValidadaPruebatelo> {
+  const { usuarioId, estilo } = contexto;
+  const tipoCabello = await tipoCabelloDeHoy(usuarioId);
   const salida = await llamarProveedor('pruebatelo', () =>
-    proveedorAsesorEstilo().generarPruebatelo({ imagen, tipoMime, estilo: contexto.estilo }),
+    proveedorAsesorEstilo().generarPruebatelo({ imagen, tipoMime, estilo, tipoCabello }),
   );
   const resultado = esquemaSalidaPruebatelo.safeParse(salida);
   if (!resultado.success || tipoPorContenido(resultado.data.imagen) !== resultado.data.tipoMime) {

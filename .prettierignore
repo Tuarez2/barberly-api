@@ -1,2 +1,4 @@
 docs/
 .claude/
+# D-130: copia identica del archivo del equipo; no se reformatea.
+src/compartido/fichas-corte/diccionario-cortes.json

@@ -8,7 +8,9 @@ import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { ESTILOS_CORTE, MAXIMO_INDICACION_BARBERO } from '../../compartido/contrato';
+import { cortePorCodigo, DICCIONARIO } from '../../compartido/fichas-corte/diccionario';
 import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
+import { indicacionSegura } from '../../compartido/fichas-corte/indicacion';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   crearConsultaEstiloDePrueba,
@@ -26,7 +28,6 @@ import {
 } from '../../pruebas/banderas';
 import { escenarioBase, IDS_PRUEBA, limpiarBase } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
-import { indicacionSegura } from './indicacion';
 
 const CENTRO = IDS_PRUEBA.barberia;
 const CLIENTE = IDS_PRUEBA.cliente;
@@ -96,9 +97,52 @@ describe('D-128: fichas de los 18 estilos', () => {
       expect(indicacionSegura(ficha.indicacionBase, MAXIMO_INDICACION_BARBERO), codigo).toBe(
         ficha.indicacionBase,
       );
-      expect(ficha.laterales.length, codigo).toBeGreaterThan(0);
-      expect(ficha.parteSuperior.length, codigo).toBeGreaterThan(0);
+      // D-130: ningun texto propio; todo sale del diccionario.
+      const corte = cortePorCodigo(codigo);
+      expect(ficha.indicacionBase, codigo).toBe(corte?.indicacionBarbero);
+      expect(ficha.semanasMantenimiento, codigo).toBe(corte?.mantenimientoSemanas);
+      expect(ficha.minutosPeinado, codigo).toBe(corte?.peinadoMinutos);
     }
+  });
+});
+
+describe('D-130: los cortes que no estan en la app no salen por la API', () => {
+  const nuevos = DICCIONARIO.cortes.filter((corte) => !corte.enLaApp);
+
+  it('el analisis descarta los codigos nuevos aunque la IA los proponga', async () => {
+    expect(nuevos).toHaveLength(93);
+    proveedor.responder({
+      imagenUtil: true,
+      rasgos: { ...RASGOS_PRUEBA },
+      recomendaciones: [...nuevos.map((corte) => corte.codigo), 'taper']
+        .slice(-4)
+        .map((codigo) => ({
+          codigoEstilo: codigo,
+          motivo: 'Te da orden.',
+        })),
+    });
+
+    const respuesta = await consultarApp();
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    const codigos = respuesta.body.datos.recomendaciones.map(
+      (r: { estilo: { codigo: string } }) => r.estilo.codigo,
+    );
+    expect(codigos).toEqual(['taper']);
+  });
+
+  it('«Donde hacertelo» y «Pruebatelo» no aceptan un codigo nuevo', async () => {
+    const listado = await request(app)
+      .get('/api/v1/asesor-estilo/barberias?estilo=edgar')
+      .set(sesion());
+    const prueba = await request(app)
+      .post('/api/v1/asesor-estilo/pruebatelo')
+      .set(sesion())
+      .field('estilo', 'edgar')
+      .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
+
+    expect([listado.status, prueba.status]).toEqual([422, 422]);
+    expect(proveedor.llamadasPruebatelo).toHaveLength(0);
   });
 });
 

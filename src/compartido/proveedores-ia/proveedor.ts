@@ -5,6 +5,7 @@
 // desarrollo). Las pruebas fijan un doble con fijarProveedorAsesorEstilo().
 import { configuracion } from '../configuracion';
 import type { EstiloCorte } from '../contrato';
+import type { TipoCabello } from '../fichas-corte/diccionario';
 import { ProveedorGemini } from './proveedor-gemini';
 import { ProveedorSimulado } from './proveedor-simulado';
 
@@ -60,6 +61,8 @@ export interface EntradaPruebatelo {
   imagen: Buffer;
   tipoMime: TipoImagenAsesor;
   estilo: EstiloCorte;
+  // D-130: el que vio el analisis; sin el, el pedido va sin la frase del cabello.
+  tipoCabello?: TipoCabello | null;
 }
 
 // tipoMime en texto: la salida no es de fiar y se valida con esquemaSalidaPruebatelo (salida.ts).

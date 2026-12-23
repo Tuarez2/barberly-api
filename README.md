@@ -100,6 +100,42 @@ bash .claude/scripts/verificar.sh api
 
 También puedes correr en `api/`: `npm run formato && npx prettier --check .`, `npm run lint`, `npm run typecheck` y `npm run test` (usa la base `barberly_prueba`).
 
+## Prueba real de cortes (`evaluar:cortes`, D-130)
+
+Herramienta **local** para ver cómo quedan los cortes del diccionario sobre una foto real, con el mismo proveedor, las mismas instrucciones y la misma preparación de la foto que la app. No toca la base de datos ni los límites.
+
+> RN-27 protege las fotos de los clientes en la app: nunca se guardan. Este comando sí deja la foto y los resultados en tu computador, así que úsalo **solo con fotos tuyas o de alguien que te dio permiso**, y bórralas al terminar.
+
+Escríbelo siempre con `-s --logs-max=0`: sin eso, `npm` repite la ruta de la foto en la consola y la guarda en `~/.npm/_logs`.
+
+Necesita `IA_PROVEEDOR=gemini` y `GEMINI_API_KEY` en tu archivo de variables, con un proyecto de Google con facturación activa (D-39). Desde `api/`:
+
+```bash
+# Sin --confirmar no llama a nadie: muestra modelo, cortes y número de llamadas.
+npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo corto
+# Genera las imágenes (cada una es una llamada de pago).
+npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo corto --confirmar
+```
+
+| Opción                        | Qué hace                                                                           |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| `--foto <ruta>`               | Foto de frente, JPEG o PNG (obligatoria)                                           |
+| `--perfil <ruta>`             | Foto de perfil: las imágenes salen de ella, como en la app                         |
+| `--cortes a,b,c`              | Códigos del diccionario; solo los `recomendar`, máximo 12                          |
+| `--grupo corto\|medio\|largo` | Los de `pruebaInicial`, según el largo que **ya tiene** la persona de la foto      |
+| `--analisis`                  | Una llamada de análisis con los 96 cortes recomendables: rasgos y hasta 3 elegidos |
+| `--cabello <tipo>`            | `liso`, `ondulado`, `rizado` o `afro`; sin esto, el que vea `--analisis`           |
+| `--modelo-imagen <nombre>`    | Otro modelo de imagen (`…-image`) solo en esa ejecución, para comparar             |
+| `--confirmar`                 | Hace las llamadas                                                                  |
+
+Genera una imagen por corte, de una en una, sin reintentos y con 60 s por llamada. Si una falla sigue con las demás; con cuota agotada o clave no válida se detiene. Deja en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`, fuera de los repositorios, las fotos, `informe.html` (ábrelo en el navegador, marca los criterios y usa «Copiar resumen») y `resultados.json`. Se niega a correr con `NODE_ENV=production`.
+
+**Borrar al terminar** las fotos y resultados, y también la foto de origen:
+
+```bash
+rm -rf ~/Escritorio/Barberly/evaluacion-cortes
+```
+
 ## Administración de suscripciones en el servidor
 
 Desde la carpeta `api` del despliegue, ejecuta el comando con el mismo entorno de la API y sus dependencias instaladas. En un despliegue con contenedor, abre una sesión en la instancia de la API y ejecuta el comando allí. La conexión disponible debe ser la de ese despliegue. Aplica primero las migraciones con `npx prisma migrate deploy`. El comando requiere acceso al servidor y a su base de datos.

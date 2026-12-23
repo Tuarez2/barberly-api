@@ -194,6 +194,7 @@ export interface LlamadaPruebatelo {
   imagen: Buffer;
   tipoMime: string;
   estilo: EstiloCorte;
+  tipoCabello: EntradaPruebatelo['tipoCabello'];
 }
 
 // Copias: el servicio pone a ceros los buffers originales al terminar (RN-27).
@@ -283,6 +284,7 @@ class ProveedorAsesorDePrueba implements ProveedorAsesorEstilo {
       imagen: Buffer.from(entrada.imagen),
       tipoMime: entrada.tipoMime,
       estilo: { ...entrada.estilo },
+      tipoCabello: entrada.tipoCabello,
     });
     const comportamiento = this.comportamientoPruebatelo;
     if (comportamiento.tipo === 'excepcion') throw new Error(comportamiento.mensaje);
