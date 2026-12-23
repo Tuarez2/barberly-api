@@ -22,6 +22,8 @@ export const rutasAsesorEstiloApp = Router();
 
 rutasAsesorEstiloApp.post('/', autenticar, controlador.recomendarEstiloApp);
 
+rutasAsesorEstiloApp.get('/cortes-disponibles', autenticar, controlador.cortesDisponibles);
+
 rutasAsesorEstiloApp.get(
   '/barberias',
   autenticar,

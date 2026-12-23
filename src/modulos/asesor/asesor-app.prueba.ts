@@ -26,6 +26,7 @@ import {
   instalarProveedorAsesorDePrueba,
   instalarProveedorSimulado,
   jpegDePrueba,
+  ofrecerCortesDePrueba,
   MARCA_ROSTRO,
   pngDePrueba,
   proveedorAsesorDePrueba as proveedor,
@@ -237,6 +238,75 @@ afterAll(async () => {
   await baseDatos.$disconnect();
 });
 
+describe('D-131: el asesor sin barberia solo usa cortes ofrecidos', () => {
+  const RUTA_DISPONIBLES = '/api/v1/asesor-estilo/cortes-disponibles';
+  const disponibles = () =>
+    request(app)
+      .get(RUTA_DISPONIBLES)
+      .set('X-Forwarded-For', ip)
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+  const hayCortes = async () => {
+    const respuesta = await disponibles();
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    return respuesta.body.datos.hayCortes as boolean;
+  };
+  const enviados = () => proveedor.llamadasEstilos[0]!.estilos.map((estilo) => estilo.codigo);
+  const OFRECIDOS = ['taper', 'side-part', 'crew-cut', 'texturizado', 'fade'];
+
+  it('a la IA solo llegan los recomendables que ofrece alguna barberia, sin repetir', async () => {
+    await ofrecerCortesDePrueba(['locs-cortas', 'edgar']);
+
+    const respuesta = await consultarApp();
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    expect([...enviados()].sort()).toEqual([...OFRECIDOS, 'edgar'].sort());
+    expect(await hayCortes()).toBe(true);
+  });
+
+  const casos: [string, () => Promise<unknown>][] = [
+    ['suspendida', () => baseDatos.suscripcion.updateMany({ data: { estado: 'SUSPENDIDA' } })],
+    ['pausada', () => baseDatos.barberia.updateMany({ data: { visibleParaClientes: false } })],
+    ['sin publicar', () => baseDatos.barberia.updateMany({ data: { publicada: false } })],
+    ['desactivada', () => baseDatos.barberia.updateMany({ data: { activo: false } })],
+    [
+      'sin barbero que atienda',
+      () => baseDatos.perfilBarbero.updateMany({ data: { atiende: false } }),
+    ],
+    [
+      'con el barbero inactivo',
+      () =>
+        baseDatos.membresia.updateMany({ where: { rol: 'BARBERO' }, data: { estado: 'INACTIVO' } }),
+    ],
+    ['sin servicios activos', () => baseDatos.servicio.updateMany({ data: { activo: false } })],
+    ['sin barbero en el servicio', () => baseDatos.servicioBarbero.deleteMany({})],
+    [
+      'solo con cortes de catalogo',
+      () => baseDatos.servicio.updateMany({ data: { etiquetasEstilo: ['waves'] } }),
+    ],
+  ];
+
+  it.each(casos)(
+    'con la barberia %s no hay cortes: no se llama a la IA ni se descuenta',
+    async (_caso, preparar) => {
+      await preparar();
+
+      expect(await hayCortes()).toBe(false);
+      const respuesta = await consultarApp();
+
+      expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(409);
+      expect(respuesta.body.error.codigo).toBe('SIN_CORTES_DISPONIBLES');
+      expect(proveedor.llamadasEstilos).toHaveLength(0);
+      expect(await baseDatos.consultaEstilo.count()).toBe(0);
+    },
+  );
+
+  it('sin sesion no se puede preguntar', async () => {
+    const respuesta = await request(app).get(RUTA_DISPONIBLES).set('X-Forwarded-For', ip);
+
+    expect(respuesta.status).toBe(401);
+  });
+});
+
 describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
   it('PO-11: recomienda hasta 3 estilos oficiales de ESTILOS_CORTE y guarda ConsultaEstilo con barberiaId nulo', async () => {
     instalarProveedorSimulado();
@@ -269,6 +339,7 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     const motivoLargo =
       'Este corte degradado bajo suaviza las lineas laterales de tu rostro cuadrado y aporta volumen equilibrado arriba para un acabado moderno, limpio y muy facil de peinar cada mañana sin mucho esfuerzo.';
     expect(motivoLargo.length).toBeGreaterThanOrEqual(195);
+    await ofrecerCortesDePrueba(['fade-bajo', 'pompadour']);
     proveedor.responder({
       imagenUtil: true,
       rasgos: { formaRostro: 'cuadrado', tipoCabello: 'ondulado', largoCabello: 'medio' },

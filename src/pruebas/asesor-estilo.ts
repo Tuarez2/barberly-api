@@ -40,7 +40,7 @@ import {
   type SalidaPruebatelo,
 } from '../compartido/proveedores-ia/proveedor';
 import { ProveedorSimulado } from '../compartido/proveedores-ia/proveedor-simulado';
-import { idPrueba } from './fabricas';
+import { idPrueba, IDS_PRUEBA } from './fabricas';
 
 // ---------------------------------------------------------------------------------------------
 // Imagenes. El relleno repite MARCA_ROSTRO para poder buscar su contenido en logs, base y disco.
@@ -476,4 +476,39 @@ export async function crearUsosPruebateloDePrueba(
       },
     });
   }
+}
+
+// D-131: hace que una barberia ofrezca esos cortes (un servicio activo y el barbero que lo atiende).
+export async function ofrecerCortesDePrueba(
+  codigos: string[],
+  {
+    barberiaId = IDS_PRUEBA.barberia,
+    perfilBarberoId = IDS_PRUEBA.perfilBarbero,
+    id,
+    nombre = 'Corte a pedido',
+    precio = '12.00',
+    duracionMinutos = 45,
+  }: {
+    barberiaId?: string;
+    perfilBarberoId?: string;
+    id?: string;
+    nombre?: string;
+    precio?: string;
+    duracionMinutos?: number;
+  } = {},
+) {
+  const servicio = await baseDatos.servicio.create({
+    data: {
+      ...(id ? { id } : {}),
+      barberiaId,
+      nombre,
+      precio,
+      duracionMinutos,
+      etiquetasEstilo: codigos,
+    },
+  });
+  await baseDatos.servicioBarbero.create({
+    data: { barberiaId, perfilBarberoId, servicioId: servicio.id },
+  });
+  return servicio;
 }

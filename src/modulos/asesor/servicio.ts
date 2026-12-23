@@ -22,6 +22,7 @@ import {
   type CodigoEstiloCorte,
   type ConsultaBarberiasPorEstilo,
   type DatosConsultaEstilo,
+  type DatosCortesDisponibles,
   type DatosConsultaEstiloApp,
   type DatosPruebatelo,
   esCodigoEstiloCorte,
@@ -36,6 +37,11 @@ import {
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { exigirCupoIntentoAsesor } from '../../compartido/limites';
+import {
+  cortesOfrecidos,
+  hayCortesOfrecidos,
+  SQL_SERVICIO_OFRECIDO,
+} from '../../compartido/oferta-cortes';
 import type { TipoCabello } from '../../compartido/fichas-corte/diccionario';
 import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
 import { indicacionSegura } from '../../compartido/fichas-corte/indicacion';
@@ -409,15 +415,31 @@ function pruebateloActivo(usuarioId: string): Promise<boolean> {
     );
 }
 
-// POST /asesor-estilo (D-48, D-49, D-76): analiza de 1 a 3 fotos contra ESTILOS_CORTE y guarda ConsultaEstilo
-// con barberiaId = null. Descuenta 1 solo si el analisis termina, con 1, 2 o 3 fotos (RN-IA-A).
+// GET /asesor-estilo/cortes-disponibles (D-131): la app lo pregunta antes de pedir las fotos.
+export async function cortesDisponibles(): Promise<DatosCortesDisponibles> {
+  return { hayCortes: await hayCortesOfrecidos() };
+}
+
+// POST /asesor-estilo (D-48, D-49, D-76, D-131): analiza de 1 a 3 fotos contra los cortes ofrecidos
+// y guarda ConsultaEstilo con barberiaId = null. Descuenta 1 solo si el analisis termina, con 1, 2 o 3 fotos (RN-IA-A).
 export async function recomendarEstiloApp(
   contexto: ContextoConsultaEstiloApp,
   fotos: readonly FotoAsesorEstilo[],
   senal: AbortSignal,
 ): Promise<DatosConsultaEstiloApp> {
+  // D-131: antes de llamar y de contar el intento; sin nada que ofrecer no hay analisis.
+  const ofrecidos = await cortesOfrecidos();
+  if (ofrecidos.length === 0) {
+    throw new ErrorNegocio(
+      'SIN_CORTES_DISPONIBLES',
+      409,
+      'Todavía ninguna barbería ofrece cortes para recomendarte',
+    );
+  }
+  const codigosOfrecidos = new Set<string>(ofrecidos.map((estilo) => estilo.codigo));
+
   const salida = await analizarEstilos(
-    { fotos, estilos: ESTILOS_CORTE.filter((estilo) => estilo.recomendable) },
+    { fotos, estilos: ofrecidos },
     { usuarioId: contexto.usuarioId, senal },
   );
   if (!salida.imagenUtil) {
@@ -430,9 +452,8 @@ export async function recomendarEstiloApp(
 
   const elegidas = filtrarEstilosRecomendados(
     salida.recomendaciones,
-    // D-131: un codigo de catalogo es valido en el contrato pero no se recomienda.
-    (codigo): codigo is CodigoEstiloCorte =>
-      esCodigoEstiloCorte(codigo) && Boolean(FICHAS_CORTE[codigo]),
+    // D-131: solo lo que se le envio; un codigo valido pero sin barberia que lo haga no sale.
+    (codigo): codigo is CodigoEstiloCorte => codigosOfrecidos.has(codigo),
     (codigo) => FICHAS_CORTE[codigo]?.indicacionBase ?? '',
   );
   const rasgos = {
@@ -538,20 +559,8 @@ export async function listarBarberiasPorEstilo(
       SELECT s."id", s."nombre", s."descripcion", s."precio", s."duracionMinutos"
       FROM "servicios" s
       WHERE s."barberiaId" = b."id"
-        AND s."activo"
         AND ${consulta.estilo} = ANY(s."etiquetasEstilo")
-        AND EXISTS (
-          SELECT 1
-          FROM "servicios_barbero" sb
-          JOIN "perfiles_barbero" pb
-            ON pb."id" = sb."perfilBarberoId" AND pb."barberiaId" = sb."barberiaId"
-          JOIN "membresias" m ON m."id" = pb."membresiaId"
-          JOIN "usuarios" u ON u."id" = m."usuarioId"
-          WHERE sb."barberiaId" = b."id"
-            AND sb."servicioId" = s."id"
-            AND pb."atiende" AND m."estado" = 'ACTIVO'
-            AND u."activo"
-        )
+        AND ${SQL_SERVICIO_OFRECIDO}
       ORDER BY s."precio" ASC, s."duracionMinutos" ASC, s."nombre" ASC, s."id" ASC
       LIMIT 1
     ) s
