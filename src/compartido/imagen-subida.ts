@@ -367,7 +367,8 @@ export async function leerImagen(req: Request, res: Response): Promise<ImagenRec
 // recibe el error real y no un corte de conexion). En memoria: vale para una instancia, como
 // RN-IA-C y los limites de tasa. Cada lectura puede ocupar ~45 MB en el peor caso (15 MB de fotos,
 // su copia en base64 y la solicitud a Gemini) hasta que termina la consulta: 10 en total acotan el
-// pico a ~450 MB. La app envía fotos de ~768 px (~200 KB), así que el uso normal queda muy lejos.
+// pico a ~450 MB. La app envía fotos de hasta 1024 px (D-133, menos de 1 MB cada una), así que el uso
+// normal queda muy lejos.
 export const LECTURAS_POR_USUARIO = 2;
 export const LECTURAS_EN_TOTAL = 10;
 

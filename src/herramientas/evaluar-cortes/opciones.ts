@@ -8,6 +8,7 @@ import {
   type TipoCabello,
   TIPOS_CABELLO,
 } from '../../compartido/fichas-corte/diccionario';
+import type { RazonamientoImagen } from '../../compartido/proveedores-ia/proveedor-gemini';
 import { MODELO_DE_IMAGEN } from '../../compartido/proveedores-ia/variables';
 
 export const MAXIMO_IMAGENES = 12;
@@ -21,7 +22,8 @@ export const AYUDA = `Uso: npm run -s --logs-max=0 evaluar:cortes -- --foto <rut
   --grupo <grupo>        corto, medio o largo: el largo que YA tiene la persona de la foto
   --analisis             Una llamada de análisis con todos los cortes recomendables
   --cabello <tipo>       liso, ondulado, rizado o afro; sin esto, el que vea --analisis
-  --modelo-imagen <m>    Otro modelo de imagen (-image) solo para esta ejecución
+  --modelo-imagen <m>    Otro modelo de imagen (-image o gemini-nano-banana-…) para esta ejecución
+  --razonamiento <n>     minimo o alto para el modelo de imagen; sin esto, no se pide
   --confirmar            Sin esto no se llama a nadie`;
 
 // Error de como se llamo al comando: su mensaje se muestra tal cual.
@@ -39,6 +41,8 @@ export interface Opciones {
   cabello: TipoCabello | null;
   // null: el de GEMINI_MODELO_IMAGEN.
   modeloImagen: string | null;
+  // null: no se manda nada (D-133).
+  razonamiento: RazonamientoImagen | null;
 }
 
 function leerArgumentos(argv: readonly string[]) {
@@ -53,6 +57,7 @@ function leerArgumentos(argv: readonly string[]) {
         grupo: { type: 'string' },
         cabello: { type: 'string' },
         'modelo-imagen': { type: 'string' },
+        razonamiento: { type: 'string' },
         analisis: { type: 'boolean', default: false },
         confirmar: { type: 'boolean', default: false },
       },
@@ -86,9 +91,19 @@ function codigosPedidos(cortes: string | undefined, grupo: string | undefined): 
 function leerModeloImagen(modelo: string | undefined): string | null {
   if (modelo === undefined) return null;
   if (!/^[a-z0-9._-]{1,80}$/i.test(modelo) || !MODELO_DE_IMAGEN.test(modelo)) {
-    throw new ErrorUso('--modelo-imagen debe ser un modelo de imagen (termina en -image)');
+    throw new ErrorUso(
+      '--modelo-imagen debe ser un modelo de imagen (termina en -image o es gemini-nano-banana-…)',
+    );
   }
   return modelo;
+}
+
+function leerRazonamiento(razonamiento: string | undefined): RazonamientoImagen | null {
+  if (razonamiento === undefined) return null;
+  if (razonamiento !== 'minimo' && razonamiento !== 'alto') {
+    throw new ErrorUso('--razonamiento debe ser minimo o alto');
+  }
+  return razonamiento;
 }
 
 function leerCabello(cabello: string | undefined): TipoCabello | null {
@@ -136,5 +151,6 @@ export function leerOpciones(argv: readonly string[]): Opciones {
     confirmar: valores.confirmar,
     cabello: leerCabello(valores.cabello),
     modeloImagen: leerModeloImagen(valores['modelo-imagen']),
+    razonamiento: leerRazonamiento(valores.razonamiento),
   };
 }

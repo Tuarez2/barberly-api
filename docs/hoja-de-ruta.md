@@ -340,6 +340,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AV | `funcionalidad/diccionario-cortes` | T10.223 a T10.228 | Diccionario de cortes v2 y prueba real (D-130): el diccionario en la API, análisis que respeta el largo de hoy, simulación por plantilla y comando local de evaluación. **Entrega siguiente:** unificar los nombres que ve la app («Fade clásico») con los del diccionario («Fade medio») y decidir con las pruebas si los cortes de flequillo se simulan de frente |
 | E4D.AW | `funcionalidad/cortes-completos` | T10.229 a T10.237 | Los 111 cortes en la app y el panel (D-131): lista única, asesor con lo que ofrecen las barberías, foto según el corte y selectores con buscador. **Pendiente:** T10.237, aviso de foto de lado demasiado girada |
 | E4D.AX | `funcionalidad/semilla-completa` | T10.238 a T10.245 | Semilla completa para probar todo el sistema (D-132): 9 barberías, fechas relativas a hoy, cuentas por caso, tareas automáticas sin avalancha y guía `docs/semilla-demo.md` |
+| E4D.AY | `funcionalidad/simulacion-fiel` | T10.246 a T10.251 | Simulación fiel a la persona (D-133): diccionario 2.6, reglas del análisis, comparación de modelos en `evaluar:cortes`, fotos a 1024 px y recorte a cabeza y hombros. **Pendiente:** elegir el modelo y el razonamiento de la imagen tras la comparación |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -594,6 +595,12 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.243 | Semilla: reseñas, avisos, asesor, listas y casos raros | D-132, RN-27 | `funcionalidad/semilla-completa` | T10.242 | hecha |
 | T10.244 | Semilla: protección frente a tareas automáticas y pruebas | D-132, D-22 | `funcionalidad/semilla-completa` | T10.243 | hecha |
 | T10.245 | Guía `docs/semilla-demo.md` y README | D-132 | `funcionalidad/semilla-completa` | T10.244 | hecha |
+| T10.246 | Docs: decisión D-133, hoja de ruta E4D.AY y especificación del asesor | RN-27, D-133 | `funcionalidad/simulacion-fiel` | T10.245 | hecha |
+| T10.247 | API: diccionario 2.6, fichas de frente y contrato | IA-04, IA-10, D-133 | `funcionalidad/simulacion-fiel` | T10.246 | hecha |
+| T10.248 | API: el análisis no recomienda el corte que ya se lleva ni opciones casi iguales | IA-04, RN-30, D-133 | `funcionalidad/simulacion-fiel` | T10.247 | hecha |
+| T10.249 | API: `evaluar:cortes` con razonamiento, `gemini-nano-banana-2.1` y fotos a 1024 px | IA-10, RN-27, D-133 | `funcionalidad/simulacion-fiel` | T10.248 | hecha |
+| T10.250 | App: fotos a 1024 px y recorte a cabeza y hombros | IA-02, IA-10, RN-27, RN-IA-B, D-133 | `funcionalidad/simulacion-fiel` | T10.249 | hecha |
+| T10.251 | Panel: copiar el contrato | D-131, D-133 | `funcionalidad/simulacion-fiel` | T10.247 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

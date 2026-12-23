@@ -33,11 +33,11 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
   - `analizarEstilos({ imagen: Buffer, tipoMime, estilos })`: flujo sin barbería (recibe los cortes ofrecidos, D-131, y devuelve `{ imagenUtil, rasgos, recomendaciones: [{ codigoEstilo, motivo, indicacionBarbero }] }`).
   - `generarPruebatelo({ imagen, tipoMime, servicio })`: acepta el objetivo a simular (`{ id, nombre, descripcion?, etiquetasEstilo? }` o `{ codigo, nombre, descripcion }` del estilo de D-49) y devuelve `{ imagen, tipoMime }`.
   - Implementaciones: `ProveedorGemini` (`IA_PROVEEDOR=gemini`, Gemini Flash + `GEMINI_MODELO_IMAGEN`) y `ProveedorSimulado` (pruebas y desarrollo, determinista: recomienda los primeros 3 estilos o servicios y devuelve una imagen fija 3:4 con una figura neutra y «Vista de prueba», nunca la foto recibida; D-128).
-- **Validación y saneamiento (RN-30, D-49):** la salida del proveedor se valida con Zod estricto (claves extra rechazadas). Fallo del esquema o proveedor, o más de 15 s (`IA_TIEMPO_MAXIMO_MS`): `IA_NO_DISPONIBLE` 503.
+- **Validación y saneamiento (RN-30, D-49):** la salida del proveedor se valida con Zod estricto (claves extra rechazadas). Fallo del esquema o proveedor, o más de 40 s (`IA_TIEMPO_MAXIMO_MS`, D-133): `IA_NO_DISPONIBLE` 503.
   - En `POST /asesor-estilo`: se descartan códigos que no estén en `ESTILOS_CORTE` o repetidos, se recorta a 3 y `motivo` a 200 caracteres; `nombre` y `descripcion` salen siempre de `ESTILOS_CORTE`.
   - En `POST /barberias/:id/asesor-estilo`: se descartan servicios inexistentes, inactivos o repetidos, se recorta a 3 y `motivo` a 200 caracteres.
   - El catálogo, la lista de estilos y la imagen se pasan como datos, nunca como instrucciones.
-- **Configuración:** `IA_LIMITE_ANALISIS_DIARIO` (5, tope antiabuso, RN-29, D-102), `IA_LIMITE_PRUEBATELO_MENSUAL` (6, D-36, D-76, D-102), `IA_CONSENTIMIENTO_VIGENTE_DESDE` (`2026-12-17T00:00:00-05:00`, RN-28, D-102), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_SIMULADO_DEMORA_MS` (0; solo el proveedor simulado, D-129), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
+- **Configuración:** `IA_LIMITE_ANALISIS_DIARIO` (5, tope antiabuso, RN-29, D-102), `IA_LIMITE_PRUEBATELO_MENSUAL` (6, D-36, D-76, D-102), `IA_CONSENTIMIENTO_VIGENTE_DESDE` (`2026-12-17T00:00:00-05:00`, RN-28, D-102), `IA_TIEMPO_MAXIMO_MS` (40000), `IA_SIMULADO_DEMORA_MS` (0; solo el proveedor simulado, D-129), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
 - **Bandera `pruebatelo`:** detrás de la interfaz `Banderas` (PostHog o en memoria con `BANDERAS_ACTIVAS`).
 - **Privacidad del proveedor (D-39):** Gemini solo con un plan cuyos términos excluyan usar los datos para entrenar; el aviso de consentimiento (`73:665`) lo informa expresamente.
 
@@ -75,7 +75,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
   - Si el cliente sale antes de que termine, la app cancela la petición y descarta resultado y foto (si el servidor ya generó la imagen, el uso queda descontado).
   - Si falla (`IA_NO_DISPONIBLE`, también por saldo agotado del proveedor, `LIMITE_IA_ALCANZADO` u otro error), la tarjeta deja de mostrar el esqueleto «Generando tu simulación…» y queda con «Pruébatelo» manual y un aviso amable; las otras tarjetas y la reserva no se bloquean. «Ver opción 2 / 3» sigue bajo demanda.
 - **Cámara:** desde D-127 la cámara no muestra las simulaciones ni el texto largo de privacidad (ver «Fase 2»).
-- **Modelos y costos:** el análisis usa `GEMINI_MODELO` con `mediaResolution` MEDIUM y razonamiento bajo. Valor recomendado a prueba para la simulación: `GEMINI_MODELO_IMAGEN=gemini-3.1-flash-lite-image` (en `.env.example` y README; el valor por defecto del código no cambia). Cada llamada terminada deja el log `ia_uso` con `operacion`, `modelo`, `promptTokenCount`, `candidatesTokenCount` y `thoughtsTokenCount` de `usageMetadata`, sin foto, sin texto de la respuesta y sin datos personales (RN-IA-B).
+- **Modelos y costos:** el análisis usa `GEMINI_MODELO` con `mediaResolution` MEDIUM y razonamiento bajo. La simulación usa `GEMINI_MODELO_IMAGEN`, por defecto y recomendado `gemini-nano-banana-2.1` (D-133), sin pedir razonamiento: queda el nivel por defecto del modelo. Cada llamada terminada deja el log `ia_uso` con `operacion`, `modelo`, `promptTokenCount`, `candidatesTokenCount` y `thoughtsTokenCount` de `usageMetadata`, sin foto, sin texto de la respuesta y sin datos personales (RN-IA-B).
 - **Consentimiento (`73:665`):** el texto dice que, además del análisis, se genera automáticamente una imagen simulada con su foto, en memoria y sin guardarse (D-39). Un consentimiento anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE` (por defecto `2026-12-17T00:00:00-05:00`) no vale: `GET /usuarios/yo` devuelve `consentimientoIaEn: null`, el asesor responde `CONSENTIMIENTO_IA_REQUERIDO` y `PUT /usuarios/yo/consentimiento-ia` con `true` renueva la fecha.
 - **Presupuesto global:** el tope mensual global que apaga primero la simulación automática y después el asesor queda en T10.71 (E4D.S).
 
@@ -185,7 +185,7 @@ Manda sobre lo anterior de esta especificación donde difiera.
 
 ### Diccionario
 
-- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.5, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
+- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.6, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
 - Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los códigos idénticos a los de `ESTILOS_CORTE`, `populares` solo con recomendables, y `pruebaInicial` solo con cortes `recomendar`.
 - De él salen las fichas de los 96 recomendables (mantenimiento, peinado e indicación base) y la lista del contrato.
 
@@ -207,12 +207,13 @@ Manda sobre lo anterior de esta especificación donde difiera.
 
 RN-27 protege las fotos de los clientes en la app. Este comando es una herramienta de desarrollo para probar la simulación: **solo con fotos propias o con permiso**, que se borran al terminar.
 
-- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis`, `--cabello`, `--modelo-imagen` y `--confirmar`.
+- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis`, `--cabello`, `--modelo-imagen`, `--razonamiento` y `--confirmar`.
+- `--razonamiento minimo|alto` (opcional, D-133) manda `thinkingLevel` al modelo de imagen solo en esa ejecución; sin la opción no se manda nada. Si Google rechaza la solicitud con 400, la tanda se detiene como «variante saltada» (código de salida 0). El informe dice modelo, razonamiento, segundos y tokens de cada imagen.
 - `--cabello liso|ondulado|rizado|afro` (opcional). Con `--analisis` y sin `--cabello` se usa el que vio el análisis; sin ninguno, el pedido va sin la frase. El informe dice cuál se usó en cada imagen.
-- `--modelo-imagen <nombre>` (opcional) usa otro modelo de imagen solo en esa ejecución, para comparar dos con la misma foto; misma regla que la configuración (`-image` al final o seguido de `-`). El informe dice cuál se usó.
+- `--modelo-imagen <nombre>` (opcional) usa otro modelo de imagen solo en esa ejecución, para comparar dos con la misma foto; misma regla que la configuración (`-image` al final o seguido de `-`, o un `gemini-nano-banana-…`, D-133). El informe dice cuál se usó.
 - Sin `--confirmar` no llama a nadie. Con él, una imagen por corte, de una en una, máximo 12, sin reintentos ni modelo de respaldo, 60 s por llamada. Las imágenes salen de la foto de perfil si se pasa; si no, de la de frente, como en la app.
 - `--analisis` hace una llamada con los 96 cortes `recomendar`.
-- Usa el mismo `ProveedorGemini`, las mismas instrucciones y el mismo filtro que la app. La foto se prepara como en la app (768 px de ancho, JPEG, sin metadatos). No toca la base de datos ni los límites.
+- Usa el mismo `ProveedorGemini`, las mismas instrucciones y el mismo filtro que la app. La foto se prepara como en la app (hasta 1024 px de ancho sin agrandar, JPEG de calidad 90, sin metadatos), pero **no se recorta**: para parecerse a la app se le pasan fotos ya recortadas a cabeza y hombros. No toca la base de datos ni los límites.
 - Se ejecuta como `npm run -s --logs-max=0 evaluar:cortes -- …`, para que `npm` no repita ni guarde la ruta de la foto.
 - Se niega con `NODE_ENV=production`, con `IA_PROVEEDOR` distinto de `gemini` y si el destino está dentro de un repositorio.
 - Resultados en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`: fotos preparadas, una imagen por corte, `informe.html` (sin internet) y `resultados.json` (sin rutas, clave ni imágenes).
@@ -456,3 +457,31 @@ Decididas anteriormente: D-34 a D-39, D-48 a D-50, D-76, D-102 y D-103 (escaneo 
 
 ## Referencias
 DERCAS §3.7, §4.5, §8.7, §9.2, §10.2, §11.1, §12.2, CU-16, CU-17, HU-IA-01 a HU-IA-04; decisiones D-10, D-18, D-23, D-31, D-33 a D-39, D-48 a D-50, D-53.
+
+## E4D.AY: simulación fiel a la persona (D-133)
+
+Manda sobre lo anterior de esta especificación donde difiera.
+
+### Análisis (los dos flujos)
+
+- No se recomienda el corte que la persona ya lleva ni uno que casi no se note.
+- Las opciones son distintas entre sí, no dos versiones del mismo corte.
+- Si solo una o dos cumplen, devuelve una o dos.
+
+### Fotos en la app
+
+- **Resolución:** 1024 px de ancho y calidad 0,9; si pasa de 5 MB, 1024 px y 0,8, y luego 768 px y 0,7. Nunca se agranda.
+- **Recorte** (frente y perfil, cámara y galería; la nuca no): antes de la revisión, así revisar, analizar, simular y «Antes» usan la misma foto.
+  - El rostro se busca en una copia reducida a 1024 px, desde el 5 % del ancho.
+  - Con un rostro, o con uno al menos el doble de alto que cualquier otro, el recorte va alrededor de él: 1 alto de cara arriba, 1,5 abajo y 1 ancho a cada lado, ampliado a 3:4.
+  - Solo se recorta si deja fuera al menos el 25 % de la foto. Si el recuadro se sale, se desplaza; nunca se encoge. Si no cabe en 3:4, va la foto completa.
+  - Sin rostro, con dos de tamaño parecido o con cualquier fallo, va la foto completa, sin error ni aviso.
+- **Temporales (RN-27):** la copia reducida se borra siempre; la original de la caché, solo cuando el recorte salió bien. Salir, cancelar o cambiar de foto mientras recorta descarta el resultado y borra sus temporales. Mientras recorta no entra otra foto. Solo se borran archivos de la caché de la app, nunca la foto de la galería.
+
+### Criterios de aceptación
+
+- La plantilla rellenada de los 96 cortes no deja huecos ni espacios dobles, y los dos JSON del diccionario son idénticos.
+- Las reglas nuevas están en las instrucciones de los dos análisis.
+- Recorte: rostro centrado, pegado a un borde, pequeño, grande, de lado, sin rostro, dos parecidos, uno principal con otro lejano y foto horizontal.
+- Los temporales se borran al terminar, al fallar y al cancelar.
+- `evaluar:cortes` manda el razonamiento solo si se pide.

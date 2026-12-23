@@ -13,7 +13,7 @@
 //   src/compartido/proveedores-ia/proveedor-simulado.ts
 //     class ProveedorSimulado implements ProveedorAsesorEstilo (determinista: imagenUtil true y los
 //     primeros servicios del catalogo, hasta 3)
-//   src/compartido/configuracion.ts: IA_LIMITE_ANALISIS_MENSUAL (5) e IA_TIEMPO_MAXIMO_MS (15000), leidos en
+//   src/compartido/configuracion.ts: IA_LIMITE_ANALISIS_MENSUAL (5) e IA_TIEMPO_MAXIMO_MS (40000), leidos en
 //   cada consulta para que las pruebas puedan cambiarlos en caliente.
 //
 // Pruebatelo (T5.7, IA-10, D-36), ademas:

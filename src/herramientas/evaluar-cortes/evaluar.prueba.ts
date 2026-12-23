@@ -178,6 +178,11 @@ describe('D-130: evaluar:cortes no llama ni escribe cuando no debe', () => {
     .join(',');
 
   const malas: [string, string[], string][] = [
+    [
+      'un razonamiento raro',
+      ['--foto', 'frente.jpg', '--cortes', 'edgar', '--razonamiento', 'medio'],
+      'minimo o alto',
+    ],
     ...['gemini-3.8-flash', '/una/ruta-image', ''].map((modelo): [string, string[], string] => [
       `el modelo de imagen «${modelo}»`,
       ['--foto', 'frente.jpg', '--cortes', 'edgar', `--modelo-imagen=${modelo}`],
@@ -244,10 +249,10 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
       'resultados.json',
     ]);
 
-    // Como la app: 768 px de ancho y sin metadatos; la misma que se envia es la que se guarda.
+    // Como la app (D-133): hasta 1024 px de ancho y sin metadatos; la misma que se envia es la que se guarda.
     const original = await readFile(join(carpeta, 'original-frente.jpg'));
     const metadatos = await sharp(original).metadata();
-    expect([metadatos.format, metadatos.width, metadatos.height]).toEqual(['jpeg', 768, 1024]);
+    expect([metadatos.format, metadatos.width, metadatos.height]).toEqual(['jpeg', 1024, 1365]);
     expect(metadatos.exif).toBeUndefined();
 
     const informe = await leer('informe.html');
@@ -407,6 +412,102 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     const { cortes } = JSON.parse(await leer('resultados.json'));
     expect(cortes.map((c: { tipoCabello: string | null }) => c.tipoCabello)).toEqual([tipo, null]);
     expect(await leer('informe.html')).toContain(`cabello: ${tipo ?? 'sin frase'}`);
+  });
+
+  it('D-133: una foto menor de 1024 px no se agranda', async () => {
+    const lienzo = { width: 600, height: 800, channels: 3 as const, background: '#888888' };
+    await writeFile(join(raiz, 'chica.jpg'), await sharp({ create: lienzo }).jpeg().toBuffer());
+
+    await correr(['--foto', 'chica.jpg', '--cortes', 'edgar', '--confirmar']);
+
+    const original = await readFile(join(await carpetaUnica(), 'original-frente.jpg'));
+    const { width, height } = await sharp(original).metadata();
+    expect([width, height]).toEqual([600, 800]);
+  });
+
+  it('D-133: acepta gemini-nano-banana-2.1 como modelo de imagen', async () => {
+    const codigo = await correr([
+      '--foto',
+      'frente.jpg',
+      '--cortes',
+      'edgar',
+      '--modelo-imagen',
+      'gemini-nano-banana-2.1',
+    ]);
+
+    expect(codigo).toBe(0);
+    expect(salida()).toContain('Imágenes: gemini-nano-banana-2.1');
+    expect(salida()).toContain('Razonamiento de la imagen: sin pedir');
+  });
+
+  // El ProveedorGemini de verdad con un fetch doble: se mira lo que sale hacia Google.
+  const conGoogle = (responder: () => Response) => {
+    const cuerpos: { generationConfig?: { thinkingConfig?: { thinkingLevel?: string } } }[] = [];
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_entrada, init) => {
+      cuerpos.push(JSON.parse(String(init?.body)));
+      return responder();
+    });
+    const crearProveedor: Dependencias['crearProveedor'] = (alUsar, modelo, razonamiento) =>
+      new ProveedorGemini(CLAVE, 'gemini-analisis', modelo, {
+        alUsar,
+        fetch,
+        razonamientoImagen: razonamiento ?? undefined,
+      });
+    return { cuerpos, crearProveedor };
+  };
+  const json = (estado: number, cuerpo: unknown) =>
+    new Response(JSON.stringify(cuerpo), {
+      status: estado,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  const conImagen = () =>
+    json(200, {
+      candidates: [
+        {
+          content: {
+            parts: [{ inlineData: { mimeType: 'image/png', data: png.toString('base64') } }],
+          },
+        },
+      ],
+      usageMetadata: { promptTokenCount: 700, thoughtsTokenCount: 90 },
+    });
+
+  it.each([
+    ['sin --razonamiento no lo manda', [], undefined],
+    ['con alto manda HIGH', ['--razonamiento', 'alto'], 'HIGH'],
+    ['con minimo manda MINIMAL', ['--razonamiento', 'minimo'], 'MINIMAL'],
+  ] as const)('D-133: %s', async (_caso, extra, nivel) => {
+    const { cuerpos, crearProveedor } = conGoogle(conImagen);
+
+    await correr(['--foto', 'frente.jpg', '--cortes', 'edgar', ...extra, '--confirmar'], {
+      crearProveedor,
+    });
+
+    expect(cuerpos).toHaveLength(1);
+    expect(cuerpos[0]?.generationConfig?.thinkingConfig?.thinkingLevel).toBe(nivel);
+    const informe = await leer('informe.html');
+    expect(informe).toContain(`Modelo: gemini-imagen · razonamiento: ${extra[1] ?? 'sin pedir'}`);
+    expect(informe).toContain('razonamiento 90');
+  });
+
+  it('D-133: si Google rechaza el razonamiento, la variante se salta sin fallar', async () => {
+    const { cuerpos, crearProveedor } = conGoogle(() =>
+      json(400, { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'secreto' } }),
+    );
+
+    const codigo = await correr(
+      ['--foto', 'frente.jpg', '--cortes', 'edgar,cesar', '--razonamiento', 'alto', '--confirmar'],
+      { crearProveedor },
+    );
+
+    expect(codigo).toBe(0);
+    expect(cuerpos).toHaveLength(1);
+    const { cortes } = JSON.parse(await leer('resultados.json'));
+    expect(cortes.map((c: { error: string }) => c.error)).toEqual([
+      expect.stringContaining('variante saltada'),
+      expect.stringContaining('variante saltada'),
+    ]);
+    expect(salida()).not.toContain('secreto');
   });
 
   it('usa el ProveedorGemini, la instruccion y la plantilla de la app', async () => {

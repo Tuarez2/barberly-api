@@ -3,8 +3,9 @@
 // .superRefine(exigirClaveGemini). Solo importa zod: configuracion.ts no puede depender de nada mas.
 import { z } from 'zod';
 
-// Un modelo "-image" (tambien "-image-preview") genera imagenes; los demas, texto.
-export const MODELO_DE_IMAGEN = /-image(?:-|$)/i;
+// La unica regla de «modelo de imagen» (configuracion y evaluar:cortes): "-image" (tambien
+// "-image-preview") o un gemini-nano-banana (D-133). Los demas generan texto.
+export const MODELO_DE_IMAGEN = /-image(?:-|$)|^gemini-nano-banana-/i;
 
 const esquemaModeloAnalisis = (nombre: string) =>
   z
@@ -14,7 +15,7 @@ const esquemaModeloAnalisis = (nombre: string) =>
     .max(80)
     .refine(
       (modelo) => !MODELO_DE_IMAGEN.test(modelo),
-      `${nombre} no puede terminar en -image; usa GEMINI_MODELO_IMAGEN para Pruébatelo`,
+      `${nombre} no puede ser un modelo de imagen; usa GEMINI_MODELO_IMAGEN para Pruébatelo`,
     );
 
 export const variablesAsesorEstilo = {
@@ -35,7 +36,7 @@ export const variablesAsesorEstilo = {
   // volver a aceptarlo). Se lee en cada solicitud.
   IA_CONSENTIMIENTO_VIGENTE_DESDE: z.coerce.date().default(new Date('2026-12-17T00:00:00-05:00')),
   // CU-16 A4: tiempo maximo de respuesta del proveedor.
-  IA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
+  IA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(60_000).default(40_000),
   // D-129: demora del ProveedorSimulado, para ver en el telefono la espera y «Cancelar». Con gemini
   // no hace nada.
   IA_SIMULADO_DEMORA_MS: z.coerce.number().int().min(0).max(60_000).default(0),
@@ -45,7 +46,7 @@ export const variablesAsesorEstilo = {
   IA_SUGERENCIA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(30_000).default(8_000),
   GEMINI_API_KEY: z.string().min(1).optional(),
   // Modelo estable fijo para analisis de texto/JSON: un alias "latest" cambia de version sin aviso
-  // y un modelo "-image" es solo para generacion de imagenes (GEMINI_MODELO_IMAGEN).
+  // y un modelo de imagen es solo para generacion de imagenes (GEMINI_MODELO_IMAGEN).
   GEMINI_MODELO: esquemaModeloAnalisis('GEMINI_MODELO').default('gemini-3.8-flash'),
   // Modelo opcional de respaldo para analisis: se usa en un unico reintento ante 503 o 429.
   GEMINI_MODELO_RESPALDO: z.preprocess(
@@ -59,7 +60,7 @@ export const variablesAsesorEstilo = {
     esquemaModeloAnalisis('GEMINI_MODELO_LIGERO').optional(),
   ),
   // IA-10, D-23, D-36: modelo de edicion de imagenes de Google para "Pruebatelo"; tambien fijo.
-  GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-3.1-flash-image'),
+  GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-nano-banana-2.1'),
 };
 
 export interface ResumenConfiguracionIa {

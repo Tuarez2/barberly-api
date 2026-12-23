@@ -208,6 +208,13 @@ export function inspeccionarErrorGemini(error: unknown): DetalleErrorGemini {
 
 type OperacionGemini = 'analizar' | 'analizarEstilos' | 'generarPruebatelo';
 
+// D-133: razonamiento del modelo de imagen. Solo lo pide evaluar:cortes; la app no lo manda.
+export type RazonamientoImagen = 'minimo' | 'alto';
+const NIVEL_IMAGEN: Record<RazonamientoImagen, ThinkingLevel> = {
+  minimo: ThinkingLevel.MINIMAL,
+  alto: ThinkingLevel.HIGH,
+};
+
 // D-130: por que fallo una llamada. «servicio» es cualquier otro error de Google o de la red.
 export type MotivoFalloGemini =
   'tiempo' | 'seguridad' | 'sin_imagen' | 'cuota' | 'clave' | 'servicio';
@@ -365,6 +372,8 @@ export interface OpcionesProveedorGemini {
   // D-130: la herramienta de evaluacion espera mas que la API y apunta los tokens de cada llamada.
   tiempoMaximoMs?: number | undefined;
   alUsar?: ((uso: UsoGemini) => void) | undefined;
+  // D-133: sin el, la solicitud de imagen no lleva thinkingConfig.
+  razonamientoImagen?: RazonamientoImagen | undefined;
 }
 
 export class ProveedorGemini implements ProveedorAsesorEstilo {
@@ -372,6 +381,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
   private readonly modeloRespaldo: string | undefined;
   private readonly tiempoMaximoMs: number | undefined;
   private readonly alUsar: OpcionesProveedorGemini['alUsar'];
+  private readonly razonamientoImagen: RazonamientoImagen | undefined;
 
   constructor(
     claveApi: string,
@@ -383,6 +393,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
     this.modeloRespaldo = respaldo && respaldo !== modelo ? respaldo : undefined;
     this.tiempoMaximoMs = opciones.tiempoMaximoMs;
     this.alUsar = opciones.alUsar;
+    this.razonamientoImagen = opciones.razonamientoImagen;
     this.cliente = new GoogleGenAI({
       apiKey: claveApi,
       httpOptions: {
@@ -582,6 +593,9 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
         config: {
           systemInstruction: INSTRUCCIONES_PRUEBATELO,
           responseModalities: ['IMAGE'],
+          ...(this.razonamientoImagen
+            ? { thinkingConfig: { thinkingLevel: NIVEL_IMAGEN[this.razonamientoImagen] } }
+            : {}),
           // El servicio corta antes con IA_TIEMPO_MAXIMO_MS; esto solo libera la conexion.
           abortSignal: plazo,
         },

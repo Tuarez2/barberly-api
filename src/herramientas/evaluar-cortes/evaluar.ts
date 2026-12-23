@@ -28,6 +28,7 @@ import type {
 import {
   ErrorGemini,
   type MotivoFalloGemini,
+  type RazonamientoImagen,
   type UsoGemini,
 } from '../../compartido/proveedores-ia/proveedor-gemini';
 import {
@@ -63,7 +64,11 @@ export interface Dependencias {
   // Desde donde se resuelven las rutas relativas de --foto y --perfil.
   directorioActual: string;
   escribir: (linea: string) => void;
-  crearProveedor: (alUsar: (uso: UsoGemini) => void, modeloImagen: string) => ProveedorAsesorEstilo;
+  crearProveedor: (
+    alUsar: (uso: UsoGemini) => void,
+    modeloImagen: string,
+    razonamiento: RazonamientoImagen | null,
+  ) => ProveedorAsesorEstilo;
 }
 
 const MOTIVOS: Record<MotivoFalloGemini, string> = {
@@ -78,12 +83,15 @@ const MOTIVOS: Record<MotivoFalloGemini, string> = {
 // Con estos, seguir solo acumularia fallos.
 const DETIENEN = new Set<MotivoFalloGemini>(['cuota', 'clave']);
 const DETENIDA = 'No se intentó: la tanda se detuvo';
+// D-133: con --razonamiento, un 400 antes de la primera imagen es el modelo que no lo admite.
+const SALTADA = 'Google rechazó la solicitud con razonamiento (400): variante saltada';
 
 class SalidaNoValida extends Error {}
 
 interface Fallo {
   texto: string;
   detiene: boolean;
+  rechazo: boolean;
 }
 
 function describirFallo(error: unknown): Fallo {
@@ -93,10 +101,11 @@ function describirFallo(error: unknown): Fallo {
     return {
       texto: codigo ? `${MOTIVOS[error.motivo]} (${codigo})` : MOTIVOS[error.motivo],
       detiene: DETIENEN.has(error.motivo),
+      rechazo: error.motivo === 'servicio' && codigoHttp === 400,
     };
   }
   const texto = error instanceof SalidaNoValida ? error.message : 'Respuesta no válida de Gemini';
-  return { texto, detiene: false };
+  return { texto, detiene: false, rechazo: false };
 }
 
 type Medida<T> = { duracionMs: number } & (
@@ -195,6 +204,7 @@ function anunciar(dependencias: Dependencias, opciones: Opciones, modeloImagen: 
   }
   if (cortes.length > 0) {
     escribir(`Imágenes: ${modeloImagen}`);
+    escribir(`Razonamiento de la imagen: ${opciones.razonamiento ?? 'sin pedir'}`);
     for (const corte of cortes) {
       escribir(
         `  - ${corte.codigo} (${corte.nombre}), desde la foto de ${fotoDe(corte, opciones)}`,
@@ -248,6 +258,7 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     versionInstrucciones: VERSION_INSTRUCCIONES,
     modeloAnalisis: configuracion.GEMINI_MODELO,
     modeloImagen,
+    razonamiento: opciones.razonamiento,
     limiteAppMs: configuracion.IA_TIEMPO_MAXIMO_MS,
     criterios: DICCIONARIO.evaluacion.criterios,
     aprobar: DICCIONARIO.evaluacion.aprobar,
@@ -261,7 +272,11 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
   };
 
   let uso: UsoGemini | null = null;
-  const proveedor = dependencias.crearProveedor((nuevo) => (uso = nuevo), modeloImagen);
+  const proveedor = dependencias.crearProveedor(
+    (nuevo) => (uso = nuevo),
+    modeloImagen,
+    opciones.razonamiento,
+  );
   // Los tokens de la ultima llamada, si llego a responder.
   const conTokens = async <T>(llamada: () => Promise<T>) => {
     uso = null;
@@ -269,6 +284,7 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     return { ...medida, tokens: uso as UsoGemini | null };
   };
   let detenida = false;
+  let saltada = false;
 
   if (opciones.analisis) {
     escribir('Analizando…');
@@ -304,7 +320,8 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     const usada = fotoDe(corte, opciones);
     const base = { corte, foto: usada, tipoCabello: tipoCabelloUsado(corte, cabello) };
     if (detenida) {
-      resultados.push({ ...base, duracionMs: null, tokens: null, archivo: null, error: DETENIDA });
+      const error = saltada ? SALTADA : DETENIDA;
+      resultados.push({ ...base, duracionMs: null, tokens: null, archivo: null, error });
       continue;
     }
     escribir(`${indice + 1}/${opciones.cortes.length} ${corte.codigo}…`);
@@ -321,15 +338,22 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
       archivo = `${corte.codigo}.${valor.tipoMime === 'image/png' ? 'png' : 'jpg'}`;
       await guardar(archivo, valor.imagen);
     }
-    resultados.push({ ...base, duracionMs, tokens, archivo, error: fallo?.texto ?? null });
-    detenida = fallo?.detiene ?? false;
-    escribir(`  ${fallo ? fallo.texto : `lista en ${(duracionMs / 1000).toFixed(1)} s`}`);
+    saltada =
+      opciones.razonamiento !== null &&
+      Boolean(fallo?.rechazo) &&
+      resultados.every((previo) => previo.error !== null);
+    const error = saltada ? SALTADA : (fallo?.texto ?? null);
+    resultados.push({ ...base, duracionMs, tokens, archivo, error });
+    detenida = saltada || (fallo?.detiene ?? false);
+    escribir(`  ${error ?? `lista en ${(duracionMs / 1000).toFixed(1)} s`}`);
     await volcar();
   }
   await volcar();
 
   escribir(`Resultados en la carpeta ${fecha} de evaluacion-cortes: abre informe.html.`);
   escribir('Al terminar, borra esas fotos y resultados.');
+  // Saltar una variante no es un fallo de la herramienta: las demas ejecuciones siguen.
+  if (saltada) return 0;
   if (detenida) {
     escribir('La tanda se detuvo: revisa la cuota o la clave.');
     return 1;
@@ -348,6 +372,7 @@ function resumenJson(informe: DatosInforme): string {
     versionInstrucciones: informe.versionInstrucciones,
     modeloAnalisis: informe.modeloAnalisis,
     modeloImagen: informe.modeloImagen,
+    razonamiento: informe.razonamiento,
     analisis: analisis && {
       foto: analisis.fotos,
       duracionMs: analisis.duracionMs,

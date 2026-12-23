@@ -37,7 +37,7 @@ Base de datos local (elige una opción):
 Todas las variables (obligatorias y opcionales) están documentadas en `.env.example` (y `.env.prueba.example` para pruebas). En particular:
 
 - **Base y seguridad:** `DATABASE_URL`, `JWT_SECRETO` (mínimo 32 caracteres), `ORIGENES_CORS` (incluye `http://localhost:5173` para el panel web), `ALMACEN_TIPO` (`local`, `memoria` o `s3`).
-- **Asesor de estilo con IA:** `IA_PROVEEDOR` (`simulado` sin red o `gemini` real) y `GEMINI_*` (`GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_RESPALDO` opcional y `GEMINI_MODELO_IMAGEN` para «Pruébatelo»). Límites (D-102): `IA_LIMITE_ANALISIS_DIARIO` (tope antiabuso de 5 análisis al día, invisible para el cliente), `IA_LIMITE_PRUEBATELO_MENSUAL` (6 simulaciones al mes, manuales o automáticas) e `IA_CONSENTIMIENTO_VIGENTE_DESDE` (un consentimiento anterior se vuelve a pedir). Para la simulación se recomienda, a prueba, `GEMINI_MODELO_IMAGEN=gemini-3.1-flash-lite-image` (el código usa `gemini-3.1-flash-image` si no se define); cada entorno lo fija en su archivo de variables. Cada llamada terminada al proveedor deja el log `ia_uso` (operación, modelo y `promptTokenCount`, `candidatesTokenCount` y `thoughtsTokenCount`) para vigilar el costo, sin foto, sin texto de la respuesta y sin datos personales (RN-IA-B); el análisis pide `mediaResolution` MEDIUM y razonamiento bajo (`thinkingLevel` LOW solo en modelos 3.x).
+- **Asesor de estilo con IA:** `IA_PROVEEDOR` (`simulado` sin red o `gemini` real) y `GEMINI_*` (`GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_RESPALDO` opcional y `GEMINI_MODELO_IMAGEN` para «Pruébatelo»). Límites (D-102): `IA_LIMITE_ANALISIS_DIARIO` (tope antiabuso de 5 análisis al día, invisible para el cliente), `IA_LIMITE_PRUEBATELO_MENSUAL` (6 simulaciones al mes, manuales o automáticas) e `IA_CONSENTIMIENTO_VIGENTE_DESDE` (un consentimiento anterior se vuelve a pedir). Para la simulación se recomienda `GEMINI_MODELO_IMAGEN=gemini-nano-banana-2.1` (D-133), que es el que usa el código si no se define; si tu archivo de variables fija otro, manda ese. La API no le pide razonamiento: queda el nivel por defecto del modelo. Cada llamada terminada al proveedor deja el log `ia_uso` (operación, modelo y `promptTokenCount`, `candidatesTokenCount` y `thoughtsTokenCount`) para vigilar el costo, sin foto, sin texto de la respuesta y sin datos personales (RN-IA-B); el análisis pide `mediaResolution` MEDIUM y razonamiento bajo (`thinkingLevel` LOW solo en modelos 3.x).
 - **Banderas de funcionalidad:** `BANDERAS_ACTIVAS=pruebatelo` para habilitar «Pruébatelo» en desarrollo sin PostHog.
 - **Avisos push y semillas:** `ENVIO_PUSH`, `EXPO_ACCESS_TOKEN`, `SEMILLA_CORREO_PROPIETARIO`, `SEMILLA_CORREO_BARBERO`, `SEMILLA_CORREOS_PROPIETARIOS`, `SEMILLA_CORREOS_BARBEROS`, `SEMILLA_CORREOS_CLIENTES` y `GOOGLE_APPLICATION_CREDENTIALS` (solo para `semilla:firebase`, fuera de `Barberly/`).
 
@@ -99,7 +99,9 @@ También puedes correr en `api/`: `npm run formato && npx prettier --check .`, `
 
 ## Prueba real de cortes (`evaluar:cortes`, D-130)
 
-Herramienta **local** para ver cómo quedan los cortes del diccionario sobre una foto real, con el mismo proveedor, las mismas instrucciones y la misma preparación de la foto que la app. No toca la base de datos ni los límites.
+Herramienta **local** para ver cómo quedan los cortes del diccionario sobre una foto real, con el mismo proveedor, las mismas instrucciones y la misma resolución de foto que la app. No toca la base de datos ni los límites.
+
+**La herramienta no recorta.** La app recorta a cabeza y hombros antes de subir la foto (D-133), así que con una foto de medio cuerpo los resultados no serán iguales. Pásale fotos **ya recortadas** a cabeza y hombros (3:4), por ejemplo desde el editor de fotos del teléfono.
 
 > RN-27 protege las fotos de los clientes en la app: nunca se guardan. Este comando sí deja la foto y los resultados en tu computador, así que úsalo **solo con fotos tuyas o de alguien que te dio permiso**, y bórralas al terminar.
 
@@ -123,10 +125,11 @@ npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo cort
 | `--grupo corto\|medio\|largo` | Los de `pruebaInicial`, según el largo que **ya tiene** la persona de la foto      |
 | `--analisis`                  | Una llamada de análisis con los 96 cortes recomendables: rasgos y hasta 3 elegidos |
 | `--cabello <tipo>`            | `liso`, `ondulado`, `rizado` o `afro`; sin esto, el que vea `--analisis`           |
-| `--modelo-imagen <nombre>`    | Otro modelo de imagen (`…-image`) solo en esa ejecución, para comparar             |
+| `--modelo-imagen <nombre>`    | Otro modelo de imagen (`…-image` o `gemini-nano-banana-…`) solo en esa ejecución   |
+| `--razonamiento <nivel>`      | `minimo` o `alto` para el modelo de imagen; sin esto no se pide (D-133)            |
 | `--confirmar`                 | Hace las llamadas                                                                  |
 
-Genera una imagen por corte, de una en una, sin reintentos y con 60 s por llamada. Si una falla sigue con las demás; con cuota agotada o clave no válida se detiene. Deja en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`, fuera de los repositorios, las fotos, `informe.html` (ábrelo en el navegador, marca los criterios y usa «Copiar resumen») y `resultados.json`. Se niega a correr con `NODE_ENV=production`.
+Genera una imagen por corte, de una en una, sin reintentos y con 60 s por llamada. Si una falla sigue con las demás; con cuota agotada o clave no válida se detiene. Si Google rechaza la solicitud con `--razonamiento` (400), la tanda se salta como «variante saltada» y el comando termina sin error. Deja en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`, fuera de los repositorios, las fotos, `informe.html` (ábrelo en el navegador, marca los criterios y usa «Copiar resumen») y `resultados.json`. Se niega a correr con `NODE_ENV=production`.
 
 **Borrar al terminar** las fotos y resultados, y también la foto de origen:
 
