@@ -1361,7 +1361,8 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'cortinas',
     nombre: 'Cortinas',
-    descripcion: 'Raya central con dos mechones que enmarcan la frente',
+    descripcion:
+      'Raya central con dos mechones ligeros que enmarcan la frente, con puntas desmechadas',
     otrosNombres: ['curtains', 'corte librito', 'raya al medio'],
     familia: 'Medios',
     vista: 'frente',
@@ -1391,7 +1392,7 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'hongo',
     nombre: 'Hongo',
-    descripcion: 'Línea continua y pareja alrededor de la cabeza, como un tazón',
+    descripcion: 'Contorno redondo y continuo como un tazón, con puntas ligeras y sueltas',
     otrosNombres: ['bowl cut', 'corte tazón', 'corte champiñón'],
     familia: 'Medios',
     vista: 'frente',
@@ -1401,7 +1402,7 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'mop-top',
     nombre: 'Mop top',
-    descripcion: 'Cabello medio con volumen natural que cubre frente y parte de las orejas',
+    descripcion: 'Mechones sueltos con movimiento que caen sobre la frente y rozan las orejas',
     otrosNombres: ['corte beatle', 'mod cut', 'mod cut relacionado', 'no sinónimo fijo'],
     familia: 'Medios',
     vista: 'frente',
@@ -1542,7 +1543,7 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'melena-hombros',
     nombre: 'Melena a los hombros',
-    descripcion: 'Cabello que termina a la altura de los hombros',
+    descripcion: 'Melena suelta de borde limpio que llega como máximo a los hombros',
     otrosNombres: ['shoulder length'],
     familia: 'Largos',
     vista: 'frente',
@@ -1894,7 +1895,7 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'mod-cut',
     nombre: 'Mod cut moderno',
-    descripcion: 'Silueta redondeada y capas livianas en todo el perímetro, flequillo suelto',
+    descripcion: 'Capas livianas con puntas separadas en todo el contorno, flequillo suelto',
     otrosNombres: ['modern mod', 'corte mod'],
     familia: 'Medios',
     vista: 'frente',
@@ -1914,7 +1915,7 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'dandy-cut',
     nombre: 'Dandy cut',
-    descripcion: 'Silueta pulida redondeada, transición suave y flequillo ligero',
+    descripcion: 'Contorno suave con mechones sueltos, transición discreta y flequillo ligero',
     otrosNombres: ['corte dandy coreano', 'dandy hair'],
     familia: 'Medios',
     vista: 'frente',

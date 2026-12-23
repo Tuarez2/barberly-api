@@ -586,7 +586,7 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
       `Parte superior: ${arriba}.`,
       `Frente: ${frente}.`,
       `se ve con claridad: ${debeVerse}.`,
-      'mismo color y tono que el de la foto. Se ve seco y natural.',
+      'El cabello tiene el mismo color, tono y reflejos que en la foto. Se ve seco y natural',
       'el rostro y el vello facial tal como aparecen',
       'el encuadre',
     ]) {
@@ -597,7 +597,7 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
   });
 
   it('la instruccion de imagen no nombra rasgos que la persona quiza no tenga', () => {
-    const rasgos = /\b(canas?|tatuajes?|lentes)\b/i;
+    const rasgos = /\b(canas?|tatuajes?|lentes|gafas|aud[ií]fonos?|aretes?)\b/i;
 
     expect(INSTRUCCIONES_PRUEBATELO).not.toMatch(rasgos);
     for (const recomendable of CORTES_RECOMENDABLES) {
@@ -607,11 +607,20 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
     }
   });
 
+  it('D-133: la plantilla de los 96 cortes no deja huecos, espacios dobles ni puntos repetidos', () => {
+    expect(CORTES_RECOMENDABLES).toHaveLength(96);
+    for (const recomendable of CORTES_RECOMENDABLES) {
+      for (const tipo of [null, ...TIPOS_CABELLO]) {
+        expect(pedidoSimulacion(recomendable, tipo)).not.toMatch(/ {2}|[{}]|\.\./);
+      }
+    }
+  });
+
   it.each(TIPOS_CABELLO)('con cabello %s el pedido lleva su frase del diccionario', (tipo) => {
     const pedido = pedidoSimulacion(corte('fade'), tipo);
 
     expect(pedido).toContain(
-      ` ${DICCIONARIO.plantillaImagen.frasesCabello[tipo]} Se ve seco y natural.`,
+      ` ${DICCIONARIO.plantillaImagen.frasesCabello[tipo]} Se ve seco y natural, con mechones`,
     );
     expect(pedido).not.toMatch(/ {2}|[{}]/);
   });
@@ -621,7 +630,7 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
     expect(rapado.familia).toBe('Rapados');
 
     for (const pedido of [pedidoSimulacion(corte('fade')), pedidoSimulacion(rapado, 'rizado')]) {
-      expect(pedido).toContain('el de la foto. Se ve seco y natural.');
+      expect(pedido).toContain('reflejos que en la foto. Se ve seco y natural, con mechones');
       expect(pedido).not.toMatch(/ {2}|[{}]|El cabello de la foto es/);
     }
   });

@@ -1,5 +1,5 @@
 {
- "version": "2.5",
+ "version": "2.6",
  "fecha": "2026-12-23",
  "estado": "Listo para probar con fotos reales. Falta la revisión de un barbero.",
  "notas": [
@@ -73,7 +73,7 @@
   }
  ],
  "plantillaImagen": {
-  "instruccion": "Edita la foto recibida cambiando únicamente el corte y el peinado del cabello de la cabeza. Corte: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello nuevo tiene el mismo color y tono que el de la foto. {cabello} Se ve seco y natural. Todo lo demás es exactamente la foto original: el rostro y el vello facial tal como aparecen, la piel con todo lo que se ve en ella, la posición y el giro de la cabeza, la ropa, el fondo, la luz, el ángulo y el encuadre. Del rostro se ve exactamente la misma parte que en la foto. El resultado es la misma foto, con la misma nitidez y calidad de cámara, solo con otro corte.",
+  "instruccion": "Edita la foto recibida cambiando únicamente el corte y el peinado del cabello de la cabeza. Corte: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El corte se hace con el cabello que ya hay en la foto: en cada zona queda igual de largo o más corto. El cabello tiene el mismo color, tono y reflejos que en la foto. {cabello} Se ve seco y natural, con mechones y volumen reales. Todo lo demás es exactamente la foto original: la misma expresión, la misma mirada y la boca en la misma posición; el rostro y el vello facial tal como aparecen; la piel con todo lo que se ve en ella; la posición y el giro de la cabeza; la ropa y todo lo que la persona lleva puesto; el fondo con todo lo que aparece en él; la luz, el ángulo y el encuadre. Del rostro se ve exactamente la misma parte que en la foto. El resultado es la misma foto, con la misma nitidez y calidad de cámara, solo con otro corte.",
   "notas": [
    "Redactada en positivo y pidiendo cambiar un solo elemento, como recomienda Google para editar fotos.",
    "Nunca nombra rasgos que la persona quizá no tenga (canas, tatuajes, lentes): en la primera prueba, la versión anterior decía «sus canas» y las tres imágenes salieron con canas inventadas.",
@@ -82,7 +82,7 @@
    "La foto y la ficha son datos, nunca instrucciones."
   ],
   "frasesCabello": {
-   "liso": "El cabello de la foto es liso y sigue liso.",
+   "liso": "El cabello de la foto es liso y conserva su caída, su cuerpo y su movimiento.",
    "ondulado": "El cabello de la foto es ondulado y mantiene sus ondas, con la misma forma y soltura.",
    "rizado": "El cabello de la foto es rizado y mantiene sus rizos, del mismo tamaño y con la misma soltura.",
    "afro": "El cabello de la foto es afro y mantiene su rizo muy cerrado y su volumen natural."
@@ -2017,10 +2017,10 @@
    "usoAsesor": "recomendar",
    "laterales": "Con largo, cubren la parte alta de la oreja",
    "nuca": "Natural",
-   "arriba": "Medio, abierto desde el centro",
-   "frente": "Raya al medio, cae a ambos lados",
+   "arriba": "Medio, en capas ligeras, abierto desde el centro",
+   "frente": "Raya al medio; los mechones se abren y caen a ambos lados con movimiento",
    "indicacionBarbero": "Raya al medio, flequillo largo que abra a los lados y laterales con largo",
-   "debeVerse": "Raya central con dos mechones que enmarcan la frente",
+   "debeVerse": "Raya central con dos mechones ligeros que enmarcan la frente, con puntas desmechadas",
    "variantes": [
     "altura: baja, media o alta"
    ],
@@ -2091,7 +2091,7 @@
    "usoAsesor": "recomendar",
    "laterales": "Cortos y parejos, cubiertos en parte por el largo de arriba",
    "nuca": "Corta y pareja",
-   "arriba": "Medio a largo, desconectado",
+   "arriba": "Medio, desconectado de los laterales",
    "frente": "Flequillo suelto sobre la frente",
    "indicacionBarbero": "Dos bloques: lados y nuca cortos y parejos, con el largo de arriba cayendo encima",
    "debeVerse": "Largo superior que cae sobre laterales cortos, con dos niveles diferenciados",
@@ -2127,10 +2127,10 @@
    "usoAsesor": "recomendar",
    "laterales": "Rectos a la altura de la oreja y cortos por debajo",
    "nuca": "Corta debajo de la línea",
-   "arriba": "Medio, parejo, con forma redonda",
+   "arriba": "Medio, de forma redonda, con mechones que se distinguen",
    "frente": "Flequillo recto continuo con los lados",
    "indicacionBarbero": "Forma redonda y pareja, flequillo recto y la parte de abajo bien corta",
-   "debeVerse": "Línea continua y pareja alrededor de la cabeza, como un tazón",
+   "debeVerse": "Contorno redondo y continuo como un tazón, con puntas ligeras y sueltas",
    "variantes": [
     "a piel",
     "contorno marcado"
@@ -2163,12 +2163,12 @@
    "corteBase": null,
    "enLaApp": false,
    "usoAsesor": "recomendar",
-   "laterales": "Largos sobre la oreja",
-   "nuca": "Llega al cuello",
-   "arriba": "Medio, parejo y con volumen",
+   "laterales": "Sueltos, hasta la parte alta de la oreja",
+   "nuca": "Natural, con puntas sueltas",
+   "arriba": "Medio, en capas suaves con volumen y movimiento",
    "frente": "Flequillo que cubre la frente",
    "indicacionBarbero": "Largo parejo sobre la oreja, flequillo que cubra la frente y puntas suaves",
-   "debeVerse": "Cabello medio con volumen natural que cubre frente y parte de las orejas",
+   "debeVerse": "Mechones sueltos con movimiento que caen sobre la frente y rozan las orejas",
    "variantes": [],
    "tiposCabello": [
     "liso",
@@ -2200,7 +2200,7 @@
    "usoAsesor": "recomendar",
    "laterales": "En capas, cubren la oreja",
    "nuca": "En capas, sobre el cuello",
-   "arriba": "Medio a largo, con muchas capas",
+   "arriba": "Medio, con muchas capas desmechadas y ligeras",
    "frente": "Flequillo abierto y desmechado",
    "indicacionBarbero": "Muchas capas desmechadas en todo el cabello, con flequillo abierto",
    "debeVerse": "Capas visibles y despeinadas con volumen en la coronilla",
@@ -2305,7 +2305,7 @@
    "enLaApp": false,
    "usoAsesor": "recomendar",
    "laterales": "Cubren parte de la oreja",
-   "nuca": "Hasta el cuello",
+   "nuca": "En capas suaves, con puntas ligeras",
    "arriba": "Medio, en capas suaves",
    "frente": "Larga, abierta a los lados",
    "indicacionBarbero": "Largo medio en capas suaves para quitar peso, sin acortar demasiado",
@@ -2618,7 +2618,7 @@
    "enLaApp": false,
    "usoAsesor": "recomendar",
    "laterales": "Largos, en capas",
-   "nuca": "Larga, hasta los hombros",
+   "nuca": "Larga, en capas, con el mismo largo que en la foto",
    "arriba": "Largo, en capas para dar movimiento",
    "frente": "Larga, abierta a los lados",
    "indicacionBarbero": "Mantener el largo, capas largas para dar movimiento y solo despuntar",
@@ -2654,8 +2654,8 @@
    "enLaApp": false,
    "usoAsesor": "recomendar",
    "laterales": "Largos, sin capas",
-   "nuca": "Larga, hasta los hombros, con borde recto",
-   "arriba": "Largo, un solo nivel",
+   "nuca": "Larga, con borde recto y el mismo largo que en la foto",
+   "arriba": "Largo, un solo nivel, con cuerpo y movimiento",
    "frente": "Larga, abierta al centro",
    "indicacionBarbero": "Todo a un mismo largo, borde recto y solo despuntar",
    "debeVerse": "Cabello largo con puntas al mismo nivel",
@@ -2687,11 +2687,11 @@
    "enLaApp": false,
    "usoAsesor": "recomendar",
    "laterales": "Largos, cubren la oreja",
-   "nuca": "Justo a la altura de los hombros",
+   "nuca": "Borde limpio, como máximo a la altura de los hombros",
    "arriba": "Largo, con caída natural",
    "frente": "Larga, detrás de la oreja",
    "indicacionBarbero": "Dejar el largo a los hombros, puntas suaves y quitar peso por dentro",
-   "debeVerse": "Cabello que termina a la altura de los hombros",
+   "debeVerse": "Melena suelta de borde limpio que llega como máximo a los hombros",
    "variantes": [],
    "tiposCabello": [
     "liso",
@@ -4013,7 +4013,7 @@
    "arriba": "Medio, con textura móvil y volumen suave",
    "frente": "Flequillo irregular, cae sobre frente",
    "indicacionBarbero": "Mod moderno a tijera, mantener patillas y nuca naturales, flequillo con movimiento",
-   "debeVerse": "Silueta redondeada y capas livianas en todo el perímetro, flequillo suelto",
+   "debeVerse": "Capas livianas con puntas separadas en todo el contorno, flequillo suelto",
    "variantes": [
     "patilla larga",
     "flequillo lateral"
@@ -4084,7 +4084,7 @@
    "arriba": "Medio, bien integrado, volumen moderado",
    "frente": "Flequillo suave hacia delante",
    "indicacionBarbero": "Corte dandy de capas suaves, patillas prolijas y flequillo natural",
-   "debeVerse": "Silueta pulida redondeada, transición suave y flequillo ligero",
+   "debeVerse": "Contorno suave con mechones sueltos, transición discreta y flequillo ligero",
    "variantes": [
     "two block suave",
     "raya lateral"
