@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
+import { exigirCupoIntentoAsesor, reiniciarLimites } from '../../compartido/limites';
 import {
   type EntradaAsesorEstilo,
   type EntradaAsesorEstilos,
@@ -329,6 +330,18 @@ describe('D-129: topes de intentos al asesor', () => {
     }
     proveedor.fallar('rechazo');
     await intentosFallidos(10);
+  });
+
+  it('al llenarse la memoria del contador no expulsa a quien acaba de pedir', () => {
+    reiniciarLimites();
+    const dia = { inicio: new Date(AHORA.getTime() - 1), renuevaEn: new Date(MEDIANOCHE) };
+    const pedir = (usuarioId: string) => exigirCupoIntentoAsesor(usuarioId, dia);
+    for (let i = 0; i < 10; i += 1) pedir('frecuente');
+    for (let i = 0; i < 9_999; i += 1) pedir(`otro-${i}`);
+    // Aunque es el mas antiguo en entrar, acaba de pedir: al entrar uno nuevo sale otro.
+    expect(() => pedir('frecuente')).toThrow();
+    pedir('nuevo');
+    expect(() => pedir('frecuente')).toThrow();
   });
 
   it('un intento cancelado cuenta para el tope', async () => {

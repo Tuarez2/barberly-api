@@ -211,6 +211,8 @@ export function exigirCupoIntentoAsesor(
   const marcas = (historialIntentosAsesor.get(usuarioId) ?? []).filter(
     (marca) => marca > haceUnaHora || marca >= inicioDia,
   );
+  // Se reinserta para que al llenarse el mapa salga quien lleva mas sin pedir.
+  historialIntentosAsesor.delete(usuarioId);
   historialIntentosAsesor.set(usuarioId, marcas);
   const ultimaHora = marcas.filter((marca) => marca > haceUnaHora);
   const delDia = marcas.filter((marca) => marca >= inicioDia);
