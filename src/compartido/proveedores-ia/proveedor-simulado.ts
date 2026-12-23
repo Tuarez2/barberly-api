@@ -1,13 +1,14 @@
 // ProveedorSimulado (§8.7): determinista y sin red, para pruebas y desarrollo. No mira las fotos:
 // siempre la da por util y recomienda los primeros servicios del catalogo, hasta 3 (PO-11), con un
 // texto creible por estilo (D-128). En "Pruebatelo" (IA-10, D-36) devuelve siempre la misma imagen
-// fija, nunca la foto recibida.
+// fija, nunca la foto recibida. Puede tardar a proposito (IA_SIMULADO_DEMORA_MS, D-129).
 import { type CodigoEstiloCorte, esCodigoEstiloCorte } from '../contrato';
 import { FICHAS_CORTE } from '../fichas-corte/fichas';
 import { IMAGEN_PRUEBATELO_SIMULADA } from './imagen-simulada';
 import type {
   EntradaAsesorEstilo,
   EntradaAsesorEstilos,
+  OpcionesLlamadaAsesor,
   ProveedorAsesorEstilo,
   SalidaAsesorEstilo,
   SalidaAsesorEstilos,
@@ -45,34 +46,66 @@ function textosDe(codigo: string) {
   return { motivo: MOTIVOS[codigo], indicacionBarbero: FICHAS_CORTE[codigo].indicacionBase };
 }
 
+// Espera la demora configurada. Al abortar la senal deja de esperar y limpia el temporizador.
+function demorar(ms: number, senal?: AbortSignal): Promise<void> {
+  if (ms === 0) return Promise.resolve();
+  return new Promise((resolver, rechazar) => {
+    const cancelar = () => {
+      clearTimeout(temporizador);
+      rechazar(new Error('Llamada simulada cancelada'));
+    };
+    const temporizador = setTimeout(() => {
+      senal?.removeEventListener('abort', cancelar);
+      resolver();
+    }, ms);
+    if (senal?.aborted) cancelar();
+    else senal?.addEventListener('abort', cancelar, { once: true });
+  });
+}
+
 export class ProveedorSimulado implements ProveedorAsesorEstilo {
-  analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo> {
-    return Promise.resolve({
+  private readonly demoraMs: number;
+
+  constructor({ demoraMs = 0 }: { demoraMs?: number } = {}) {
+    this.demoraMs = demoraMs;
+  }
+
+  async analizar(
+    entrada: EntradaAsesorEstilo,
+    opciones?: OpcionesLlamadaAsesor,
+  ): Promise<SalidaAsesorEstilo> {
+    await demorar(this.demoraMs, opciones?.senal);
+    return {
       imagenUtil: true,
       rasgos: { ...RASGOS },
       recomendaciones: entrada.catalogo.slice(0, 3).map((servicio) => {
         const codigo = servicio.etiquetasEstilo?.split(',').find(esCodigoEstiloCorte);
         return { servicioId: servicio.id, ...textosDe(codigo ?? '') };
       }),
-    });
+    };
   }
 
-  analizarEstilos(entrada: EntradaAsesorEstilos): Promise<SalidaAsesorEstilos> {
-    return Promise.resolve({
+  async analizarEstilos(
+    entrada: EntradaAsesorEstilos,
+    opciones?: OpcionesLlamadaAsesor,
+  ): Promise<SalidaAsesorEstilos> {
+    await demorar(this.demoraMs, opciones?.senal);
+    return {
       imagenUtil: true,
       rasgos: { ...RASGOS },
       recomendaciones: entrada.estilos.slice(0, 3).map((estilo) => ({
         codigoEstilo: estilo.codigo,
         ...textosDe(estilo.codigo),
       })),
-    });
+    };
   }
 
   // Una copia en cada llamada: quien la recibe no puede alterar la imagen fija.
-  generarPruebatelo(): Promise<SalidaPruebatelo> {
-    return Promise.resolve({
+  async generarPruebatelo(): Promise<SalidaPruebatelo> {
+    await demorar(this.demoraMs);
+    return {
       imagen: Buffer.from(IMAGEN_PRUEBATELO_SIMULADA),
       tipoMime: 'image/png',
-    });
+    };
   }
 }

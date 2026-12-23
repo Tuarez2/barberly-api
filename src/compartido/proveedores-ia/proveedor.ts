@@ -96,7 +96,7 @@ function crearProveedor(): ProveedorAsesorEstilo {
       { modeloRespaldo: configuracion.GEMINI_MODELO_RESPALDO },
     );
   }
-  return new ProveedorSimulado();
+  return new ProveedorSimulado({ demoraMs: configuracion.IA_SIMULADO_DEMORA_MS });
 }
 
 let predeterminado: ProveedorAsesorEstilo | undefined;
