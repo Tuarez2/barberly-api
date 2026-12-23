@@ -598,9 +598,9 @@ describe('PO-12, RN-29, IA-07: limite diario por usuario', () => {
     creadoEn: local(MARTES, '08:00:00'),
   });
 
-  it('RN-29: los valores por defecto son 5 consultas al dia y 15 s de tiempo maximo', () => {
+  it('RN-29, D-133: los valores por defecto son 5 consultas al dia y 40 s de tiempo maximo', () => {
     expect(limiteOriginal).toBe(5);
-    expect(tiempoOriginal).toBe(15_000);
+    expect(tiempoOriginal).toBe(40_000);
   });
 
   it('PO-12: con 5 consultas guardadas hoy, la sexta es 429 LIMITE_IA_ALCANZADO con detalles.renuevaEn y sin llamar al proveedor', async () => {

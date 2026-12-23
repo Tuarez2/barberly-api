@@ -70,7 +70,7 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect(configuracion.IA_CONSENTIMIENTO_VIGENTE_DESDE.toISOString()).toBe(
       '2026-12-17T05:00:00.000Z',
     );
-    expect(configuracion.IA_TIEMPO_MAXIMO_MS).toBe(15_000);
+    expect(configuracion.IA_TIEMPO_MAXIMO_MS).toBe(40_000);
     expect(configuracion.IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL).toBe(100);
     expect(configuracion.IA_SUGERENCIA_TIEMPO_MAXIMO_MS).toBe(8_000);
   });
