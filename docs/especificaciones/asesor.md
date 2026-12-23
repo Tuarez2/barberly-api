@@ -185,7 +185,7 @@ Manda sobre lo anterior de esta especificación donde difiera.
 
 ### Diccionario
 
-- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.5, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
+- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.6, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
 - Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los códigos idénticos a los de `ESTILOS_CORTE`, `populares` solo con recomendables, y `pruebaInicial` solo con cortes `recomendar`.
 - De él salen las fichas de los 96 recomendables (mantenimiento, peinado e indicación base) y la lista del contrato.
 
@@ -207,12 +207,13 @@ Manda sobre lo anterior de esta especificación donde difiera.
 
 RN-27 protege las fotos de los clientes en la app. Este comando es una herramienta de desarrollo para probar la simulación: **solo con fotos propias o con permiso**, que se borran al terminar.
 
-- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis`, `--cabello`, `--modelo-imagen` y `--confirmar`.
+- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis`, `--cabello`, `--modelo-imagen`, `--razonamiento` y `--confirmar`.
+- `--razonamiento minimo|alto` (opcional, D-133) manda `thinkingLevel` al modelo de imagen solo en esa ejecución; sin la opción no se manda nada. Si Google rechaza la solicitud con 400, la tanda se detiene como «variante saltada» (código de salida 0). El informe dice modelo, razonamiento, segundos y tokens de cada imagen.
 - `--cabello liso|ondulado|rizado|afro` (opcional). Con `--analisis` y sin `--cabello` se usa el que vio el análisis; sin ninguno, el pedido va sin la frase. El informe dice cuál se usó en cada imagen.
-- `--modelo-imagen <nombre>` (opcional) usa otro modelo de imagen solo en esa ejecución, para comparar dos con la misma foto; misma regla que la configuración (`-image` al final o seguido de `-`). El informe dice cuál se usó.
+- `--modelo-imagen <nombre>` (opcional) usa otro modelo de imagen solo en esa ejecución, para comparar dos con la misma foto; misma regla que la configuración (`-image` al final o seguido de `-`, o un `gemini-nano-banana-…`, D-133). El informe dice cuál se usó.
 - Sin `--confirmar` no llama a nadie. Con él, una imagen por corte, de una en una, máximo 12, sin reintentos ni modelo de respaldo, 60 s por llamada. Las imágenes salen de la foto de perfil si se pasa; si no, de la de frente, como en la app.
 - `--analisis` hace una llamada con los 96 cortes `recomendar`.
-- Usa el mismo `ProveedorGemini`, las mismas instrucciones y el mismo filtro que la app. La foto se prepara como en la app (768 px de ancho, JPEG, sin metadatos). No toca la base de datos ni los límites.
+- Usa el mismo `ProveedorGemini`, las mismas instrucciones y el mismo filtro que la app. La foto se prepara como en la app (hasta 1024 px de ancho sin agrandar, JPEG de calidad 90, sin metadatos), pero **no se recorta**: para parecerse a la app se le pasan fotos ya recortadas a cabeza y hombros. No toca la base de datos ni los límites.
 - Se ejecuta como `npm run -s --logs-max=0 evaluar:cortes -- …`, para que `npm` no repita ni guarde la ruta de la foto.
 - Se niega con `NODE_ENV=production`, con `IA_PROVEEDOR` distinto de `gemini` y si el destino está dentro de un repositorio.
 - Resultados en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`: fotos preparadas, una imagen por corte, `informe.html` (sin internet) y `resultados.json` (sin rutas, clave ni imágenes).
@@ -456,3 +457,31 @@ Decididas anteriormente: D-34 a D-39, D-48 a D-50, D-76, D-102 y D-103 (escaneo 
 
 ## Referencias
 DERCAS §3.7, §4.5, §8.7, §9.2, §10.2, §11.1, §12.2, CU-16, CU-17, HU-IA-01 a HU-IA-04; decisiones D-10, D-18, D-23, D-31, D-33 a D-39, D-48 a D-50, D-53.
+
+## E4D.AY: simulación fiel a la persona (D-133)
+
+Manda sobre lo anterior de esta especificación donde difiera.
+
+### Análisis (los dos flujos)
+
+- No se recomienda el corte que la persona ya lleva ni uno que casi no se note.
+- Las opciones son distintas entre sí, no dos versiones del mismo corte.
+- Si solo una o dos cumplen, devuelve una o dos.
+
+### Fotos en la app
+
+- **Resolución:** 1024 px de ancho y calidad 0,9; si pasa de 5 MB, 1024 px y 0,8, y luego 768 px y 0,7. Nunca se agranda.
+- **Recorte** (frente y perfil, cámara y galería; la nuca no): antes de la revisión, así revisar, analizar, simular y «Antes» usan la misma foto.
+  - El rostro se busca en una copia reducida a 1024 px, desde el 5 % del ancho.
+  - Con un rostro, o con uno al menos el doble de alto que cualquier otro, el recorte va alrededor de él: 1 alto de cara arriba, 1,5 abajo y 1 ancho a cada lado, ampliado a 3:4.
+  - Solo se recorta si deja fuera al menos el 25 % de la foto. Si el recuadro se sale, se desplaza; nunca se encoge. Si no cabe en 3:4, va la foto completa.
+  - Sin rostro, con dos de tamaño parecido o con cualquier fallo, va la foto completa, sin error ni aviso.
+- **Temporales (RN-27):** la copia reducida se borra siempre; la original de la caché, solo cuando el recorte salió bien. Salir, cancelar o cambiar de foto mientras recorta descarta el resultado y borra sus temporales. Mientras recorta no entra otra foto. Solo se borran archivos de la caché de la app, nunca la foto de la galería.
+
+### Criterios de aceptación
+
+- La plantilla rellenada de los 96 cortes no deja huecos ni espacios dobles, y los dos JSON del diccionario son idénticos.
+- Las reglas nuevas están en las instrucciones de los dos análisis.
+- Recorte: rostro centrado, pegado a un borde, pequeño, grande, de lado, sin rostro, dos parecidos, uno principal con otro lejano y foto horizontal.
+- Los temporales se borran al terminar, al fallar y al cancelar.
+- `evaluar:cortes` manda el razonamiento solo si se pide.
