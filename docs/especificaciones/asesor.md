@@ -98,17 +98,16 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Desarrollo:** solo en builds de desarrollo, un panel muestra yaw, brillo, ISO y exposición con sus umbrales.
 
 ## Fase 3: Tu corte ideal (D-128, E4D.AT)
-- **Fichas por estilo (`src/compartido/fichas-corte/`):** una ficha por código de `ESTILOS_CORTE` con semanas de mantenimiento, minutos de peinado, indicación base (máx. 160, sin medidas) y la descripción para la IA de laterales y parte superior. Es la única fuente de esos datos y no la decide la IA; si a un estilo le falta su ficha no compila. Agregar campos o corregir textos no toca contrato, app ni panel. Valores **provisionales hasta que los revise un barbero**.
+- **Fichas por estilo (`src/compartido/fichas-corte/`):** una ficha por código de `ESTILOS_CORTE` con semanas de mantenimiento, minutos de peinado, indicación base (máx. 160, sin medidas) y la descripción para la IA de laterales y parte superior. Es la única fuente de esos datos y no la decide la IA; desde D-130 salen del diccionario de cortes (Fase 5). Agregar campos o corregir textos no toca contrato, app ni panel. Valores **provisionales hasta que los revise un barbero**.
 - **Instrucciones de Gemini:** análisis (con y sin barbería) e imagen en un solo archivo, con una versión que sale en `ia_uso` (`versionInstrucciones`), sin fotos ni texto de la respuesta.
 - **Lo que responde la IA:** `motivo` (máx. 120) con el efecto del corte y por qué conviene, sin repetir rasgos ni nombre del corte, en positivo (nada de defectos, atractivo, edad, origen o salud, ni «disimula» u «oculta»); `indicacionBarbero` (máx. 160) sobre laterales, parte de arriba y acabado. Sale en la misma llamada del análisis.
 - **Salida no fiable:** si `indicacionBarbero` falta, pasa de 160 o trae medidas (cualquier número, centímetros, milímetros, dedos, o máquina, peine o «al» con un número escrito), se usa la indicación base del estilo. Nunca hace fallar el análisis. Desde una barbería la ficha es la de la primera etiqueta del servicio; sin etiqueta, mantenimiento y peinado son nulos e `indicacionBarbero` es la de la IA si vale, o nula.
-- **Simulación:** cambia solo largo, forma y peinado y el corte debe notarse; conserva identidad, rasgos, piel, expresión, barba, color y textura natural del cabello, ropa, ángulo, luz, encuadre y fondo; sin texto, accesorios ni otras personas. Recibe como datos el nombre, los laterales y la parte superior de la ficha.
+- **Simulación:** cambia solo largo, forma y peinado y el corte debe notarse; conserva identidad, rasgos, piel, expresión, barba, color y textura natural del cabello, ropa, ángulo, luz, encuadre y fondo; sin texto, accesorios ni otras personas. El pedido es la plantilla del diccionario (Fase 5).
 - **Resultados (app):** encabezado con volver, «Tu corte ideal» y, si la opción abierta tiene simulación, «Guardar» (luego «Guardada»); rasgos «Rostro …», «Cabello …» y el largo, sin duplicar palabras; lista vertical con exactamente una opción abierta, empezando por la primera («Mejor opción»), sin cambiar el orden. La abierta: nombre, imagen, porqué, «cada N semanas», «N minutos», «Dile a tu barbero» y, desde una barbería, precio, duración y barberos. Las demás, en «Otras opciones para ti» («Mira cómo te quedaría la que más te guste»): miniatura, nombre, porqué en 2 líneas, mantenimiento y «Ver cómo me quedaría». Tocar la tarjeta la abre sin gastar; el botón la abre y genera. Un botón rojo fijo sigue a la abierta. Se conservan el aviso orientativo y el de imagen simulada.
 - **Imagen (app):** el mismo marco 3:4 para antes y después, «Preparando cómo te quedaría…» y foto de referencia (una foto real del portafolio de ese estilo, etiquetada «Foto de referencia»; si no hay o no carga, sin hueco). Una generación a la vez; si falla, foto de referencia, mensaje amable y reintento en esa tarjeta. La automática de la primera sigue saliendo una sola vez por análisis.
 - **Salir (app):** con simulaciones sin guardar, el botón volver y el atrás de Android abren «¿Salir sin guardar tu simulación?» con «Guardar y salir» (guarda todas; si falla, se queda y lo explica) y «Salir sin guardar». No se interceptan los reinicios de navegación ni aparece al reservar, al terminar la cita, al cerrar sesión o sin nada pendiente.
 - **Límites (app):** en el consentimiento, «Revisa tus fotos» y al final de los resultados, con los números de `limitesIa`: «5 análisis al día y 6 simulaciones al mes». La frase «Cada análisis usa una simulación para mostrarte la primera opción» sale en consentimiento y resultados solo si la primera opción puede simularse. Las restantes solo con 2 o menos; con 0, «Usaste tus 6 simulaciones de este mes. Se renuevan el 1 de <mes>» y sin botones de generar. Límite diario: «Llegaste a tus 5 análisis de hoy. Vuelve mañana». Sin `limitesIa` (perfil guardado sin conexión) se usan los textos sin número.
 - **Notas (app):** al reservar desde el asesor, el Resumen llega con «<corte>: <indicación>» (máx. 200) y «Lo sugirió el asesor. Puedes cambiarlo o borrarlo». Nunca reemplaza lo escrito; si cambia de corte sin haberlo tocado, se actualiza; si lo borra, no vuelve. Vive en memoria con el flujo del asesor. La API de citas y la ficha no cambian: el barbero lo lee porque es una nota del cliente (D-43).
-- **Siguiente entrega:** diccionario de cortes ampliado y evaluación de la simulación con fotos reales.
 
 ## Fase 4: analizando tu estilo (D-129, E4D.AU)
 
@@ -169,6 +168,41 @@ Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, ca
 - **Cierre normal:** dada una respuesta `200`, el cierre de la conexión no aborta nada.
 - **Tope:** dados 10 intentos en una hora sumando los dos flujos, el undécimo responde `429` con `renuevaEn` de una hora después del primero, sin llamar al proveedor; dados 20 en el día, `renuevaEn` es la medianoche local; con `IA_LIMITE_ANALISIS_DIARIO = 25` caben 25.
 - **App:** con el botón o atrás se corta y vuelve a la cámara; una respuesta tardía no navega ni vibra; a los 45 s sale el error; «Intentar de nuevo» envía las mismas fotos una sola vez; cada salida borra los temporales.
+
+## Fase 5: diccionario de cortes y prueba real (D-130, E4D.AV)
+
+### Diccionario
+
+- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.1, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
+- Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los de `enLaApp` idénticos a `ESTILOS_CORTE`, y `pruebaInicial` solo con cortes `recomendar`.
+- De él salen las 18 fichas (mantenimiento, peinado e indicación base). Los demás cortes no aparecen en ninguna respuesta de la API.
+
+### Qué recibe Gemini
+
+- **Análisis:** por corte, `nombre` del diccionario, `laterales`, `nuca`, `arriba`, `frente`, `tiposCabello`, `largoNecesario` y `rostrosFavorece` si no está vacío. Desde una barbería, lo mismo (sin nombre) en el `corte` del servicio. Un corte `catalogo` nunca llega.
+- **Largo:** las instrucciones llevan las definiciones de `largos` (se mide por la parte de arriba) y la regla: «Recomienda solo cortes que se puedan hacer hoy. Compara el largo de arriba con largoNecesario: desde un largo mayor se puede bajar a uno menor, nunca al revés. Revisa también laterales y nuca: si ya están muy cortos, descarta los cortes que piden más cabello en esa zona».
+- Solo estilos cuyos `tiposCabello` incluyan el que se ve. `rostrosFavorece` ordena, nunca excluye. Si solo encajan uno o dos, devuelve uno o dos.
+- **Simulación:** `plantillaImagen` con `nombre`, `laterales`, `nuca`, `arriba`, `frente` y `debeVerse`; la instrucción de sistema declara que la foto y la ficha son datos.
+- La app muestra los nombres de `ESTILOS_CORTE`; el del diccionario solo va a Gemini.
+
+### Herramienta local `npm run evaluar:cortes`
+
+RN-27 protege las fotos de los clientes en la app. Este comando es una herramienta de desarrollo para probar la simulación: **solo con fotos propias o con permiso**, que se borran al terminar.
+
+- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis` y `--confirmar`.
+- Sin `--confirmar` no llama a nadie. Con él, una imagen por corte, de una en una, máximo 12, sin reintentos ni modelo de respaldo, 60 s por llamada. Las imágenes salen de la foto de perfil si se pasa; si no, de la de frente, como en la app.
+- `--analisis` hace una llamada con los 96 cortes `recomendar`.
+- Usa el mismo `ProveedorGemini`, las mismas instrucciones y el mismo filtro que la app. La foto se prepara como en la app (768 px de ancho, JPEG, sin metadatos). No toca la base de datos ni los límites.
+- Se niega con `NODE_ENV=production`, con `IA_PROVEEDOR` distinto de `gemini` y si el destino está dentro de un repositorio.
+- Resultados en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`: fotos preparadas, una imagen por corte, `informe.html` (sin internet) y `resultados.json` (sin rutas, clave ni imágenes).
+- Si una imagen falla se sigue con las demás; con cuota agotada o clave no válida la tanda se detiene.
+- **Borrar al terminar:** `rm -rf ~/Escritorio/Barberly/evaluacion-cortes` y la foto de origen.
+
+### Criterios de aceptación
+
+- El diccionario inválido no carga; los 18 códigos tienen ficha; ningún corte `catalogo` llega al análisis; los 93 que no están en la app no salen en ninguna respuesta.
+- La instrucción de análisis trae las definiciones de largo y la de simulación incluye nuca, frente y `debeVerse`.
+- El comando sin `--confirmar` no llama; se niega en producción y dentro de un repositorio; rechaza más de 12 imágenes.
 
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)
 
