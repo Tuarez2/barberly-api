@@ -55,6 +55,12 @@ export async function recomendarEstiloApp(req: Request, res: Response): Promise<
   }
 }
 
+// D-131: si hay algun corte que recomendar, antes de que la app pida las fotos.
+export async function cortesDisponibles(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  res.status(200).json({ datos: await servicio.cortesDisponibles() });
+}
+
 // T5.11 (D-48, D-49): "Donde hacertelo" — barberias publicadas con al menos un servicio activo de
 // ese estilo ofrecido por un barbero activo, ordenadas por precioDesde y nombre.
 export async function listarBarberiasPorEstilo(req: Request, res: Response): Promise<void> {

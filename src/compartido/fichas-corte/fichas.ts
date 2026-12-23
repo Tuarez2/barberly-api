@@ -1,4 +1,4 @@
-// Fichas de corte (D-128, D-130): lo que la app muestra de cada estilo de ESTILOS_CORTE. Salen del
+// Fichas de corte (D-128, D-130): lo que la app muestra de cada corte recomendable. Salen del
 // diccionario de cortes; aqui no se escribe ningun texto.
 import { type CodigoEstiloCorte, ESTILOS_CORTE } from '../contrato';
 import { cortePorCodigo } from './diccionario';
@@ -23,6 +23,10 @@ function fichaDe(codigo: CodigoEstiloCorte): FichaCorte {
   };
 }
 
-export const FICHAS_CORTE = Object.fromEntries(
-  ESTILOS_CORTE.map(({ codigo }) => [codigo, fichaDe(codigo)]),
-) as Record<CodigoEstiloCorte, FichaCorte>;
+// Los de catalogo (D-131) no tienen ficha: el asesor nunca los recomienda.
+export const FICHAS_CORTE: Partial<Record<CodigoEstiloCorte, FichaCorte>> = Object.fromEntries(
+  ESTILOS_CORTE.filter((estilo) => estilo.recomendable).map(({ codigo }) => [
+    codigo,
+    fichaDe(codigo),
+  ]),
+);

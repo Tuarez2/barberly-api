@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   esquemaConsultaBarberiasPorEstilo,
   esquemaRespuestaBarberiasPorEstilo,
+  esquemaRespuestaCortesDisponibles,
   esquemaRespuestaConsultaEstilo,
   esquemaRespuestaConsultaEstiloApp,
   esquemaRespuestaPruebatelo,
@@ -63,6 +64,9 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
       },
     },
     responses: {
+      409: respuestaError(
+        'SIN_CORTES_DISPONIBLES: ninguna barbería ofrece un corte recomendable; no llama a la IA ni descuenta (D-131)',
+      ),
       200: {
         description: 'Rasgos y estilos recomendados',
         content: {
@@ -116,10 +120,35 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
   });
 
   registro.registerPath({
+    method: 'get',
+    path: '/asesor-estilo/cortes-disponibles',
+    tags: ['asesor'],
+    summary: 'Si hay algún corte que el asesor pueda recomendar (D-131)',
+    description:
+      '`hayCortes` es true si alguna barbería que acepta reservas tiene un servicio activo que marca un corte recomendable y un barbero que lo atiende. La app lo pide al entrar al asesor sin barbería, antes del consentimiento y de la cámara.',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      200: {
+        description: 'Si hay cortes para recomendar',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaCortesDisponibles.meta({ id: 'RespuestaCortesDisponibles' }),
+          },
+        },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: falta el token de acceso o no sirve',
+      ),
+      403: respuestaError('TERMINOS_PENDIENTES'),
+    },
+  });
+
+  registro.registerPath({
     method: 'post',
     path: '/asesor-estilo/pruebatelo',
     tags: ['asesor'],
-    summary: 'Pruébatelo: simular un estilo de ESTILOS_CORTE sobre la foto (IA-10, D-36, D-50)',
+    summary:
+      'Pruébatelo: simular un corte recomendable de ESTILOS_CORTE sobre la foto (IA-10, D-36, D-50)',
     description:
       'Único endpoint de Pruébatelo (D-50), detrás de la bandera `pruebatelo`: apagada para ese usuario, 404 como si la ruta no existiera. Multipart con el campo `estilo` (código de ESTILOS_CORTE) y un solo archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; drena hasta 10 MB si excede y corta la conexión más allá). Devuelve la imagen simulada en base64 (la app muestra el aviso "simulación"). Límite propio de IA_LIMITE_PRUEBATELO_MENSUAL (6) al mes en America/Guayaquil (D-76, D-102), manual o automático. Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).',
     security: SEGURIDAD_BEARER,
@@ -144,7 +173,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
       403: respuestaError('CONSENTIMIENTO_IA_REQUERIDO o TERMINOS_PENDIENTES'),
       404: respuestaError('NO_ENCONTRADO: bandera pruebatelo apagada'),
       422: respuestaError(
-        'DATOS_INVALIDOS: estilo ausente o fuera de ESTILOS_CORTE, o archivo inválido',
+        'DATOS_INVALIDOS: estilo ausente, fuera de ESTILOS_CORTE o de catálogo (D-131), o archivo inválido',
       ),
       429: respuestaError(
         'LIMITE_IA_ALCANZADO: ya usó las pruebas del mes (con detalles.renuevaEn, D-36, D-76)',
@@ -161,7 +190,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Analizar una foto y recomendar servicios de la barbería (IA-03, IA-04, IA-07)',
     description:
-      'Flujo desde una barbería (D-48, D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB (drena hasta 20 MB si excede); una consulta descuenta 1. Las fotos solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Cada servicio recomendado incluye etiquetasEstilo para habilitar Pruébatelo en la app.',
+      'Flujo desde una barbería (D-48, D-76). Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez, JPEG o PNG por contenido y de hasta 5 MB (drena hasta 20 MB si excede); una consulta descuenta 1. Las fotos solo viven en memoria, se limpia con buffer.fill(0) en finally y nunca se guarda (RN-27). Si la barbería marca cortes en sus servicios, la IA elige entre los que ofrece y cada recomendación trae `estilo` y el servicio más barato que lo lleva (D-131); si no, elige entre los servicios y `estilo` es null.',
     security: SEGURIDAD_BEARER,
     request: {
       params: z.object({ id: z.uuid() }),

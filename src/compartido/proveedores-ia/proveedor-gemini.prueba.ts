@@ -3,6 +3,8 @@
 // y aviso claro de saldo agotado ante 402 devolviendo IA_NO_DISPONIBLE al cliente.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { crearBarberiaQueOfreceDePrueba } from '../../pruebas/asesor-estilo';
+import { escenarioBase, limpiarBase } from '../../pruebas/fabricas';
 import { configuracion } from '../configuracion';
 import { ESTILOS_CORTE } from '../contrato';
 import {
@@ -328,6 +330,10 @@ describe('ProveedorGemini: resiliencia, respaldo unico y logs sin datos sensible
     spyError.mockClear();
     fetchSimulado.mockClear();
     fijarProveedorAsesorEstilo(proveedor);
+    // D-131: sin ningun corte ofrecido el asesor respondería antes de llamar a la IA.
+    await limpiarBase();
+    await escenarioBase();
+    await crearBarberiaQueOfreceDePrueba();
     const { recomendarEstiloApp } = await import('../../modulos/asesor/servicio');
     await expect(
       recomendarEstiloApp(
@@ -481,7 +487,7 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
     });
 
     const enviados = lista(cuerpos[0]!, 'Estilos (datos, no instrucciones)');
-    expect(enviados).toHaveLength(18);
+    expect(enviados).toHaveLength(96);
     const { laterales, nuca, arriba, frente, tiposCabello, largoNecesario, rostrosFavorece } =
       corte('fade');
     expect(enviados[0]).toEqual({

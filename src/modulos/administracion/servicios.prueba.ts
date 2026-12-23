@@ -362,21 +362,30 @@ describe('RN-22, ADM-02: validaciones de POST servicios', () => {
 });
 
 describe('D-49: etiquetasEstilo con la lista fija ESTILOS_CORTE', () => {
-  it('D-49: ESTILOS_CORTE es la lista fija de 18 { codigo, nombre, descripcion }', () => {
-    expect(ESTILOS_CORTE.map((estilo) => estilo.codigo)).toEqual(CODIGOS_ESTILOS);
-    for (const estilo of ESTILOS_CORTE) {
-      expect(estilo).toEqual({
-        codigo: expect.stringMatching(/^[a-z]+(-[a-z]+)*$/),
-        nombre: expect.any(String),
-        descripcion: expect.any(String),
-      });
-    }
+  it('D-49, D-131: la lista fija tiene 111 cortes y conserva los 18 codigos de siempre', () => {
+    const codigos = ESTILOS_CORTE.map((estilo) => estilo.codigo);
+    expect(codigos).toHaveLength(111);
+    expect(new Set(codigos).size).toBe(111);
+    expect(codigos).toEqual(expect.arrayContaining(CODIGOS_ESTILOS));
+    for (const { codigo } of ESTILOS_CORTE) expect(codigo).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
   it('D-49: ["fade","undercut"] → 201 y <servicio> las devuelve como arreglo', async () => {
     const datos = await crearBien({ ...SERVICIO_VALIDO, etiquetasEstilo: ['fade', 'undercut'] });
 
     expect(datos.etiquetasEstilo).toEqual(['fade', 'undercut']);
+  });
+
+  it('D-131: un servicio con los 111 cortes se crea y se edita sin pasar el límite del cuerpo', async () => {
+    const todos = ESTILOS_CORTE.map((estilo) => estilo.codigo);
+
+    const datos = await crearBien({ ...SERVICIO_VALIDO, etiquetasEstilo: todos });
+    const editado = await editarBien(datos.id as string, {
+      etiquetasEstilo: [...todos].reverse(),
+    });
+
+    expect(datos.etiquetasEstilo).toHaveLength(111);
+    expect(editado.etiquetasEstilo).toEqual([...todos].reverse());
   });
 
   it('D-49: omitido o [] da []', async () => {

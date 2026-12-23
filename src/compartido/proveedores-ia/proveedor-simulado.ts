@@ -15,7 +15,8 @@ import type {
   SalidaPruebatelo,
 } from './proveedor';
 
-const MOTIVOS: Record<CodigoEstiloCorte, string> = {
+// Los que no estan aqui usan el texto general.
+const MOTIVOS: Partial<Record<CodigoEstiloCorte, string>> = {
   fade: 'Te deja un contorno limpio y da más presencia a la parte de arriba.',
   'fade-bajo': 'Aporta orden sin perder densidad y se ve bien muchos días seguidos.',
   'fade-alto': 'Marca un contraste fresco que lleva la mirada hacia arriba.',
@@ -43,7 +44,10 @@ const RASGOS = { formaRostro: 'ovalado', tipoCabello: 'liso', largoCabello: 'cor
 
 function textosDe(codigo: string) {
   if (!esCodigoEstiloCorte(codigo)) return { motivo: MOTIVO_SIN_ETIQUETA };
-  return { motivo: MOTIVOS[codigo], indicacionBarbero: FICHAS_CORTE[codigo].indicacionBase };
+  return {
+    motivo: MOTIVOS[codigo] ?? MOTIVO_SIN_ETIQUETA,
+    indicacionBarbero: FICHAS_CORTE[codigo]?.indicacionBase,
+  };
 }
 
 // Espera la demora configurada. Al abortar la senal deja de esperar y limpia el temporizador.

@@ -348,6 +348,12 @@ export async function subirFoto(
   }
 }
 
+// Los codigos validos, en el orden de la lista.
+function enOrdenDeLista(estilos: string[]): CodigoEstiloCorte[] {
+  const presentes = new Set(estilos);
+  return ESTILOS_CORTE.map((estilo) => estilo.codigo).filter((codigo) => presentes.has(codigo));
+}
+
 // GET /barberias/:id/barberos/:perfilId/portafolio (D-74).
 // Publico si la barberia esta activa y publicada y la membresia del barbero esta ACTIVO (con
 // usuario activo). El propietario ACTIVO y el barbero dueno ACTIVO ven el portafolio de su barberia
@@ -408,10 +414,13 @@ export async function listarPortafolio(
       ? redesDisponibles(perfilVisible.redesSociales)
       : undefined;
 
-  const filtroBase: Prisma.FotoPortafolioWhereInput = {
+  const filtroVisible: Prisma.FotoPortafolioWhereInput = {
     perfilBarberoId: perfilId,
     barberiaId,
     ...(incluirConsentimiento ? {} : { perfilBarbero: perfilDePortafolioPublico(barberiaId) }),
+  };
+  const filtroBase: Prisma.FotoPortafolioWhereInput = {
+    ...filtroVisible,
     ...(consulta.estilo !== undefined ? { estilo: consulta.estilo } : {}),
   };
 
@@ -426,8 +435,10 @@ export async function listarPortafolio(
       }
     : filtroBase;
 
-  const [total, filas] = await Promise.all([
+  const [total, conFotos, filas] = await Promise.all([
     baseDatos.fotoPortafolio.count({ where: filtroBase }),
+    // D-131: para que los filtros solo muestren estilos con fotos, sin aplicar el filtro pedido.
+    baseDatos.fotoPortafolio.groupBy({ by: ['estilo'], where: filtroVisible }),
     baseDatos.fotoPortafolio.findMany({
       where: filtroPagina,
       orderBy: [{ creadaEn: 'desc' }, { id: 'desc' }],
@@ -472,6 +483,7 @@ export async function listarPortafolio(
     meta: {
       total,
       ...(redesSociales ? { redesSociales } : {}),
+      estilosConFotos: enOrdenDeLista(conFotos.map((fila) => fila.estilo)),
       siguienteCursor:
         hayMas && ultima ? codificarCursorPortafolio(ultima.creadaEn, ultima.id) : null,
     },

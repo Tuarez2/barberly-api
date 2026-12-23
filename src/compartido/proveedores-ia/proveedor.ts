@@ -32,9 +32,12 @@ export interface EntradaAsesorEstilo {
   catalogo: ServicioCatalogoAsesor[];
 }
 
+// Lo que el proveedor necesita saber de un corte; el resto lo saca del diccionario por su codigo.
+export type EstiloPedido = Pick<EstiloCorte, 'codigo' | 'nombre' | 'descripcion'>;
+
 export interface EntradaAsesorEstilos {
   fotos: readonly FotoAsesorEstilo[];
-  estilos: readonly EstiloCorte[];
+  estilos: readonly EstiloPedido[];
 }
 
 export interface RasgosAsesorEstilo {
@@ -60,7 +63,7 @@ export interface SalidaAsesorEstilos {
 export interface EntradaPruebatelo {
   imagen: Buffer;
   tipoMime: TipoImagenAsesor;
-  estilo: EstiloCorte;
+  estilo: EstiloPedido;
   // D-130: el que vio el analisis; sin el, el pedido va sin la frase del cabello.
   tipoCabello?: TipoCabello | null;
 }

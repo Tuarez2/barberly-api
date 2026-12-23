@@ -2940,7 +2940,9 @@ export async function sugerirDescripcionServicio(
 
   const estilos = entrada.etiquetasEstilo
     .map((codigo) => ESTILOS_POR_CODIGO_ADM.get(codigo))
-    .filter((estilo): estilo is EstiloCorte => estilo !== undefined);
+    .filter((estilo): estilo is EstiloCorte => estilo !== undefined)
+    // Los mas pedidos primero: son los que caben en el pedido (D-131).
+    .sort((a, b) => Number(b.popular) - Number(a.popular));
 
   const salidaCruda = await llamarProveedorIaAsistida('sugerirDescripcionServicio', () =>
     proveedorIaAsistida().sugerirDescripcionServicio({

@@ -455,6 +455,41 @@ describe('D-74: listado paginado, filtro por estilo y visibilidad (GET)', () => 
     expect(cursorMal.status).toBe(422);
   });
 
+  it('D-131: meta.estilosConFotos trae solo los estilos con fotos, en el orden de la lista y sin el filtro', async () => {
+    const leer = (consulta = '') =>
+      request(app)
+        .get(`${rutaPortafolio(CENTRO, CARLOS)}${consulta}`)
+        .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+
+    expect((await leer()).body.meta.estilosConFotos).toEqual([]);
+
+    await crearFotoDirecta({ estilo: 'taper' });
+    await crearFotoDirecta({ estilo: 'fade' });
+    await crearFotoDirecta({ estilo: 'fade' });
+
+    const filtrado = await leer('?estilo=taper&limite=1');
+
+    expect(filtrado.body.meta.total).toBe(1);
+    expect(filtrado.body.meta.estilosConFotos).toEqual(['fade', 'taper']);
+  });
+
+  it('D-131: meta.estilosConFotos no incluye fotos de otro barbero ni de otra barberia', async () => {
+    await crearFotoDirecta({ estilo: 'fade' });
+    await crearFotoDirecta({ estilo: 'mullet', perfilBarberoId: LUIS });
+    await crearFotoDirecta({
+      estilo: 'taper',
+      perfilBarberoId: ANDRES,
+      barberiaId: NORTE,
+    });
+
+    const respuesta = await request(app)
+      .get(rutaPortafolio(CENTRO, CARLOS))
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.meta.estilosConFotos).toEqual(['fade']);
+  });
+
   it('visibilidad: barberia no publicada oculta al cliente (404), visible para dueno y propietario con consentimiento', async () => {
     const foto = await crearFotoDirecta({ estilo: 'fade' });
     await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });

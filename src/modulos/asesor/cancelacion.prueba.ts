@@ -27,6 +27,7 @@ import {
   jpegDePrueba,
   proveedorAsesorDePrueba as proveedor,
   UN_MB,
+  crearBarberiaQueOfreceDePrueba,
 } from '../../pruebas/asesor-estilo';
 import {
   banderasDePrueba as banderas,
@@ -169,6 +170,11 @@ beforeAll(async () => {
 beforeEach(async () => {
   await limpiarBase();
   await escenarioBase();
+  // D-131: sin cortes marcados el asesor recomienda servicios, que es lo que prueba este archivo; el
+  // flujo por cortes se prueba en barberia-cortes.prueba.ts.
+  await baseDatos.servicio.updateMany({ data: { etiquetasEstilo: [] } });
+  // El asesor sin barberia si necesita cortes ofrecidos.
+  await crearBarberiaQueOfreceDePrueba();
   await baseDatos.usuario.update({
     where: { id: CLIENTE },
     data: { consentimientoIaEn: new Date('2026-11-01T15:00:00.000Z') },

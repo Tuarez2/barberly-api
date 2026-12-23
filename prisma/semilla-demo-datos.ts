@@ -642,7 +642,7 @@ export const CLIENTES_DEMO = [
   { nombre: 'Emilio Jácome', correo: 'cliente25@barberly.test', telefono: '+593981000125' },
 ] as const;
 
-export const DESCRIPCIONES_PORTAFOLIO: Record<CodigoEstiloCorte, readonly string[]> = {
+export const DESCRIPCIONES_PORTAFOLIO: Partial<Record<CodigoEstiloCorte, readonly string[]>> = {
   fade: ['Degradado limpio a navaja con acabado natural.', 'Fade medio con contorno prolijo.'],
   'fade-bajo': [
     'Fade bajo sobre la oreja con volumen superior.',

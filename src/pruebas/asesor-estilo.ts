@@ -26,12 +26,12 @@
 import { crc32, deflateSync } from 'node:zlib';
 
 import { baseDatos } from '../compartido/base-datos';
-import type { EstiloCorte } from '../compartido/contrato';
 import { reiniciarLimites } from '../compartido/limites';
 import {
   type EntradaAsesorEstilo,
   type EntradaAsesorEstilos,
   type EntradaPruebatelo,
+  type EstiloPedido,
   fijarProveedorAsesorEstilo,
   type ProveedorAsesorEstilo,
   restaurarProveedorAsesorEstilo,
@@ -40,7 +40,13 @@ import {
   type SalidaPruebatelo,
 } from '../compartido/proveedores-ia/proveedor';
 import { ProveedorSimulado } from '../compartido/proveedores-ia/proveedor-simulado';
-import { idPrueba } from './fabricas';
+import {
+  crearBarberiaDePrueba,
+  crearBarberoDePrueba,
+  crearUsuarioDePrueba,
+  idPrueba,
+  IDS_PRUEBA,
+} from './fabricas';
 
 // ---------------------------------------------------------------------------------------------
 // Imagenes. El relleno repite MARCA_ROSTRO para poder buscar su contenido en logs, base y disco.
@@ -187,13 +193,13 @@ export interface LlamadaAsesorEstilos {
   imagen: Buffer;
   tipoMime: string;
   fotos: LlamadaFoto[];
-  estilos: EstiloCorte[];
+  estilos: EstiloPedido[];
 }
 
 export interface LlamadaPruebatelo {
   imagen: Buffer;
   tipoMime: string;
-  estilo: EstiloCorte;
+  estilo: EstiloPedido;
   tipoCabello: EntradaPruebatelo['tipoCabello'];
 }
 
@@ -476,4 +482,75 @@ export async function crearUsosPruebateloDePrueba(
       },
     });
   }
+}
+
+// D-131: hace que una barberia ofrezca esos cortes (un servicio activo y el barbero que lo atiende).
+export async function ofrecerCortesDePrueba(
+  codigos: string[],
+  {
+    barberiaId = IDS_PRUEBA.barberia,
+    perfilBarberoId = IDS_PRUEBA.perfilBarbero,
+    id,
+    nombre = 'Corte a pedido',
+    precio = '12.00',
+    duracionMinutos = 45,
+  }: {
+    barberiaId?: string;
+    perfilBarberoId?: string;
+    id?: string;
+    nombre?: string;
+    precio?: string;
+    duracionMinutos?: number;
+  } = {},
+) {
+  const servicio = await baseDatos.servicio.create({
+    data: {
+      ...(id ? { id } : {}),
+      barberiaId,
+      nombre,
+      precio,
+      duracionMinutos,
+      etiquetasEstilo: codigos,
+    },
+  });
+  await baseDatos.servicioBarbero.create({
+    data: { barberiaId, perfilBarberoId, servicioId: servicio.id },
+  });
+  return servicio;
+}
+
+// D-131: una tercera barberia publicada que ofrece cortes, para probar el asesor sin barberia sin
+// tocar las del escenario base.
+export async function crearBarberiaQueOfreceDePrueba(
+  codigos = ['taper', 'side-part', 'crew-cut', 'texturizado', 'fade'],
+) {
+  const propietarioId = idPrueba(991);
+  const barberoId = idPrueba(992);
+  const barberiaId = idPrueba(993);
+  const perfilBarberoId = idPrueba(994);
+  await crearUsuarioDePrueba({
+    id: propietarioId,
+    nombre: 'Propietario oferta',
+    correo: 'propietario.oferta@barberly.test',
+  });
+  await crearUsuarioDePrueba({
+    id: barberoId,
+    nombre: 'Barbero oferta',
+    correo: 'barbero.oferta@barberly.test',
+  });
+  await crearBarberiaDePrueba({
+    id: barberiaId,
+    propietarioId,
+    nombre: 'Barberia Oferta',
+    servicios: [],
+  });
+  await crearBarberoDePrueba({
+    usuarioId: barberoId,
+    barberiaId,
+    perfilId: perfilBarberoId,
+    nombreVisible: 'Luis',
+    servicioIds: [],
+  });
+  await baseDatos.barberia.update({ where: { id: barberiaId }, data: { publicada: true } });
+  await ofrecerCortesDePrueba(codigos, { barberiaId, perfilBarberoId });
 }

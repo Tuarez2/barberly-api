@@ -285,7 +285,7 @@ async function crearPortafolioBarbero(
   let total = 0;
   for (let i = 0; i < estilos.length; i += 1) {
     const estilo = estilos[i]!;
-    const descripciones = DESCRIPCIONES_PORTAFOLIO[estilo];
+    const descripciones = DESCRIPCIONES_PORTAFOLIO[estilo] ?? [];
     const descripcion = i % 4 === 3 ? null : (descripciones[i % descripciones.length] ?? null);
     const clave = `barberos/${perfilBarberoId}/portafolio-${randomUUID()}.jpg`;
     const contenido = await imagenes.obtenerFoto(`portafolio/${estilo}`);

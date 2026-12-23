@@ -9,8 +9,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
-import type { CodigoEstiloCorte } from '../../compartido/contrato';
-import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   CINCO_MB,
@@ -27,6 +25,7 @@ import {
   RASGOS_PRUEBA,
   salidaDePrueba,
   UN_MB,
+  crearBarberiaQueOfreceDePrueba,
 } from '../../pruebas/asesor-estilo';
 import { desinstalarBanderasDePrueba, instalarBanderasDePrueba } from '../../pruebas/banderas';
 import {
@@ -128,11 +127,11 @@ function esperarInvalido(respuesta: request.Response) {
   expect(respuesta.body.error.detalles).toEqual(expect.any(Array));
 }
 
-// D-128: lo guardado lleva la indicacion base cuando la IA no manda la suya.
-const guardada = (servicioId: string, motivo: string, estilo: CodigoEstiloCorte) => ({
+// Sin cortes marcados no hay indicacion base: si la IA no manda la suya, se guarda nula.
+const guardada = (servicioId: string, motivo: string) => ({
   servicioId,
   motivo,
-  indicacionBarbero: FICHAS_CORTE[estilo].indicacionBase,
+  indicacionBarbero: null,
 });
 
 const consultasDe = (usuarioId: string = CLIENTE) =>
@@ -170,6 +169,11 @@ beforeEach(async () => {
   ip = `10.9.${Math.floor(numeroPrueba / 250)}.${(numeroPrueba % 250) + 1}`;
   await limpiarBase();
   await escenarioBase();
+  // D-131: sin cortes marcados el asesor recomienda servicios, que es lo que prueba este archivo; el
+  // flujo por cortes se prueba en barberia-cortes.prueba.ts.
+  await baseDatos.servicio.updateMany({ data: { etiquetasEstilo: [] } });
+  // El asesor sin barberia si necesita cortes ofrecidos.
+  await crearBarberiaQueOfreceDePrueba();
   await completarCatalogoCentro();
   await darConsentimiento(CLIENTE);
   instalarProveedorAsesorDePrueba();
@@ -250,12 +254,13 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
               descripcion: null,
               precio: '8.00',
               duracionMinutos: 30,
-              etiquetasEstilo: ['side-part', 'crew-cut', 'taper'],
+              etiquetasEstilo: [],
             },
+            estilo: null,
             motivo: motivoDePrueba(0),
-            indicacionBarbero: FICHAS_CORTE['side-part'].indicacionBase,
-            semanasMantenimiento: FICHAS_CORTE['side-part'].semanasMantenimiento,
-            minutosPeinado: FICHAS_CORTE['side-part'].minutosPeinado,
+            indicacionBarbero: null,
+            semanasMantenimiento: null,
+            minutosPeinado: null,
             barberos: [{ id: CARLOS, nombreVisible: 'Carlos', urlFoto: null }],
           },
         ],
@@ -280,8 +285,8 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
     expect(fila.creadoEn.toISOString()).toBe(AHORA.toISOString());
     expect(fila.rasgos).toEqual({ ...RASGOS_PRUEBA });
     expect(fila.recomendaciones).toEqual([
-      guardada(BARBA, motivoDePrueba(0), 'fade'),
-      guardada(CORTE, motivoDePrueba(1), 'side-part'),
+      guardada(BARBA, motivoDePrueba(0)),
+      guardada(CORTE, motivoDePrueba(1)),
     ]);
   });
 
@@ -301,7 +306,6 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
     expect(llamada?.catalogo.find((servicio) => servicio.id === CORTE)).toMatchObject({
       id: CORTE,
       nombre: 'Corte clasico',
-      etiquetasEstilo: 'side-part,crew-cut,taper',
     });
   });
 
@@ -350,7 +354,7 @@ describe('RN-30: solo servicios activos de la barberia elegida, maximo 3', () =>
     ]);
     expect(datos.recomendaciones[0].motivo).toBe(motivoDePrueba(3));
     const [fila] = await consultasDe();
-    expect(fila?.recomendaciones).toEqual([guardada(BARBA, motivoDePrueba(3), 'fade')]);
+    expect(fila?.recomendaciones).toEqual([guardada(BARBA, motivoDePrueba(3))]);
   });
 
   it('RN-30, RN-IA-A: si ninguno es valido, sinCoincidencias es true, la lista va vacia y la consulta se guarda y descuenta', async () => {
@@ -410,7 +414,7 @@ describe('RN-30: solo servicios activos de la barberia elegida, maximo 3', () =>
     expect(datos.recomendaciones[0].motivo.length).toBeLessThanOrEqual(120);
     expect(datos.recomendaciones[0].motivo).toBe(esperado);
     const [fila] = await consultasDe();
-    expect(fila?.recomendaciones).toEqual([guardada(CORTE, esperado, 'side-part')]);
+    expect(fila?.recomendaciones).toEqual([guardada(CORTE, esperado)]);
   });
 
   it('RN-30, SEG-02: en Norte, un servicio de Centro no se recomienda y el catalogo enviado es solo el de Norte', async () => {
