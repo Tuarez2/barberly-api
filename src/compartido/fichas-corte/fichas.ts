@@ -8,9 +8,6 @@ export interface FichaCorte {
   minutosPeinado: number;
   // Que pedirle al barbero cuando la respuesta de la IA no sirve: hasta 160 caracteres y sin medidas.
   indicacionBase: string;
-  // Como es el corte, para la IA (recomendar y dibujar).
-  laterales: string;
-  parteSuperior: string;
 }
 
 function fichaDe(codigo: CodigoEstiloCorte): FichaCorte {
@@ -23,8 +20,6 @@ function fichaDe(codigo: CodigoEstiloCorte): FichaCorte {
     semanasMantenimiento: corte.mantenimientoSemanas,
     minutosPeinado: corte.peinadoMinutos,
     indicacionBase: corte.indicacionBarbero,
-    laterales: corte.laterales,
-    parteSuperior: corte.arriba,
   };
 }
 

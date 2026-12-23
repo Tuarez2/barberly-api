@@ -100,8 +100,8 @@ describe('D-128: fichas de los 18 estilos', () => {
       // D-130: ningun texto propio; todo sale del diccionario.
       const corte = cortePorCodigo(codigo);
       expect(ficha.indicacionBase, codigo).toBe(corte?.indicacionBarbero);
-      expect(ficha.laterales, codigo).toBe(corte?.laterales);
-      expect(ficha.parteSuperior, codigo).toBe(corte?.arriba);
+      expect(ficha.semanasMantenimiento, codigo).toBe(corte?.mantenimientoSemanas);
+      expect(ficha.minutosPeinado, codigo).toBe(corte?.peinadoMinutos);
     }
   });
 });

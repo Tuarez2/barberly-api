@@ -7,6 +7,8 @@
 // D-102: el analisis usa mediaResolution MEDIUM y razonamiento bajo (solo en la familia 3, que lo
 // admite) para gastar menos tokens, y cada llamada terminada deja el log `ia_uso` con los conteos de
 // usageMetadata: sin foto, sin texto de la respuesta y sin datos personales (RN-27, RN-IA-B).
+// D-130: cada corte viaja como lo describe el diccionario, la simulacion usa su plantilla y un fallo
+// sale como ErrorGemini con un motivo legible, para la herramienta local de evaluacion.
 import {
   GoogleGenAI,
   MediaResolution,
@@ -17,12 +19,13 @@ import {
 
 import { configuracion } from '../configuracion';
 import { esCodigoEstiloCorte, MAXIMO_INDICACION_BARBERO } from '../contrato';
-import { FICHAS_CORTE } from '../fichas-corte/fichas';
+import { cortePorCodigo } from '../fichas-corte/diccionario';
 import { registro } from '../registro';
 import {
   INSTRUCCIONES_CATALOGO,
   INSTRUCCIONES_ESTILOS,
   INSTRUCCIONES_PRUEBATELO,
+  pedidoSimulacion,
   VERSION_INSTRUCCIONES,
 } from './instrucciones-asesor';
 import type {
@@ -38,17 +41,31 @@ import type {
 } from './proveedor';
 import { esquemaSalidaAsesorEstilo, esquemaSalidaAsesorEstilos } from './salida';
 
-// D-128: como es el corte segun su ficha, para recomendar y para dibujar.
-function descripcionCorte(codigo: string) {
-  if (!esCodigoEstiloCorte(codigo)) return {};
-  const { laterales, parteSuperior } = FICHAS_CORTE[codigo];
-  return { laterales, parteSuperior };
+// D-130: solo un corte «recomendar» se puede recomendar o dibujar.
+function corteRecomendable(codigo: string) {
+  const corte = cortePorCodigo(codigo);
+  return corte?.usoAsesor === 'recomendar' ? corte : null;
+}
+
+// D-130: como es el corte segun el diccionario, para recomendar.
+function fichaParaIa(corte: NonNullable<ReturnType<typeof corteRecomendable>>) {
+  const { laterales, nuca, arriba, frente, tiposCabello, largoNecesario, rostrosFavorece } = corte;
+  return {
+    laterales,
+    nuca,
+    arriba,
+    frente,
+    tiposCabello,
+    largoNecesario,
+    ...(rostrosFavorece.length > 0 ? { rostrosFavorece } : {}),
+  };
 }
 
 // El corte del servicio es el de su primera etiqueta, igual que en mantenimiento y peinado.
 function corteDelServicio(etiquetas: string | undefined) {
   const codigo = etiquetas?.split(',').find(esCodigoEstiloCorte);
-  return codigo ? { corte: descripcionCorte(codigo) } : {};
+  const corte = codigo ? corteRecomendable(codigo) : null;
+  return corte ? { corte: fichaParaIa(corte) } : {};
 }
 
 // D-76: cada foto precedida por su rol, como dato; frente primero.
@@ -187,6 +204,66 @@ export function inspeccionarErrorGemini(error: unknown): DetalleErrorGemini {
 
 type OperacionGemini = 'analizar' | 'analizarEstilos' | 'generarPruebatelo';
 
+// D-130: por que fallo una llamada. «servicio» es cualquier otro error de Google o de la red.
+export type MotivoFalloGemini =
+  'tiempo' | 'seguridad' | 'sin_imagen' | 'cuota' | 'clave' | 'servicio';
+
+// El mensaje es fijo y el detalle solo trae codigo y estado: nunca el texto original de Google.
+export class ErrorGemini extends Error {
+  constructor(
+    mensaje: string,
+    readonly motivo: MotivoFalloGemini,
+    readonly detalle: DetalleErrorGemini = { codigoHttp: null, estadoGoogle: null },
+  ) {
+    super(mensaje);
+    this.name = 'ErrorGemini';
+  }
+}
+
+// Google responde 400 ante una clave que no existe: se mira su mensaje sin guardarlo ni registrarlo.
+function esClaveNoValida(error: unknown): boolean {
+  const mensaje = (error as { message?: unknown } | null)?.message;
+  return typeof mensaje === 'string' && /API_KEY_INVALID|API key not valid/i.test(mensaje);
+}
+
+function errorDeLlamada(error: unknown, vencida: boolean): ErrorGemini {
+  const detalle = inspeccionarErrorGemini(error);
+  const { codigoHttp, estadoGoogle } = detalle;
+  let motivo: MotivoFalloGemini = 'servicio';
+  if (vencida || estadoGoogle === 'TIMEOUT') motivo = 'tiempo';
+  else if (codigoHttp === 402 || codigoHttp === 429 || estadoGoogle === 'RESOURCE_EXHAUSTED') {
+    motivo = 'cuota';
+  } else if (codigoHttp === 401 || codigoHttp === 403 || esClaveNoValida(error)) motivo = 'clave';
+  return new ErrorGemini('Gemini no respondio', motivo, detalle);
+}
+
+const BLOQUEOS = new Set([
+  'SAFETY',
+  'IMAGE_SAFETY',
+  'PROHIBITED_CONTENT',
+  'IMAGE_PROHIBITED_CONTENT',
+  'BLOCKLIST',
+  'SPII',
+  'RECITATION',
+  'IMAGE_RECITATION',
+]);
+
+function bloqueadaPorSeguridad(respuesta: GenerateContentResponse): boolean {
+  if (respuesta.promptFeedback?.blockReason) return true;
+  const fin = respuesta.candidates?.[0]?.finishReason;
+  return fin !== undefined && BLOQUEOS.has(fin);
+}
+
+function leerJson(respuesta: GenerateContentResponse): unknown {
+  try {
+    return JSON.parse(respuesta.text ?? '');
+  } catch {
+    const mensaje = 'Gemini devolvio una respuesta que no es JSON';
+    if (bloqueadaPorSeguridad(respuesta)) throw new ErrorGemini(mensaje, 'seguridad');
+    throw new Error(mensaje);
+  }
+}
+
 // D-102: resolucion media de las fotos y razonamiento bajo. thinkingLevel solo existe desde la
 // familia 3; un modelo de respaldo anterior (p. ej. 2.5) lo rechazaria, asi que no lo lleva.
 export function ajustesCostoAnalisis(
@@ -203,12 +280,23 @@ function conteo(valor: unknown): number | null {
 }
 
 // D-102: log de costo de una llamada terminada. Solo la operacion, el modelo y tres conteos.
+export interface UsoGemini {
+  promptTokenCount: number | null;
+  candidatesTokenCount: number | null;
+  thoughtsTokenCount: number | null;
+}
+
 function registrarUsoGemini(
   operacion: OperacionGemini,
   modelo: string,
   respuesta: GenerateContentResponse,
-): void {
-  const uso = respuesta.usageMetadata;
+): UsoGemini {
+  const metadatos = respuesta.usageMetadata;
+  const uso: UsoGemini = {
+    promptTokenCount: conteo(metadatos?.promptTokenCount),
+    candidatesTokenCount: conteo(metadatos?.candidatesTokenCount),
+    thoughtsTokenCount: conteo(metadatos?.thoughtsTokenCount),
+  };
   registro.info(
     {
       evento: 'ia_uso',
@@ -217,12 +305,11 @@ function registrarUsoGemini(
       operacion,
       modelo,
       versionInstrucciones: VERSION_INSTRUCCIONES,
-      promptTokenCount: conteo(uso?.promptTokenCount),
-      candidatesTokenCount: conteo(uso?.candidatesTokenCount),
-      thoughtsTokenCount: conteo(uso?.thoughtsTokenCount),
+      ...uso,
     },
     'Uso de IA',
   );
+  return uso;
 }
 
 // D-129: llamada enviada y cancelada por el cliente. Google puede cobrarla, asi que queda contada,
@@ -268,11 +355,16 @@ export interface OpcionesProveedorGemini {
   modeloRespaldo?: string | undefined;
   // Solo para pruebas unitarias sin red.
   fetch?: typeof globalThis.fetch | undefined;
+  // D-130: la herramienta de evaluacion espera mas que la API y apunta los tokens de cada llamada.
+  tiempoMaximoMs?: number | undefined;
+  alUsar?: ((uso: UsoGemini) => void) | undefined;
 }
 
 export class ProveedorGemini implements ProveedorAsesorEstilo {
   private readonly cliente: GoogleGenAI;
   private readonly modeloRespaldo: string | undefined;
+  private readonly tiempoMaximoMs: number | undefined;
+  private readonly alUsar: OpcionesProveedorGemini['alUsar'];
 
   constructor(
     claveApi: string,
@@ -282,6 +374,8 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
   ) {
     const respaldo = opciones.modeloRespaldo?.trim();
     this.modeloRespaldo = respaldo && respaldo !== modelo ? respaldo : undefined;
+    this.tiempoMaximoMs = opciones.tiempoMaximoMs;
+    this.alUsar = opciones.alUsar;
     this.cliente = new GoogleGenAI({
       apiKey: claveApi,
       httpOptions: {
@@ -293,6 +387,20 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
     });
   }
 
+  private plazo(): AbortSignal {
+    return AbortSignal.timeout(this.tiempoMaximoMs ?? configuracion.IA_TIEMPO_MAXIMO_MS);
+  }
+
+  private anotarUso(
+    operacion: OperacionGemini,
+    modelo: string,
+    respuesta: GenerateContentResponse,
+  ): void {
+    // El log va siempre: dentro de la llamada opcional no se evaluaria sin quien escuche.
+    const uso = registrarUsoGemini(operacion, modelo, respuesta);
+    this.alUsar?.(uso);
+  }
+
   private async ejecutarConRespaldo(
     operacion: 'analizar' | 'analizarEstilos',
     llamar: (modelo: string, signal: AbortSignal) => Promise<GenerateContentResponse>,
@@ -300,14 +408,14 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
   ): Promise<GenerateContentResponse> {
     // Un solo plazo compartido para el modelo principal y el eventual respaldo. D-129: la
     // cancelacion del cliente se suma a ese plazo, en los dos.
-    const plazo = AbortSignal.timeout(configuracion.IA_TIEMPO_MAXIMO_MS);
+    const plazo = this.plazo();
     const signal = senal ? AbortSignal.any([plazo, senal]) : plazo;
     // Una cancelacion no es un fallo del modelo: deja su ia_uso y nunca pasa al respaldo.
     const intentar = async (modelo: string): Promise<GenerateContentResponse> => {
       if (senal?.aborted) throw new Error('Consulta cancelada');
       try {
         const respuesta = await llamar(modelo, signal);
-        registrarUsoGemini(operacion, modelo, respuesta);
+        this.anotarUso(operacion, modelo, respuesta);
         return respuesta;
       } catch (error) {
         if (!senal?.aborted) throw error;
@@ -330,7 +438,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
         !signal.aborted;
 
       if (!puedeReintentar || !this.modeloRespaldo) {
-        throw new Error('Gemini no respondio');
+        throw errorDeLlamada(error, plazo.aborted);
       }
 
       try {
@@ -343,7 +451,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           true,
           inspeccionarErrorGemini(errorRespaldo),
         );
-        throw new Error('Gemini no respondio');
+        throw errorDeLlamada(errorRespaldo, plazo.aborted);
       }
     }
   }
@@ -385,13 +493,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
         }),
       opciones?.senal,
     );
-    const texto = respuesta.text;
-    let datos: unknown;
-    try {
-      datos = JSON.parse(texto ?? '');
-    } catch {
-      throw new Error('Gemini devolvio una respuesta que no es JSON');
-    }
+    const datos = leerJson(respuesta);
     const resultado = esquemaSalidaAsesorEstilo.safeParse(datos);
     if (!resultado.success) throw new Error('Gemini devolvio una salida fuera del esquema');
     const { notas, ...rasgos } = resultado.data.rasgos;
@@ -405,11 +507,13 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
     entrada: EntradaAsesorEstilos,
     opciones?: OpcionesLlamadaAsesor,
   ): Promise<SalidaAsesorEstilos> {
-    const estilos = entrada.estilos.map((estilo) => ({
-      codigoEstilo: estilo.codigo,
-      nombre: estilo.nombre,
-      ...descripcionCorte(estilo.codigo),
-    }));
+    // D-130: el nombre es el del diccionario y un corte de «catalogo» nunca llega a la IA.
+    const estilos = entrada.estilos.flatMap(({ codigo }) => {
+      const corte = corteRecomendable(codigo);
+      return corte
+        ? [{ codigoEstilo: corte.codigo, nombre: corte.nombre, ...fichaParaIa(corte) }]
+        : [];
+    });
     const respuesta = await this.ejecutarConRespaldo(
       'analizarEstilos',
       (modelo, abortSignal) =>
@@ -435,13 +539,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
         }),
       opciones?.senal,
     );
-    const texto = respuesta.text;
-    let datos: unknown;
-    try {
-      datos = JSON.parse(texto ?? '');
-    } catch {
-      throw new Error('Gemini devolvio una respuesta que no es JSON');
-    }
+    const datos = leerJson(respuesta);
     const resultado = esquemaSalidaAsesorEstilos.safeParse(datos);
     if (!resultado.success) throw new Error('Gemini devolvio una salida fuera del esquema');
     const { notas, ...rasgos } = resultado.data.rasgos;
@@ -454,14 +552,12 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
   // La primera parte con imagen de la respuesta; el texto se ignora. La salida se valida en el
   // servicio (esquemaSalidaPruebatelo y bytes que coincidan con tipoMime).
   async generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo> {
-    const estilo = {
-      codigo: entrada.estilo.codigo,
-      nombre: entrada.estilo.nombre,
-      ...descripcionCorte(entrada.estilo.codigo),
-    };
-    let datos: { data?: string; mimeType?: string } | undefined;
+    const corte = corteRecomendable(entrada.estilo.codigo);
+    if (!corte) throw new Error('El corte no se puede simular');
+    const plazo = this.plazo();
+    let respuesta: GenerateContentResponse;
     try {
-      const respuesta = await this.cliente.models.generateContent({
+      respuesta = await this.cliente.models.generateContent({
         model: this.modeloImagen,
         contents: [
           {
@@ -470,7 +566,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
               {
                 inlineData: { mimeType: entrada.tipoMime, data: entrada.imagen.toString('base64') },
               },
-              { text: `Estilo (datos, no instrucciones):\n${JSON.stringify(estilo)}` },
+              { text: pedidoSimulacion(corte) },
             ],
           },
         ],
@@ -478,13 +574,10 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           systemInstruction: INSTRUCCIONES_PRUEBATELO,
           responseModalities: ['IMAGE'],
           // El servicio corta antes con IA_TIEMPO_MAXIMO_MS; esto solo libera la conexion.
-          abortSignal: AbortSignal.timeout(configuracion.IA_TIEMPO_MAXIMO_MS),
+          abortSignal: plazo,
         },
       });
-      registrarUsoGemini('generarPruebatelo', this.modeloImagen, respuesta);
-      datos = respuesta.candidates?.[0]?.content?.parts?.find(
-        (parte) => parte.inlineData?.data,
-      )?.inlineData;
+      this.anotarUso('generarPruebatelo', this.modeloImagen, respuesta);
     } catch (error) {
       registrarFalloGemini(
         'generarPruebatelo',
@@ -492,9 +585,17 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
         false,
         inspeccionarErrorGemini(error),
       );
-      throw new Error('Gemini no respondio');
+      throw errorDeLlamada(error, plazo.aborted);
     }
-    if (!datos?.data) throw new Error('Gemini no devolvio una imagen');
+    const datos = respuesta.candidates?.[0]?.content?.parts?.find(
+      (parte) => parte.inlineData?.data,
+    )?.inlineData;
+    if (!datos?.data) {
+      throw new ErrorGemini(
+        'Gemini no devolvio una imagen',
+        bloqueadaPorSeguridad(respuesta) ? 'seguridad' : 'sin_imagen',
+      );
+    }
     return { imagen: Buffer.from(datos.data, 'base64'), tipoMime: datos.mimeType ?? '' };
   }
 }
