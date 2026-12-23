@@ -132,7 +132,7 @@ function esperarInvalido(respuesta: request.Response) {
 const guardada = (servicioId: string, motivo: string, estilo: CodigoEstiloCorte) => ({
   servicioId,
   motivo,
-  indicacionBarbero: FICHAS_CORTE[estilo].indicacionBase,
+  indicacionBarbero: FICHAS_CORTE[estilo]!.indicacionBase,
 });
 
 const consultasDe = (usuarioId: string = CLIENTE) =>
@@ -253,9 +253,9 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
               etiquetasEstilo: ['side-part', 'crew-cut', 'taper'],
             },
             motivo: motivoDePrueba(0),
-            indicacionBarbero: FICHAS_CORTE['side-part'].indicacionBase,
-            semanasMantenimiento: FICHAS_CORTE['side-part'].semanasMantenimiento,
-            minutosPeinado: FICHAS_CORTE['side-part'].minutosPeinado,
+            indicacionBarbero: FICHAS_CORTE['side-part']!.indicacionBase,
+            semanasMantenimiento: FICHAS_CORTE['side-part']!.semanasMantenimiento,
+            minutosPeinado: FICHAS_CORTE['side-part']!.minutosPeinado,
             barberos: [{ id: CARLOS, nombreVisible: 'Carlos', urlFoto: null }],
           },
         ],

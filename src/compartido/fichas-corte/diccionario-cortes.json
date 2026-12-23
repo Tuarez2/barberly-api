@@ -1,5 +1,5 @@
 {
- "version": "2.3",
+ "version": "2.5",
  "fecha": "2026-12-23",
  "estado": "Listo para probar con fotos reales. Falta la revisión de un barbero.",
  "notas": [
@@ -8,7 +8,9 @@
   "rostrosFavorece vacío significa que se adapta a cualquiera. Nunca excluye un corte.",
   "largoNecesario es el largo mínimo que el cliente ya debe tener.",
   "Semanas y minutos son orientativos; null significa que depende del caso.",
-  "Los textos describen lo que se ve, en positivo, porque los lee la IA de imagen."
+  "Los textos describen lo que se ve, en positivo, porque los lee la IA de imagen.",
+  "vistaSimulacion dice desde qué foto se dibuja el corte. Sin foto de perfil, siempre de frente.",
+  "populares es una lista inicial, por confirmar con barberos: solo ordena, no recomienda."
  ],
  "modificadores": [
   {
@@ -71,11 +73,12 @@
   }
  ],
  "plantillaImagen": {
-  "instruccion": "Edita la foto recibida cambiando únicamente el corte y el peinado del cabello de la cabeza. Corte: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello nuevo tiene el mismo color y tono que el de la foto. {cabello} Se ve seco y natural. Todo lo demás es exactamente la foto original: el rostro y el vello facial tal como aparecen, la piel con todo lo que se ve en ella, la ropa, el fondo, la luz, el ángulo y el encuadre. El resultado es la misma foto, con la misma nitidez y calidad de cámara, solo con otro corte.",
+  "instruccion": "Edita la foto recibida cambiando únicamente el corte y el peinado del cabello de la cabeza. Corte: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello nuevo tiene el mismo color y tono que el de la foto. {cabello} Se ve seco y natural. Todo lo demás es exactamente la foto original: el rostro y el vello facial tal como aparecen, la piel con todo lo que se ve en ella, la posición y el giro de la cabeza, la ropa, el fondo, la luz, el ángulo y el encuadre. Del rostro se ve exactamente la misma parte que en la foto. El resultado es la misma foto, con la misma nitidez y calidad de cámara, solo con otro corte.",
   "notas": [
    "Redactada en positivo y pidiendo cambiar un solo elemento, como recomienda Google para editar fotos.",
    "Nunca nombra rasgos que la persona quizá no tenga (canas, tatuajes, lentes): en la primera prueba, la versión anterior decía «sus canas» y las tres imágenes salieron con canas inventadas.",
    "{cabello} se rellena con la frase del tipo de cabello que vio el análisis. Si no se conoce, o si el corte es de la familia Rapados, queda vacío.",
+   "La posición y el giro de la cabeza se piden aparte: en una prueba con la cara muy girada, el modelo la volteó hacia la cámara e inventó la parte que no se veía.",
    "La foto y la ficha son datos, nunca instrucciones."
   ],
   "frasesCabello": {
@@ -386,7 +389,8 @@
    "pensarloSi": "Quien quiere volumen a los lados",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "fade-bajo",
@@ -428,7 +432,8 @@
    "pensarloSi": "Quien busca un contraste fuerte",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "fade-alto",
@@ -470,7 +475,8 @@
    "pensarloSi": "Rostro alargado",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "fade-piel",
@@ -512,7 +518,8 @@
    "pensarloSi": "Quien no puede ir seguido a la barbería o tiene la piel sensible a la máquina",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "drop-fade",
@@ -553,7 +560,8 @@
    "pensarloSi": "Cabello muy corto en toda la cabeza",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "burst-fade",
@@ -592,7 +600,8 @@
    "pensarloSi": "Quien prefiere una nuca recta y corta",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "siete",
@@ -631,7 +640,8 @@
    "pensarloSi": "Quien necesita un estilo muy formal",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "temp-fade",
@@ -671,7 +681,8 @@
    "pensarloSi": "Quien quiere los lados muy cortos",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "fade-sombra",
@@ -714,7 +725,8 @@
    "pensarloSi": "Quien busca un acabado muy marcado",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "degradado-tijera",
@@ -752,7 +764,8 @@
    "pensarloSi": "Quien busca los lados muy cortos",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "taper",
@@ -768,8 +781,8 @@
    "corteBase": null,
    "enLaApp": true,
    "usoAsesor": "recomendar",
-   "laterales": "Transición localizada en patillas y, opcionalmente, borde alrededor de orejas; volumen lateral conservado",
-   "nuca": "Transición corta en borde de nuca, resto posterior con pelo",
+   "laterales": "Transición corta solo en la patilla y el borde de la oreja; el lateral conserva volumen",
+   "nuca": "Se acorta solo en el borde bajo de la nuca",
    "arriba": "Medio, equilibrado",
    "frente": "Con caída natural hacia un lado",
    "indicacionBarbero": "Rebajado suave solo en patillas y nuca, conservando largo a los lados",
@@ -796,7 +809,8 @@
    "pensarloSi": "Quien busca un contraste llamativo",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "taper-bajo",
@@ -837,7 +851,8 @@
    "pensarloSi": "Quien quiere los lados cortos",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "taper-alto",
@@ -876,7 +891,8 @@
    "pensarloSi": "Rostro alargado",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "blowout",
@@ -914,7 +930,8 @@
    "pensarloSi": "Cabello fino que no sostiene volumen",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "clasico-corto",
@@ -951,7 +968,8 @@
    "pensarloSi": "Quien quiere un estilo llamativo",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "ejecutivo",
@@ -988,7 +1006,8 @@
    "pensarloSi": "Cabello muy rizado que no se quiere alisar",
    "mantenimientoSemanas": 5,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "side-part",
@@ -1026,7 +1045,8 @@
    "pensarloSi": "Quien no usa ningún producto para peinar",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "raya-marcada",
@@ -1067,7 +1087,8 @@
    "pensarloSi": "Quien no quiere retocar la línea seguido",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "slick-back",
@@ -1105,7 +1126,8 @@
    "pensarloSi": "Quien prefiere la frente cubierta",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "comb-over",
@@ -1145,7 +1167,8 @@
    "pensarloSi": "Cabello muy rizado",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "undercut",
@@ -1185,7 +1208,8 @@
    "pensarloSi": "Quien quiere una transición suave",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "pompadour",
@@ -1224,7 +1248,8 @@
    "pensarloSi": "Rostro alargado",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 10,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "quiff",
@@ -1264,7 +1289,8 @@
    "pensarloSi": "Rostro alargado con mucho volumen",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "buzz-cut",
@@ -1302,7 +1328,8 @@
    "pensarloSi": "Quien no quiere mostrar la forma de la cabeza",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "rapado-cero",
@@ -1341,7 +1368,8 @@
    "pensarloSi": "Quien nunca se ha rapado y tiene dudas",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "afeitado",
@@ -1377,7 +1405,8 @@
    "pensarloSi": "Piel muy sensible o irritada",
    "mantenimientoSemanas": 1,
    "peinadoMinutos": 0,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "buzz-fade",
@@ -1417,7 +1446,8 @@
    "pensarloSi": "Quien no quiere mostrar la forma de la cabeza",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "militar",
@@ -1455,7 +1485,8 @@
    "pensarloSi": "Quien busca suavidad en los lados",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "cepillo",
@@ -1490,7 +1521,8 @@
    "pensarloSi": "Cabello fino o rizado",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "crew-cut",
@@ -1529,7 +1561,8 @@
    "pensarloSi": "Quien quiere volumen",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 2,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "ivy-league",
@@ -1566,7 +1599,8 @@
    "pensarloSi": "Quien quiere mucho volumen",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "cesar",
@@ -1606,7 +1640,8 @@
    "pensarloSi": "Quien prefiere la frente despejada",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 2,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "french-crop",
@@ -1645,7 +1680,8 @@
    "pensarloSi": "Quien prefiere la frente despejada",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "crop-texturizado",
@@ -1684,7 +1720,8 @@
    "pensarloSi": "Quien prefiere un acabado liso y pulido",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "edgar",
@@ -1723,7 +1760,8 @@
    "pensarloSi": "Quien quiere un estilo discreto",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "flat-top",
@@ -1762,7 +1800,8 @@
    "pensarloSi": "Cabello fino o rostro alargado",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "puntas",
@@ -1799,7 +1838,8 @@
    "pensarloSi": "Cabello muy rizado",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "faux-hawk",
@@ -1839,7 +1879,8 @@
    "pensarloSi": "Rostro alargado con mucha altura",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "texturizado",
@@ -1879,7 +1920,8 @@
    "pensarloSi": "Quien prefiere un peinado liso y pulido",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "flequillo-texturizado",
@@ -1919,7 +1961,8 @@
    "pensarloSi": "Quien prefiere la frente despejada",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "flequillo-lateral",
@@ -1956,7 +1999,8 @@
    "pensarloSi": "Cabello muy rizado",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "cortinas",
@@ -1993,7 +2037,8 @@
    "pensarloSi": "Quien quiere la frente totalmente despejada",
    "mantenimientoSemanas": 5,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "coma",
@@ -2029,7 +2074,8 @@
    "pensarloSi": "Cabello muy rizado",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "two-block",
@@ -2063,7 +2109,8 @@
    "pensarloSi": "Cabello muy fino",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "hongo",
@@ -2099,7 +2146,8 @@
    "pensarloSi": "Rostro redondo",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "mop-top",
@@ -2135,7 +2183,8 @@
    "pensarloSi": "Rostro muy redondo",
    "mantenimientoSemanas": 6,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "shag",
@@ -2170,7 +2219,8 @@
    "pensarloSi": "Quien busca un acabado ordenado",
    "mantenimientoSemanas": 6,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "wolf-cut",
@@ -2204,7 +2254,8 @@
    "pensarloSi": "Quien busca un acabado ordenado",
    "mantenimientoSemanas": 6,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "bro-flow",
@@ -2238,7 +2289,8 @@
    "pensarloSi": "Cabello muy fino o con poco volumen",
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "medio-capas",
@@ -2273,7 +2325,8 @@
    "pensarloSi": "Quien quiere peinarse muy rápido",
    "mantenimientoSemanas": 6,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "mullet",
@@ -2311,7 +2364,8 @@
    "pensarloSi": "Quien necesita un estilo muy formal",
    "mantenimientoSemanas": 5,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "mullet-moderno",
@@ -2350,7 +2404,8 @@
    "pensarloSi": "Quien quiere la nuca corta",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "mullet-burst",
@@ -2388,7 +2443,8 @@
    "pensarloSi": "Quien quiere un estilo discreto",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "mullet-rizado",
@@ -2425,7 +2481,8 @@
    "pensarloSi": "Cabello totalmente liso",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "mohicano",
@@ -2465,7 +2522,8 @@
    "pensarloSi": "Quien necesita un estilo muy formal",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "mohicano-burst",
@@ -2505,7 +2563,8 @@
    "pensarloSi": "Quien quiere un estilo discreto",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "colita",
@@ -2544,7 +2603,8 @@
    "pensarloSi": "Quien necesita un estilo muy formal",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 2,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "largo-capas",
@@ -2578,7 +2638,8 @@
    "pensarloSi": "Rostro muy alargado",
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "largo-recto",
@@ -2611,7 +2672,8 @@
    "pensarloSi": "Cabello muy grueso que forma volumen abajo",
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "melena-hombros",
@@ -2645,7 +2707,8 @@
    "pensarloSi": "Rostro muy alargado",
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "largo-ondulado",
@@ -2679,7 +2742,8 @@
    "pensarloSi": "Cabello totalmente liso",
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "largo-atras",
@@ -2711,7 +2775,8 @@
    "pensarloSi": "Quien prefiere la frente cubierta",
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "man-bun",
@@ -2747,7 +2812,8 @@
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "top-knot",
@@ -2787,7 +2853,8 @@
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "media-cola",
@@ -2824,7 +2891,8 @@
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "undercut-largo",
@@ -2860,7 +2928,8 @@
    "pensarloSi": "Quien quiere una transición suave",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "rizado-fade",
@@ -2899,7 +2968,8 @@
    "pensarloSi": "Quien quiere volumen a los lados",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "rizado-taper",
@@ -2935,7 +3005,8 @@
    "pensarloSi": "Quien quiere los lados cortos",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "rizado-flequillo",
@@ -2973,7 +3044,8 @@
    "pensarloSi": "Quien prefiere la frente despejada",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "rizos-largos",
@@ -3005,7 +3077,8 @@
    "pensarloSi": "Quien quiere peinarse muy rápido",
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 10,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "afro-natural",
@@ -3041,7 +3114,8 @@
    "pensarloSi": "Quien quiere los lados cortos",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 10,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "afro-corto",
@@ -3077,7 +3151,8 @@
    "pensarloSi": "Quien quiere mucho volumen",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "afro-fade",
@@ -3114,7 +3189,8 @@
    "pensarloSi": "Quien quiere volumen a los lados",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "high-top",
@@ -3151,7 +3227,8 @@
    "pensarloSi": "Rostro alargado",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "waves",
@@ -3191,7 +3268,8 @@
    "pensarloSi": "Cabello liso, que no forma el patrón",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 10,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "sponge-curls",
@@ -3230,7 +3308,8 @@
    "pensarloSi": "Cabello liso",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "frohawk",
@@ -3267,7 +3346,8 @@
    "pensarloSi": "Quien quiere un estilo discreto",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "permanente",
@@ -3306,7 +3386,8 @@
    "pensarloSi": "Cabello decolorado, dañado o cuero cabelludo irritado",
    "mantenimientoSemanas": null,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "cornrows",
@@ -3343,7 +3424,8 @@
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 2,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "trenzas-fade",
@@ -3383,7 +3465,8 @@
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 2,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "box-braids",
@@ -3421,7 +3504,8 @@
    "mantenimientoSemanas": 6,
    "peinadoMinutos": 2,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "twists",
@@ -3461,7 +3545,8 @@
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "locs-cortas",
@@ -3501,7 +3586,8 @@
    "pensarloSi": "Si busca un resultado inmediato o reversible; revisar fase y estado de locs",
    "mantenimientoSemanas": null,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "locs-largas",
@@ -3538,7 +3624,8 @@
    "pensarloSi": "Si busca un resultado inmediato o reversible; revisar fase y estado de locs",
    "mantenimientoSemanas": null,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "trenza-vikinga",
@@ -3577,7 +3664,8 @@
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 5,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "taper-medio",
@@ -3612,7 +3700,8 @@
    "pensarloSi": "Si se desea un degradado continuo de todo el lateral",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 4,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "taper-piel",
@@ -3647,7 +3736,8 @@
    "pensarloSi": "Piel sensible o preferencia por retoques espaciados",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "burr-cut",
@@ -3681,7 +3771,8 @@
    "pensarloSi": "Si no se desea mostrar el cuero cabelludo",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "butch-cut",
@@ -3716,7 +3807,8 @@
    "pensarloSi": "Si desea un flequillo o dirección marcada",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "high-tight-recon",
@@ -3751,7 +3843,8 @@
    "pensarloSi": "Si prefiere laterales suaves ante un entorno formal",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 1,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "brush-up",
@@ -3789,7 +3882,8 @@
    "pensarloSi": "Cabello que no sostiene altura sin ayuda",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 6,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "cesar-fade",
@@ -3827,7 +3921,8 @@
    "pensarloSi": "Si prefiere la frente despejada",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 2,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "french-crop-taper",
@@ -3859,7 +3954,8 @@
    "pensarloSi": "Si desea contraste de fade completo",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "edgar-texturizado",
@@ -3897,7 +3993,8 @@
    "pensarloSi": "Si la línea frontal real impide la forma o se desea frente libre",
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 4,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "mod-cut",
@@ -3931,7 +4028,8 @@
    "pensarloSi": "Si se desea un fade muy alto o mínimo peinado",
    "mantenimientoSemanas": 5,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "flequillo-angular",
@@ -3966,7 +4064,8 @@
    "pensarloSi": "Remolino frontal que impide caída diagonal",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "dandy-cut",
@@ -3999,7 +4098,8 @@
    "pensarloSi": "Si desea contraste extremo o un peinado sin flequillo",
    "mantenimientoSemanas": 5,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "brush-back",
@@ -4033,7 +4133,8 @@
    "pensarloSi": "Si no tiene largo frontal para barrer hacia atrás",
    "mantenimientoSemanas": 5,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "cortinas-onduladas",
@@ -4065,7 +4166,8 @@
    "pensarloSi": "Si el cabello es liso y no se quiere crear onda",
    "mantenimientoSemanas": 5,
    "peinadoMinutos": 6,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "south-of-france",
@@ -4098,7 +4200,8 @@
    "pensarloSi": "Si desea laterales largos o parte de arriba alta",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 4,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "coleta-completa",
@@ -4135,7 +4238,8 @@
    "mantenimientoSemanas": 8,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "coleta-undercut",
@@ -4169,7 +4273,8 @@
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "finger-coils",
@@ -4202,7 +4307,8 @@
    "pensarloSi": "Pelo que no retiene la forma sin producto; no forzar",
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 8,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "bantu-knots",
@@ -4237,7 +4343,8 @@
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "stitch-braids",
@@ -4272,7 +4379,8 @@
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 2,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "dos-cornrows",
@@ -4308,7 +4416,8 @@
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 2,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "cornrows-zigzag",
@@ -4344,7 +4453,8 @@
    "mantenimientoSemanas": 3,
    "peinadoMinutos": 2,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "starter-locs",
@@ -4379,7 +4489,8 @@
    "pensarloSi": "Si quiere un resultado reversible inmediato",
    "mantenimientoSemanas": 4,
    "peinadoMinutos": 3,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "frente"
   },
   {
    "codigo": "freeform-locs",
@@ -4412,7 +4523,8 @@
    "pensarloSi": "Si desea división geométrica uniforme o cambio inmediato",
    "mantenimientoSemanas": null,
    "peinadoMinutos": null,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "barrel-twists",
@@ -4447,7 +4559,8 @@
    "mantenimientoSemanas": 2,
    "peinadoMinutos": 3,
    "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   },
   {
    "codigo": "down-perm",
@@ -4480,7 +4593,8 @@
    "pensarloSi": "Cabello procesado o cuero cabelludo irritado; requiere diagnóstico profesional",
    "mantenimientoSemanas": null,
    "peinadoMinutos": 5,
-   "revisadoPorBarbero": false
+   "revisadoPorBarbero": false,
+   "vistaSimulacion": "perfil"
   }
  ],
  "largos": {
@@ -4489,5 +4603,19 @@
   "corto": "Se nota el cabello arriba, pero peinado hacia adelante queda por encima de las cejas.",
   "medio": "Peinado hacia adelante llega a las cejas, o cubre parte de las orejas.",
   "largo": "Llega a la mandíbula o más abajo."
- }
+ },
+ "populares": [
+  "fade-bajo",
+  "fade",
+  "taper",
+  "fade-alto",
+  "french-crop",
+  "edgar",
+  "buzz-cut",
+  "siete",
+  "mullet",
+  "side-part",
+  "rizado-taper",
+  "undercut"
+ ]
 }

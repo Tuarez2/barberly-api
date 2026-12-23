@@ -417,7 +417,7 @@ export async function recomendarEstiloApp(
   senal: AbortSignal,
 ): Promise<DatosConsultaEstiloApp> {
   const salida = await analizarEstilos(
-    { fotos, estilos: ESTILOS_CORTE },
+    { fotos, estilos: ESTILOS_CORTE.filter((estilo) => estilo.recomendable) },
     { usuarioId: contexto.usuarioId, senal },
   );
   if (!salida.imagenUtil) {
@@ -430,8 +430,10 @@ export async function recomendarEstiloApp(
 
   const elegidas = filtrarEstilosRecomendados(
     salida.recomendaciones,
-    esCodigoEstiloCorte,
-    (codigo) => FICHAS_CORTE[codigo].indicacionBase,
+    // D-131: un codigo de catalogo es valido en el contrato pero no se recomienda.
+    (codigo): codigo is CodigoEstiloCorte =>
+      esCodigoEstiloCorte(codigo) && Boolean(FICHAS_CORTE[codigo]),
+    (codigo) => FICHAS_CORTE[codigo]?.indicacionBase ?? '',
   );
   const rasgos = {
     formaRostro: salida.rasgos.formaRostro,
@@ -460,7 +462,9 @@ export async function recomendarEstiloApp(
     ({ codigoEstilo, motivo, indicacionBarbero }): RecomendacionEstiloApp[] => {
       const estilo = ESTILOS_POR_CODIGO.get(codigoEstilo);
       if (!estilo) return [];
-      const { semanasMantenimiento, minutosPeinado } = FICHAS_CORTE[codigoEstilo];
+      const ficha = FICHAS_CORTE[codigoEstilo];
+      if (!ficha) return [];
+      const { semanasMantenimiento, minutosPeinado } = ficha;
       return [
         {
           estilo: {
@@ -632,7 +636,7 @@ export async function listarBarberiasPorEstilo(
 // D-128: la ficha de un servicio es la de su primera etiqueta; sin etiqueta no tiene.
 function fichaDeServicio(etiquetasEstilo: string[]) {
   const codigo = etiquetasEstilo.find(esCodigoEstiloCorte);
-  return codigo ? FICHAS_CORTE[codigo] : null;
+  return codigo ? (FICHAS_CORTE[codigo] ?? null) : null;
 }
 
 // RN-30, T5.13: solo servicios activos de la barberia (el catalogo enviado), sin repetidos, en el
@@ -845,7 +849,8 @@ export async function prepararPruebatelo(
     );
   }
   const estilo = ESTILOS_POR_CODIGO.get(campos.data.estilo);
-  if (!estilo) {
+  // D-131: un corte de catalogo se puede marcar en un servicio, pero nunca se simula.
+  if (!estilo || !FICHAS_CORTE[campos.data.estilo]) {
     throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
       { campo: 'estilo', mensaje: 'Usa un código de la lista de estilos' },
     ]);
@@ -932,7 +937,9 @@ async function generar(
   contexto: ContextoPruebatelo,
   { imagen, tipoMime }: ImagenRecibida,
 ): Promise<SalidaValidadaPruebatelo> {
-  const { usuarioId, estilo } = contexto;
+  const { usuarioId } = contexto;
+  const { codigo, nombre, descripcion } = contexto.estilo;
+  const estilo = { codigo, nombre, descripcion };
   const tipoCabello = await tipoCabelloDeHoy(usuarioId);
   const salida = await llamarProveedor('pruebatelo', () =>
     proveedorAsesorEstilo().generarPruebatelo({ imagen, tipoMime, estilo, tipoCabello }),

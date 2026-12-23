@@ -260,7 +260,7 @@ describe('IA-10 (D-36, D-50): POST /api/v1/asesor-estilo/pruebatelo', () => {
     expect(llamada!.estilo).toEqual({
       codigo: 'pompadour',
       nombre: 'Pompadour',
-      descripcion: 'Volumen alto hacia arriba y atrás',
+      descripcion: 'Copete alto y redondeado hacia atrás con frente despejada',
     });
     expect(proveedor.llamadas).toHaveLength(0);
     expect(proveedor.llamadasEstilos).toHaveLength(0);

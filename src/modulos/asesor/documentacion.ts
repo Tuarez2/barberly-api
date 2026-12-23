@@ -119,7 +119,8 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     method: 'post',
     path: '/asesor-estilo/pruebatelo',
     tags: ['asesor'],
-    summary: 'Pruébatelo: simular un estilo de ESTILOS_CORTE sobre la foto (IA-10, D-36, D-50)',
+    summary:
+      'Pruébatelo: simular un corte recomendable de ESTILOS_CORTE sobre la foto (IA-10, D-36, D-50)',
     description:
       'Único endpoint de Pruébatelo (D-50), detrás de la bandera `pruebatelo`: apagada para ese usuario, 404 como si la ruta no existiera. Multipart con el campo `estilo` (código de ESTILOS_CORTE) y un solo archivo `imagen` (JPEG o PNG por contenido, hasta 5 MB; drena hasta 10 MB si excede y corta la conexión más allá). Devuelve la imagen simulada en base64 (la app muestra el aviso "simulación"). Límite propio de IA_LIMITE_PRUEBATELO_MENSUAL (6) al mes en America/Guayaquil (D-76, D-102), manual o automático. Ni la foto ni la imagen generada se guardan ni se registran (RN-27, RN-IA-B).',
     security: SEGURIDAD_BEARER,
@@ -144,7 +145,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
       403: respuestaError('CONSENTIMIENTO_IA_REQUERIDO o TERMINOS_PENDIENTES'),
       404: respuestaError('NO_ENCONTRADO: bandera pruebatelo apagada'),
       422: respuestaError(
-        'DATOS_INVALIDOS: estilo ausente o fuera de ESTILOS_CORTE, o archivo inválido',
+        'DATOS_INVALIDOS: estilo ausente, fuera de ESTILOS_CORTE o de catálogo (D-131), o archivo inválido',
       ),
       429: respuestaError(
         'LIMITE_IA_ALCANZADO: ya usó las pruebas del mes (con detalles.renuevaEn, D-36, D-76)',

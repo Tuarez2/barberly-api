@@ -26,12 +26,12 @@
 import { crc32, deflateSync } from 'node:zlib';
 
 import { baseDatos } from '../compartido/base-datos';
-import type { EstiloCorte } from '../compartido/contrato';
 import { reiniciarLimites } from '../compartido/limites';
 import {
   type EntradaAsesorEstilo,
   type EntradaAsesorEstilos,
   type EntradaPruebatelo,
+  type EstiloPedido,
   fijarProveedorAsesorEstilo,
   type ProveedorAsesorEstilo,
   restaurarProveedorAsesorEstilo,
@@ -187,13 +187,13 @@ export interface LlamadaAsesorEstilos {
   imagen: Buffer;
   tipoMime: string;
   fotos: LlamadaFoto[];
-  estilos: EstiloCorte[];
+  estilos: EstiloPedido[];
 }
 
 export interface LlamadaPruebatelo {
   imagen: Buffer;
   tipoMime: string;
-  estilo: EstiloCorte;
+  estilo: EstiloPedido;
   tipoCabello: EntradaPruebatelo['tipoCabello'];
 }
 

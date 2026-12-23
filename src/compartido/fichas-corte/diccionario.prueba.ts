@@ -2,7 +2,7 @@
 // Sin base de datos ni red.
 import { describe, expect, it } from 'vitest';
 
-import { ESTILOS_CORTE } from '../contrato';
+import { buscarEstilos, ESTILOS_CORTE, ESTILOS_POPULARES, FAMILIAS_CORTE } from '../contrato';
 import { CORTES_RECOMENDABLES, DICCIONARIO, esquemaDiccionario } from './diccionario';
 import { FICHAS_CORTE } from './fichas';
 
@@ -20,14 +20,42 @@ const corte = (copia: typeof DICCIONARIO, codigo: string) => {
   return encontrado;
 };
 
-describe('D-130: diccionario de cortes', () => {
-  it('es la version 2.3, con 111 cortes y los 18 del contrato marcados en la app', () => {
-    expect(DICCIONARIO.version).toBe('2.3');
+describe('D-130, D-131: diccionario de cortes', () => {
+  it('es la version 2.5, con 111 cortes y ficha solo para los 96 recomendables', () => {
+    expect(DICCIONARIO.version).toBe('2.5');
     expect(DICCIONARIO.cortes).toHaveLength(111);
     expect(CORTES_RECOMENDABLES).toHaveLength(96);
-    const enLaApp = DICCIONARIO.cortes.filter((c) => c.enLaApp).map((c) => c.codigo);
-    expect(enLaApp.sort()).toEqual(ESTILOS_CORTE.map((e) => e.codigo).sort());
-    expect(Object.keys(FICHAS_CORTE).sort()).toEqual(enLaApp.sort());
+    expect(Object.keys(FICHAS_CORTE).sort()).toEqual(
+      CORTES_RECOMENDABLES.map((c) => c.codigo).sort(),
+    );
+  });
+
+  it('D-131: el contrato y el diccionario dicen lo mismo de cada corte, en el mismo orden', () => {
+    expect(ESTILOS_CORTE.map((estilo) => ({ ...estilo }))).toEqual(
+      DICCIONARIO.cortes.map((c) => ({
+        codigo: c.codigo,
+        nombre: c.nombre,
+        descripcion: c.debeVerse,
+        otrosNombres: c.otrosNombres,
+        familia: c.familia,
+        vista: c.vistaSimulacion,
+        recomendable: c.usoAsesor === 'recomendar',
+        popular: DICCIONARIO.populares.includes(c.codigo),
+      })),
+    );
+    expect(ESTILOS_POPULARES).toEqual(DICCIONARIO.populares);
+    expect(FAMILIAS_CORTE).toEqual([...new Set(DICCIONARIO.cortes.map((c) => c.familia))]);
+  });
+
+  it('D-131: el buscador ignora tildes y mayusculas y mira los otros nombres', () => {
+    const codigos = (texto: string) => buscarEstilos(texto).map((estilo) => estilo.codigo);
+    expect(buscarEstilos('  ')).toHaveLength(111);
+    expect(codigos('CESAR')).toContain('cesar');
+    expect(codigos('césar')).toContain('cesar');
+    for (const corte of DICCIONARIO.cortes) {
+      for (const otro of corte.otrosNombres) expect(codigos(otro)).toContain(corte.codigo);
+    }
+    expect(codigos('no existe este corte')).toEqual([]);
   });
 
   it('sin cambios se valida', () => {
@@ -48,9 +76,11 @@ describe('D-130: diccionario de cortes', () => {
       'falta un corte del contrato',
       (d) => (d.cortes = d.cortes.filter((c) => c.codigo !== 'fade')),
     ],
-    ['uno del contrato sin enLaApp', (d) => (corte(d, 'fade').enLaApp = false)],
-    ['uno de la app como catalogo', (d) => (corte(d, 'fade').usoAsesor = 'catalogo')],
-    ['uno de la app sin semanas', (d) => (corte(d, 'fade').mantenimientoSemanas = null)],
+    ['un corte que no esta en el contrato', (d) => (corte(d, 'edgar').codigo = 'edgar-dos')],
+    ['uno recomendable sin semanas', (d) => (corte(d, 'fade').mantenimientoSemanas = null)],
+    ['una vista inventada', (d) => (corte(d, 'fade').vistaSimulacion = 'nuca' as never)],
+    ['un popular de catalogo', (d) => d.populares.push('waves')],
+    ['un popular repetido', (d) => d.populares.push('fade')],
     ['una prueba inicial con catalogo', (d) => d.pruebaInicial.largo.push('waves')],
     ['un hueco desconocido en la plantilla', (d) => (d.plantillaImagen.instruccion += ' {precio}')],
     ['la plantilla sin nuca', (d) => (d.plantillaImagen.instruccion = 'Corte {nombre}')],

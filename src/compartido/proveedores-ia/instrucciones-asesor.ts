@@ -9,7 +9,7 @@ import {
   type TipoCabello,
 } from '../fichas-corte/diccionario';
 
-export const VERSION_INSTRUCCIONES = '2026-12-23.3';
+export const VERSION_INSTRUCCIONES = '2026-12-23.4';
 
 const { largos } = DICCIONARIO;
 
