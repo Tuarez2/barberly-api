@@ -5,6 +5,8 @@ import type {
   RazonamientoImagen,
   UsoGemini,
 } from '../../compartido/proveedores-ia/proveedor-gemini';
+import type { Cambio, CorteActual } from '../../compartido/proveedores-ia/salida';
+import type { MotivoDescarte } from '../../modulos/asesor/recomendaciones';
 
 export type FotoUsada = 'frente' | 'perfil';
 
@@ -26,6 +28,15 @@ export interface ResultadoAnalisis {
   tokens: UsoGemini | null;
   rasgos: Record<string, string> | null;
   elegidos: { codigo: string; nombre: string; motivo: string; indicacionBarbero: string }[];
+  // D-134: el corte que la IA vio; null si no llego o no sirvio.
+  corteActual: NonNullable<CorteActual> | null;
+  // Lo que propuso la IA, con su cambio y por que la API la quitaria (null: se queda).
+  candidatas: {
+    codigo: string;
+    nombre: string;
+    cambio: Cambio;
+    descarte: MotivoDescarte | null;
+  }[];
   error: string | null;
 }
 
@@ -61,11 +72,33 @@ function textoTokens(tokens: UsoGemini | null): string {
   return `tokens: entrada ${n(tokens.promptTokenCount)}, salida ${n(tokens.candidatesTokenCount)}, razonamiento ${n(tokens.thoughtsTokenCount)}`;
 }
 
+const DESCARTES: Record<MotivoDescarte, string> = {
+  invalida: 'la API la quita: no es un corte recomendable',
+  repetida: 'la API la quita: repetida',
+  poco: 'la API la quita: cambia poco',
+  sobra: 'la API la quita: ya hay 3',
+};
+const destino = (descarte: MotivoDescarte | null) => (descarte ? DESCARTES[descarte] : 'se queda');
+
 function seccionAnalisis(analisis: ResultadoAnalisis): string {
+  const { corteActual } = analisis;
+  const zonas = corteActual
+    ? ([
+        ['laterales', corteActual.laterales],
+        ['nuca', corteActual.nuca],
+        ['arriba', corteActual.arriba],
+        ['frente', corteActual.frente],
+      ] as const)
+    : [];
+  const candidatas = analisis.candidatas.map(
+    (c) => `${c.codigo} · cambio: ${c.cambio} · ${destino(c.descarte)}`,
+  );
   const resumen = [
     `Análisis (${analisis.fotos}) · ${segundos(analisis.duracionMs)} · ${textoTokens(analisis.tokens)}`,
     ...(analisis.error ? [`Error: ${analisis.error}`] : []),
     ...Object.entries(analisis.rasgos ?? {}).map(([nombre, valor]) => `${nombre}: ${valor}`),
+    ...zonas.map(([nombre, valor]) => `lleva en ${nombre}: ${valor}`),
+    ...candidatas.map((candidata) => `Candidata ${candidata}`),
     ...analisis.elegidos.map(
       (el) => `Elegido ${el.codigo}: ${el.motivo} | ${el.indicacionBarbero}`,
     ),
@@ -79,10 +112,19 @@ function seccionAnalisis(analisis: ResultadoAnalisis): string {
         `<li><strong>${e(el.nombre)}</strong> (${e(el.codigo)})<br>${e(el.motivo)}<br><em>Dile a tu barbero:</em> ${e(el.indicacionBarbero)}</li>`,
     )
     .join('');
+  const actual = corteActual
+    ? `<dl>${zonas.map(([nombre, valor]) => `<dt>${nombre}</dt><dd>${e(valor)}</dd>`).join('')}</dl>`
+    : '<p>La IA no lo devolvió completo.</p>';
+  const propuestas = analisis.candidatas
+    .map(
+      (c) =>
+        `<li>${e(`${c.nombre} (${c.codigo})`)} · cambio: ${c.cambio} · ${destino(c.descarte)}</li>`,
+    )
+    .join('');
   return `<section data-resumen="${e(resumen)}">
 <h2>Análisis con todos los cortes recomendables</h2>
 <p class="meta">Fotos: ${e(analisis.fotos)} · ${segundos(analisis.duracionMs)} · ${e(textoTokens(analisis.tokens))}</p>
-${analisis.error ? `<p class="error">${e(analisis.error)}</p>` : `<dl>${rasgos}</dl><ol>${elegidos}</ol>`}
+${analisis.error ? `<p class="error">${e(analisis.error)}</p>` : `<dl>${rasgos}</dl><h3>Corte que ya lleva</h3>${actual}<h3>Candidatas de la IA</h3><ol>${propuestas}</ol><h3>Elegidos</h3><ol>${elegidos}</ol>`}
 </section>`;
 }
 
