@@ -9,7 +9,8 @@ import {
 
 export const MAXIMO_IMAGENES = 12;
 
-export const AYUDA = `Uso: npm run evaluar:cortes -- --foto <ruta> [opciones]
+// Con «-s --logs-max=0», npm no repite la ruta de la foto en la consola ni la apunta en sus logs.
+export const AYUDA = `Uso: npm run -s --logs-max=0 evaluar:cortes -- --foto <ruta> [opciones]
   --foto <ruta>          Foto de frente (obligatoria)
   --perfil <ruta>        Foto de perfil: las imágenes salen de ella, como en la app
   --cortes <a,b,c>       Códigos del diccionario (máximo ${MAXIMO_IMAGENES})
