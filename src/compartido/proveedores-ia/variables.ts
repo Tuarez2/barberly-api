@@ -60,7 +60,7 @@ export const variablesAsesorEstilo = {
     esquemaModeloAnalisis('GEMINI_MODELO_LIGERO').optional(),
   ),
   // IA-10, D-23, D-36: modelo de edicion de imagenes de Google para "Pruebatelo"; tambien fijo.
-  GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-3.1-flash-image'),
+  GEMINI_MODELO_IMAGEN: z.string().min(1).max(80).default('gemini-nano-banana-2.1'),
 };
 
 export interface ResumenConfiguracionIa {
