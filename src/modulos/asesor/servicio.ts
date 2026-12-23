@@ -28,12 +28,14 @@ import {
   esquemaUuid,
   type EstiloCorte,
   ESTILOS_CORTE,
+  MAXIMO_INDICACION_BARBERO,
   type MiniaturaPortafolio,
   type RecomendacionEstilo,
   type RecomendacionEstiloApp,
   type RespuestaBarberiasPorEstilo,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
+import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
 import {
   barberiaAceptaReservas,
   errorBarberiaPausada,
@@ -67,6 +69,7 @@ import {
   esquemaCamposPruebatelo,
 } from './esquemas';
 import type { FormularioPruebatelo } from './imagen';
+import { indicacionSegura } from './indicacion';
 
 const ESTILOS_POR_CODIGO = new Map<CodigoEstiloCorte, EstiloCorte>(
   ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo]),
@@ -132,11 +135,12 @@ const MAXIMO_MOTIVO = 120;
 // Recorta a 120 caracteres en el ultimo espacio y agrega "…" sin cortar palabras a la mitad.
 function recortarMotivo(motivo: string): string {
   const limpio = motivo.trim();
-  if (limpio.length <= MAXIMO_MOTIVO) return limpio;
+  if (limpio.length <= MAXIMO_MOTIVO) return limpio.replace(/\p{Cs}/gu, '');
   const base = limpio.slice(0, MAXIMO_MOTIVO - 1);
   const ultimoEspacio = limpio[MAXIMO_MOTIVO - 1] === ' ' ? base.length : base.lastIndexOf(' ');
   const corte = ultimoEspacio > 0 ? base.slice(0, ultimoEspacio) : base;
-  return `${corte.trimEnd()}…`;
+  // El corte por longitud no puede dejar medio emoji: la base no lo guarda.
+  return `${corte.replace(/\p{Cs}/gu, '').trimEnd()}…`;
 }
 
 const noEncontrada = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
@@ -371,17 +375,25 @@ function pruebateloActivo(usuarioId: string): Promise<boolean> {
 }
 
 // RN-30, D-49, T5.13: solo codigos de ESTILOS_CORTE, sin repetidos, en el orden del proveedor,
-// hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio.
+// hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio. D-128: la indicacion es
+// la de la IA si sirve y, si no, la base de la ficha.
 function filtrarEstilosRecomendados(
   recomendaciones: SalidaValidadaAsesorEstilos['recomendaciones'],
-): { codigoEstilo: CodigoEstiloCorte; motivo: string }[] {
-  const elegidas: { codigoEstilo: CodigoEstiloCorte; motivo: string }[] = [];
+): { codigoEstilo: CodigoEstiloCorte; motivo: string; indicacionBarbero: string }[] {
+  const elegidas: { codigoEstilo: CodigoEstiloCorte; motivo: string; indicacionBarbero: string }[] =
+    [];
   for (const recomendacion of recomendaciones) {
     if (elegidas.length === MAXIMO_RECOMENDACIONES) break;
     const codigo = recomendacion.codigoEstilo.trim().toLowerCase();
     if (!esCodigoEstiloCorte(codigo)) continue;
     if (elegidas.some((elegida) => elegida.codigoEstilo === codigo)) continue;
-    elegidas.push({ codigoEstilo: codigo, motivo: recortarMotivo(recomendacion.motivo) });
+    elegidas.push({
+      codigoEstilo: codigo,
+      motivo: recortarMotivo(recomendacion.motivo),
+      indicacionBarbero:
+        indicacionSegura(recomendacion.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
+        FICHAS_CORTE[codigo].indicacionBase,
+    });
   }
   return elegidas;
 }
@@ -423,20 +435,26 @@ export async function recomendarEstiloApp(
     resumenPruebasDelMes(contexto.usuarioId),
   ]);
 
-  const recomendaciones: RecomendacionEstiloApp[] = elegidas.flatMap(({ codigoEstilo, motivo }) => {
-    const estilo = ESTILOS_POR_CODIGO.get(codigoEstilo);
-    if (!estilo) return [];
-    return [
-      {
-        estilo: {
-          codigo: codigoEstilo,
-          nombre: estilo.nombre,
-          descripcion: estilo.descripcion,
+  const recomendaciones = elegidas.flatMap(
+    ({ codigoEstilo, motivo, indicacionBarbero }): RecomendacionEstiloApp[] => {
+      const estilo = ESTILOS_POR_CODIGO.get(codigoEstilo);
+      if (!estilo) return [];
+      const { semanasMantenimiento, minutosPeinado } = FICHAS_CORTE[codigoEstilo];
+      return [
+        {
+          estilo: {
+            codigo: codigoEstilo,
+            nombre: estilo.nombre,
+            descripcion: estilo.descripcion,
+          },
+          motivo,
+          indicacionBarbero,
+          semanasMantenimiento,
+          minutosPeinado,
         },
-        motivo,
-      },
-    ];
-  });
+      ];
+    },
+  );
 
   registro.info(
     {
@@ -590,19 +608,34 @@ export async function listarBarberiasPorEstilo(
   };
 }
 
+// D-128: la ficha de un servicio es la de su primera etiqueta; sin etiqueta no tiene.
+function fichaDeServicio(etiquetasEstilo: string[]) {
+  const codigo = etiquetasEstilo.find(esCodigoEstiloCorte);
+  return codigo ? FICHAS_CORTE[codigo] : null;
+}
+
 // RN-30, T5.13: solo servicios activos de la barberia (el catalogo enviado), sin repetidos, en el
 // orden del proveedor, hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio.
 function filtrarRecomendaciones(
   recomendaciones: SalidaValidadaAsesorEstilo['recomendaciones'],
-  catalogo: Map<string, unknown>,
-): { servicioId: string; motivo: string }[] {
-  const elegidas: { servicioId: string; motivo: string }[] = [];
+  catalogo: Map<string, { etiquetasEstilo: string[] }>,
+): { servicioId: string; motivo: string; indicacionBarbero: string | null }[] {
+  const elegidas: { servicioId: string; motivo: string; indicacionBarbero: string | null }[] = [];
   for (const recomendacion of recomendaciones) {
     if (elegidas.length === MAXIMO_RECOMENDACIONES) break;
     const servicioId = recomendacion.servicioId.trim().toLowerCase();
-    if (!catalogo.has(servicioId)) continue;
+    const servicio = catalogo.get(servicioId);
+    if (!servicio) continue;
     if (elegidas.some((elegida) => elegida.servicioId === servicioId)) continue;
-    elegidas.push({ servicioId, motivo: recortarMotivo(recomendacion.motivo) });
+    const ficha = fichaDeServicio(servicio.etiquetasEstilo);
+    elegidas.push({
+      servicioId,
+      motivo: recortarMotivo(recomendacion.motivo),
+      indicacionBarbero:
+        indicacionSegura(recomendacion.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
+        ficha?.indicacionBase ??
+        null,
+    });
   }
   return elegidas;
 }
@@ -707,9 +740,11 @@ export async function recomendarEstilo(
     resumenPruebasDelMes(contexto.usuarioId),
   ]);
 
-  const recomendaciones = elegidas.flatMap(({ servicioId, motivo }): RecomendacionEstilo[] => {
+  const recomendaciones = elegidas.flatMap((elegida): RecomendacionEstilo[] => {
+    const { servicioId, motivo, indicacionBarbero } = elegida;
     const servicio = porId.get(servicioId);
     if (!servicio) return [];
+    const ficha = fichaDeServicio(servicio.etiquetasEstilo);
     return [
       {
         servicio: {
@@ -721,6 +756,9 @@ export async function recomendarEstilo(
           etiquetasEstilo: servicio.etiquetasEstilo.filter(esCodigoEstiloCorte),
         },
         motivo,
+        indicacionBarbero,
+        semanasMantenimiento: ficha?.semanasMantenimiento ?? null,
+        minutosPeinado: ficha?.minutosPeinado ?? null,
         barberos: barberos.get(servicioId) ?? [],
       },
     ];

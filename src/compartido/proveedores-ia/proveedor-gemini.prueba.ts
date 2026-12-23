@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { configuracion } from '../configuracion';
 import { ESTILOS_CORTE } from '../contrato';
+import { FICHAS_CORTE } from '../fichas-corte/fichas';
 import { registro } from '../registro';
+import { VERSION_INSTRUCCIONES } from './instrucciones-asesor';
 import {
   fijarProveedorAsesorEstilo,
   restaurarProveedorAsesorEstilo,
@@ -423,6 +425,80 @@ describe('D-76: varias fotos en una sola consulta', () => {
   });
 });
 
+// D-128: lo que se le manda al modelo.
+describe('ProveedorGemini: instrucciones y fichas (D-128, T10.211)', () => {
+  interface Cuerpo {
+    systemInstruction: { parts: { text: string }[] };
+    contents: { parts: { text?: string }[] }[];
+  }
+  const instrucciones = (cuerpo: Cuerpo) => cuerpo.systemInstruction.parts[0]?.text ?? '';
+  const datos = (cuerpo: Cuerpo) => cuerpo.contents[0]?.parts.map((p) => p.text ?? '').join(' ');
+
+  it('el analisis pide motivo en positivo e indicacion sin medidas, y describe cada corte con su ficha', async () => {
+    const cuerpos: Cuerpo[] = [];
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (_entrada, init) => {
+      cuerpos.push(JSON.parse(String(init?.body)));
+      return cuerpos.length === 1 ? respuestaExitoEstilos() : respuestaExitoCatalogo();
+    });
+    const proveedor = new ProveedorGemini(CLAVE_PRUEBA, 'gemini-3.8-flash', 'imagen', {
+      fetch: fetchSimulado,
+    });
+
+    await proveedor.analizarEstilos(ENTRADA_ESTILOS);
+    await proveedor.analizar({
+      ...ENTRADA_CATALOGO,
+      catalogo: [{ ...ENTRADA_CATALOGO.catalogo[0]!, etiquetasEstilo: 'mullet,fade' }],
+    });
+
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    for (const cuerpo of cuerpos) {
+      expect(instrucciones(cuerpo)).toContain('indicacionBarbero');
+      expect(instrucciones(cuerpo)).toContain('Siempre en positivo');
+      expect(instrucciones(cuerpo)).toContain('No uses centímetros');
+    }
+    expect(datos(cuerpos[0]!)).toContain(FICHAS_CORTE.fade.laterales);
+    expect(datos(cuerpos[1]!)).toContain(FICHAS_CORTE.mullet.parteSuperior);
+    expect(datos(cuerpos[1]!)).not.toContain(FICHAS_CORTE.fade.parteSuperior);
+  });
+
+  it('«Pruébatelo» envia laterales y parte superior y pide conservar color, rostro y encuadre', async () => {
+    let cuerpo: Cuerpo | undefined;
+    const fetchSimulado = vi.fn<typeof globalThis.fetch>(async (_entrada, init) => {
+      cuerpo = JSON.parse(String(init?.body));
+      return respuestaJson(200, {
+        candidates: [
+          {
+            content: {
+              role: 'model',
+              parts: [{ inlineData: { mimeType: 'image/png', data: IMAGEN_BASE64 } }],
+            },
+          },
+        ],
+      });
+    });
+    const proveedor = new ProveedorGemini(CLAVE_PRUEBA, 'analisis', 'gemini-imagen', {
+      fetch: fetchSimulado,
+    });
+
+    await proveedor.generarPruebatelo({
+      imagen: IMAGEN_PRUEBA,
+      tipoMime: 'image/jpeg',
+      estilo: ESTILOS_CORTE[0],
+    });
+
+    expect(datos(cuerpo!)).toContain(FICHAS_CORTE.fade.laterales);
+    expect(datos(cuerpo!)).toContain(FICHAS_CORTE.fade.parteSuperior);
+    for (const regla of [
+      'El corte debe notarse con claridad',
+      'el color y la textura natural del cabello',
+      'el encuadre y el fondo',
+      'No agregues texto, accesorios ni otras personas',
+    ]) {
+      expect(instrucciones(cuerpo!)).toContain(regla);
+    }
+  });
+});
+
 // D-102: costos del analisis y de la simulacion.
 describe('ProveedorGemini: costos (D-102, T10.68)', () => {
   const USO = { promptTokenCount: 1234, candidatesTokenCount: 87, thoughtsTokenCount: 15 };
@@ -536,6 +612,7 @@ describe('ProveedorGemini: costos (D-102, T10.68)', () => {
         proveedor: 'gemini',
         operacion,
         modelo,
+        versionInstrucciones: VERSION_INSTRUCCIONES,
         ...USO,
       })),
     );

@@ -100,6 +100,7 @@ describe('IA-07, D-35, D-102: GET /api/v1/usuarios/yo con el contador de simulac
         membresias: [],
         pruebasIaRestantes: 6,
         renuevaEn: INICIO_DICIEMBRE,
+        limitesIa: { analisisDiarios: 5, simulacionesMensuales: 6 },
         notificacionesNoLeidas: 0,
       },
     });

@@ -46,13 +46,13 @@ export interface RasgosAsesorEstilo {
 export interface SalidaAsesorEstilo {
   imagenUtil: boolean;
   rasgos: RasgosAsesorEstilo;
-  recomendaciones: { servicioId: string; motivo: string }[];
+  recomendaciones: { servicioId: string; motivo: string; indicacionBarbero?: unknown }[];
 }
 
 export interface SalidaAsesorEstilos {
   imagenUtil: boolean;
   rasgos: RasgosAsesorEstilo;
-  recomendaciones: { codigoEstilo: string; motivo: string }[];
+  recomendaciones: { codigoEstilo: string; motivo: string; indicacionBarbero?: unknown }[];
 }
 
 // IA-10 (D-36, D-50): la foto y el estilo elegido de ESTILOS_CORTE (D-49).

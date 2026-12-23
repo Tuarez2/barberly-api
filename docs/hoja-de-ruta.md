@@ -335,6 +335,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AQ | `funcionalidad/resenas-reservar` | T10.196 a T10.199 | Reseñas que llevan a reservar (D-125): resumen con distribución, filtro por barbero, fila con fecha relativa y «Reservar este corte» en cada reseña y menú de tu reseña (editar y eliminar) |
 | E4D.AR | `funcionalidad/avisos-claros` | T10.200 a T10.204 | Avisos que no se repiten y dicen lo importante (D-126): sin pago no hay aviso, textos con barbería y día completo, recordatorios por zona, un aviso por cita en la bandeja y bandeja uniforme de cliente y barbero |
 | E4D.AS | `funcionalidad/camara-asesor` | T10.205 a T10.209 | Cámara del asesor: una sola guía y fotos que sirven (D-127): encabezado con salida clara y sin menú, guías fijas que coinciden con las reglas, un solo botón y textos con línea de apoyo |
+| E4D.AT | `funcionalidad/corte-ideal` | T10.210 a T10.215 | Tu corte ideal: una opción clara y qué decirle al barbero (D-128): lista con una sola opción abierta, fichas de corte en la API, imagen en un mismo marco, límites claros y la indicación en las notas de la cita |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -553,6 +554,12 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.207 | App: una sola guía fija por pose, con la misma geometría que las reglas de captura | IA-02, D-127 | `funcionalidad/camara-asesor` | T10.206 | hecha |
 | T10.208 | App: botón único con anillo, bloqueo de doble foto, cabello completo, de lado desde 25° en selfie y 35° con la trasera, e inclinación | IA-02, RN-27, D-127 | `funcionalidad/camara-asesor` | T10.207 | hecha |
 | T10.209 | App: instrucción en vivo y línea de apoyo, y flash solo con ícono | IA-02, D-127 | `funcionalidad/camara-asesor` | T10.208 | hecha |
+| T10.210 | Docs: decisión D-128, hoja de ruta E4D.AT, especificación del asesor y `pantallas.md` | IA-03, IA-04, IA-10, D-128 | `funcionalidad/corte-ideal` | T10.209 | hecha |
+| T10.211 | API: fichas por estilo, instrucciones de Gemini con versión, `indicacionBarbero`, mantenimiento y peinado, `limitesIa` en el perfil y proveedor simulado creíble | IA-03, IA-04, IA-07, IA-10, RN-27, RN-30, D-128 | `funcionalidad/corte-ideal` | T10.210 | hecha |
+| T10.212 | App: «Tu corte ideal» en lista, con una opción abierta y un solo botón rojo | IA-04, IA-05, D-128 | `funcionalidad/corte-ideal` | T10.211 | hecha |
+| T10.213 | App: marco único de imagen, generación por tarjeta, «Guardar» y aviso al salir | IA-10, RN-27, D-72, D-128 | `funcionalidad/corte-ideal` | T10.212 | hecha |
+| T10.214 | App: límites claros con los números de la API | IA-07, RN-29, D-128 | `funcionalidad/corte-ideal` | T10.213 | hecha |
+| T10.215 | App: «Dile a tu barbero» en las notas de la cita | IA-05, RES-06, D-43, D-128 | `funcionalidad/corte-ideal` | T10.214 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

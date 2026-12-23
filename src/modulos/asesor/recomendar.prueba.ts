@@ -9,6 +9,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
+import type { CodigoEstiloCorte } from '../../compartido/contrato';
+import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   CINCO_MB,
@@ -125,6 +127,13 @@ function esperarInvalido(respuesta: request.Response) {
   esperarError(respuesta, 422, 'DATOS_INVALIDOS');
   expect(respuesta.body.error.detalles).toEqual(expect.any(Array));
 }
+
+// D-128: lo guardado lleva la indicacion base cuando la IA no manda la suya.
+const guardada = (servicioId: string, motivo: string, estilo: CodigoEstiloCorte) => ({
+  servicioId,
+  motivo,
+  indicacionBarbero: FICHAS_CORTE[estilo].indicacionBase,
+});
 
 const consultasDe = (usuarioId: string = CLIENTE) =>
   baseDatos.consultaEstilo.findMany({ where: { usuarioId }, orderBy: { creadoEn: 'asc' } });
@@ -244,6 +253,9 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
               etiquetasEstilo: ['side-part', 'crew-cut', 'taper'],
             },
             motivo: motivoDePrueba(0),
+            indicacionBarbero: FICHAS_CORTE['side-part'].indicacionBase,
+            semanasMantenimiento: FICHAS_CORTE['side-part'].semanasMantenimiento,
+            minutosPeinado: FICHAS_CORTE['side-part'].minutosPeinado,
             barberos: [{ id: CARLOS, nombreVisible: 'Carlos', urlFoto: null }],
           },
         ],
@@ -268,8 +280,8 @@ describe('HU-IA-01, IA-03, IA-04: POST /api/v1/barberias/:id/asesor-estilo', () 
     expect(fila.creadoEn.toISOString()).toBe(AHORA.toISOString());
     expect(fila.rasgos).toEqual({ ...RASGOS_PRUEBA });
     expect(fila.recomendaciones).toEqual([
-      { servicioId: BARBA, motivo: motivoDePrueba(0) },
-      { servicioId: CORTE, motivo: motivoDePrueba(1) },
+      guardada(BARBA, motivoDePrueba(0), 'fade'),
+      guardada(CORTE, motivoDePrueba(1), 'side-part'),
     ]);
   });
 
@@ -338,7 +350,7 @@ describe('RN-30: solo servicios activos de la barberia elegida, maximo 3', () =>
     ]);
     expect(datos.recomendaciones[0].motivo).toBe(motivoDePrueba(3));
     const [fila] = await consultasDe();
-    expect(fila?.recomendaciones).toEqual([{ servicioId: BARBA, motivo: motivoDePrueba(3) }]);
+    expect(fila?.recomendaciones).toEqual([guardada(BARBA, motivoDePrueba(3), 'fade')]);
   });
 
   it('RN-30, RN-IA-A: si ninguno es valido, sinCoincidencias es true, la lista va vacia y la consulta se guarda y descuenta', async () => {
@@ -398,7 +410,7 @@ describe('RN-30: solo servicios activos de la barberia elegida, maximo 3', () =>
     expect(datos.recomendaciones[0].motivo.length).toBeLessThanOrEqual(120);
     expect(datos.recomendaciones[0].motivo).toBe(esperado);
     const [fila] = await consultasDe();
-    expect(fila?.recomendaciones).toEqual([{ servicioId: CORTE, motivo: esperado }]);
+    expect(fila?.recomendaciones).toEqual([guardada(CORTE, esperado, 'side-part')]);
   });
 
   it('RN-30, SEG-02: en Norte, un servicio de Centro no se recomienda y el catalogo enviado es solo el de Norte', async () => {

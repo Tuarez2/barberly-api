@@ -303,6 +303,11 @@ export const esquemaRespuestaInvitacionRespondida = z.object({
 
 export type RespuestaInvitacionRespondida = z.infer<typeof esquemaRespuestaInvitacionRespondida>;
 
+export interface LimitesIa {
+  analisisDiarios: number;
+  simulacionesMensuales: number;
+}
+
 export interface PerfilUsuario extends UsuarioFirebase {
   consentimientoIaEn: string | null;
   membresias: MembresiaUsuario[];
@@ -310,6 +315,9 @@ export interface PerfilUsuario extends UsuarioFirebase {
   // inicio del mes siguiente en America/Guayaquil, en ISO UTC. El analisis no tiene contador.
   pruebasIaRestantes: number;
   renuevaEn: string;
+  // D-128: limites configurados, para que la app no los escriba a mano. Opcional porque un perfil
+  // guardado sin conexion puede no traerlos.
+  limitesIa?: LimitesIa;
   // D-54, RN-NOT-C: cantidad de notificaciones propias con leidaEn nulo.
   notificacionesNoLeidas: number;
 }
@@ -2299,6 +2307,9 @@ export const esquemaRasgosConsultaEstilo = z.object({
 
 export type RasgosConsultaEstilo = z.infer<typeof esquemaRasgosConsultaEstilo>;
 
+// D-128: que pedirle al barbero; la API nunca la entrega con medidas ni mas larga.
+export const MAXIMO_INDICACION_BARBERO = 160;
+
 export const esquemaRecomendacionEstilo = z.object({
   servicio: z.object({
     id: z.uuid(),
@@ -2309,6 +2320,11 @@ export const esquemaRecomendacionEstilo = z.object({
     etiquetasEstilo: z.array(esquemaCodigoEstiloCorte),
   }),
   motivo: z.string().max(200),
+  // D-128: salen de la ficha de la primera etiqueta del servicio; sin etiqueta, nulos (la
+  // indicacion es entonces la de la IA, o nula si no sirve).
+  indicacionBarbero: z.string().max(MAXIMO_INDICACION_BARBERO).nullable(),
+  semanasMantenimiento: z.number().int().positive().nullable(),
+  minutosPeinado: z.number().int().positive().nullable(),
   barberos: z.array(
     z.object({ id: z.uuid(), nombreVisible: z.string(), urlFoto: z.string().nullable() }),
   ),
@@ -2345,6 +2361,10 @@ export type EstiloRecomendado = z.infer<typeof esquemaEstiloRecomendado>;
 export const esquemaRecomendacionEstiloApp = z.object({
   estilo: esquemaEstiloRecomendado,
   motivo: z.string().max(200),
+  // D-128: la indicacion es la de la IA o la base de la ficha; las otras dos salen de la ficha.
+  indicacionBarbero: z.string().max(MAXIMO_INDICACION_BARBERO),
+  semanasMantenimiento: z.number().int().positive(),
+  minutosPeinado: z.number().int().positive(),
 });
 
 export type RecomendacionEstiloApp = z.infer<typeof esquemaRecomendacionEstiloApp>;

@@ -390,6 +390,10 @@ describe('AUT-08, D-18: GET /api/v1/usuarios/yo', () => {
         consentimientoIaEn: null,
         pruebasIaRestantes: configuracion.IA_LIMITE_PRUEBATELO_MENSUAL,
         renuevaEn: '2026-12-01T05:00:00.000Z',
+        limitesIa: {
+          analisisDiarios: configuracion.IA_LIMITE_ANALISIS_DIARIO,
+          simulacionesMensuales: configuracion.IA_LIMITE_PRUEBATELO_MENSUAL,
+        },
         notificacionesNoLeidas: 0,
         membresias: [],
       },

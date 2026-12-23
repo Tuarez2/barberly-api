@@ -238,7 +238,9 @@ describe('PO-14, HU-IA-04, RN-27, SEG-13: la foto se procesa en memoria y se des
     await inspeccionar(respuesta);
     const [fila] = await baseDatos.consultaEstilo.findMany();
     expect(fila?.rasgos).toEqual({ ...RASGOS_PRUEBA });
-    expect(fila?.recomendaciones).toEqual([{ servicioId: CORTE, motivo: expect.any(String) }]);
+    expect(fila?.recomendaciones).toEqual([
+      { servicioId: CORTE, motivo: expect.any(String), indicacionBarbero: expect.any(String) },
+    ]);
   });
 
   it(

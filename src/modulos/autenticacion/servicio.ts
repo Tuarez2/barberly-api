@@ -411,6 +411,10 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
     })),
     pruebasIaRestantes: Math.max(0, configuracion.IA_LIMITE_PRUEBATELO_MENSUAL - pruebasMes),
     renuevaEn: renuevaEn.toISOString(),
+    limitesIa: {
+      analisisDiarios: configuracion.IA_LIMITE_ANALISIS_DIARIO,
+      simulacionesMensuales: configuracion.IA_LIMITE_PRUEBATELO_MENSUAL,
+    },
     notificacionesNoLeidas,
   };
 }

@@ -158,6 +158,12 @@ export const esquemaRespuestaPerfil = z
       renuevaEn: z.iso.datetime().meta({
         description: 'Día 1 del mes siguiente a las 00:00 de America/Guayaquil, en UTC (D-76)',
       }),
+      limitesIa: z
+        .object({
+          analisisDiarios: z.number().int().min(1),
+          simulacionesMensuales: z.number().int().min(1),
+        })
+        .meta({ description: 'Límites del asesor configurados en el servidor (D-128)' }),
       notificacionesNoLeidas: z.number().int().min(0).meta({
         description: 'Cantidad de notificaciones sin leer en la bandeja del usuario (D-54)',
       }),
