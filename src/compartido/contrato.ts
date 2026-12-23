@@ -969,7 +969,8 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'drop-fade',
     nombre: 'Drop fade',
-    descripcion: 'Línea del degradado curva que desciende detrás de la oreja hacia la nuca',
+    descripcion:
+      'Degradado claramente visible, casi a piel abajo, con la línea curva que baja detrás de la oreja hacia la nuca',
     otrosNombres: ['degradado caído', 'degradado en caída'],
     familia: 'Degradados',
     vista: 'perfil',
@@ -980,7 +981,7 @@ export const ESTILOS_CORTE = [
     codigo: 'burst-fade',
     nombre: 'Burst fade',
     descripcion:
-      'Medio círculo muy corto centrado en la oreja, con cabello arriba y en el centro de la nuca',
+      'Medio círculo casi a piel que rodea toda la oreja, con cabello arriba y en el centro de la nuca',
     otrosNombres: ['degradado en ráfaga', 'degradado redondo'],
     familia: 'Degradados',
     vista: 'perfil',
@@ -1001,7 +1002,8 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'temp-fade',
     nombre: 'Temp fade',
-    descripcion: 'Zona de transición pequeña junto a la sien, resto del lateral conserva volumen',
+    descripcion:
+      'Sien y patilla claramente difuminadas, casi a piel en el borde, y el resto del lateral con volumen',
     otrosNombres: [
       'degradado de sien',
       'brooklyn fade',
@@ -1056,7 +1058,8 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'taper-alto',
     nombre: 'Taper alto',
-    descripcion: 'Patilla y nuca claramente cortas y lateral superior con cabello',
+    descripcion:
+      'Patilla y nuca claramente difuminadas desde arriba, casi a piel en el borde, con el lateral superior poblado',
     otrosNombres: ['high taper', 'taper fade alto'],
     familia: 'Taper y clásicos',
     vista: 'perfil',
@@ -1613,7 +1616,8 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'rizado-fade',
     nombre: 'Rizado con fade',
-    descripcion: 'Rizos definidos arriba con laterales difuminados',
+    descripcion:
+      'Laterales y nuca claramente degradados, casi a piel abajo, en contraste con los rizos definidos de arriba',
     otrosNombres: ['rulos con degradado', 'curly fade'],
     familia: 'Rizados y afro',
     vista: 'perfil',
@@ -1623,7 +1627,7 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'rizado-taper',
     nombre: 'Rizado con taper',
-    descripcion: 'Volumen de rizos completo con bordes limpios en patilla y cuello',
+    descripcion: 'Patilla y cuello claramente difuminados, con el volumen de rizos completo',
     otrosNombres: ['rulos con taper bajo'],
     familia: 'Rizados y afro',
     vista: 'perfil',
@@ -1803,7 +1807,8 @@ export const ESTILOS_CORTE = [
   {
     codigo: 'taper-medio',
     nombre: 'Taper medio',
-    descripcion: 'Dos zonas localizadas de transición; lateral superior poblado',
+    descripcion:
+      'Patilla y nuca claramente difuminadas, casi a piel en el borde, con el lateral superior poblado',
     otrosNombres: ['mid taper', 'taper fade medio'],
     familia: 'Taper y clásicos',
     vista: 'perfil',
