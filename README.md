@@ -55,18 +55,15 @@ Para entrar a la barbería sembrada con cuentas reales de Firebase (D-40), pasa 
 SEMILLA_CORREO_PROPIETARIO=propietario@correo.com SEMILLA_CORREO_BARBERO=barbero@correo.com npm run seed
 ```
 
-### Semilla de demostración (presentación)
+### Semilla de demostración
 
-Para cargar un escenario completo de presentación (5 barberías en Ecuador, servicios, barberos, portafolios, citas pasadas/hoy/futuras, pagos, reseñas, bloqueos, lista de espera, notificaciones, favoritos y clientes que no vuelven), reinicia la base local y corre `semilla:demo`:
+Deja la base local lista para probar todo el sistema (D-132): 9 barberías, unas 1.200 citas alrededor de la semana actual y una cuenta para cada caso. Borra lo que haya en la base y en `almacen`, así que copia ambos antes.
 
 ```bash
-npx prisma migrate reset --skip-seed
 npm run semilla:demo
 ```
 
-- **Fechas relativas:** todas las citas, bloqueos, reseñas y fechas de lista de espera se calculan de forma relativa al momento en que ejecutas `npm run semilla:demo` (zona `America/Guayaquil`). Conviene ejecutarla el mismo día de la presentación.
-- **Vincular tus cuentas reales de Firebase:** pon tus correos (separados por comas) en `SEMILLA_CORREOS_PROPIETARIOS`, `SEMILLA_CORREOS_BARBEROS` y/o `SEMILLA_CORREOS_CLIENTES` **antes** de correr `npm run semilla:demo`. `SEMILLA_CORREOS_CLIENTES` reemplaza en orden el correo de los primeros clientes demo que tienen historial completo (citas pasadas, próximas, reseñas y favoritos). Al iniciar sesión con Firebase usando ese correo verificado, tu cuenta quedará enlazada automáticamente.
-- **Imágenes:** genera JPEG de 1024 px con `sharp` sin internet y limpia primero el almacén local para no acumular huérfanas. Si prefieres fotos reales con licencia libre, sigue `prisma/semilla-imagenes/README.md`.
+La guía [docs/semilla-demo.md](docs/semilla-demo.md) tiene las variables necesarias, el orden completo de comandos, cómo restaurar la copia y qué probar con cada cuenta.
 
 ### Cuentas demo en Firebase (`semilla:firebase`)
 
@@ -81,7 +78,7 @@ export GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/barberly/firebase-sa.json"
 npm run semilla:firebase
 ```
 
-- **Solo hace falta correrlo UNA vez:** si después vuelves a ejecutar `npm run semilla:demo`, las cuentas `@barberly.test` siguen en Firebase con el mismo `uid` y el primer inicio de sesión las vuelve a enlazar automáticamente por correo. Solo necesitas repetir `npm run semilla:firebase` si usaste `--borrar` o si cambia `CLAVE_PRUEBA`.
+- Si vuelves a ejecutar `npm run semilla:demo`, las cuentas que ya estaban en Firebase se enlazan solas por correo. Corre `npm run semilla:firebase` otra vez para crear las que falten, o si usaste `--borrar` o cambió `CLAVE_PRUEBA`.
 - **Limpieza después de la presentación:** para eliminar de Firebase exclusivamente las cuentas `@barberly.test` (pide escribir `BORRAR` para confirmar, salvo que pases también `--si`):
 
 ```bash

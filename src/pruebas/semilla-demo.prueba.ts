@@ -1,7 +1,7 @@
 // Pruebas de la semilla de demostración (D-132): protecciones, datos que la API podría producir, los
 // casos para probar cada flujo, una pasada de las tareas automáticas sin llamadas externas y fechas
 // límite. Usa volumen reducido e imágenes pequeñas; las fotos reales no se versionan.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,8 +25,9 @@ import {
   fijarEnvioNotificaciones,
   restaurarEnvioNotificaciones,
 } from '../compartido/envio-notificaciones';
+import { verificarCupoBarbero } from '../compartido/plan';
 import { fijarAhora, restaurarAhora } from '../compartido/reloj';
-import { cancelarCita, disponibilidad } from '../modulos/reservas/servicio';
+import { cancelarCita, crearCita, disponibilidad } from '../modulos/reservas/servicio';
 import { revisarSuscripciones } from '../modulos/suscripcion/servicio';
 import {
   avisarOperacionPanel,
@@ -570,6 +571,54 @@ describe('Semilla de demostración: datos (D-132)', () => {
     await ofrecerHorariosLiberados();
 
     expect(await contar()).toBe(1);
+  }, 60_000);
+
+  it('la API responde como dice la guía: límite de citas, anticipo por ausencias y cupo Básico', async () => {
+    fijarAhora(MIERCOLES);
+    const reservar = async (nombre: string, barberia: string) => {
+      const [usuario, local] = await Promise.all([
+        cuenta(nombre),
+        baseDatos.barberia.findFirstOrThrow({
+          where: { nombre: barberia },
+          include: { servicios: { orderBy: { nombre: 'asc' } } },
+        }),
+      ]);
+      const servicioId = local.servicios[0]!.id;
+      for (let dias = 1; dias < 20; dias += 1) {
+        const fecha = DateTime.fromJSDate(MIERCOLES, { zone: ZONA }).plus({ days: dias });
+        const { horarios } = await disponibilidad(local.id, {
+          servicioId,
+          fecha: fecha.toISODate()!,
+        });
+        // Un horario que choca con otra cita del mismo cliente no dice nada sobre el límite.
+        for (const { iniciaEn } of horarios) {
+          try {
+            return await crearCita(usuario.id, {
+              claveIdempotencia: randomUUID(),
+              barberiaId: local.id,
+              servicioId,
+              iniciaEn,
+            });
+          } catch (error) {
+            if ((error as { codigo?: string }).codigo !== 'CRUCE_DEL_CLIENTE') throw error;
+          }
+        }
+      }
+      throw new Error('sin horarios');
+    };
+
+    await expect(reservar('cliente.maximo', 'Fades del Malecón')).rejects.toMatchObject({
+      codigo: 'LIMITE_DE_CITAS',
+    });
+    const conAusencias = await reservar('cliente.ausente', 'Tijera & Navaja Costera');
+    expect(conAusencias.cita.estado).toBe('PENDIENTE');
+
+    const basico = await baseDatos.barberia.findFirstOrThrow({
+      where: { nombre: 'Raíces & Corona Barbershop' },
+    });
+    await expect(
+      baseDatos.$transaction((tx) => verificarCupoBarbero(tx, basico.id)),
+    ).rejects.toMatchObject({ codigo: 'LIMITE_BARBEROS' });
   }, 60_000);
 });
 
