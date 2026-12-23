@@ -1,7 +1,10 @@
 // informe.html de la evaluacion (D-130): sin internet ni librerias. Las imagenes son los archivos de
 // la misma carpeta y «Copiar resumen» arma un texto sin ellas. Todo texto se escapa, tambien el de la IA.
 import type { CorteDiccionario, TipoCabello } from '../../compartido/fichas-corte/diccionario';
-import type { UsoGemini } from '../../compartido/proveedores-ia/proveedor-gemini';
+import type {
+  RazonamientoImagen,
+  UsoGemini,
+} from '../../compartido/proveedores-ia/proveedor-gemini';
 
 export type FotoUsada = 'frente' | 'perfil';
 
@@ -32,6 +35,8 @@ export interface DatosInforme {
   versionInstrucciones: string;
   modeloAnalisis: string;
   modeloImagen: string;
+  // null: no se pidio (D-133).
+  razonamiento: RazonamientoImagen | null;
   limiteAppMs: number;
   criterios: readonly string[];
   aprobar: string;
@@ -84,7 +89,8 @@ ${analisis.error ? `<p class="error">${e(analisis.error)}</p>` : `<dl>${rasgos}<
 function seccionCorte(resultado: ResultadoCorte, indice: number, datos: DatosInforme): string {
   const { corte, foto, tipoCabello, duracionMs, tokens, archivo, error } = resultado;
   const cabello = `cabello: ${tipoCabello ?? 'sin frase'}`;
-  const resumen = `${corte.codigo} · foto de ${foto} · ${cabello} · ${segundos(duracionMs)} · ${textoTokens(tokens)}${error ? ` · ${error}` : ''}`;
+  const modelo = `${datos.modeloImagen} · razonamiento: ${datos.razonamiento ?? 'sin pedir'}`;
+  const resumen = `${corte.codigo} · ${modelo} · foto de ${foto} · ${cabello} · ${segundos(duracionMs)} · ${textoTokens(tokens)}${error ? ` · ${error}` : ''}`;
   const excede =
     duracionMs !== null && duracionMs > datos.limiteAppMs
       ? ` · <strong>en la app habría vencido (${segundos(datos.limiteAppMs)})</strong>`
@@ -114,6 +120,7 @@ function seccionCorte(resultado: ResultadoCorte, indice: number, datos: DatosInf
     : '';
   return `<section data-resumen="${e(resumen)}">
 <h2>${e(corte.nombre)} <small>${e(corte.codigo)}</small></h2>
+<p class="meta">Modelo: ${e(modelo)}</p>
 <p class="meta">Foto usada: de ${foto} · ${cabello} · ${segundos(duracionMs)} · ${e(textoTokens(tokens))}${excede}</p>
 <div class="par">
 <figure><img src="original-${foto}.jpg" alt="Original"><figcaption>Original (${foto})</figcaption></figure>
@@ -157,7 +164,7 @@ const GUION = `document.getElementById('copiar').addEventListener('click', async
 });`;
 
 export function generarInforme(datos: DatosInforme): string {
-  const cabecera = `Evaluación de cortes ${datos.fecha} · diccionario ${datos.versionDiccionario} · instrucciones ${datos.versionInstrucciones} · análisis ${datos.modeloAnalisis} · imagen ${datos.modeloImagen}`;
+  const cabecera = `Evaluación de cortes ${datos.fecha} · diccionario ${datos.versionDiccionario} · instrucciones ${datos.versionInstrucciones} · análisis ${datos.modeloAnalisis} · imagen ${datos.modeloImagen} · razonamiento ${datos.razonamiento ?? 'sin pedir'}`;
   return `<!DOCTYPE html>
 <html lang="es">
 <head>

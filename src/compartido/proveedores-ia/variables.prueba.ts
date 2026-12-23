@@ -99,7 +99,7 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect(await errorAlCargar()).toMatch(/^Variables de entorno invalidas: .*IA_PROVEEDOR/);
   });
 
-  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview'])(
+  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview', 'gemini-nano-banana-2.1'])(
     'rechaza GEMINI_MODELO="%s" porque un modelo -image es solo para GEMINI_MODELO_IMAGEN',
     async (modeloInvalido) => {
       fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO: modeloInvalido });
@@ -116,7 +116,7 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect(configuracion.GEMINI_MODELO).toBe('gemini-2.5-flash');
   });
 
-  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview'])(
+  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview', 'gemini-nano-banana-2.1'])(
     'rechaza GEMINI_MODELO_RESPALDO="%s" porque un modelo -image no sirve para analisis',
     async (modeloInvalido) => {
       fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO_RESPALDO: modeloInvalido });
@@ -135,7 +135,7 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect((await cargarConfiguracion()).GEMINI_MODELO_RESPALDO).toBe('gemini-2.5-flash');
   });
 
-  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview'])(
+  it.each(['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview', 'gemini-nano-banana-2.1'])(
     'D-77: rechaza GEMINI_MODELO_LIGERO="%s" porque un modelo -image no sirve para sugerencias',
     async (modeloInvalido) => {
       fijarEntorno({ NODE_ENV: 'development', GEMINI_MODELO_LIGERO: modeloInvalido });

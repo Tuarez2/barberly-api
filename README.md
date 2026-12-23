@@ -99,7 +99,9 @@ También puedes correr en `api/`: `npm run formato && npx prettier --check .`, `
 
 ## Prueba real de cortes (`evaluar:cortes`, D-130)
 
-Herramienta **local** para ver cómo quedan los cortes del diccionario sobre una foto real, con el mismo proveedor, las mismas instrucciones y la misma preparación de la foto que la app. No toca la base de datos ni los límites.
+Herramienta **local** para ver cómo quedan los cortes del diccionario sobre una foto real, con el mismo proveedor, las mismas instrucciones y la misma resolución de foto que la app. No toca la base de datos ni los límites.
+
+**La herramienta no recorta.** La app recorta a cabeza y hombros antes de subir la foto (D-133), así que con una foto de medio cuerpo los resultados no serán iguales. Pásale fotos **ya recortadas** a cabeza y hombros (3:4), por ejemplo desde el editor de fotos del teléfono.
 
 > RN-27 protege las fotos de los clientes en la app: nunca se guardan. Este comando sí deja la foto y los resultados en tu computador, así que úsalo **solo con fotos tuyas o de alguien que te dio permiso**, y bórralas al terminar.
 
@@ -123,10 +125,11 @@ npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo cort
 | `--grupo corto\|medio\|largo` | Los de `pruebaInicial`, según el largo que **ya tiene** la persona de la foto      |
 | `--analisis`                  | Una llamada de análisis con los 96 cortes recomendables: rasgos y hasta 3 elegidos |
 | `--cabello <tipo>`            | `liso`, `ondulado`, `rizado` o `afro`; sin esto, el que vea `--analisis`           |
-| `--modelo-imagen <nombre>`    | Otro modelo de imagen (`…-image`) solo en esa ejecución, para comparar             |
+| `--modelo-imagen <nombre>`    | Otro modelo de imagen (`…-image` o `gemini-nano-banana-…`) solo en esa ejecución   |
+| `--razonamiento <nivel>`      | `minimo` o `alto` para el modelo de imagen; sin esto no se pide (D-133)            |
 | `--confirmar`                 | Hace las llamadas                                                                  |
 
-Genera una imagen por corte, de una en una, sin reintentos y con 60 s por llamada. Si una falla sigue con las demás; con cuota agotada o clave no válida se detiene. Deja en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`, fuera de los repositorios, las fotos, `informe.html` (ábrelo en el navegador, marca los criterios y usa «Copiar resumen») y `resultados.json`. Se niega a correr con `NODE_ENV=production`.
+Genera una imagen por corte, de una en una, sin reintentos y con 60 s por llamada. Si una falla sigue con las demás; con cuota agotada o clave no válida se detiene. Si Google rechaza la solicitud con `--razonamiento` (400), la tanda se salta como «variante saltada» y el comando termina sin error. Deja en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`, fuera de los repositorios, las fotos, `informe.html` (ábrelo en el navegador, marca los criterios y usa «Copiar resumen») y `resultados.json`. Se niega a correr con `NODE_ENV=production`.
 
 **Borrar al terminar** las fotos y resultados, y también la foto de origen:
 
