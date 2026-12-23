@@ -3535,6 +3535,11 @@ export type RespuestaConsultaEstiloApp = z.infer<typeof esquemaRespuestaConsulta
 // Donde hacertelo, GET /asesor-estilo/barberias?estilo=&pagina=&limite= (D-48, D-49): barberias
 // publicadas y activas con al menos un servicio activo de ese estilo ofrecido por barbero activo.
 // Ordenadas por precioDesde ascendente y luego nombre de la barberia ascendente.
+// GET /asesor-estilo/cortes-disponibles (D-131): si alguna barberia ofrece un corte recomendable.
+export const esquemaDatosCortesDisponibles = z.object({ hayCortes: z.boolean() });
+export type DatosCortesDisponibles = z.infer<typeof esquemaDatosCortesDisponibles>;
+export const esquemaRespuestaCortesDisponibles = z.object({ datos: esquemaDatosCortesDisponibles });
+
 export const esquemaConsultaBarberiasPorEstilo = z.strictObject(
   {
     estilo: esquemaCodigoEstiloCorte,

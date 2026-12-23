@@ -97,6 +97,11 @@ beforeEach(async () => {
   configuracion.IA_LIMITE_PRUEBATELO_MENSUAL = 6;
   await limpiarBase();
   await escenarioBase();
+  // Los casos llegan hasta 2027: la barberia tiene que seguir aceptando reservas para ofrecer
+  // cortes (D-131).
+  await baseDatos.suscripcion.updateMany({
+    data: { graciaVenceEn: new Date('2028-01-01T00:00:00.000Z') },
+  });
   await baseDatos.usuario.update({
     where: { id: CLIENTE },
     data: { consentimientoIaEn: CONSENTIMIENTO_ANTERIOR },

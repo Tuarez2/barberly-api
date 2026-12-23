@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   esquemaConsultaBarberiasPorEstilo,
   esquemaRespuestaBarberiasPorEstilo,
+  esquemaRespuestaCortesDisponibles,
   esquemaRespuestaConsultaEstilo,
   esquemaRespuestaConsultaEstiloApp,
   esquemaRespuestaPruebatelo,
@@ -63,6 +64,9 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
       },
     },
     responses: {
+      409: respuestaError(
+        'SIN_CORTES_DISPONIBLES: ninguna barbería ofrece un corte recomendable; no llama a la IA ni descuenta (D-131)',
+      ),
       200: {
         description: 'Rasgos y estilos recomendados',
         content: {
@@ -112,6 +116,30 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
       422: respuestaError(
         'DATOS_INVALIDOS: estilo ausente o fuera de ESTILOS_CORTE, o paginación inválida',
       ),
+    },
+  });
+
+  registro.registerPath({
+    method: 'get',
+    path: '/asesor-estilo/cortes-disponibles',
+    tags: ['asesor'],
+    summary: 'Si hay algún corte que el asesor pueda recomendar (D-131)',
+    description:
+      '`hayCortes` es true si alguna barbería que acepta reservas tiene un servicio activo que marca un corte recomendable y un barbero que lo atiende. La app lo pide al entrar al asesor sin barbería, antes del consentimiento y de la cámara.',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      200: {
+        description: 'Si hay cortes para recomendar',
+        content: {
+          'application/json': {
+            schema: esquemaRespuestaCortesDisponibles.meta({ id: 'RespuestaCortesDisponibles' }),
+          },
+        },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: falta el token de acceso o no sirve',
+      ),
+      403: respuestaError('TERMINOS_PENDIENTES'),
     },
   });
 
