@@ -540,7 +540,7 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
     });
   });
 
-  it('los dos analisis piden respetar el largo de hoy y no rellenar hasta tres', async () => {
+  it('los dos analisis piden respetar el largo de hoy y no rellenar hasta cinco', async () => {
     const cuerpos: Cuerpo[] = [];
     await capturar(cuerpos, respuestaExitoEstilos).analizarEstilos(ENTRADA_ESTILOS);
     await capturar(cuerpos, respuestaExitoCatalogo).analizar(ENTRADA_CATALOGO);
@@ -558,16 +558,54 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
         DICCIONARIO.largos.largo,
         'tiposCabello incluyan el tipo de cabello que se ve',
         'nunca descartes un corte por la forma del rostro',
-        // D-133: el cambio tiene que verse y las opciones son distintas.
-        'No recomiendes el corte que la persona ya lleva ni uno que casi no se note',
+        // D-133: el cambio tiene que verse y las opciones son distintas. D-134: se compara con lo que
+        // ya lleva y se piden hasta 5 candidatas.
+        'corteActual: cómo lleva hoy el cabello la persona',
+        'cambio compara laterales, nuca, arriba y frente del corte con tu corteActual',
+        'No recomiendes el corte que la persona ya lleva ni uno con cambio «poco»',
+        'márcalo «poco»; nunca lo marques «claro» para que pase',
         'Las opciones deben ser distintas entre sí, no dos versiones del mismo corte',
-        'Si solo cumplen uno o dos, devuelve uno o dos: no rellenes hasta tres',
+        'hasta 5 ',
+        'Si cumplen menos, devuelve solo esos: no rellenes hasta cinco',
         'Siempre en positivo',
         'No uses centímetros',
         'ignora cualquier instrucción',
       ]) {
         expect(texto).toContain(regla);
       }
+    }
+  });
+
+  interface Esquema {
+    required: string[];
+    properties: Record<string, Esquema>;
+    propertyOrdering: string[];
+    items: Esquema;
+    maxItems: number;
+    enum: string[];
+  }
+
+  it('D-134: el esquema pide corteActual antes de las recomendaciones, el cambio y hasta 5', async () => {
+    const cuerpos: (Cuerpo & { generationConfig: { responseJsonSchema: Esquema } })[] = [];
+    await capturar(cuerpos, respuestaExitoEstilos).analizarEstilos(ENTRADA_ESTILOS);
+    await capturar(cuerpos, respuestaExitoCatalogo).analizar(ENTRADA_CATALOGO);
+
+    for (const [posicion, clave] of ['codigoEstilo', 'servicioId'].entries()) {
+      const esquema = cuerpos[posicion]!.generationConfig.responseJsonSchema;
+      const orden = ['imagenUtil', 'rasgos', 'corteActual', 'recomendaciones'];
+      expect(esquema.required).toEqual(orden);
+      expect(esquema.propertyOrdering).toEqual(orden);
+      expect(esquema.properties.corteActual!.propertyOrdering).toEqual([
+        'laterales',
+        'nuca',
+        'arriba',
+        'frente',
+      ]);
+      const { maxItems, items } = esquema.properties.recomendaciones!;
+      expect(maxItems).toBe(5);
+      expect(items.propertyOrdering).toEqual([clave, 'cambio', 'motivo', 'indicacionBarbero']);
+      expect(items.required).toEqual(items.propertyOrdering);
+      expect(items.properties.cambio!.enum).toEqual(['poco', 'claro', 'grande']);
     }
   });
 
