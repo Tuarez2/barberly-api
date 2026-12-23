@@ -589,7 +589,9 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
       `Parte superior: ${arriba}.`,
       `Frente: ${frente}.`,
       `se ve con claridad: ${debeVerse}.`,
-      'El cabello tiene el mismo color, tono y reflejos que en la foto. Se ve seco y natural',
+      // D-134: el mismo brillo y un cambio que se vea.
+      'El corte se ve recién hecho y la diferencia con la foto se nota a simple vista.',
+      'El cabello tiene el mismo color, el mismo tono y el mismo brillo que en la foto. Se ve seco y natural',
       'el rostro y el vello facial tal como aparecen',
       'el encuadre',
     ]) {
@@ -640,7 +642,7 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
     expect(rapado.familia).toBe('Rapados');
 
     for (const pedido of [pedidoSimulacion(corte('fade')), pedidoSimulacion(rapado, 'rizado')]) {
-      expect(pedido).toContain('reflejos que en la foto. Se ve seco y natural, con mechones');
+      expect(pedido).toContain('brillo que en la foto. Se ve seco y natural, con mechones');
       expect(pedido).not.toMatch(/ {2}|[{}]|El cabello de la foto es/);
     }
   });

@@ -23,8 +23,8 @@ const corte = (copia: typeof DICCIONARIO, codigo: string) => {
 };
 
 describe('D-130, D-131: diccionario de cortes', () => {
-  it('es la version 2.6, con 111 cortes y ficha solo para los 96 recomendables', () => {
-    expect(DICCIONARIO.version).toBe('2.6');
+  it('es la version 2.7, con 111 cortes y ficha solo para los 96 recomendables', () => {
+    expect(DICCIONARIO.version).toBe('2.7');
     expect(DICCIONARIO.cortes).toHaveLength(111);
     expect(CORTES_RECOMENDABLES).toHaveLength(96);
     expect(Object.keys(FICHAS_CORTE).sort()).toEqual(
