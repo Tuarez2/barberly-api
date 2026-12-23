@@ -185,7 +185,7 @@ export const esquemaRespuestaFotoBarberoDoc = z
 // con incluirInactivos se documenta en barberias (misma ruta y metodo que el listado publico).
 
 const codigosEstilos = ESTILOS_CORTE.map((estilo) => estilo.codigo);
-const descripcionEtiquetas = `Códigos de ESTILOS_CORTE sin repetir (D-49): ${codigosEstilos.join(', ')}`;
+const descripcionEtiquetas = 'Códigos de ESTILOS_CORTE sin repetir (D-49, D-131)';
 
 const camposServicioDoc = {
   nombre: z.string().min(1).max(80).meta({ description: 'Único en la barbería' }),

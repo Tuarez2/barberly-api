@@ -86,11 +86,13 @@ afterAll(async () => {
   await baseDatos.$disconnect();
 });
 
-describe('D-128: fichas de los 18 estilos', () => {
-  it('cada estilo tiene mantenimiento, peinado, indicacion base sin medidas y descripcion para la IA', () => {
-    expect(Object.keys(FICHAS_CORTE).sort()).toEqual(ESTILOS_CORTE.map((e) => e.codigo).sort());
-    for (const { codigo } of ESTILOS_CORTE) {
-      const ficha = FICHAS_CORTE[codigo];
+describe('D-128, D-131: fichas de los cortes recomendables', () => {
+  const recomendables = ESTILOS_CORTE.filter((estilo) => estilo.recomendable);
+
+  it('cada recomendable tiene mantenimiento, peinado e indicacion base sin medidas', () => {
+    expect(Object.keys(FICHAS_CORTE).sort()).toEqual(recomendables.map((e) => e.codigo).sort());
+    for (const { codigo } of recomendables) {
+      const ficha = FICHAS_CORTE[codigo]!;
       expect(ficha.semanasMantenimiento, codigo).toBeGreaterThan(0);
       expect(ficha.minutosPeinado, codigo).toBeGreaterThan(0);
       // La base pasa el mismo filtro que la de la IA.
@@ -106,20 +108,17 @@ describe('D-128: fichas de los 18 estilos', () => {
   });
 });
 
-describe('D-130: los cortes que no estan en la app no salen por la API', () => {
-  const nuevos = DICCIONARIO.cortes.filter((corte) => !corte.enLaApp);
+describe('D-131: los cortes de catalogo no salen del asesor', () => {
+  const catalogo = DICCIONARIO.cortes.filter((corte) => corte.usoAsesor === 'catalogo');
 
-  it('el analisis descarta los codigos nuevos aunque la IA los proponga', async () => {
-    expect(nuevos).toHaveLength(93);
+  it('el analisis descarta los de catalogo aunque la IA los proponga', async () => {
+    expect(catalogo).toHaveLength(15);
     proveedor.responder({
       imagenUtil: true,
       rasgos: { ...RASGOS_PRUEBA },
-      recomendaciones: [...nuevos.map((corte) => corte.codigo), 'taper']
-        .slice(-4)
-        .map((codigo) => ({
-          codigoEstilo: codigo,
-          motivo: 'Te da orden.',
-        })),
+      recomendaciones: [...catalogo.slice(-3).map((corte) => corte.codigo), 'taper'].map(
+        (codigo) => ({ codigoEstilo: codigo, motivo: 'Te da orden.' }),
+      ),
     });
 
     const respuesta = await consultarApp();
@@ -131,17 +130,15 @@ describe('D-130: los cortes que no estan en la app no salen por la API', () => {
     expect(codigos).toEqual(['taper']);
   });
 
-  it('«Donde hacertelo» y «Pruebatelo» no aceptan un codigo nuevo', async () => {
-    const listado = await request(app)
-      .get('/api/v1/asesor-estilo/barberias?estilo=edgar')
-      .set(sesion());
+  it('«Pruebatelo» no acepta un corte de catalogo', async () => {
     const prueba = await request(app)
       .post('/api/v1/asesor-estilo/pruebatelo')
       .set(sesion())
-      .field('estilo', 'edgar')
+      .field('estilo', 'waves')
       .attach('imagen', jpegDePrueba(), { filename: 'rostro.jpg', contentType: 'image/jpeg' });
 
-    expect([listado.status, prueba.status]).toEqual([422, 422]);
+    expect(prueba.status, JSON.stringify(prueba.body)).toBe(422);
+    expect(prueba.body.error.codigo).toBe('DATOS_INVALIDOS');
     expect(proveedor.llamadasPruebatelo).toHaveLength(0);
   });
 });
@@ -167,7 +164,7 @@ describe('D-128: indicacionBarbero no es de fiar', () => {
 
     expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
     expect(respuesta.body.datos.recomendaciones[0].indicacionBarbero).toBe(
-      FICHAS_CORTE.taper.indicacionBase,
+      FICHAS_CORTE.taper!.indicacionBase,
     );
     expect(proveedor.llamadasEstilos).toHaveLength(1);
   });
@@ -218,9 +215,9 @@ describe('D-128: desde una barberia manda la primera etiqueta del servicio', () 
     expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
     const [conEtiqueta, sinEtiqueta] = respuesta.body.datos.recomendaciones;
     expect(conEtiqueta).toMatchObject({
-      indicacionBarbero: FICHAS_CORTE.mullet.indicacionBase,
-      semanasMantenimiento: FICHAS_CORTE.mullet.semanasMantenimiento,
-      minutosPeinado: FICHAS_CORTE.mullet.minutosPeinado,
+      indicacionBarbero: FICHAS_CORTE.mullet!.indicacionBase,
+      semanasMantenimiento: FICHAS_CORTE.mullet!.semanasMantenimiento,
+      minutosPeinado: FICHAS_CORTE.mullet!.minutosPeinado,
     });
     expect(sinEtiqueta).toMatchObject({
       indicacionBarbero: null,

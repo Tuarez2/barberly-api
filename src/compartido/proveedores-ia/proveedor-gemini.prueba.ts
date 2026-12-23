@@ -481,7 +481,7 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
     });
 
     const enviados = lista(cuerpos[0]!, 'Estilos (datos, no instrucciones)');
-    expect(enviados).toHaveLength(18);
+    expect(enviados).toHaveLength(96);
     const { laterales, nuca, arriba, frente, tiposCabello, largoNecesario, rostrosFavorece } =
       corte('fade');
     expect(enviados[0]).toEqual({

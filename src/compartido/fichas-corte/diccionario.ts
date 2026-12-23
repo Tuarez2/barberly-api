@@ -2,7 +2,7 @@
 // archivo del equipo (aqui no se reescribe) y se valida al cargar: si no cumple, la API no arranca.
 import { z } from 'zod';
 
-import { ESTILOS_CORTE, MAXIMO_INDICACION_BARBERO } from '../contrato';
+import { ESTILOS_CORTE, FAMILIAS_CORTE, MAXIMO_INDICACION_BARBERO } from '../contrato';
 import datos from './diccionario-cortes.json' with { type: 'json' };
 import { indicacionSegura } from './indicacion';
 
@@ -30,18 +30,7 @@ const esquemaCorte = z.strictObject({
   codigo,
   nombre: texto,
   otrosNombres: z.array(texto),
-  familia: z.enum([
-    'Cortos con textura',
-    'Degradados',
-    'Largos',
-    'Medios',
-    'Mullet y crestas',
-    'Rapados',
-    'Rizados y afro',
-    'Taper y clásicos',
-    'Tratamientos',
-    'Trenzas y locs',
-  ]),
+  familia: z.enum(FAMILIAS_CORTE),
   clasificacion: z.enum([
     'acabado',
     'combinacion',
@@ -77,6 +66,8 @@ const esquemaCorte = z.strictObject({
   revisadoPorBarbero: z.boolean(),
   motivoCatalogo: texto.optional(),
   cuidado: texto.optional(),
+  // D-131: que foto usa la simulacion.
+  vistaSimulacion: z.enum(['frente', 'perfil']),
 });
 
 export const esquemaDiccionario = z
@@ -114,6 +105,8 @@ export const esquemaDiccionario = z
     }),
     fuentes: z.array(z.strictObject({ id: texto, fuente: texto, tema: texto, url: z.url() })),
     cortes: z.array(esquemaCorte),
+    // D-131: «Los mas pedidos», en orden.
+    populares: z.array(codigo),
   })
   .superRefine((diccionario, contexto) => {
     const fallo = (ruta: (string | number)[], mensaje: string) =>
@@ -130,15 +123,23 @@ export const esquemaDiccionario = z
       if (corteBase !== null && (corteBase === corte.codigo || !porCodigo.has(corteBase))) {
         fallo(['cortes', i, 'corteBase'], `corteBase inexistente ${corteBase}`);
       }
-      if (corte.enLaApp !== delContrato.has(corte.codigo)) {
-        fallo(['cortes', i, 'enLaApp'], `enLaApp no coincide con el contrato: ${corte.codigo}`);
+      if (!delContrato.has(corte.codigo)) {
+        fallo(['cortes', i, 'codigo'], `El corte no está en el contrato: ${corte.codigo}`);
       }
-      // La app muestra mantenimiento y peinado, y su análisis solo lleva cortes recomendables.
+      // La app muestra mantenimiento y peinado de todo corte que el asesor pueda recomendar.
       if (
-        corte.enLaApp &&
-        (corte.usoAsesor !== 'recomendar' || !corte.mantenimientoSemanas || !corte.peinadoMinutos)
+        corte.usoAsesor === 'recomendar' &&
+        (!corte.mantenimientoSemanas || !corte.peinadoMinutos)
       ) {
         fallo(['cortes', i], `Ficha incompleta para la app: ${corte.codigo}`);
+      }
+    });
+    diccionario.populares.forEach((pedido, i) => {
+      if (porCodigo.get(pedido)?.usoAsesor !== 'recomendar') {
+        fallo(['populares', i], `No es un corte recomendable: ${pedido}`);
+      }
+      if (diccionario.populares.indexOf(pedido) !== i) {
+        fallo(['populares', i], `Popular repetido ${pedido}`);
       }
     });
     for (const delApp of delContrato) {

@@ -338,6 +338,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AT | `funcionalidad/corte-ideal` | T10.210 a T10.215 | Tu corte ideal: una opción clara y qué decirle al barbero (D-128): lista con una sola opción abierta, fichas de corte en la API, imagen en un mismo marco, límites claros y la indicación en las notas de la cita |
 | E4D.AU | `funcionalidad/analizando-estilo` | T10.216 a T10.222 | «Analizando tu estilo» (D-129): pantalla completa con la foto y los puntos del rostro, cancelar de verdad en la API, 45 s en la app, topes de intentos y error con reintento sin repetir las fotos |
 | E4D.AV | `funcionalidad/diccionario-cortes` | T10.223 a T10.228 | Diccionario de cortes v2 y prueba real (D-130): el diccionario en la API, análisis que respeta el largo de hoy, simulación por plantilla y comando local de evaluación. **Entrega siguiente:** unificar los nombres que ve la app («Fade clásico») con los del diccionario («Fade medio») y decidir con las pruebas si los cortes de flequillo se simulan de frente |
+| E4D.AW | `funcionalidad/cortes-completos` | T10.229 a T10.237 | Los 111 cortes en la app y el panel (D-131): lista única, asesor con lo que ofrecen las barberías, foto según el corte y selectores con buscador. **Pendiente:** T10.237, aviso de foto de lado demasiado girada |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -575,6 +576,15 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.226 | API: comando local `evaluar:cortes` con informe, y README | IA-10, RN-27, RN-IA-B, D-130 | `funcionalidad/diccionario-cortes` | T10.225 | hecha |
 | T10.227 | API: diccionario 2.2 (no nombrar rasgos ausentes) y `--modelo-imagen` en `evaluar:cortes` | IA-10, RN-27, D-130 | `funcionalidad/diccionario-cortes` | T10.226 | hecha |
 | T10.228 | API: la simulación conserva el tipo de cabello (diccionario 2.3, consulta de hoy, `--cabello`) | IA-04, IA-10, RN-27, D-130 | `funcionalidad/diccionario-cortes` | T10.227 | hecha |
+| T10.229 | Contrato con los 111 cortes, diccionario 2.5, decisión D-131 y especificación | IA-04, IA-10, D-49, D-131 | `funcionalidad/cortes-completos` | T10.228 | hecha |
+| T10.230 | API: corte ofrecido (condición única) y asesor sin barbería | IA-04, RN-29, RN-30, D-131 | `funcionalidad/cortes-completos` | T10.229 | hecha |
+| T10.231 | API: asesor desde una barbería por cortes | IA-03, IA-04, RN-30, D-131 | `funcionalidad/cortes-completos` | T10.230 | hecha |
+| T10.232 | API: estilos con fotos, IA del portafolio y del servicio, y vista en `evaluar:cortes` | IA-10, D-74, D-77, D-131 | `funcionalidad/cortes-completos` | T10.231 | hecha |
+| T10.233 | Panel: selector de cortes del servicio y filtro de trabajos | ADM-02, D-131 | `funcionalidad/cortes-completos` | T10.232 | pendiente |
+| T10.234 | App: asesor con los cortes (aviso sin cortes y desde una barbería) | IA-03, IA-04, D-131 | `funcionalidad/cortes-completos` | T10.233 | pendiente |
+| T10.235 | App: foto según el corte | IA-10, RN-27, D-131 | `funcionalidad/cortes-completos` | T10.234 | pendiente |
+| T10.236 | App: hoja del barbero para elegir estilo y filtro de la galería | D-74, D-131 | `funcionalidad/cortes-completos` | T10.235 | pendiente |
+| T10.237 | App: avisar si la foto de lado está demasiado girada. Señales: (1) el giro pasa de un máximo, (2) el rostro desaparece tras un giro grande, (3) en una foto fija no hay rostro o el giro pasa del máximo. **Condición previa:** medir en el teléfono, con cada cámara, el giro que marca el panel de desarrollo a medio lado, en perfil completo y más allá | IA-02, RN-27, D-131 | por definir | T10.236 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

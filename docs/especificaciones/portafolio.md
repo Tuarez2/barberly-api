@@ -18,6 +18,7 @@ Permitir que cada barbero muestre una galería pública de sus cortes reales por
 ## Reglas aplicables
 
 - **D-74**: hasta 30 fotos por `PerfilBarbero`, estilo obligatorio de `ESTILOS_CORTE` (D-49), descripción opcional hasta 120 caracteres, consentimiento explícito `"true"` obligatorio (`422 DATOS_INVALIDOS` en cualquier otro valor o ausencia).
+- **D-131**: el listado del portafolio de un barbero añade `meta.estilosConFotos` (códigos con al menos una foto visible para quien pregunta, sin aplicar el filtro `estilo`); los filtros de la app y del panel solo muestran esos.
 - **SEG-04**: aislamiento por barbería; recurso de otra barbería o ajeno → `404 NO_ENCONTRADO`. `DELETE /barberias/:id/portafolio/:fotoId` verifica `foto.barberiaId === :id`.
 - **SEG-13 / SEG-14 / §8.7**: JPEG o PNG verificados por bytes mágicos, máximo 5 MB, recomprimidos con `sharp` a máximo 1024 px en el lado mayor, JPEG calidad 80, sin metadatos EXIF/XMP; clave pública `barberos/<perfilId>/portafolio-<uuid>.jpg`.
 - **Visibilidad (D-32, D-33, D-74)**:

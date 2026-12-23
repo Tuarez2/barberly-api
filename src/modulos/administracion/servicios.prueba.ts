@@ -362,15 +362,12 @@ describe('RN-22, ADM-02: validaciones de POST servicios', () => {
 });
 
 describe('D-49: etiquetasEstilo con la lista fija ESTILOS_CORTE', () => {
-  it('D-49: ESTILOS_CORTE es la lista fija de 18 { codigo, nombre, descripcion }', () => {
-    expect(ESTILOS_CORTE.map((estilo) => estilo.codigo)).toEqual(CODIGOS_ESTILOS);
-    for (const estilo of ESTILOS_CORTE) {
-      expect(estilo).toEqual({
-        codigo: expect.stringMatching(/^[a-z]+(-[a-z]+)*$/),
-        nombre: expect.any(String),
-        descripcion: expect.any(String),
-      });
-    }
+  it('D-49, D-131: la lista fija tiene 111 cortes y conserva los 18 codigos de siempre', () => {
+    const codigos = ESTILOS_CORTE.map((estilo) => estilo.codigo);
+    expect(codigos).toHaveLength(111);
+    expect(new Set(codigos).size).toBe(111);
+    expect(codigos).toEqual(expect.arrayContaining(CODIGOS_ESTILOS));
+    for (const { codigo } of ESTILOS_CORTE) expect(codigo).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
   it('D-49: ["fade","undercut"] → 201 y <servicio> las devuelve como arreglo', async () => {

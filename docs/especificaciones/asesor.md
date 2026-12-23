@@ -25,12 +25,12 @@ RN-27, RN-28, RN-29, RN-30 y RN-IA-A a RN-IA-C. Ver `docs/reglas.md`. SEG-13 (fo
 ## Modelo
 Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 (`UsoPruebatelo`) y D-48 a D-50.
 
-- **Lista fija de estilos (`ESTILOS_CORTE`, D-49):** vive en `src/compartido/contrato.ts` (copiada a app y panel). Son 18 estilos con `{ codigo, nombre, descripcion }` en español (`fade`, `fade-bajo`, `fade-alto`, `taper`, `undercut`, `buzz-cut`, `pompadour`, `quiff`, `crew-cut`, `french-crop`, `side-part`, `slick-back`, `mohicano`, `cesar`, `flat-top`, `mullet`, `texturizado`, `afro-natural`). `Servicio.etiquetasEstilo` solo admite códigos de esa lista (T2.3, T2.10), y la IA sin barbería solo puede recomendar códigos de esa lista.
+- **Lista fija de estilos (`ESTILOS_CORTE`, D-49):** vive en `src/compartido/contrato.ts` (copiada a app y panel). Son los 111 cortes del diccionario (D-131), de ellos 96 recomendables; los demás son de catálogo. `Servicio.etiquetasEstilo` solo admite códigos de esa lista (T2.3, T2.10), y la IA sin barbería solo puede recomendar códigos de esa lista.
 - **`ConsultaEstilo` (D-48):** `id`, `usuarioId`, `barberiaId` (**opcional / nullable** desde T5.11: nulo cuando la consulta viene de `POST /asesor-estilo`; con UUID cuando viene de `POST /barberias/:id/asesor-estilo`), `rasgos` (jsonb), `recomendaciones` (jsonb: `[{ codigoEstilo, motivo, indicacionBarbero }]` sin barbería o `[{ servicioId, motivo, indicacionBarbero }]` con barbería; las filas anteriores a D-128 no traen `indicacionBarbero` y se siguen leyendo), `citaId` (nulo), `creadoEn`, `actualizadoEn`. Nunca guarda la foto ni la imagen de «Pruébatelo».
 - **`UsoPruebatelo` (D-36, D-50):** `id`, `usuarioId`, `barberiaId` (opcional / nullable desde T5.11, por compatibilidad con filas previas), `servicioId` (opcional / nullable desde T5.11), `estilo` (`varchar(40)` opcional / nullable desde T5.11: código de `ESTILOS_CORTE` guardado por `POST /asesor-estilo/pruebatelo`), `creadoEn`, `actualizadoEn`. Sin imagen ni rasgos. Una fila por generación terminada; cuenta el límite de 6 al mes por usuario (D-76, D-102).
 - **Interfaz `ProveedorAsesorEstilo` (§8.7, `src/compartido/proveedores-ia/`):**
   - `analizar({ imagen: Buffer, tipoMime, catalogo })`: flujo desde barbería (servicios activos de la barbería).
-  - `analizarEstilos({ imagen: Buffer, tipoMime, estilos })`: flujo sin barbería (recibe los 18 estilos de `ESTILOS_CORTE` y devuelve `{ imagenUtil, rasgos, recomendaciones: [{ codigoEstilo, motivo, indicacionBarbero }] }`).
+  - `analizarEstilos({ imagen: Buffer, tipoMime, estilos })`: flujo sin barbería (recibe los cortes ofrecidos, D-131, y devuelve `{ imagenUtil, rasgos, recomendaciones: [{ codigoEstilo, motivo, indicacionBarbero }] }`).
   - `generarPruebatelo({ imagen, tipoMime, servicio })`: acepta el objetivo a simular (`{ id, nombre, descripcion?, etiquetasEstilo? }` o `{ codigo, nombre, descripcion }` del estilo de D-49) y devuelve `{ imagen, tipoMime }`.
   - Implementaciones: `ProveedorGemini` (`IA_PROVEEDOR=gemini`, Gemini Flash + `GEMINI_MODELO_IMAGEN`) y `ProveedorSimulado` (pruebas y desarrollo, determinista: recomienda los primeros 3 estilos o servicios y devuelve una imagen fija 3:4 con una figura neutra y «Vista de prueba», nunca la foto recibida; D-128).
 - **Validación y saneamiento (RN-30, D-49):** la salida del proveedor se valida con Zod estricto (claves extra rechazadas). Fallo del esquema o proveedor, o más de 15 s (`IA_TIEMPO_MAXIMO_MS`): `IA_NO_DISPONIBLE` 503.
@@ -169,13 +169,25 @@ Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, ca
 - **Tope:** dados 10 intentos en una hora sumando los dos flujos, el undécimo responde `429` con `renuevaEn` de una hora después del primero, sin llamar al proveedor; dados 20 en el día, `renuevaEn` es la medianoche local; con `IA_LIMITE_ANALISIS_DIARIO = 25` caben 25.
 - **App:** con el botón o atrás se corta y vuelve a la cámara; una respuesta tardía no navega ni vibra; a los 45 s sale el error; «Intentar de nuevo» envía las mismas fotos una sola vez; cada salida borra los temporales.
 
+## E4D.AW: los 111 cortes en la app y el panel (D-131)
+
+Manda sobre lo anterior de esta especificación donde difiera.
+
+- **Corte ofrecido** (`src/compartido/oferta-cortes.ts`, única condición): un servicio activo lo marca y tiene al menos un barbero que atiende, con membresía `ACTIVO` y usuario activo. Sin barbería, además, la barbería acepta reservas.
+- **`GET /asesor-estilo/cortes-disponibles`** (con sesión): `{ datos: { hayCortes } }`. La app lo pide al entrar al asesor sin barbería, antes del consentimiento y de la cámara. Con `false` muestra el aviso y el botón a Explorar. Si no se puede leer, deja entrar.
+- **`POST /asesor-estilo`:** la IA recibe solo los cortes recomendables ofrecidos y se descarta cualquier otro que devuelva. Sin ninguno: `SIN_CORTES_DISPONIBLES` 409, sin llamar a la IA ni descontar, y la app borra las fotos.
+- **`POST /barberias/:id/asesor-estilo`:** la IA elige entre los cortes recomendables ofrecidos en esa barbería. Cada corte elegido va con su servicio activo más barato con barbero (desempate: duración, nombre, id); dos cortes pueden llevar al mismo servicio. La recomendación añade `estilo: { codigo, nombre, descripcion }`, y el mantenimiento, el peinado y la indicación base son los de ese corte. Se guarda `[{ servicioId, codigoEstilo, motivo, indicacionBarbero }]`; las filas sin `codigoEstilo` se siguen leyendo. Si la barbería no ofrece ningún corte, se recomienda por servicios como antes y `estilo` es `null`.
+- **Vista:** cada simulación usa la foto de frente o la de perfil según `vista`; sin foto de perfil, siempre la de frente. «Antes» y «Después» usan la misma. Ambas solo en memoria (RN-27, RN-IA-B).
+- **Catálogo:** `POST /asesor-estilo/pruebatelo` lo rechaza con `DATOS_INVALIDOS`.
+- **`evaluar:cortes`:** con `--perfil`, cada corte usa su `vista`; `--vista frente|perfil` la fuerza.
+
 ## Fase 5: diccionario de cortes y prueba real (D-130, E4D.AV)
 
 ### Diccionario
 
-- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.3, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
-- Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los de `enLaApp` idénticos a `ESTILOS_CORTE`, y `pruebaInicial` solo con cortes `recomendar`.
-- De él salen las 18 fichas (mantenimiento, peinado e indicación base). Los demás cortes no aparecen en ninguna respuesta de la API.
+- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.5, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
+- Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los códigos idénticos a los de `ESTILOS_CORTE`, `populares` solo con recomendables, y `pruebaInicial` solo con cortes `recomendar`.
+- De él salen las fichas de los 96 recomendables (mantenimiento, peinado e indicación base) y la lista del contrato.
 
 ### Qué recibe Gemini
 
@@ -189,7 +201,7 @@ Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, ca
   - Ese valor es texto libre de la IA: se convierte a uno de los cuatro tipos (gana el primero que aparezca, sin tildes ni mayúsculas; «lacio» es liso). A Gemini solo llega la frase del diccionario, nunca el texto guardado.
   - Si no se reconoce o la lectura falla, la simulación sigue sin la frase.
   - El log `ia_uso` de la simulación lleva `versionInstrucciones` y el tipo de cabello usado, sin datos del usuario.
-- La app muestra los nombres de `ESTILOS_CORTE`; el del diccionario solo va a Gemini.
+- Los nombres que ven la app y el panel son los del diccionario (D-131).
 
 ### Herramienta local `npm run evaluar:cortes`
 
