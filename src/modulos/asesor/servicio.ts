@@ -37,6 +37,7 @@ import {
 import { ErrorNegocio } from '../../compartido/errores';
 import { exigirCupoIntentoAsesor } from '../../compartido/limites';
 import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
+import { indicacionSegura } from '../../compartido/fichas-corte/indicacion';
 import {
   barberiaAceptaReservas,
   errorBarberiaPausada,
@@ -70,7 +71,6 @@ import {
   esquemaCamposPruebatelo,
 } from './esquemas';
 import type { FormularioPruebatelo } from './imagen';
-import { indicacionSegura } from './indicacion';
 import { exigirClienteConectado } from './cancelacion';
 
 const ESTILOS_POR_CODIGO = new Map<CodigoEstiloCorte, EstiloCorte>(

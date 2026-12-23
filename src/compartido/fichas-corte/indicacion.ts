@@ -1,7 +1,7 @@
 // «Dile a tu barbero» (D-128). La respuesta de la IA no es de fiar: solo pasa si es un texto plano,
 // cabe completo y no trae medidas, que no se pueden sacar de una foto. Si no, quien llama usa la
 // indicacion base de la ficha; nunca hace fallar el analisis.
-import { limpiarTextoPlanoIa } from '../../compartido/proveedores-ia/salida-asistida';
+import { limpiarTextoPlanoIa } from '../proveedores-ia/salida-asistida';
 
 const NUMERO_ESCRITO = '(cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho)';
 

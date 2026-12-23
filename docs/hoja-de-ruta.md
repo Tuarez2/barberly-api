@@ -570,7 +570,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.221 | API: demora opcional del proveedor simulado (`IA_SIMULADO_DEMORA_MS`) | IA-03, D-129 | `funcionalidad/analizando-estilo` | T10.220 | hecha |
 | T10.222 | App: «Analizando tu estilo» se queda hasta abrir los resultados, sin mostrar la cámara | IA-02, RN-27, D-129 | `funcionalidad/analizando-estilo` | T10.221 | hecha |
 | T10.223 | Docs: decisión D-130, hoja de ruta E4D.AV y especificación del asesor | IA-04, IA-10, RN-27, D-130 | `funcionalidad/diccionario-cortes` | T10.222 | hecha |
-| T10.224 | API: diccionario de cortes validado y las 18 fichas salidas de él | IA-04, D-49, D-130 | `funcionalidad/diccionario-cortes` | T10.223 | pendiente |
+| T10.224 | API: diccionario de cortes validado y las 18 fichas salidas de él | IA-04, D-49, D-130 | `funcionalidad/diccionario-cortes` | T10.223 | hecha |
 | T10.225 | API: instrucciones nuevas de análisis y simulación para Gemini | IA-03, IA-04, IA-10, RN-30, D-130 | `funcionalidad/diccionario-cortes` | T10.224 | pendiente |
 | T10.226 | API: comando local `evaluar:cortes` con informe, y README | IA-10, RN-27, RN-IA-B, D-130 | `funcionalidad/diccionario-cortes` | T10.225 | pendiente |
 

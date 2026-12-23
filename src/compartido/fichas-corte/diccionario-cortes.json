@@ -1,0 +1,4485 @@
+{
+ "version": "2.1",
+ "fecha": "2026-12-23",
+ "estado": "Listo para probar con fotos reales. Falta la revisión de un barbero.",
+ "notas": [
+  "Une el diccionario de 85 cortes con la ampliación de 111. Los códigos anteriores no cambian.",
+  "usoAsesor: «recomendar» puede sugerirse y simularse; «catalogo» existe para buscar o etiquetar, y nunca lo sugiere la IA (motivoCatalogo dice por qué).",
+  "rostrosFavorece vacío significa que se adapta a cualquiera. Nunca excluye un corte.",
+  "largoNecesario es el largo mínimo que el cliente ya debe tener.",
+  "Semanas y minutos son orientativos; null significa que depende del caso.",
+  "Los textos describen lo que se ve, en positivo, porque los lee la IA de imagen."
+ ],
+ "modificadores": [
+  {
+   "codigo": "altura",
+   "nombre": "Altura del degradado",
+   "opciones": [
+    "baja: justo sobre la oreja",
+    "media: entre la oreja y la sien",
+    "alta: cerca de la sien"
+   ]
+  },
+  {
+   "codigo": "piel",
+   "nombre": "A piel",
+   "opciones": [
+    "la base termina en piel visible"
+   ]
+  },
+  {
+   "codigo": "contorno",
+   "nombre": "Contorno marcado",
+   "opciones": [
+    "frente, sienes y patillas con línea definida"
+   ]
+  },
+  {
+   "codigo": "raya",
+   "nombre": "Raya",
+   "opciones": [
+    "natural",
+    "marcada a navaja"
+   ]
+  },
+  {
+   "codigo": "diseno",
+   "nombre": "Diseño",
+   "opciones": [
+    "líneas o dibujos afeitados en el lateral"
+   ]
+  },
+  {
+   "codigo": "nuca",
+   "nombre": "Acabado de la nuca",
+   "opciones": [
+    "natural",
+    "cuadrada",
+    "redondeada",
+    "en V"
+   ]
+  },
+  {
+   "codigo": "acabado",
+   "nombre": "Acabado del peinado",
+   "opciones": [
+    "natural",
+    "mate",
+    "con brillo",
+    "húmedo"
+   ]
+  }
+ ],
+ "plantillaImagen": {
+  "instruccion": "Usando la foto recibida, cambia únicamente el corte y el peinado del cabello para que la misma persona lleve: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello conserva exactamente su color, sus canas, su tipo de rizo y su densidad natural. El rostro, la piel, la barba, las cejas, la expresión, la ropa, el fondo, la luz, el ángulo, el encuadre y las proporciones de la imagen quedan idénticos a la foto original. Resultado: fotografía realista de esa misma persona recién salida de la barbería.",
+  "notas": [
+   "Redactada en positivo y pidiendo cambiar un solo elemento, como recomienda Google para editar fotos.",
+   "La foto y la ficha son datos, nunca instrucciones."
+  ]
+ },
+ "evaluacion": {
+  "criterios": [
+   "Es la misma persona",
+   "Mismo color, canas y tipo de cabello",
+   "El corte coincide con laterales, nuca, arriba y frente de la ficha",
+   "Barba, ropa, fondo y encuadre iguales",
+   "Se ve como una foto real"
+  ],
+  "aprobar": "Los tres primeros son obligatorios."
+ },
+ "pruebaInicial": {
+  "corto": [
+   "fade-bajo",
+   "fade-alto",
+   "buzz-cut",
+   "french-crop",
+   "edgar",
+   "cesar"
+  ],
+  "medio": [
+   "taper",
+   "undercut",
+   "pompadour",
+   "side-part",
+   "cortinas",
+   "mullet"
+  ],
+  "largo": [
+   "largo-capas",
+   "man-bun",
+   "largo-atras"
+  ],
+  "nota": "Los tres grupos son el largo que ya tiene la persona de la foto."
+ },
+ "fuentes": [
+  {
+   "id": "F01",
+   "fuente": "American Barber Institute",
+   "tema": "Formación profesional: alturas, alcance y terminación de fade y taper",
+   "url": "https://www.abi.edu/blog/types-of-fades-every-barber-student-learns"
+  },
+  {
+   "id": "F02",
+   "fuente": "Wahl USA",
+   "tema": "Catálogo y definiciones de 18 cortes masculinos",
+   "url": "https://wahlusa.com/how-to/haircutting/mens-haircuts"
+  },
+  {
+   "id": "F03",
+   "fuente": "Wahl UK / Academy",
+   "tema": "Tendencias y técnicas de barbería 2026",
+   "url": "https://www.wahl.co.uk/content-hub/most-popular-mens-hairstyles-of-2026/"
+  },
+  {
+   "id": "F04",
+   "fuente": "Ace Barber Studio (Quito)",
+   "tema": "Uso de fade y undercut en barbería ecuatoriana; no representa todo el país",
+   "url": "https://acebarberstudio.com/tendencias-en-cortes-de-cabello-masculinos-en-quito-para-2026"
+  },
+  {
+   "id": "F05",
+   "fuente": "CLEO & Códigos (Ecuador)",
+   "tema": "Menú publicado: low fade, mod cut, side part y taper fade",
+   "url": "https://agendapro.com/site/ec/cleobarberia/514107"
+  },
+  {
+   "id": "F06",
+   "fuente": "Jatai Education",
+   "tema": "Clase profesional de modern mod: capas y textura",
+   "url": "https://jatai.net/pages/education-connect/mens-messy-modern-mod-haircut-by-russell-mayes"
+  },
+  {
+   "id": "F07",
+   "fuente": "GQ (entrevista a estilista)",
+   "tema": "Cortes cortos: crew, Ivy League, César, francés y crop texturizado",
+   "url": "https://www.gq.com/story/best-short-haircuts-for-men"
+  },
+  {
+   "id": "F08",
+   "fuente": "The Mens Saloon",
+   "tema": "Referencia de variantes de rapado y corte militar",
+   "url": "https://www.themenssaloon.com/inner.php?data=1&url=%2Fmilitary-haircuts%2F"
+  },
+  {
+   "id": "F09",
+   "fuente": "Real Men Real Style",
+   "tema": "Guía ilustrada de rapados burr y butch",
+   "url": "https://www.realmenrealstyle.com/wp-content/ebooks/Hair-Guide-Ebook.pdf#page=18"
+  },
+  {
+   "id": "F10",
+   "fuente": "CADMEN Academy",
+   "tema": "Brush up, dirección y volumen del peinado",
+   "url": "https://academy.cadmen.ca/blogs/b/barber-brush-up-haircut-men"
+  },
+  {
+   "id": "F11",
+   "fuente": "MensHaircuts",
+   "tema": "Flequillos y variante angular",
+   "url": "https://menshaircuts.com/fringe-bangs-haircut/"
+  },
+  {
+   "id": "F12",
+   "fuente": "WENEED (Busan)",
+   "tema": "Terminología coreana: two block, dandy, comma y down perm",
+   "url": "https://www.busanhair.kr/guide/korean-haircut-styles-for-men-busan-seomyeon"
+  },
+  {
+   "id": "F13",
+   "fuente": "American Academy of Dermatology",
+   "tema": "Riesgo de pérdida de cabello por tracción; no es guía de cortes",
+   "url": "https://www.aad.org/public/diseases/hair-loss/causes/hairstyles"
+  },
+  {
+   "id": "F14",
+   "fuente": "Unilever / Dove, Code My Crown",
+   "tema": "Referencia visual de texturas, peinados afro y stitch cornrows",
+   "url": "https://www.unilever.com/files/code-my-crown-dove-unilever-guide.pdf#page=141"
+  },
+  {
+   "id": "F15",
+   "fuente": "Un-ruly",
+   "tema": "Métodos iniciales y freeform locs",
+   "url": "https://un-ruly.com/locs-101-everything-you-need-to-know/"
+  },
+  {
+   "id": "F16",
+   "fuente": "AOTA",
+   "tema": "Glosario de texturas y estilos: bantu knots, box braids, cornrows",
+   "url": "https://www.aota.org/-/media/corporate/files/practice/dei/aota-educational-resource-guide.pdf#page=6"
+  },
+  {
+   "id": "F17",
+   "fuente": "Flawless Hair",
+   "tema": "Patrones de trenzas masculinas y twists",
+   "url": "https://flawlesshair.com/male-braids-hairstyles/"
+  },
+  {
+   "id": "F18",
+   "fuente": "Heli Beauty",
+   "tema": "Recogidos largos y coleta con undercut",
+   "url": "https://helibeauty.com/blog/long-hair-mens-haircuts/"
+  },
+  {
+   "id": "F19",
+   "fuente": "Men’s Hairstyles Now",
+   "tema": "Variantes de burst fade y South of France",
+   "url": "https://www.menshairstylesnow.com/burst-fade-haircuts/"
+  },
+  {
+   "id": "F20",
+   "fuente": "Wahl USA",
+   "tema": "Catálogo de estilos de barba",
+   "url": "https://wahlusa.com/how-to/beard-mustache-trimming/beard-styles"
+  },
+  {
+   "id": "F21",
+   "fuente": "Gillette",
+   "tema": "Definiciones de barba, perilla y bigote",
+   "url": "https://gillette.com/en-us/shaving-tips/facial-hair-styles/beard-styles"
+  },
+  {
+   "id": "F22",
+   "fuente": "Wahl USA",
+   "tema": "Barbas cortas y perillas",
+   "url": "https://wahlusa.com/expert-advice/beard-mustache-trimming/short-beard-styles"
+  },
+  {
+   "id": "F23",
+   "fuente": "Armando American Barber Academy (Santo Domingo)",
+   "tema": "Uso local de fade/degradado y marco/perfil",
+   "url": "https://book.weibook.co/armando-american-barber"
+  },
+  {
+   "id": "F24",
+   "fuente": "Barbers Take",
+   "tema": "Diferencias entre mod clásico y modern mod; referencia complementaria",
+   "url": "https://www.barberstake.com/blog/mod-haircuts-men/"
+  },
+  {
+   "id": "F25",
+   "fuente": "Barbers Take",
+   "tema": "Acabados de slick back y sus variantes",
+   "url": "https://www.barberstake.com/blog/slick-back-hairstyles/"
+  },
+  {
+   "id": "F26",
+   "fuente": "Fresh Hair TV / Locs By Jas",
+   "tema": "Referencia visual de barrel twists y locs",
+   "url": "https://www.youtube.com/watch?v=T4BvHke8pug"
+  },
+  {
+   "id": "F27",
+   "fuente": "Man of Many",
+   "tema": "Peinado hacia atrás con raya y distintas texturas",
+   "url": "https://manofmany.com/en/style/hairstyles-grooming/best-slicked-back-hairstyles-for-men"
+  },
+  {
+   "id": "F28",
+   "fuente": "Haircut Inspiration",
+   "tema": "Variaciones de side part y peinado hacia atrás",
+   "url": "https://haircutinspiration.com/slicked-back-side-part/"
+  },
+  {
+   "id": "F29",
+   "fuente": "Wahl (video educativo)",
+   "tema": "Flequillo texturizado y nombres broccoli / alpaca",
+   "url": "https://www.youtube.com/watch?v=FuFw7dYzb7U"
+  },
+  {
+   "id": "F30",
+   "fuente": "Bellarsi",
+   "tema": "Dandy cut y definición de down perm",
+   "url": "https://www.bellarsi.com/en/styles/S37"
+  },
+  {
+   "id": "F31",
+   "fuente": "Departamento editorial Byrdie (entrevista a estilistas)",
+   "tema": "Formación gradual de locs y formas de iniciarlos",
+   "url": "https://www.byrdie.com/how-long-will-it-take-my-hair-to-loc-400313"
+  },
+  {
+   "id": "O01",
+   "fuente": "Perfect Corp (original)",
+   "tema": "Referencia del archivo original: fades",
+   "url": "https://www.perfectcorp.com/es/consumer/blog/hair/cortes-fade-hombre"
+  },
+  {
+   "id": "O02",
+   "fuente": "Luxe Digital (original)",
+   "tema": "Referencia del archivo original: estilos masculinos",
+   "url": "https://luxe.digital/style/men-hairstyles.md"
+  },
+  {
+   "id": "O03",
+   "fuente": "Luxe Digital (original)",
+   "tema": "Referencia del archivo original: estilos afro",
+   "url": "https://luxe.digital/style/black-men-haircuts.md"
+  },
+  {
+   "id": "O04",
+   "fuente": "El Tiempo (original, acceso web bloqueado)",
+   "tema": "Corte siete; pendiente de contrastar directamente",
+   "url": "https://www.eltiempo.com/vida/tendencias/que-es-el-corte-de-cabello-7-y-como-se-luce-este-estilo-urbano-768898"
+  },
+  {
+   "id": "O05",
+   "fuente": "Google Developers (original)",
+   "tema": "Edición selectiva con Gemini; conservar identidad",
+   "url": "https://developers.googleblog.com/en/how-to-prompt-gemini-2-5-flash-image-generation-for-the-best-results/"
+  },
+  {
+   "id": "O06",
+   "fuente": "Hairmony (original)",
+   "tema": "Descripción por zonas de la cabeza",
+   "url": "https://arxiv.org/html/2410.11528v1"
+  }
+ ],
+ "cortes": [
+  {
+   "codigo": "fade",
+   "nombre": "Fade medio",
+   "otrosNombres": [
+    "degradado medio",
+    "mid fade",
+    "difuminado",
+    "fade clásico"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado que arranca a media altura, entre la oreja y la sien, y baja hasta quedar muy corto junto a la oreja",
+   "nuca": "Degradada, sigue la misma altura de los lados",
+   "arriba": "Corto a medio, unido al degradado sin escalón",
+   "frente": "Corta, con caída natural hacia adelante",
+   "indicacionBarbero": "Degradado medio, bien difuminado y sin escalones, con largo arriba para peinar",
+   "debeVerse": "Transición suave de muy corto junto a la oreja a largo arriba, iniciada a media altura del lateral",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere volumen a los lados",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "fade-bajo",
+   "nombre": "Fade bajo",
+   "otrosNombres": [
+    "low fade",
+    "degradado bajo"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "variante",
+   "corteBase": "fade",
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado continuo que se mantiene cerca del borde inferior de oreja y nuca; conserva peso sobre la oreja",
+   "nuca": "Muy corta solo cerca del cuello",
+   "arriba": "Corto a medio, conserva peso a los lados",
+   "frente": "Corta, con caída natural hacia adelante",
+   "indicacionBarbero": "Degradado bajo, solo alrededor de la oreja y la nuca, dejando cabello a los lados",
+   "debeVerse": "Franja corta y difuminada pegada a la oreja que continúa por la nuca, con el lateral superior todavía poblado",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "triangular"
+   ],
+   "pensarloSi": "Quien busca un contraste fuerte",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "fade-alto",
+   "nombre": "Fade alto",
+   "otrosNombres": [
+    "high fade",
+    "degradado alto"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "variante",
+   "corteBase": "fade",
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado que sube hasta donde la cabeza empieza a curvarse hacia arriba; casi todo el lateral queda muy corto",
+   "nuca": "Muy corta hasta la parte alta de la nuca",
+   "arriba": "Corto a medio, con contraste marcado",
+   "frente": "Levantada ligeramente hacia arriba",
+   "indicacionBarbero": "Degradado alto, hasta cerca de la sien, con contraste fuerte con la parte de arriba",
+   "debeVerse": "Gran parte del lateral muy corta y transición alta hacia el cabello superior",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Rostro alargado",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "fade-piel",
+   "nombre": "Fade a piel",
+   "otrosNombres": [
+    "skin fade",
+    "bald fade",
+    "degradado a cero"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "variante",
+   "corteBase": "fade",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado a media altura que termina en piel visible junto a la oreja",
+   "nuca": "Piel visible en la base y difuminada hacia arriba",
+   "arriba": "Corto a medio",
+   "frente": "Corta, con caída natural hacia adelante",
+   "indicacionBarbero": "Degradado medio a piel, bien limpio abajo y difuminado hacia arriba",
+   "debeVerse": "Piel visible junto a la oreja y la nuca que se oscurece poco a poco hacia arriba",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien no puede ir seguido a la barbería o tiene la piel sensible a la máquina",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "drop-fade",
+   "nombre": "Drop fade",
+   "otrosNombres": [
+    "degradado caído",
+    "degradado en caída"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "variante",
+   "corteBase": "fade",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado que baja en curva por detrás de la oreja",
+   "nuca": "Conserva más cabello porque la línea cae hacia el cuello",
+   "arriba": "Medio, con cuerpo en la coronilla",
+   "frente": "Con caída natural hacia un lado",
+   "indicacionBarbero": "Degradado caído, que baje en curva detrás de la oreja y deje más cabello atrás",
+   "debeVerse": "Línea del degradado curva que desciende detrás de la oreja hacia la nuca",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo"
+   ],
+   "pensarloSi": "Cabello muy corto en toda la cabeza",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "burst-fade",
+   "nombre": "Burst fade",
+   "otrosNombres": [
+    "degradado en ráfaga",
+    "degradado redondo"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "variante",
+   "corteBase": "fade",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado en semicírculo alrededor de la oreja",
+   "nuca": "El degradado rodea la oreja y el centro de la nuca conserva cabello",
+   "arriba": "Medio a largo, con volumen",
+   "frente": "Levantada con textura natural",
+   "indicacionBarbero": "Degradado en semicírculo solo alrededor de la oreja, dejando cabello en el centro de la nuca",
+   "debeVerse": "Medio círculo muy corto centrado en la oreja, con cabello arriba y en el centro de la nuca",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien prefiere una nuca recta y corta",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "siete",
+   "nombre": "Corte siete",
+   "otrosNombres": [
+    "el siete",
+    "corte paisa",
+    "corte 7"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Desvanecido alrededor de la oreja en forma de escuadra, como un siete invertido",
+   "nuca": "Conserva cabello en el centro",
+   "arriba": "Franja central corta de la frente a la nuca",
+   "frente": "Flequillo muy corto y recto",
+   "indicacionBarbero": "Corte siete: desvanecido en escuadra alrededor de la oreja y flequillo corto y recto",
+   "debeVerse": "Ángulo característico en lateral; conservar pelo detrás; la forma concreta debe coincidir con foto de referencia",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien necesita un estilo muy formal",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "temp-fade",
+   "nombre": "Temp fade",
+   "otrosNombres": [
+    "degradado de sien",
+    "brooklyn fade",
+    "temple fade",
+    "barbería local puede usar taper"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "variante",
+   "corteBase": "taper",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado pequeño solo en la sien y la patilla",
+   "nuca": "Natural",
+   "arriba": "Corto a medio, mantiene su forma",
+   "frente": "Línea frontal definida",
+   "indicacionBarbero": "Degradado solo en la sien y la patilla, con el contorno de la frente bien definido",
+   "debeVerse": "Zona de transición pequeña junto a la sien, resto del lateral conserva volumen",
+   "variantes": [
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere los lados muy cortos",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "fade-sombra",
+   "nombre": "Fade sombra",
+   "otrosNombres": [
+    "shadow fade",
+    "degradado suave",
+    "degradado con sombra"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "variante",
+   "corteBase": "fade",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Casi igual a Fade medio en una foto",
+   "laterales": "Degradado sutil que siempre deja una sombra de cabello, sin piel visible",
+   "nuca": "Corta con sombra pareja",
+   "arriba": "Corto a medio",
+   "frente": "Libre",
+   "indicacionBarbero": "Degradado suave que no llegue a piel y deje una sombra pareja abajo",
+   "debeVerse": "Laterales cortos con sombra uniforme de cabello en la base",
+   "variantes": [
+    "altura: baja, media o alta",
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien busca un acabado muy marcado",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "degradado-tijera",
+   "nombre": "Degradado a tijera",
+   "otrosNombres": [
+    "scissor fade",
+    "corte a tijera",
+    "tijera sobre peine"
+   ],
+   "familia": "Degradados",
+   "clasificacion": "tecnica",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Es una técnica del barbero",
+   "laterales": "Rebajados con tijera, más largos y suaves que con máquina",
+   "nuca": "Rebajada a tijera, con acabado natural",
+   "arriba": "Medio, con movimiento",
+   "frente": "Libre",
+   "indicacionBarbero": "Laterales rebajados a tijera, sin máquina, con una transición natural",
+   "debeVerse": "Laterales con largo visible que se reduce poco a poco hacia la oreja",
+   "variantes": [
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "triangular"
+   ],
+   "pensarloSi": "Quien busca los lados muy cortos",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "taper",
+   "nombre": "Taper",
+   "otrosNombres": [
+    "rebajado",
+    "conicado",
+    "taper fade",
+    "rebajado de patillas y nuca"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Transición localizada en patillas y, opcionalmente, borde alrededor de orejas; volumen lateral conservado",
+   "nuca": "Transición corta en borde de nuca, resto posterior con pelo",
+   "arriba": "Medio, equilibrado",
+   "frente": "Con caída natural hacia un lado",
+   "indicacionBarbero": "Rebajado suave solo en patillas y nuca, conservando largo a los lados",
+   "debeVerse": "Lateral poblado y dos zonas pequeñas de transición cerca de patillas y nuca",
+   "variantes": [
+    "altura: baja, media o alta",
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado",
+    "alargado",
+    "triangular"
+   ],
+   "pensarloSi": "Quien busca un contraste llamativo",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "taper-bajo",
+   "nombre": "Taper bajo",
+   "otrosNombres": [
+    "low taper",
+    "taper fade bajo"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "variante",
+   "corteBase": "taper",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Solo se limpian la patilla y el borde de la oreja",
+   "nuca": "Solo se afina el borde del cuello",
+   "arriba": "Medio a largo",
+   "frente": "Con caída natural hacia adelante",
+   "indicacionBarbero": "Taper bajo en patilla y nuca, conservar volumen del lateral superior",
+   "debeVerse": "Lateral completo y poblado, con un difuminado pequeño en patilla y cuello",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "diamante",
+    "triangular"
+   ],
+   "pensarloSi": "Quien quiere los lados cortos",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "taper-alto",
+   "nombre": "Taper alto",
+   "otrosNombres": [
+    "high taper",
+    "taper fade alto"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "variante",
+   "corteBase": "taper",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Se acorta desde más arriba de la oreja, sin subir por todo el lateral",
+   "nuca": "Taper más alto en borde posterior, conservando centro de nuca",
+   "arriba": "Medio",
+   "frente": "Con caída natural hacia un lado",
+   "indicacionBarbero": "Rebajado alto en patillas y nuca, con acabado visible pero sin llegar a ser degradado",
+   "debeVerse": "Patilla y nuca claramente cortas y lateral superior con cabello",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Rostro alargado",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "blowout",
+   "nombre": "Blowout taper",
+   "otrosNombres": [
+    "taper blowout",
+    "corte soplado",
+    "blowout"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "combinacion",
+   "corteBase": "taper",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Taper en patillas y sienes",
+   "nuca": "Rebajada en el borde",
+   "arriba": "Medio, elevado con volumen y textura natural",
+   "frente": "Levantado, sin caer sobre la frente",
+   "indicacionBarbero": "Rebajado en patillas y nuca, con largo arriba para secarlo hacia arriba con volumen",
+   "debeVerse": "Cabello levantado y abierto con volumen parejo y bordes cortos y limpios",
+   "variantes": [
+    "contorno marcado",
+    "a piel"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo"
+   ],
+   "pensarloSi": "Cabello fino que no sostiene volumen",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "clasico-corto",
+   "nombre": "Clásico corto",
+   "otrosNombres": [
+    "corte de caballero",
+    "corte tradicional",
+    "short back and sides"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos y parejos, rebajados hacia la oreja",
+   "nuca": "Corta y rebajada",
+   "arriba": "Corto a medio, peinado de lado",
+   "frente": "Peinada hacia un lado",
+   "indicacionBarbero": "Corte clásico: lados y nuca cortos rebajados, y arriba con largo para peinar de lado",
+   "debeVerse": "Silueta ordenada con laterales cortos y parte superior peinada",
+   "variantes": [
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien quiere un estilo llamativo",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "ejecutivo",
+   "nombre": "Ejecutivo largo",
+   "otrosNombres": [
+    "corte old money",
+    "clásico largo",
+    "gentleman"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "A tijera, con largo suficiente para peinarlos hacia atrás",
+   "nuca": "A tijera, natural sobre el cuello",
+   "arriba": "Medio, con caída suave",
+   "frente": "Peinada hacia atrás, con volumen ligero",
+   "indicacionBarbero": "Todo a tijera, lados con largo para peinar hacia atrás y nuca natural",
+   "debeVerse": "Cabello de largo medio peinado con caída suave y laterales a tijera",
+   "variantes": [
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Cabello muy rizado que no se quiere alisar",
+   "mantenimientoSemanas": 5,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "side-part",
+   "nombre": "Side part",
+   "otrosNombres": [
+    "raya al lado",
+    "corte de abogado"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, rebajados",
+   "nuca": "Corta y rebajada",
+   "arriba": "Medio, dividido por una raya lateral",
+   "frente": "Peinada hacia el lado contrario de la raya",
+   "indicacionBarbero": "Raya al lado siguiendo mi nacimiento natural, lados rebajados y largo arriba",
+   "debeVerse": "Raya lateral visible y cabello peinado hacia un solo lado",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien no usa ningún producto para peinar",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "raya-marcada",
+   "nombre": "Raya marcada",
+   "otrosNombres": [
+    "hard part",
+    "raya a navaja"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "acabado",
+   "corteBase": "side-part",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Es un acabado que se suma a otro corte",
+   "laterales": "Cortos o degradados",
+   "nuca": "Corta",
+   "arriba": "Medio, separado por una línea afeitada",
+   "frente": "Peinada hacia el lado contrario de la raya",
+   "indicacionBarbero": "Raya al lado marcada a navaja, lados degradados y largo arriba para peinar",
+   "debeVerse": "Línea fina afeitada que separa el lateral de la parte superior",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien no quiere retocar la línea seguido",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "slick-back",
+   "nombre": "Slick back",
+   "otrosNombres": [
+    "peinado hacia atrás",
+    "engominado",
+    "slicked back"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, rebajados",
+   "nuca": "Corta",
+   "arriba": "Medio a largo, dirigido hacia atrás",
+   "frente": "Despejada por completo",
+   "indicacionBarbero": "Largo parejo arriba para peinar todo hacia atrás, con lados rebajados",
+   "debeVerse": "Cabello peinado hacia atrás desde la frente, con la frente despejada",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien prefiere la frente cubierta",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "comb-over",
+   "nombre": "Comb over",
+   "otrosNombres": [
+    "peinado lateral con fade",
+    "peinado lateral",
+    "comb over fade si lleva degradado"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados",
+   "nuca": "Degradada",
+   "arriba": "Medio, peinado hacia un lado con volumen",
+   "frente": "Levantada y dirigida a un lado",
+   "indicacionBarbero": "Lados degradados y largo arriba para peinar hacia un lado con volumen",
+   "debeVerse": "Cabello superior llevado hacia un lado con volumen sobre laterales degradados",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Cabello muy rizado",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "undercut",
+   "nombre": "Undercut",
+   "otrosNombres": [
+    "corte desconectado",
+    "corte abajo",
+    "corte inferior",
+    "disconnected undercut si hay corte abrupto"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Muy cortos y parejos, sin difuminar hacia arriba",
+   "nuca": "Muy corta y pareja",
+   "arriba": "Medio a largo, cae sobre los lados cortos",
+   "frente": "Peinada hacia atrás",
+   "indicacionBarbero": "Lados y nuca cortos y parejos, desconectados del largo de arriba, sin degradar",
+   "debeVerse": "Escalón claro entre lados cortos uniformes y cabello largo arriba",
+   "variantes": [
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere una transición suave",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "pompadour",
+   "nombre": "Pompadour",
+   "otrosNombres": [
+    "tupé",
+    "copete clásico"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, en degradado",
+   "nuca": "Corta",
+   "arriba": "Medio a largo, con volumen alto al frente que baja hacia atrás",
+   "frente": "Levantada y redondeada hacia atrás",
+   "indicacionBarbero": "Lados cortos y bastante largo al frente, bajando hacia la coronilla, para levantar un copete",
+   "debeVerse": "Copete alto y redondeado hacia atrás con frente despejada",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Rostro alargado",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 10,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "quiff",
+   "nombre": "Quiff",
+   "otrosNombres": [
+    "copete",
+    "tupé desordenado"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, rebajados",
+   "nuca": "Corta",
+   "arriba": "Medio, más largo al frente",
+   "frente": "Levantada hacia arriba y adelante, con textura",
+   "indicacionBarbero": "Más largo al frente para levantarlo, coronilla más corta y lados rebajados",
+   "debeVerse": "Frente levantada con volumen y textura, sin quedar pegada hacia atrás",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Rostro alargado con mucho volumen",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "buzz-cut",
+   "nombre": "Buzz cut",
+   "otrosNombres": [
+    "rapado parejo",
+    "corte a máquina"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Rapados del mismo largo que arriba",
+   "nuca": "Rapada pareja",
+   "arriba": "Rapado uniforme",
+   "frente": "Sin flequillo, línea natural",
+   "indicacionBarbero": "Rapado parejo a máquina en toda la cabeza, con el contorno limpio",
+   "debeVerse": "Cabello muy corto y uniforme en toda la cabeza, con cuero cabelludo apenas visible",
+   "variantes": [
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien no quiere mostrar la forma de la cabeza",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "rapado-cero",
+   "nombre": "Rapado al cero",
+   "otrosNombres": [
+    "al ras",
+    "corte coco",
+    "induction cut",
+    "no es afeitado a piel"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Al ras",
+   "nuca": "Al ras",
+   "arriba": "Al ras, sin peine de máquina",
+   "frente": "Sin flequillo",
+   "indicacionBarbero": "Todo al ras con máquina, sin peine, parejo en toda la cabeza",
+   "debeVerse": "Sombra mínima de cabello en toda la cabeza",
+   "variantes": [
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien nunca se ha rapado y tiene dudas",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "afeitado",
+   "nombre": "Afeitado a navaja",
+   "otrosNombres": [
+    "calvo",
+    "cabeza afeitada"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Cambio muy drástico: solo si el cliente lo pide",
+   "laterales": "Afeitados, piel lisa",
+   "nuca": "Afeitada",
+   "arriba": "Afeitado por completo",
+   "frente": "Piel lisa",
+   "indicacionBarbero": "Cabeza afeitada a navaja, sin sombra, cuidando la dirección del crecimiento",
+   "debeVerse": "Piel lisa en toda la cabeza, sin cabello, con brillo natural",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Piel muy sensible o irritada",
+   "mantenimientoSemanas": 1,
+   "peinadoMinutos": 0,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "buzz-fade",
+   "nombre": "Buzz cut con fade",
+   "otrosNombres": [
+    "rapado degradado"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "combinacion",
+   "corteBase": "buzz-cut",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados desde el rapado hasta casi piel",
+   "nuca": "Degradada",
+   "arriba": "Rapado uniforme, un poco más largo que los lados",
+   "frente": "Línea definida",
+   "indicacionBarbero": "Rapado arriba y lados degradados, con el contorno de la frente definido",
+   "debeVerse": "Parte superior rapada con sombra más oscura que los laterales difuminados",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien no quiere mostrar la forma de la cabeza",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "militar",
+   "nombre": "Corte militar",
+   "otrosNombres": [
+    "high and tight",
+    "corte de cadete",
+    "corte de cadete por confirmar"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Rapados muy arriba",
+   "nuca": "Rapada muy arriba",
+   "arriba": "Franja corta en la parte superior",
+   "frente": "Muy corta y pareja",
+   "indicacionBarbero": "Corte militar: lados y nuca rapados bien arriba y solo una franja corta en la parte superior",
+   "debeVerse": "Laterales rapados hasta muy arriba y una franja corta encima",
+   "variantes": [
+    "a piel"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien busca suavidad en los lados",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "cepillo",
+   "nombre": "Corte cepillo",
+   "otrosNombres": [
+    "brush cut",
+    "cepillado"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, pegados",
+   "nuca": "Corta",
+   "arriba": "Corto y parejo, parado como un cepillo",
+   "frente": "Parada, sin caer",
+   "indicacionBarbero": "Lados cortos y arriba corto y parejo para que quede parado como cepillo",
+   "debeVerse": "Cabello superior corto y erguido con altura uniforme",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel"
+   ],
+   "tiposCabello": [
+    "liso"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo"
+   ],
+   "pensarloSi": "Cabello fino o rizado",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "crew-cut",
+   "nombre": "Crew cut",
+   "otrosNombres": [
+    "corte cadete suave",
+    "corte deportivo"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos y rebajados",
+   "nuca": "Corta y rebajada",
+   "arriba": "Corto, apenas más largo al frente",
+   "frente": "Corta, levantada",
+   "indicacionBarbero": "Lados cortos rebajados y arriba corto, un poco más largo al frente",
+   "debeVerse": "Parte superior corta que aumenta ligeramente hacia la frente",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere volumen",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 2,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "ivy-league",
+   "nombre": "Ivy League",
+   "otrosNombres": [
+    "corte universitario",
+    "princeton"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos y rebajados",
+   "nuca": "Corta y rebajada",
+   "arriba": "Corto, con largo para marcar una raya suave",
+   "frente": "Peinada hacia un lado",
+   "indicacionBarbero": "Como un corte cadete, pero con largo al frente para peinar de lado",
+   "debeVerse": "Cabello corto con raya lateral suave y laterales rebajados",
+   "variantes": [
+    "altura: baja, media o alta",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien quiere mucho volumen",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "cesar",
+   "nombre": "César",
+   "otrosNombres": [
+    "corte romano",
+    "caesar"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos y parejos",
+   "nuca": "Corta",
+   "arriba": "Corto y peinado hacia adelante",
+   "frente": "Flequillo corto y recto",
+   "indicacionBarbero": "Corto y parejo arriba, peinado hacia adelante, con flequillo corto y recto",
+   "debeVerse": "Cabello corto dirigido hacia adelante con borde frontal horizontal",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "diamante"
+   ],
+   "pensarloSi": "Quien prefiere la frente despejada",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 2,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "french-crop",
+   "nombre": "French crop",
+   "otrosNombres": [
+    "crop francés",
+    "corte crop"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados, muy cortos",
+   "nuca": "Degradada",
+   "arriba": "Corto a medio, hacia adelante",
+   "frente": "Flequillo corto, recto y definido hacia delante",
+   "indicacionBarbero": "Lados degradados, arriba hacia adelante y flequillo recto sobre la frente",
+   "debeVerse": "Parte superior corta con textura y flequillo definido; laterales más cortos",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien prefiere la frente despejada",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "crop-texturizado",
+   "nombre": "Crop texturizado",
+   "otrosNombres": [
+    "textured crop",
+    "crop desmechado"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "variante",
+   "corteBase": "french-crop",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados",
+   "nuca": "Degradada",
+   "arriba": "Corto, con mechones irregulares",
+   "frente": "Flequillo corto e irregular",
+   "indicacionBarbero": "Lados degradados, arriba desmechado y flequillo corto irregular, con acabado mate",
+   "debeVerse": "Mechones cortos separados y flequillo irregular con acabado mate",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien prefiere un acabado liso y pulido",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "edgar",
+   "nombre": "Edgar",
+   "otrosNombres": [
+    "takuache",
+    "corte cuh"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Muy cortos, en degradado alto",
+   "nuca": "Degradada",
+   "arriba": "Corto a medio, denso, tipo tazón",
+   "frente": "Flequillo recto y muy marcado, siguiendo la línea real del cabello",
+   "indicacionBarbero": "Flequillo recto bien marcado, arriba parejo y lados con degradado alto",
+   "debeVerse": "Línea frontal recta y definida con una masa compacta de cabello arriba y laterales cortos",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien quiere un estilo discreto",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "flat-top",
+   "nombre": "Flat top",
+   "otrosNombres": [
+    "corte plano",
+    "mesa"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Muy cortos",
+   "nuca": "Muy corta",
+   "arriba": "Corto a medio, cortado plano como una mesa",
+   "frente": "Parada, borde recto",
+   "indicacionBarbero": "Lados muy cortos y parte superior plana y pareja, con bordes rectos",
+   "debeVerse": "Superficie superior plana y horizontal con esquinas definidas",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo"
+   ],
+   "pensarloSi": "Cabello fino o rostro alargado",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "puntas",
+   "nombre": "Cabello en puntas",
+   "otrosNombres": [
+    "spiky",
+    "parado con gel"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos",
+   "nuca": "Corta",
+   "arriba": "Corto a medio, separado en puntas hacia arriba",
+   "frente": "Levantada en puntas",
+   "indicacionBarbero": "Lados cortos y arriba desmechado para levantarlo en puntas",
+   "debeVerse": "Mechones separados que apuntan hacia arriba",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo"
+   ],
+   "pensarloSi": "Cabello muy rizado",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "faux-hawk",
+   "nombre": "Falsa cresta",
+   "otrosNombres": [
+    "faux hawk",
+    "fohawk"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados, conservando sombra de cabello",
+   "nuca": "Corta, con centro algo más largo",
+   "arriba": "Corto a medio, más largo en el centro",
+   "frente": "Dirigida al centro y levantada",
+   "indicacionBarbero": "Lados degradados y centro más largo para llevarlo hacia arriba, sin rapar los costados",
+   "debeVerse": "Cabello reunido hacia el centro con altura suave y laterales con sombra",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Rostro alargado con mucha altura",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "texturizado",
+   "nombre": "Texturizado",
+   "otrosNombres": [
+    "corte en capas cortas",
+    "desmechado"
+   ],
+   "familia": "Medios",
+   "clasificacion": "acabado",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, rebajados",
+   "nuca": "Rebajada",
+   "arriba": "Corto a medio, en capas irregulares",
+   "frente": "Mechones sueltos con caída natural",
+   "indicacionBarbero": "Capas cortas e irregulares arriba para dar movimiento, con lados rebajados",
+   "debeVerse": "Mechones con movimiento y separación visible, acabado mate",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien prefiere un peinado liso y pulido",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "flequillo-texturizado",
+   "nombre": "Flequillo texturizado",
+   "otrosNombres": [
+    "textured fringe",
+    "flequillo desmechado",
+    "broccoli o alpaca si tiene volumen rizado"
+   ],
+   "familia": "Medios",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, en taper bajo",
+   "nuca": "Rebajada",
+   "arriba": "Medio, hacia adelante",
+   "frente": "Flequillo irregular que cae sobre la frente",
+   "indicacionBarbero": "Largo arriba llevado hacia adelante, flequillo desmechado y lados rebajados",
+   "debeVerse": "Flequillo con mechones irregulares que cubre parte de la frente",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "diamante"
+   ],
+   "pensarloSi": "Quien prefiere la frente despejada",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "flequillo-lateral",
+   "nombre": "Flequillo lateral",
+   "otrosNombres": [
+    "side fringe",
+    "side swept"
+   ],
+   "familia": "Medios",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Rebajados",
+   "nuca": "Rebajada",
+   "arriba": "Medio, dirigido a un lado",
+   "frente": "Flequillo largo que cruza la frente",
+   "indicacionBarbero": "Flequillo largo hacia un lado, con capas suaves y lados rebajados",
+   "debeVerse": "Flequillo diagonal que cruza la frente hacia un lado",
+   "variantes": [
+    "altura: baja, media o alta",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Cabello muy rizado",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "cortinas",
+   "nombre": "Cortinas",
+   "otrosNombres": [
+    "curtains",
+    "corte librito",
+    "raya al medio"
+   ],
+   "familia": "Medios",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Con largo, cubren la parte alta de la oreja",
+   "nuca": "Natural",
+   "arriba": "Medio, abierto desde el centro",
+   "frente": "Raya al medio, cae a ambos lados",
+   "indicacionBarbero": "Raya al medio, flequillo largo que abra a los lados y laterales con largo",
+   "debeVerse": "Raya central con dos mechones que enmarcan la frente",
+   "variantes": [
+    "altura: baja, media o alta"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien quiere la frente totalmente despejada",
+   "mantenimientoSemanas": 5,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "coma",
+   "nombre": "Peinado en coma",
+   "otrosNombres": [
+    "comma hair",
+    "flequillo coreano"
+   ],
+   "familia": "Medios",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos",
+   "nuca": "Corta",
+   "arriba": "Medio, con volumen suave",
+   "frente": "Flequillo curvado hacia adentro como una coma",
+   "indicacionBarbero": "Largo al frente para curvar el flequillo hacia un lado, con lados cortos",
+   "debeVerse": "Flequillo curvado en forma de coma que deja ver parte de la frente",
+   "variantes": [
+    "altura: baja, media o alta"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Cabello muy rizado",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "two-block",
+   "nombre": "Two block",
+   "otrosNombres": [
+    "dos bloques",
+    "corte coreano"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos y parejos, cubiertos en parte por el largo de arriba",
+   "nuca": "Corta y pareja",
+   "arriba": "Medio a largo, desconectado",
+   "frente": "Flequillo suelto sobre la frente",
+   "indicacionBarbero": "Dos bloques: lados y nuca cortos y parejos, con el largo de arriba cayendo encima",
+   "debeVerse": "Largo superior que cae sobre laterales cortos, con dos niveles diferenciados",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Cabello muy fino",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "hongo",
+   "nombre": "Hongo",
+   "otrosNombres": [
+    "bowl cut",
+    "corte tazón",
+    "corte champiñón"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Rectos a la altura de la oreja y cortos por debajo",
+   "nuca": "Corta debajo de la línea",
+   "arriba": "Medio, parejo, con forma redonda",
+   "frente": "Flequillo recto continuo con los lados",
+   "indicacionBarbero": "Forma redonda y pareja, flequillo recto y la parte de abajo bien corta",
+   "debeVerse": "Línea continua y pareja alrededor de la cabeza, como un tazón",
+   "variantes": [
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado"
+   ],
+   "pensarloSi": "Rostro redondo",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mop-top",
+   "nombre": "Mop top",
+   "otrosNombres": [
+    "corte beatle",
+    "mod cut",
+    "mod cut relacionado",
+    "no sinónimo fijo"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos sobre la oreja",
+   "nuca": "Llega al cuello",
+   "arriba": "Medio, parejo y con volumen",
+   "frente": "Flequillo que cubre la frente",
+   "indicacionBarbero": "Largo parejo sobre la oreja, flequillo que cubra la frente y puntas suaves",
+   "debeVerse": "Cabello medio con volumen natural que cubre frente y parte de las orejas",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Rostro muy redondo",
+   "mantenimientoSemanas": 6,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "shag",
+   "nombre": "Shag",
+   "otrosNombres": [
+    "shaggy",
+    "corte despeinado en capas"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "En capas, cubren la oreja",
+   "nuca": "En capas, sobre el cuello",
+   "arriba": "Medio a largo, con muchas capas",
+   "frente": "Flequillo abierto y desmechado",
+   "indicacionBarbero": "Muchas capas desmechadas en todo el cabello, con flequillo abierto",
+   "debeVerse": "Capas visibles y despeinadas con volumen en la coronilla",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien busca un acabado ordenado",
+   "mantenimientoSemanas": 6,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "wolf-cut",
+   "nombre": "Wolf cut",
+   "otrosNombres": [
+    "corte lobo"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "En capas, más pegados que la coronilla",
+   "nuca": "Más larga y desmechada",
+   "arriba": "Medio, capas cortas con volumen en la coronilla",
+   "frente": "Flequillo desmechado",
+   "indicacionBarbero": "Capas cortas con volumen arriba y nuca más larga y desmechada",
+   "debeVerse": "Volumen en la coronilla que se afina hacia una nuca larga y desmechada",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "triangular"
+   ],
+   "pensarloSi": "Quien busca un acabado ordenado",
+   "mantenimientoSemanas": 6,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "bro-flow",
+   "nombre": "Bro flow",
+   "otrosNombres": [
+    "melena natural",
+    "flow"
+   ],
+   "familia": "Medios",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, llevados detrás de la oreja",
+   "nuca": "Natural, sobre el cuello",
+   "arriba": "Medio a largo, peinado hacia atrás con los dedos",
+   "frente": "Despejada, con caída natural",
+   "indicacionBarbero": "Solo dar forma: capas largas, contorno suave en orejas y nuca, sin quitar largo",
+   "debeVerse": "Melena media que fluye hacia atrás y detrás de las orejas",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "diamante",
+    "triangular"
+   ],
+   "pensarloSi": "Cabello muy fino o con poco volumen",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "medio-capas",
+   "nombre": "Medio en capas",
+   "otrosNombres": [
+    "melena media",
+    "corte medio natural"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cubren parte de la oreja",
+   "nuca": "Hasta el cuello",
+   "arriba": "Medio, en capas suaves",
+   "frente": "Larga, abierta a los lados",
+   "indicacionBarbero": "Largo medio en capas suaves para quitar peso, sin acortar demasiado",
+   "debeVerse": "Cabello medio con capas suaves y puntas ligeras",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Quien quiere peinarse muy rápido",
+   "mantenimientoSemanas": 6,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mullet",
+   "nombre": "Mullet",
+   "otrosNombres": [
+    "corte ochentero",
+    "chocopanda"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, rebajados",
+   "nuca": "Larga, sobre el cuello",
+   "arriba": "Corto a medio",
+   "frente": "Corta, con textura",
+   "indicacionBarbero": "Corto adelante y a los lados, y largo atrás, con las capas unidas",
+   "debeVerse": "Frente y lados cortos y nuca claramente más larga",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien necesita un estilo muy formal",
+   "mantenimientoSemanas": 5,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mullet-moderno",
+   "nombre": "Mullet moderno",
+   "otrosNombres": [
+    "mullet suave",
+    "mullet texturizado"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "variante",
+   "corteBase": "mullet",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, en taper",
+   "nuca": "Media, desmechada, apenas más larga",
+   "arriba": "Medio, con textura",
+   "frente": "Flequillo texturizado",
+   "indicacionBarbero": "Mullet suave: arriba con textura, lados rebajados y nuca un poco más larga y desmechada",
+   "debeVerse": "Transición gradual entre una parte superior texturizada y una nuca algo más larga",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere la nuca corta",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mullet-burst",
+   "nombre": "Mullet con burst fade",
+   "otrosNombres": [
+    "mullet degradado",
+    "mullet urbano"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "combinacion",
+   "corteBase": "mullet",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado en semicírculo alrededor de la oreja",
+   "nuca": "Larga y definida",
+   "arriba": "Corto a medio, con textura",
+   "frente": "Corta, con textura",
+   "indicacionBarbero": "Degradado en semicírculo en la oreja, arriba con textura y nuca larga",
+   "debeVerse": "Semicírculo muy corto en la oreja y nuca larga que baja al cuello",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere un estilo discreto",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mullet-rizado",
+   "nombre": "Mullet rizado",
+   "otrosNombres": [
+    "mullet con rulos"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "variante",
+   "corteBase": "mullet",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, rebajados",
+   "nuca": "Larga, con rizos sueltos",
+   "arriba": "Medio, rizos con volumen",
+   "frente": "Rizos sobre la frente",
+   "indicacionBarbero": "Rizos con forma arriba, lados rebajados y nuca larga con rizo natural",
+   "debeVerse": "Rizos definidos arriba y en una nuca más larga",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Cabello totalmente liso",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mohicano",
+   "nombre": "Mohicano",
+   "otrosNombres": [
+    "cresta",
+    "mohawk"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Rapados a ambos lados",
+   "nuca": "Franja central hasta el cuello",
+   "arriba": "Franja central de largo medio, levantada",
+   "frente": "Continúa la franja, levantada",
+   "indicacionBarbero": "Lados rapados y una franja central levantada de la frente a la nuca",
+   "debeVerse": "Franja central continua de la frente a la nuca con lados rapados",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien necesita un estilo muy formal",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mohicano-burst",
+   "nombre": "Mohicano con burst fade",
+   "otrosNombres": [
+    "burst fade mohawk",
+    "cresta degradada"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "combinacion",
+   "corteBase": "mohicano",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado en semicírculo alrededor de la oreja",
+   "nuca": "Centro largo hasta el cuello",
+   "arriba": "Centro medio, con textura",
+   "frente": "Levantada",
+   "indicacionBarbero": "Cresta con degradado en semicírculo en la oreja y centro largo hasta la nuca",
+   "debeVerse": "Cresta ancha con laterales curvos difuminados alrededor de la oreja",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere un estilo discreto",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "colita",
+   "nombre": "Colita",
+   "otrosNombres": [
+    "rat tail",
+    "cola de rata"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos",
+   "nuca": "Corta, con un mechón largo en el centro",
+   "arriba": "Corto",
+   "frente": "Corta",
+   "indicacionBarbero": "Corte corto y dejar un mechón fino y largo en el centro de la nuca",
+   "debeVerse": "Mechón fino y largo en el centro de la nuca con el resto corto",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien necesita un estilo muy formal",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 2,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "largo-capas",
+   "nombre": "Largo en capas",
+   "otrosNombres": [
+    "melena en capas"
+   ],
+   "familia": "Largos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, en capas",
+   "nuca": "Larga, hasta los hombros",
+   "arriba": "Largo, en capas para dar movimiento",
+   "frente": "Larga, abierta a los lados",
+   "indicacionBarbero": "Mantener el largo, capas largas para dar movimiento y solo despuntar",
+   "debeVerse": "Cabello largo con capas y movimiento que cae hacia los hombros",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Rostro muy alargado",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "largo-recto",
+   "nombre": "Largo parejo",
+   "otrosNombres": [
+    "melena recta",
+    "un solo largo"
+   ],
+   "familia": "Largos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, sin capas",
+   "nuca": "Larga, hasta los hombros, con borde recto",
+   "arriba": "Largo, un solo nivel",
+   "frente": "Larga, abierta al centro",
+   "indicacionBarbero": "Todo a un mismo largo, borde recto y solo despuntar",
+   "debeVerse": "Cabello largo con puntas al mismo nivel",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Cabello muy grueso que forma volumen abajo",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "melena-hombros",
+   "nombre": "Melena a los hombros",
+   "otrosNombres": [
+    "shoulder length"
+   ],
+   "familia": "Largos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, cubren la oreja",
+   "nuca": "Justo a la altura de los hombros",
+   "arriba": "Largo, con caída natural",
+   "frente": "Larga, detrás de la oreja",
+   "indicacionBarbero": "Dejar el largo a los hombros, puntas suaves y quitar peso por dentro",
+   "debeVerse": "Cabello que termina a la altura de los hombros",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Rostro muy alargado",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "largo-ondulado",
+   "nombre": "Largo ondulado",
+   "otrosNombres": [
+    "estilo surfista",
+    "surfer"
+   ],
+   "familia": "Largos",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, con onda",
+   "nuca": "Larga, con onda",
+   "arriba": "Largo, con onda natural",
+   "frente": "Abierta, con mechones sueltos",
+   "indicacionBarbero": "Capas largas que respeten la onda natural y solo despuntar",
+   "debeVerse": "Ondas naturales sueltas en cabello largo",
+   "variantes": [],
+   "tiposCabello": [
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Cabello totalmente liso",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "largo-atras",
+   "nombre": "Largo hacia atrás",
+   "otrosNombres": [
+    "long slick back"
+   ],
+   "familia": "Largos",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, peinados hacia atrás",
+   "nuca": "Larga",
+   "arriba": "Largo, todo hacia atrás",
+   "frente": "Despejada",
+   "indicacionBarbero": "Mantener el largo parejo para peinarlo todo hacia atrás",
+   "debeVerse": "Cabello largo peinado hacia atrás con la frente despejada",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien prefiere la frente cubierta",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "man-bun",
+   "nombre": "Man bun",
+   "otrosNombres": [
+    "moño",
+    "chongo"
+   ],
+   "familia": "Largos",
+   "clasificacion": "recogido",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, recogidos",
+   "nuca": "Larga, recogida",
+   "arriba": "Largo, recogido en un moño",
+   "frente": "Despejada",
+   "indicacionBarbero": "Mantener el largo parejo para recogerlo, solo despuntar",
+   "debeVerse": "Todo el cabello recogido en un moño en la parte alta de atrás",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien tiene tensión o caída en la línea frontal",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "top-knot",
+   "nombre": "Top knot con undercut",
+   "otrosNombres": [
+    "moño con lados rapados",
+    "samurái"
+   ],
+   "familia": "Largos",
+   "clasificacion": "recogido",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Rapados",
+   "nuca": "Rapada",
+   "arriba": "Largo, recogido arriba",
+   "frente": "Despejada",
+   "indicacionBarbero": "Lados y nuca rapados, y conservar todo el largo arriba para el moño",
+   "debeVerse": "Moño alto con laterales y nuca muy cortos a la vista",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien tiene tensión o caída en la línea frontal",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "media-cola",
+   "nombre": "Media cola",
+   "otrosNombres": [
+    "half up",
+    "medio recogido"
+   ],
+   "familia": "Largos",
+   "clasificacion": "recogido",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, sueltos abajo",
+   "nuca": "Larga y suelta",
+   "arriba": "Largo, la mitad superior recogida",
+   "frente": "Despejada",
+   "indicacionBarbero": "Mantener el largo con capas suaves para recoger solo la parte de arriba",
+   "debeVerse": "Parte superior recogida y parte inferior suelta",
+   "variantes": [],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Quien tiene tensión o caída en la línea frontal",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "undercut-largo",
+   "nombre": "Undercut largo",
+   "otrosNombres": [
+    "largo desconectado"
+   ],
+   "familia": "Largos",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Muy cortos",
+   "nuca": "Muy corta",
+   "arriba": "Largo, peinado hacia atrás",
+   "frente": "Larga, hacia atrás",
+   "indicacionBarbero": "Lados y nuca muy cortos, sin tocar el largo de arriba, bien desconectado",
+   "debeVerse": "Cabello largo que cae sobre laterales muy cortos",
+   "variantes": [
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere una transición suave",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "rizado-fade",
+   "nombre": "Rizado con fade",
+   "otrosNombres": [
+    "rulos con degradado",
+    "curly fade"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "combinacion",
+   "corteBase": "fade",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados",
+   "nuca": "Degradada",
+   "arriba": "Corto a medio, rizo definido",
+   "frente": "Rizos sueltos al frente",
+   "indicacionBarbero": "Lados degradados y rizo definido arriba, dando forma sin quitar volumen",
+   "debeVerse": "Rizos definidos arriba con laterales difuminados",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere volumen a los lados",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "rizado-taper",
+   "nombre": "Rizado con taper",
+   "otrosNombres": [
+    "rulos con taper bajo"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "combinacion",
+   "corteBase": "taper",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Taper bajo, conserva rizo",
+   "nuca": "Rebajada en el borde",
+   "arriba": "Medio, rizo con volumen",
+   "frente": "Rizos sueltos",
+   "indicacionBarbero": "Forma redondeada respetando el rizo y rebajado solo en patilla y nuca",
+   "debeVerse": "Volumen de rizos completo con bordes limpios en patilla y cuello",
+   "variantes": [
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "triangular"
+   ],
+   "pensarloSi": "Quien quiere los lados cortos",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "rizado-flequillo",
+   "nombre": "Rizado con flequillo",
+   "otrosNombres": [
+    "curly fringe",
+    "rulos al frente"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, en taper",
+   "nuca": "Rebajada",
+   "arriba": "Medio, rizos hacia adelante",
+   "frente": "Rizos que caen sobre la frente",
+   "indicacionBarbero": "Rizos largos al frente para que caigan sobre la frente, con lados rebajados",
+   "debeVerse": "Rizos definidos que caen sobre la frente",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "diamante"
+   ],
+   "pensarloSi": "Quien prefiere la frente despejada",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "rizos-largos",
+   "nombre": "Rizos largos",
+   "otrosNombres": [
+    "melena rizada"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, con rizo",
+   "nuca": "Larga, con rizo",
+   "arriba": "Largo, en capas para el rizo",
+   "frente": "Abierta",
+   "indicacionBarbero": "Capas para el rizo en seco, sin acortar demasiado, quitando peso abajo",
+   "debeVerse": "Rizos largos y definidos con volumen redondeado",
+   "variantes": [],
+   "tiposCabello": [
+    "rizado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Quien quiere peinarse muy rápido",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 10,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "afro-natural",
+   "nombre": "Afro natural",
+   "otrosNombres": [
+    "afro",
+    "afro redondo"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": true,
+   "usoAsesor": "recomendar",
+   "laterales": "Redondeados, con volumen",
+   "nuca": "Redondeada",
+   "arriba": "Medio a largo, rizo afro con volumen parejo",
+   "frente": "Contorno redondeado",
+   "indicacionBarbero": "Dar forma redonda y pareja al afro, contorno suave, sin perder volumen",
+   "debeVerse": "Silueta redonda y pareja de cabello afro con volumen",
+   "variantes": [
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado",
+    "diamante"
+   ],
+   "pensarloSi": "Quien quiere los lados cortos",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 10,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "afro-corto",
+   "nombre": "Afro corto",
+   "otrosNombres": [
+    "afro bajo",
+    "mini afro"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, siguen la forma",
+   "nuca": "Corta y redondeada",
+   "arriba": "Corto, rizo afro parejo",
+   "frente": "Línea definida",
+   "indicacionBarbero": "Afro corto y parejo, con forma redondeada y contorno definido",
+   "debeVerse": "Cabello afro corto, denso y parejo",
+   "variantes": [
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere mucho volumen",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "afro-fade",
+   "nombre": "Afro con fade",
+   "otrosNombres": [
+    "afro degradado"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "combinacion",
+   "corteBase": "afro-corto",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados",
+   "nuca": "Degradada",
+   "arriba": "Medio, afro con forma",
+   "frente": "Línea definida",
+   "indicacionBarbero": "Afro con forma arriba, lados degradados y contorno de la frente definido",
+   "debeVerse": "Afro con volumen arriba y laterales difuminados",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere volumen a los lados",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "high-top",
+   "nombre": "High top fade",
+   "otrosNombres": [
+    "afro alto",
+    "corte alto"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, en degradado alto",
+   "nuca": "Degradada",
+   "arriba": "Medio a largo, afro alto y recto",
+   "frente": "Vertical, borde definido",
+   "indicacionBarbero": "Afro alto con lados verticales, parte superior pareja y degradado alto",
+   "debeVerse": "Columna alta de cabello afro con superficie pareja y laterales muy cortos",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Rostro alargado",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "waves",
+   "nombre": "Ondas de cepillado",
+   "otrosNombres": [
+    "waves",
+    "360 waves",
+    "180 waves si solo en zona superior"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Las ondas se forman con semanas de rutina",
+   "laterales": "Rapados o degradados",
+   "nuca": "Rapada o degradada",
+   "arriba": "Muy corto, con patrón de ondas concéntricas",
+   "frente": "Línea definida",
+   "indicacionBarbero": "Corte bajo a favor del crecimiento para no romper las ondas, contorno definido",
+   "debeVerse": "Patrón de ondas concéntricas en cabello muy corto",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Cabello liso, que no forma el patrón",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 10,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "sponge-curls",
+   "nombre": "Rizos con esponja",
+   "otrosNombres": [
+    "sponge twist",
+    "curl sponge"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados",
+   "nuca": "Degradada",
+   "arriba": "Corto, rizos pequeños definidos con esponja",
+   "frente": "Línea definida",
+   "indicacionBarbero": "Lados degradados, arriba corto para definir rizos con esponja y contorno marcado",
+   "debeVerse": "Rizos pequeños y separados en la parte superior",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Cabello liso",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "frohawk",
+   "nombre": "Frohawk",
+   "otrosNombres": [
+    "cresta afro"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "combinacion",
+   "corteBase": "mohicano",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, en degradado",
+   "nuca": "Centro con volumen hasta la nuca",
+   "arriba": "Medio, afro en el centro",
+   "frente": "Levantada",
+   "indicacionBarbero": "Cresta de cabello afro en el centro, con lados degradados",
+   "debeVerse": "Franja central de afro con volumen y laterales cortos",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Quien quiere un estilo discreto",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "permanente",
+   "nombre": "Permanente rizado",
+   "otrosNombres": [
+    "perm",
+    "rizado permanente"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "tratamiento",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Es un tratamiento químico: necesita consulta",
+   "laterales": "Taper o degradado",
+   "nuca": "Rebajada",
+   "arriba": "Medio, rizo creado con tratamiento",
+   "frente": "Rizos sueltos al frente",
+   "indicacionBarbero": "Consultar si mi cabello admite permanente; rizo medio arriba y lados rebajados",
+   "debeVerse": "Rizos uniformes de tamaño medio en la parte superior",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "alargado"
+   ],
+   "pensarloSi": "Cabello decolorado, dañado o cuero cabelludo irritado",
+   "mantenimientoSemanas": null,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "cornrows",
+   "nombre": "Trenzas pegadas",
+   "otrosNombres": [
+    "cornrows",
+    "trenzas africanas"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Trenzados pegados al cuero cabelludo",
+   "nuca": "Trenzada hacia atrás",
+   "arriba": "Largo medio, en hileras pegadas",
+   "frente": "Despejada, inicio en la línea frontal",
+   "indicacionBarbero": "Trenzas pegadas hacia atrás, sin tensión excesiva en la línea de la frente",
+   "debeVerse": "Hileras de trenzas pegadas de la frente a la nuca con divisiones limpias",
+   "variantes": [
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Dolor, tirantez o cabello insuficiente; consultar alternativas sin tensión",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 2,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "trenzas-fade",
+   "nombre": "Trenzas con fade",
+   "otrosNombres": [
+    "braids fade"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "combinacion",
+   "corteBase": "cornrows",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradados",
+   "nuca": "Degradada",
+   "arriba": "Largo medio, trenzado",
+   "frente": "Despejada",
+   "indicacionBarbero": "Trenzas solo arriba, sin mucha tensión, con lados degradados",
+   "debeVerse": "Trenzas en la parte superior y laterales difuminados",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Dolor, tirantez o cabello insuficiente; consultar alternativas sin tensión",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 2,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "box-braids",
+   "nombre": "Box braids",
+   "otrosNombres": [
+    "trenzas sueltas",
+    "trenzas en cuadros"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Trenzados, sueltos",
+   "nuca": "Trenzas sueltas",
+   "arriba": "Largo, trenzas individuales",
+   "frente": "Trenzas hacia atrás",
+   "indicacionBarbero": "Trenzas individuales en divisiones cuadradas, sin tensión excesiva en la raíz",
+   "debeVerse": "Trenzas individuales sueltas con divisiones cuadradas",
+   "variantes": [
+    "a piel",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Dolor, tirantez o cabello insuficiente; consultar alternativas sin tensión",
+   "mantenimientoSemanas": 6,
+   "peinadoMinutos": 2,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "twists",
+   "nombre": "Twists",
+   "otrosNombres": [
+    "torcidos",
+    "two strand twists"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, en degradado",
+   "nuca": "Degradada",
+   "arriba": "Medio, mechones torcidos de a dos",
+   "frente": "Mechones sueltos al frente",
+   "indicacionBarbero": "Torcidos de dos mechones en la parte superior, con lados degradados",
+   "debeVerse": "Mechones torcidos en espiral, separados y parejos",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Dolor, tirantez o cabello insuficiente; consultar alternativas sin tensión",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "locs-cortas",
+   "nombre": "Locs cortas",
+   "otrosNombres": [
+    "rastas cortas",
+    "dreadlocks cortos"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Requiere locs ya formadas o un proceso de meses",
+   "laterales": "Locs o degradados",
+   "nuca": "Locs o degradada",
+   "arriba": "Medio, locs hasta la frente",
+   "frente": "Locs sueltas al frente",
+   "indicacionBarbero": "Mantenimiento de raíz sin tensión y lados degradados o contorno limpio",
+   "debeVerse": "Locs cortas y separadas en la parte superior",
+   "variantes": [
+    "altura: baja, media o alta",
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo",
+    "cuadrado"
+   ],
+   "pensarloSi": "Si busca un resultado inmediato o reversible; revisar fase y estado de locs",
+   "mantenimientoSemanas": null,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "locs-largas",
+   "nombre": "Locs largas",
+   "otrosNombres": [
+    "rastas",
+    "dreadlocks"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Requiere locs ya formadas o un proceso de meses",
+   "laterales": "Locs largas",
+   "nuca": "Locs largas",
+   "arriba": "Largo, locs hasta los hombros o más",
+   "frente": "Hacia atrás o a los lados",
+   "indicacionBarbero": "Mantenimiento de raíz sin tensión y conservar el largo",
+   "debeVerse": "Locs largas y definidas que caen hacia los hombros",
+   "variantes": [
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado",
+    "diamante"
+   ],
+   "pensarloSi": "Si busca un resultado inmediato o reversible; revisar fase y estado de locs",
+   "mantenimientoSemanas": null,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "trenza-vikinga",
+   "nombre": "Trenza vikinga",
+   "otrosNombres": [
+    "viking braid",
+    "trenza central"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "combinacion",
+   "corteBase": "undercut-largo",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Rapados",
+   "nuca": "Trenza central larga",
+   "arriba": "Largo, trenza central hacia atrás",
+   "frente": "Despejada",
+   "indicacionBarbero": "Lados rapados y conservar el largo del centro para trenzarlo hacia atrás",
+   "debeVerse": "Trenza gruesa central de la frente hacia atrás con lados rapados",
+   "variantes": [
+    "a piel",
+    "contorno marcado",
+    "diseño a navaja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [
+    "ovalado",
+    "cuadrado"
+   ],
+   "pensarloSi": "Dolor, tirantez o cabello insuficiente; consultar alternativas sin tensión",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 5,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "taper-medio",
+   "nombre": "Taper medio",
+   "otrosNombres": [
+    "mid taper",
+    "taper fade medio"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "variante",
+   "corteBase": "taper",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Difuminado localizado a altura intermedia en patillas; conserva masa lateral",
+   "nuca": "Difuminado intermedio solo en el borde posterior",
+   "arriba": "Corto a medio, con caída natural",
+   "frente": "Con caída natural hacia un lado",
+   "indicacionBarbero": "Taper a media altura en patillas y nuca, conservando cabello en el resto de los lados",
+   "debeVerse": "Dos zonas localizadas de transición; lateral superior poblado",
+   "variantes": [
+    "base con sombra o a piel",
+    "contorno"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si se desea un degradado continuo de todo el lateral",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 4,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "taper-piel",
+   "nombre": "Taper a piel",
+   "otrosNombres": [
+    "skin taper",
+    "bald taper"
+   ],
+   "familia": "Taper y clásicos",
+   "clasificacion": "variante",
+   "corteBase": "taper",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Área pequeña de piel visible en patillas, transición localizada",
+   "nuca": "Piel visible solo en el borde bajo de la nuca",
+   "arriba": "Corto a largo",
+   "frente": "Con caída natural hacia un lado",
+   "indicacionBarbero": "Taper que llegue a piel solo en patillas y nuca; mantener el lateral lleno",
+   "debeVerse": "Dos zonas pequeñas de piel, en patilla y borde de nuca, con el lateral lleno de cabello",
+   "variantes": [
+    "altura baja",
+    "media o alta"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [],
+   "pensarloSi": "Piel sensible o preferencia por retoques espaciados",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "burr-cut",
+   "nombre": "Burr cut",
+   "otrosNombres": [
+    "rapado muy corto uniforme"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "variante",
+   "corteBase": "buzz-cut",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Casi igual a Rapado a máquina en una foto",
+   "laterales": "Muy cortos y uniformes, con cabello todavía visible",
+   "nuca": "Mismo largo que el resto",
+   "arriba": "Muy corto parejo",
+   "frente": "Línea natural o perfilada",
+   "indicacionBarbero": "Todo a máquina, muy corto y parejo, dejando sombra de cabello en toda la cabeza",
+   "debeVerse": "Sombra de cabello uniforme, más visible que un rapado al cero",
+   "variantes": [
+    "contorno natural o marcado"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si no se desea mostrar el cuero cabelludo",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "butch-cut",
+   "nombre": "Butch cut",
+   "otrosNombres": [
+    "buzz más largo",
+    "rapado parejo con cuerpo"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "variante",
+   "corteBase": "buzz-cut",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Casi igual a Rapado a máquina en una foto",
+   "laterales": "Cortos y uniformes o afinados en los bordes",
+   "nuca": "Corta y pareja",
+   "arriba": "Corto uniforme, más denso que burr",
+   "frente": "Línea natural o definida",
+   "indicacionBarbero": "Rapado parejo con algo más de longitud que el burr, bordes prolijos",
+   "debeVerse": "Cabello corto, parejo y denso en toda la cabeza, con una cobertura uniforme de frente a nuca",
+   "variantes": [
+    "taper en bordes"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si desea un flequillo o dirección marcada",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "high-tight-recon",
+   "nombre": "High and tight recon",
+   "otrosNombres": [
+    "recon",
+    "militar extremo"
+   ],
+   "familia": "Rapados",
+   "clasificacion": "variante",
+   "corteBase": "militar",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Corte extremo: solo si el cliente lo pide",
+   "laterales": "Muy rapados hasta arriba; contraste abrupto",
+   "nuca": "Rapada hasta la zona alta",
+   "arriba": "Parche estrecho y corto en parte superior",
+   "frente": "Muy corta",
+   "indicacionBarbero": "Corte militar muy alto y estrecho, lados al ras y pequeño bloque superior",
+   "debeVerse": "Parche superior estrecho, lados y espalda muy cortos",
+   "variantes": [
+    "base a piel o sombra"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "rapado",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si prefiere laterales suaves ante un entorno formal",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 1,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "brush-up",
+   "nombre": "Brush up",
+   "otrosNombres": [
+    "peinado hacia arriba",
+    "cepillado frontal"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, con taper",
+   "nuca": "Rebajada",
+   "arriba": "Medio corto, elevado hacia delante en mechones",
+   "frente": "Levantada hacia arriba y adelante",
+   "indicacionBarbero": "Dejar largo en el frente para levantarlo hacia arriba y delante con textura",
+   "debeVerse": "Mechones con textura levantados hacia arriba y adelante en la zona del frente",
+   "variantes": [
+    "fade bajo",
+    "taper",
+    "acabado mate"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [
+    "ovalado",
+    "redondo"
+   ],
+   "pensarloSi": "Cabello que no sostiene altura sin ayuda",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 6,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "cesar-fade",
+   "nombre": "César con fade",
+   "otrosNombres": [
+    "caesar fade"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "combinacion",
+   "corteBase": "cesar",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado a media altura",
+   "nuca": "Degradada",
+   "arriba": "Corto, dirigido hacia delante",
+   "frente": "Flequillo corto horizontal",
+   "indicacionBarbero": "César corto con flequillo recto y lados en degradado",
+   "debeVerse": "Flequillo muy corto recto y transición lateral visible",
+   "variantes": [
+    "a piel",
+    "sombra",
+    "altura"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado"
+   ],
+   "pensarloSi": "Si prefiere la frente despejada",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 2,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "french-crop-taper",
+   "nombre": "French crop con taper",
+   "otrosNombres": [
+    "crop francés con taper fade"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "combinacion",
+   "corteBase": "french-crop",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Patillas afinadas, lateral superior con masa",
+   "nuca": "Taper localizado",
+   "arriba": "Corto, texturizado hacia delante",
+   "frente": "Flequillo definido",
+   "indicacionBarbero": "Crop francés con taper en patillas y nuca, dejando peso lateral",
+   "debeVerse": "Flequillo corto, textura y laterales conservados salvo bordes",
+   "variantes": [
+    "flequillo recto o irregular"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si desea contraste de fade completo",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "edgar-texturizado",
+   "nombre": "Edgar texturizado",
+   "otrosNombres": [
+    "fluffy Edgar",
+    "Edgar desmechado"
+   ],
+   "familia": "Cortos con textura",
+   "clasificacion": "variante",
+   "corteBase": "edgar",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, con degradado",
+   "nuca": "Rebajada",
+   "arriba": "Corto a medio, textura visible en capas",
+   "frente": "Recta, marcada, con pequeñas irregularidades",
+   "indicacionBarbero": "Edgar con textura arriba, flequillo recto y lados en degradado",
+   "debeVerse": "Bloque frontal recto y parte superior de textura marcada",
+   "variantes": [
+    "taper",
+    "fade",
+    "contorno"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [
+    "ovalado",
+    "alargado"
+   ],
+   "pensarloSi": "Si la línea frontal real impide la forma o se desea frente libre",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 4,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "mod-cut",
+   "nombre": "Mod cut moderno",
+   "otrosNombres": [
+    "modern mod",
+    "corte mod"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "A tijera en capas, patillas con longitud",
+   "nuca": "En capas, borde natural",
+   "arriba": "Medio, con textura móvil y volumen suave",
+   "frente": "Flequillo irregular, cae sobre frente",
+   "indicacionBarbero": "Mod moderno a tijera, mantener patillas y nuca naturales, flequillo con movimiento",
+   "debeVerse": "Silueta redondeada y capas livianas en todo el perímetro, flequillo suelto",
+   "variantes": [
+    "patilla larga",
+    "flequillo lateral"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si se desea un fade muy alto o mínimo peinado",
+   "mantenimientoSemanas": 5,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "flequillo-angular",
+   "nombre": "Flequillo angular",
+   "otrosNombres": [
+    "angular fringe",
+    "flequillo diagonal"
+   ],
+   "familia": "Medios",
+   "clasificacion": "variante",
+   "corteBase": "flequillo-lateral",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, rebajados",
+   "nuca": "Rebajada",
+   "arriba": "Medio, asimétrico al frente",
+   "frente": "Flequillo oblicuo, más largo hacia un lado",
+   "indicacionBarbero": "Flequillo en diagonal, más largo hacia un lado, con los laterales rebajados",
+   "debeVerse": "Borde del flequillo en diagonal, más largo hacia un lado de la frente",
+   "variantes": [
+    "fade",
+    "taper",
+    "textura"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Remolino frontal que impide caída diagonal",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "dandy-cut",
+   "nombre": "Dandy cut",
+   "otrosNombres": [
+    "corte dandy coreano",
+    "dandy hair"
+   ],
+   "familia": "Medios",
+   "clasificacion": "corte",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos y suaves, hechos a tijera",
+   "nuca": "Corta y natural",
+   "arriba": "Medio, bien integrado, volumen moderado",
+   "frente": "Flequillo suave hacia delante",
+   "indicacionBarbero": "Corte dandy de capas suaves, patillas prolijas y flequillo natural",
+   "debeVerse": "Silueta pulida redondeada, transición suave y flequillo ligero",
+   "variantes": [
+    "two block suave",
+    "raya lateral"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si desea contraste extremo o un peinado sin flequillo",
+   "mantenimientoSemanas": 5,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "brush-back",
+   "nombre": "Brush back texturizado",
+   "otrosNombres": [
+    "peinado atrás natural",
+    "brushed back"
+   ],
+   "familia": "Medios",
+   "clasificacion": "peinado",
+   "corteBase": "slick-back",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Rebajados a tijera",
+   "nuca": "Afinada",
+   "arriba": "Medio, dirigido atrás de forma suelta",
+   "frente": "Despejada, con volumen ligero",
+   "indicacionBarbero": "Capas suaves arriba para peinar hacia atrás con acabado natural y lados a tijera",
+   "debeVerse": "Textura y mechones separados dirigidos atrás, acabado natural",
+   "variantes": [
+    "taper",
+    "raya natural"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si no tiene largo frontal para barrer hacia atrás",
+   "mantenimientoSemanas": 5,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "cortinas-onduladas",
+   "nombre": "Cortinas onduladas",
+   "otrosNombres": [
+    "wavy curtains",
+    "raya al medio ondulada"
+   ],
+   "familia": "Medios",
+   "clasificacion": "variante",
+   "corteBase": "cortinas",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Medios, a tijera",
+   "nuca": "Natural, en capas",
+   "arriba": "Medio, ondas que caen a los lados",
+   "frente": "Mechones abiertos en el centro",
+   "indicacionBarbero": "Capas para abrir el flequillo al medio con la onda natural, dejando los lados a tijera",
+   "debeVerse": "Apertura central, ondas simétricas aproximadas, movimiento natural",
+   "variantes": [
+    "raya levemente desplazada"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si el cabello es liso y no se quiere crear onda",
+   "mantenimientoSemanas": 5,
+   "peinadoMinutos": 6,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "south-of-france",
+   "nombre": "South of France",
+   "otrosNombres": [
+    "south of france fade",
+    "cresta afro baja"
+   ],
+   "familia": "Mullet y crestas",
+   "clasificacion": "combinacion",
+   "corteBase": "frohawk",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Degradado en semicírculo alrededor de las orejas",
+   "nuca": "Centro con pelo, longitud corta",
+   "arriba": "Ancho y bajo, con rizo afro denso",
+   "frente": "Contorno definido",
+   "indicacionBarbero": "Degradado en semicírculo sobre la oreja y una cresta ancha, baja y rizada hasta la nuca",
+   "debeVerse": "Semicírculo corto junto a orejas y banda ancha de rizo que continúa atrás",
+   "variantes": [
+    "a piel",
+    "contorno"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si desea laterales largos o parte de arriba alta",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 4,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "coleta-completa",
+   "nombre": "Coleta completa",
+   "otrosNombres": [
+    "ponytail",
+    "cola de caballo"
+   ],
+   "familia": "Largos",
+   "clasificacion": "recogido",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Largos, recogidos hacia atrás",
+   "nuca": "Recogida hacia el punto de sujeción",
+   "arriba": "Largo, recogido en cola suelta",
+   "frente": "Despejada, peinada hacia atrás",
+   "indicacionBarbero": "Mantener el largo para recoger todo en una coleta cómoda, con las puntas sanas",
+   "debeVerse": "Una sola cola de caballo visible atrás, con los laterales largos peinados hacia ella",
+   "variantes": [
+    "alta",
+    "media",
+    "baja"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [],
+   "pensarloSi": "Dolor por tensión o pelo insuficiente para amarrar",
+   "mantenimientoSemanas": 8,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "coleta-undercut",
+   "nombre": "Coleta con undercut",
+   "otrosNombres": [
+    "undercut ponytail"
+   ],
+   "familia": "Largos",
+   "clasificacion": "combinacion",
+   "corteBase": "undercut-largo",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Muy cortos y desconectados",
+   "nuca": "Muy corta debajo de la cola",
+   "arriba": "Largo arriba, recogido hacia atrás",
+   "frente": "Despejada",
+   "indicacionBarbero": "Lados y nuca muy cortos, con el largo de arriba suficiente para una coleta cómoda",
+   "debeVerse": "Laterales muy cortos y el largo de arriba recogido atrás en una coleta",
+   "variantes": [
+    "fade",
+    "raya"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si no quiere desconexión o no tiene longitud superior",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "finger-coils",
+   "nombre": "Finger coils",
+   "otrosNombres": [
+    "rizos con dedos",
+    "bobinas"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "peinado",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Cortos, con taper",
+   "nuca": "Rebajada",
+   "arriba": "Mechones enrollados individualmente, definidos",
+   "frente": "Rizos separados",
+   "indicacionBarbero": "Definir el rizo mechón por mechón con los dedos, con taper en patillas y nuca",
+   "debeVerse": "Espirales pequeñas, sueltas y ordenadas en toda la parte de arriba",
+   "variantes": [
+    "taper",
+    "contorno"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [],
+   "pensarloSi": "Pelo que no retiene la forma sin producto; no forzar",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 8,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "bantu-knots",
+   "nombre": "Bantu knots",
+   "otrosNombres": [
+    "nudos bantú",
+    "moñitos seccionados"
+   ],
+   "familia": "Rizados y afro",
+   "clasificacion": "recogido",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Divididos en secciones naturales",
+   "nuca": "Seccionada, pequeños nudos",
+   "arriba": "Mechones enrollados en pequeños nudos elevados",
+   "frente": "Secciones visibles",
+   "indicacionBarbero": "Dividir en secciones y enrollar cada una en un nudo cómodo, con la raíz relajada",
+   "debeVerse": "Pequeños nudos elevados, separados por líneas de sección limpias",
+   "variantes": [
+    "tamaño de secciones",
+    "laterales naturales"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si hay tirantez o irritación",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "stitch-braids",
+   "nombre": "Stitch braids",
+   "otrosNombres": [
+    "trenzas stitch",
+    "cornrows con secciones marcadas"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "variante",
+   "corteBase": "cornrows",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Trenzas pegadas con líneas laterales visibles",
+   "nuca": "Trenzas continúan hacia atrás",
+   "arriba": "Hileras pegadas, secciones regulares marcadas",
+   "frente": "Inicio en línea frontal natural",
+   "indicacionBarbero": "Trenzas pegadas hacia atrás con secciones stitch bien definidas y la raíz cómoda",
+   "debeVerse": "Líneas pequeñas repetidas a ambos lados de cada trenza; hileras visibles",
+   "variantes": [
+    "con fade",
+    "número de hileras"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si el cuero cabelludo molesta o el pelo no alcanza",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 2,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "dos-cornrows",
+   "nombre": "Dos trenzas pegadas",
+   "otrosNombres": [
+    "two cornrows",
+    "dos trenzas holandesas"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "variante",
+   "corteBase": "cornrows",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Integrados en las dos trenzas",
+   "nuca": "Dos trenzas terminan atrás",
+   "arriba": "Dos hileras gruesas con raya central",
+   "frente": "Despejada; división central",
+   "indicacionBarbero": "Dos trenzas pegadas hacia atrás con división al medio y la raíz cómoda",
+   "debeVerse": "Dos hileras principales simétricas y raya central visible",
+   "variantes": [
+    "con taper",
+    "puntas sueltas"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [],
+   "pensarloSi": "Cabello demasiado corto o dolor al trenzar",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 2,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "cornrows-zigzag",
+   "nombre": "Cornrows en zigzag",
+   "otrosNombres": [
+    "zig zag braids",
+    "trenzas con dibujo"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "variante",
+   "corteBase": "cornrows",
+   "enLaApp": false,
+   "usoAsesor": "recomendar",
+   "laterales": "Pegados, con patrón en zigzag",
+   "nuca": "Las trenzas terminan en la nuca",
+   "arriba": "Hileras con divisiones en zigzag",
+   "frente": "Línea frontal natural",
+   "indicacionBarbero": "Trenzas pegadas hacia atrás con divisiones en zigzag y la raíz cómoda",
+   "debeVerse": "Diseño geométrico visible en las divisiones entre trenzas",
+   "variantes": [
+    "simétrico",
+    "asimétrico",
+    "fade"
+   ],
+   "tiposCabello": [
+    "ondulado",
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si requiere un estilo de bajo mantenimiento o tiene tensión",
+   "mantenimientoSemanas": 3,
+   "peinadoMinutos": 2,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "starter-locs",
+   "nombre": "Starter locs",
+   "otrosNombres": [
+    "locs iniciales",
+    "inicio de locs"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": "locs-cortas",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Requiere locs ya formadas o un proceso de meses",
+   "laterales": "Mechones seccionados o naturales",
+   "nuca": "Secciones cortas",
+   "arriba": "Coils o twists pequeños recién formados",
+   "frente": "Mechones pequeños sueltos",
+   "indicacionBarbero": "Quiero empezar locs: ver el método y el tamaño que convienen a mi cabello",
+   "debeVerse": "Mechones pequeños, sueltos y separados en toda la cabeza",
+   "variantes": [
+    "coils",
+    "twists",
+    "trenzas iniciales"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "corto",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si quiere un resultado reversible inmediato",
+   "mantenimientoSemanas": 4,
+   "peinadoMinutos": 3,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "freeform-locs",
+   "nombre": "Freeform locs",
+   "otrosNombres": [
+    "locs de forma libre",
+    "locs naturales"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": "locs-cortas",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Requiere locs ya formadas o un proceso de meses",
+   "laterales": "Natural, locs irregulares",
+   "nuca": "Natural",
+   "arriba": "Locs de grosor y separación variables",
+   "frente": "Natural",
+   "indicacionBarbero": "Quiero locs de forma libre: ver su cuidado y cómo mantenerlas sanas",
+   "debeVerse": "Locs de grosor irregular con distribución natural",
+   "variantes": [
+    "semi-freeform"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Si desea división geométrica uniforme o cambio inmediato",
+   "mantenimientoSemanas": null,
+   "peinadoMinutos": null,
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "barrel-twists",
+   "nombre": "Barrel twists de locs",
+   "otrosNombres": [
+    "barrel twists",
+    "locs en rollos"
+   ],
+   "familia": "Trenzas y locs",
+   "clasificacion": "trenzado",
+   "corteBase": "locs-largas",
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Requiere locs ya formadas o un proceso de meses",
+   "laterales": "Locs organizadas en rollos longitudinales",
+   "nuca": "Rollos terminan atrás",
+   "arriba": "Grupos de locs enrollados formando cilindros",
+   "frente": "Línea frontal natural",
+   "indicacionBarbero": "Con mis locs, formar rollos gruesos y cómodos hacia atrás",
+   "debeVerse": "Rollos elevados y longitudinales formados con varias locs",
+   "variantes": [
+    "dos",
+    "cuatro o más rollos"
+   ],
+   "tiposCabello": [
+    "rizado",
+    "afro"
+   ],
+   "largoNecesario": "largo",
+   "rostrosFavorece": [],
+   "pensarloSi": "Dolor, locs muy cortas o frágiles",
+   "mantenimientoSemanas": 2,
+   "peinadoMinutos": 3,
+   "cuidado": "Debe quedar cómodo: la tensión constante puede dañar la raíz.",
+   "revisadoPorBarbero": false
+  },
+  {
+   "codigo": "down-perm",
+   "nombre": "Down perm",
+   "otrosNombres": [
+    "permanente de control lateral",
+    "downperm"
+   ],
+   "familia": "Tratamientos",
+   "clasificacion": "tratamiento",
+   "corteBase": null,
+   "enLaApp": false,
+   "usoAsesor": "catalogo",
+   "motivoCatalogo": "Es un tratamiento químico: necesita consulta",
+   "laterales": "Cabello lateral que se orienta cerca de la cabeza",
+   "nuca": "Natural",
+   "arriba": "Conservar forma y textura elegidas",
+   "frente": "Libre",
+   "indicacionBarbero": "Consultar si mi cabello admite down perm para bajar el volumen de los lados",
+   "debeVerse": "Laterales con cabello, pegados a la cabeza y con poco volumen",
+   "variantes": [
+    "solo laterales o diseño global"
+   ],
+   "tiposCabello": [
+    "liso",
+    "ondulado"
+   ],
+   "largoNecesario": "medio",
+   "rostrosFavorece": [],
+   "pensarloSi": "Cabello procesado o cuero cabelludo irritado; requiere diagnóstico profesional",
+   "mantenimientoSemanas": null,
+   "peinadoMinutos": 5,
+   "revisadoPorBarbero": false
+  }
+ ],
+ "largos": {
+  "medirPor": "La parte de arriba del cabello, no los lados.",
+  "rapado": "Cabello pegado a la cabeza, con el cuero cabelludo a la vista.",
+  "corto": "Se nota el cabello arriba, pero peinado hacia adelante queda por encima de las cejas.",
+  "medio": "Peinado hacia adelante llega a las cejas, o cubre parte de las orejas.",
+  "largo": "Llega a la mandíbula o más abajo."
+ }
+}
