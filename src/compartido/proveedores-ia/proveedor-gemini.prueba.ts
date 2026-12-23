@@ -610,6 +610,13 @@ describe('ProveedorGemini: instrucciones y diccionario (D-130, T10.225)', () => 
     }
   });
 
+  it('D-133: la instruccion de sistema pide, en positivo, conservar todo lo demas de la foto', () => {
+    expect(INSTRUCCIONES_PRUEBATELO).toContain(
+      'Haz únicamente ese cambio de cabello; todo lo demás de la imagen final es igual que en la foto recibida.',
+    );
+    expect(INSTRUCCIONES_PRUEBATELO).not.toMatch(/solo a esa persona|accesorios/i);
+  });
+
   it('D-133: la plantilla de los 96 cortes no deja huecos, espacios dobles ni puntos repetidos', () => {
     expect(CORTES_RECOMENDABLES).toHaveLength(96);
     for (const recomendable of CORTES_RECOMENDABLES) {
