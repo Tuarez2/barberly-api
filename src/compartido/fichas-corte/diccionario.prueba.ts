@@ -1,5 +1,7 @@
 // Diccionario de cortes (D-130): que se cargue el real y que cada regla rechace lo que no cumple.
 // Sin base de datos ni red.
+import { existsSync, readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { buscarEstilos, ESTILOS_CORTE, ESTILOS_POPULARES, FAMILIAS_CORTE } from '../contrato';
@@ -21,13 +23,20 @@ const corte = (copia: typeof DICCIONARIO, codigo: string) => {
 };
 
 describe('D-130, D-131: diccionario de cortes', () => {
-  it('es la version 2.5, con 111 cortes y ficha solo para los 96 recomendables', () => {
-    expect(DICCIONARIO.version).toBe('2.5');
+  it('es la version 2.6, con 111 cortes y ficha solo para los 96 recomendables', () => {
+    expect(DICCIONARIO.version).toBe('2.6');
     expect(DICCIONARIO.cortes).toHaveLength(111);
     expect(CORTES_RECOMENDABLES).toHaveLength(96);
     expect(Object.keys(FICHAS_CORTE).sort()).toEqual(
       CORTES_RECOMENDABLES.map((c) => c.codigo).sort(),
     );
+  });
+
+  // La copia del equipo vive fuera del repositorio (carpeta de trabajo): en el CI no esta.
+  const DEL_EQUIPO = new URL('../../../../diccionario-cortes.json', import.meta.url);
+  it.skipIf(!existsSync(DEL_EQUIPO))('D-133: es identico al archivo del equipo', () => {
+    const delRepositorio = readFileSync(new URL('./diccionario-cortes.json', import.meta.url));
+    expect(readFileSync(DEL_EQUIPO).equals(delRepositorio)).toBe(true);
   });
 
   it('D-131: el contrato y el diccionario dicen lo mismo de cada corte, en el mismo orden', () => {
