@@ -125,7 +125,7 @@ export const BARBERIAS_DEMO: readonly DefinicionBarberia[] = [
         descripcion: 'Contorno a navaja, rebaje uniforme y aceite hidratante.',
         precio: '8.00',
         duracionMinutos: 30,
-        etiquetasEstilo: ['taper'],
+        etiquetasEstilo: [],
       },
       {
         nombre: 'Buzz cut limpio',
@@ -242,7 +242,7 @@ export const BARBERIAS_DEMO: readonly DefinicionBarberia[] = [
         descripcion: 'Espuma caliente, doble pasada a navaja y loción calmante.',
         precio: '10.00',
         duracionMinutos: 30,
-        etiquetasEstilo: ['side-part'],
+        etiquetasEstilo: [],
       },
       {
         nombre: 'Ritual clásico corte + barba',
@@ -354,7 +354,7 @@ export const BARBERIAS_DEMO: readonly DefinicionBarberia[] = [
         descripcion: 'Limpieza de bordes, hidratación y acabado prolijo para trenzas.',
         precio: '18.00',
         duracionMinutos: 60,
-        etiquetasEstilo: ['afro-natural', 'taper'],
+        etiquetasEstilo: ['cornrows', 'box-braids', 'twists'],
       },
       {
         nombre: 'Texturizado mate',
@@ -480,7 +480,7 @@ export const BARBERIAS_DEMO: readonly DefinicionBarberia[] = [
         descripcion: 'Rebaje rápido y delineado limpio.',
         precio: '9.00',
         duracionMinutos: 30,
-        etiquetasEstilo: ['taper'],
+        etiquetasEstilo: [],
       },
     ],
     barberos: [
@@ -580,7 +580,7 @@ export const BARBERIAS_DEMO: readonly DefinicionBarberia[] = [
         descripcion: 'Perfilado, hidratación y bálsamo natural.',
         precio: '8.00',
         duracionMinutos: 30,
-        etiquetasEstilo: ['crew-cut'],
+        etiquetasEstilo: [],
       },
       {
         nombre: 'Corte + barba del taller',
