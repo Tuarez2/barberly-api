@@ -120,7 +120,8 @@ npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo cort
 | Opción                        | Qué hace                                                                           |
 | ----------------------------- | ---------------------------------------------------------------------------------- |
 | `--foto <ruta>`               | Foto de frente, JPEG o PNG (obligatoria)                                           |
-| `--perfil <ruta>`             | Foto de perfil: las imágenes salen de ella, como en la app                         |
+| `--perfil <ruta>`             | Foto de perfil: cada corte usa la vista del diccionario, como en la app (D-131)    |
+| `--vista frente\|perfil`      | Fuerza una vista para todos los cortes (`perfil` pide `--perfil`)                  |
 | `--cortes a,b,c`              | Códigos del diccionario; solo los `recomendar`, máximo 12                          |
 | `--grupo corto\|medio\|largo` | Los de `pruebaInicial`, según el largo que **ya tiene** la persona de la foto      |
 | `--analisis`                  | Una llamada de análisis con los 96 cortes recomendables: rasgos y hasta 3 elegidos |

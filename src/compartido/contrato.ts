@@ -4633,6 +4633,9 @@ export const esquemaRespuestaPortafolio = z.object({
   meta: z.object({
     redesSociales: esquemaRedesSociales.optional(),
     total: z.number().int().min(0),
+    // D-131: estilos con al menos una foto visible, sin el filtro `estilo`: los que se ofrecen
+    // en los filtros.
+    estilosConFotos: z.array(esquemaCodigoEstiloCorte),
     siguienteCursor: z.string().nullable(),
   }),
 });

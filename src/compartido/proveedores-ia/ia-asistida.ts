@@ -84,6 +84,8 @@ export interface ProveedorIaAsistida {
   resumirSemana(entrada: EntradaResumenSemanal): Promise<SalidaResumenSemanal>;
 }
 
+const MAXIMO_ESTILOS_DE_SERVICIO = 10;
+
 const INSTRUCCIONES_PORTAFOLIO = `Eres un asistente de portafolio de Barlis para barberos. Recibes una foto de un corte de cabello y la lista fija de estilos permitidos en JSON.
 1. rostroFrontal es true si en la foto se distingue claramente la cara de una persona de frente; false si es de lado, de espalda o no se ve el rostro de frente.
 2. Si el corte se identifica con claridad, devuelve confianza "alta" o "media", el codigoEstilo exacto en estilo y una descripcion breve en español de texto plano (maximo ${MAXIMO_DESCRIPCION_PORTAFOLIO} caracteres, sin HTML, sin Markdown, sin enlaces ni URLs).
@@ -201,10 +203,10 @@ export class ProveedorIaAsistidaGemini implements ProveedorIaAsistida {
   }
 
   async analizarPortafolio(entrada: EntradaAnalisisPortafolio): Promise<SalidaAnalisisPortafolio> {
+    // D-131: son 111; solo codigo y nombre, para responder dentro del tiempo maximo.
     const estilos = entrada.estilos.map((estilo) => ({
       codigo: estilo.codigo,
       nombre: estilo.nombre,
-      descripcion: estilo.descripcion,
     }));
     let texto: string | undefined;
     try {
@@ -258,11 +260,8 @@ export class ProveedorIaAsistidaGemini implements ProveedorIaAsistida {
         ? { duracionMinutos: entrada.duracionMinutos }
         : {}),
       ...(entrada.precio !== undefined ? { precioUsd: entrada.precio } : {}),
-      estilos: entrada.estilos.map((estilo) => ({
-        codigo: estilo.codigo,
-        nombre: estilo.nombre,
-        descripcion: estilo.descripcion,
-      })),
+      // D-131: un servicio puede marcar decenas; bastan los primeros nombres.
+      estilos: entrada.estilos.slice(0, MAXIMO_ESTILOS_DE_SERVICIO).map((estilo) => estilo.nombre),
     };
     return this.generarTexto(
       'sugerirDescripcionServicio',

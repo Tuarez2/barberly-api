@@ -15,7 +15,8 @@ export const MAXIMO_IMAGENES = 12;
 // Con «-s --logs-max=0», npm no repite la ruta de la foto en la consola ni la apunta en sus logs.
 export const AYUDA = `Uso: npm run -s --logs-max=0 evaluar:cortes -- --foto <ruta> [opciones]
   --foto <ruta>          Foto de frente (obligatoria)
-  --perfil <ruta>        Foto de perfil: las imágenes salen de ella, como en la app
+  --perfil <ruta>        Foto de perfil: cada corte usa la vista que dice el diccionario
+  --vista <vista>        frente o perfil, para todos los cortes (perfil pide --perfil)
   --cortes <a,b,c>       Códigos del diccionario (máximo ${MAXIMO_IMAGENES})
   --grupo <grupo>        corto, medio o largo: el largo que YA tiene la persona de la foto
   --analisis             Una llamada de análisis con todos los cortes recomendables
@@ -29,6 +30,8 @@ export class ErrorUso extends Error {}
 export interface Opciones {
   foto: string;
   perfil: string | null;
+  // null: la de cada corte.
+  vista: 'frente' | 'perfil' | null;
   cortes: CorteDiccionario[];
   analisis: boolean;
   confirmar: boolean;
@@ -45,6 +48,7 @@ function leerArgumentos(argv: readonly string[]) {
       options: {
         foto: { type: 'string' },
         perfil: { type: 'string' },
+        vista: { type: 'string' },
         cortes: { type: 'string' },
         grupo: { type: 'string' },
         cabello: { type: 'string' },
@@ -94,6 +98,15 @@ function leerCabello(cabello: string | undefined): TipoCabello | null {
   return tipo;
 }
 
+function leerVista(vista: string | undefined, hayPerfil: boolean): Opciones['vista'] {
+  if (vista === undefined) return null;
+  if (vista !== 'frente' && vista !== 'perfil') {
+    throw new ErrorUso('--vista debe ser frente o perfil');
+  }
+  if (vista === 'perfil' && !hayPerfil) throw new ErrorUso('--vista perfil pide --perfil');
+  return vista;
+}
+
 export function leerOpciones(argv: readonly string[]): Opciones {
   const valores = leerArgumentos(argv);
   if (!valores.foto) throw new ErrorUso('Falta --foto');
@@ -117,6 +130,7 @@ export function leerOpciones(argv: readonly string[]): Opciones {
   return {
     foto: valores.foto,
     perfil: valores.perfil ?? null,
+    vista: leerVista(valores.vista, Boolean(valores.perfil)),
     cortes,
     analisis: valores.analisis,
     confirmar: valores.confirmar,
