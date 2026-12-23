@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 
 import { DateTime } from 'luxon';
 
+import { configuracion } from '../src/compartido/configuracion';
 import type { CodigoEstiloCorte } from '../src/compartido/contrato';
 import type {
   EstadoCita,
@@ -187,4 +188,13 @@ export interface CitaDemo {
   notas: string | null;
   anticipo: AnticipoDemo | null;
   final: { metodo: MetodoPago; monto: string; motivoAjuste: string | null } | null;
+}
+
+// Consentimiento de IA de las cuentas demo: vigente y anterior a todas sus consultas.
+export function consentimientoIaDemo(ahora: Date): Date {
+  const reciente = Math.max(
+    configuracion.IA_CONSENTIMIENTO_VIGENTE_DESDE.getTime(),
+    ahora.getTime() - 30 * DIA_MS,
+  );
+  return new Date(Math.min(ahora.getTime() - HORA_MS, reciente));
 }

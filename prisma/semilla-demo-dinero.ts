@@ -76,12 +76,11 @@ export async function guardarAgenda(agenda: Agenda, ahora: Date): Promise<void> 
         estado: anticipo.estado,
         cuentaPagosId: cita.barberia.cuentaPagosId,
         referenciaPasarela: referencia,
-        transaccionPasarela: cobrado ? referencia : null,
+        // Un pago rechazado también deja la transacción de la pasarela.
+        transaccionPasarela: cobrado || cita.motivo === 'Pago rechazado' ? referencia : null,
         anticipoCobradoEn: anticipo.cobradoEn,
         ...(caso && {
-          reembolsoPendienteEn: caso.solicitadaEn,
-          reversoIniciadoEn:
-            caso.estado === 'EN_REVERSO' ? null : new Date(caso.solicitadaEn.getTime() + 30_000),
+          reembolsoPendienteEn: caso.estado === 'REVERTIDA' ? null : caso.solicitadaEn,
           devolucionEstado: caso.estado,
           devolucionVenceEn: caso.venceEn,
           devolucionMarcadaEn: caso.marcadaEn,
@@ -110,6 +109,13 @@ export async function guardarAgenda(agenda: Agenda, ahora: Date): Promise<void> 
         });
         auditar(cita, 'CITA_CONFIRMADA', anticipo.cobradoEn, {
           despues: { estado: 'CONFIRMADA' },
+        });
+      }
+      if (cita.motivo === 'Pago rechazado') {
+        auditar(cita, 'ANTICIPO_RECHAZADO', cita.canceladaEn!, {
+          tipoEntidad: 'Pago',
+          entidadId: id,
+          despues: { citaId: cita.id, estado: 'FALLIDO', monto: anticipo.monto },
         });
       }
       for (const [i, evento] of (caso?.eventos ?? []).entries()) {

@@ -2,8 +2,8 @@
 // indica prisma/semilla-imagenes/asignacion-demo.json; el portafolio, de portafolio/<código>/. Todo se
 // recomprime como las subidas reales (sin EXIF ni XMP) y nunca se agranda. Sin carpeta de imágenes,
 // portadas y retratos se generan y el portafolio queda vacío. Nunca se usa la carpeta asesor/.
-import { readdir, readFile } from 'node:fs/promises';
-import { extname, join, resolve, sep } from 'node:path';
+import { readdir, readFile, realpath } from 'node:fs/promises';
+import { extname, join, relative, resolve, sep } from 'node:path';
 
 import sharp from 'sharp';
 
@@ -110,7 +110,10 @@ export function crearProveedorImagenesDemo(opciones: {
     const absoluta = rutaSegura(ruta);
     if (!absoluta) return null;
     try {
-      return await sharp(await readFile(absoluta), {
+      // Un enlace simbólico tampoco puede sacar la lectura de la carpeta ni llevarla a asesor/.
+      const destino = await realpath(absoluta);
+      if (rutaSegura(relative(await realpath(carpetaBase), destino)) === null) return null;
+      return await sharp(await readFile(destino), {
         failOn: 'none',
         limitInputPixels: PIXELES_MAXIMOS,
       })
