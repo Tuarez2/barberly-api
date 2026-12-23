@@ -256,3 +256,19 @@ describe('D-128: limites en GET /usuarios/yo', () => {
     });
   });
 });
+
+describe('D-128: la indicación de la IA no es de fiar', () => {
+  it.each([
+    'Lados del dos y arriba con textura.',
+    'Deja un par de dedos arriba.',
+    `Arriba con textura ${'\ud83d'}`,
+  ])('se descarta «%s»', (texto) => {
+    expect(indicacionSegura(texto, MAXIMO_INDICACION_BARBERO)).toBeNull();
+  });
+
+  it('«con los dedos» y un emoji completo sí pasan', () => {
+    const texto = 'Acabado mate con los dedos 💈';
+
+    expect(indicacionSegura(texto, MAXIMO_INDICACION_BARBERO)).toBe(texto);
+  });
+});

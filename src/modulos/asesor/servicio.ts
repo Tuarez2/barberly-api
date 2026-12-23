@@ -135,11 +135,12 @@ const MAXIMO_MOTIVO = 120;
 // Recorta a 120 caracteres en el ultimo espacio y agrega "…" sin cortar palabras a la mitad.
 function recortarMotivo(motivo: string): string {
   const limpio = motivo.trim();
-  if (limpio.length <= MAXIMO_MOTIVO) return limpio;
+  if (limpio.length <= MAXIMO_MOTIVO) return limpio.replace(/\p{Cs}/gu, '');
   const base = limpio.slice(0, MAXIMO_MOTIVO - 1);
   const ultimoEspacio = limpio[MAXIMO_MOTIVO - 1] === ' ' ? base.length : base.lastIndexOf(' ');
   const corte = ultimoEspacio > 0 ? base.slice(0, ultimoEspacio) : base;
-  return `${corte.trimEnd()}…`;
+  // El corte por longitud no puede dejar medio emoji: la base no lo guarda.
+  return `${corte.replace(/\p{Cs}/gu, '').trimEnd()}…`;
 }
 
 const noEncontrada = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
