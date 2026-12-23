@@ -7,7 +7,7 @@ Registrar el token push del dispositivo, avisar por push al cliente y al barbero
 | Código | Qué debe hacer | Prioridad |
 | --- | --- | --- |
 | NOT-01 | Enviar recordatorios push 24 horas y 1 hora antes de cada cita confirmada (D-22, D-51) | Debe |
-| NOT-02 | Avisar por push al cliente y al barbero cuando una cita se crea o se cancela (esta etapa; otros cambios de estado, después) | Debe |
+| NOT-02 | Avisar por push al cliente y al barbero cuando una cita se confirma o se cancela (D-126: una PENDIENTE por anticipo no avisa hasta que se paga) | Debe |
 | NOT-03 | Registrar y renovar el token de notificaciones del dispositivo al iniciar sesión, y borrarlo al cerrarla | Debe |
 | NOT-04 | Permitir unirse a una lista de espera de un barbero (o cualquiera) y día lleno; al liberarse un horario, avisar por push para que reserve el primero que llegue (D-21, D-22, D-52) | Debería |
 | E4B.D-01 | Guardar todo aviso generado en la bandeja `Notificacion` (aunque no haya dispositivos), listarlo, marcarlo leído, contar no leídas en `/usuarios/yo` y purgarlo a los 60 días (D-54) | Debe |
@@ -38,31 +38,31 @@ Interfaz EnvioNotificaciones (D-21), igual que EnvioCorreo (autenticación):
 - Los logs nunca incluyen el token; el envío sin esperar atrapa el rechazo de la promesa (`.catch`) y solo registra el error.
 
 Avisos (NOT-02):
-- Cita creada (POST /citas y POST /barberias/:id/citas, cualquier estado inicial): aviso al barbero de la cita y, si tiene `clienteId`, al cliente.
-- Cita cancelada (PATCH /citas/:id/cancelar y cancelación del sistema por anticipo vencido, RN-34): aviso al cliente y al barbero, excepto a quien canceló (`canceladaPorId`); el sistema no excluye a nadie.
+- Cita creada (POST /citas y POST /barberias/:id/citas) **sin anticipo** (nace CONFIRMADA, D-126): aviso al barbero de la cita («Nueva cita») y, si tiene `clienteId`, al cliente («Cita confirmada»). Una cita PENDIENTE por anticipo no avisa a nadie al crearse, reprogramarse, reasignarse ni cambiar de servicio; al aprobarse el anticipo y pasar a CONFIRMADA avisa una sola vez, tras el commit, aunque la confirmación llegue por dos vías a la vez.
+- Cita cancelada (PATCH /citas/:id/cancelar y cancelación del sistema): si la cita estuvo CONFIRMADA, aviso al cliente y al barbero, excepto a quien canceló (`canceladaPorId`); el sistema no excluye a nadie. Si era PENDIENTE (nunca estuvo confirmada: sin política de anticipo no es posible, o sin auditoría `CITA_CONFIRMADA`), no se avisa al barbero ni a la bandeja del panel y al cliente solo: anticipo vencido «Tu reserva venció» («No recibimos el anticipo a tiempo»), pago rechazado «No se completó tu pago» («Tu cita no quedó reservada»), cancelada por la barbería el aviso de cancelación de siempre, y nada si canceló él mismo. Con un cobro que se devuelve se conserva la frase sobre la devolución. Un pago que llega con la cita ya cancelada, o que la cancela por llegar vencido, avisa solo al cliente «Tu pago llegó tarde» («La reserva ya no estaba activa. Vamos a devolverte $3.00.», con el monto real; sin plazo ni decir que ya se devolvió).
 - Destinos: todos los DispositivoPush activos del usuario. El barbero se alcanza por PerfilBarbero → Membresia → Usuario.
 - Se envía después de confirmar la transacción de la cita. Un fallo del envío se registra en el log y nunca revierte ni retrasa la respuesta (se llama sin esperar el resultado).
-- `datos` = `{ tipo: "CITA_CREADA" | "CITA_CANCELADA" | "RECORDATORIO_CITA", citaId }`; no lleva teléfono, correo ni notas. Texto en español, fecha y hora en la zona horaria de la barbería: "Nueva cita: Corte clásico, mar 3 dic, 10:00" y "Cita cancelada: Corte clásico, mar 3 dic, 10:00".
+- `datos` = `{ tipo: "CITA_CREADA" | "CITA_CANCELADA" | "RECORDATORIO_CITA", citaId }`; no lleva teléfono, correo ni notas. Texto en español, fecha y hora en la zona horaria de la barbería con el día completo (D-126): al cliente «Cita confirmada» con «Corte clásico en Barbería Centro · martes 3 dic, 10:00» (todo aviso al cliente sobre una cita nombra la barbería) y al barbero «Nueva cita» con «Corte clásico · martes 3 dic, 10:00».
 - Al tocar el aviso, el cliente abre el detalle de la cita con `citaId`; si ya no es accesible, NO_ENCONTRADO. El barbero abre su agenda.
 
 Recordatorios (NOT-01, D-22, D-51):
 - Un solo trabajo periódico `recordar-citas` en `pg-boss` cada minuto (cron `* * * * *` en UTC) llama a la función pura `recordarCitas()`, sin programar ni cancelar trabajos por cita. Si la API estuvo apagada, se pone al día sola en la siguiente ejecución.
 - Citas elegibles: estado `CONFIRMADA`, `clienteId` no nulo e `iniciaEn > ahora` (según `reloj.ahora()`):
   - 24 h: `iniciaEn - ahora <= 24 h`, `iniciaEn - ahora > 1 h`, `iniciaEn - creadoEn >= 24 h` y `recordatorio24hEnviadoEn` nulo.
-  - 1 h: `iniciaEn - ahora <= 1 h`, `iniciaEn - creadoEn > 1 h` y `recordatorio1hEnviadoEn` nulo.
-- Estados distintos de `CONFIRMADA`, citas ya iniciadas o manuales (`clienteId` nulo) no reciben recordatorios. Si una cita se cancela o cambia de estado antes del aviso, deja de cumplir el filtro. Una cita creada con menos de 24 h de anticipación no recibe el de 24 h; una creada con 1 h o menos no recibe ninguno.
+  - 1 h: `iniciaEn - ahora <= 1 h`, `iniciaEn - creadoEn >= 3 h` (3 h exactas cuentan, D-126) y `recordatorio1hEnviadoEn` nulo.
+- Estados distintos de `CONFIRMADA`, citas ya iniciadas o manuales (`clienteId` nulo) no reciben recordatorios. Si una cita se cancela o cambia de estado antes del aviso, deja de cumplir el filtro. Una cita creada con menos de 24 h de anticipación no recibe el de 24 h; una creada con menos de 3 h no recibe el de 1 h.
 - Sin duplicados (también ante reinicios o ejecuciones simultáneas): antes de enviar, marca atómicamente el campo con `updateMany` condicionado a `{ id, estado: "CONFIRMADA", recordatorioXEnviadoEn: null }` (sin `FOR UPDATE` durante el envío) y envía solo si `count === 1`. Un fallo en una cita se registra en el log y no impide procesar las demás.
 - Destinatario: solo el cliente, en todos sus `DispositivoPush` activos (nunca al barbero ni al propietario).
 - Zona horaria, texto y `datos`: los umbrales se calculan con instantes UTC (`reloj.ahora()`); la fecha y hora visibles se formatean en `Barberia.zonaHoraria` (por defecto `America/Guayaquil`).
-  - `titulo`: `"Recordatorio de cita"` (24 h) y `"Tu cita es pronto"` (1 h).
-  - `cuerpo` (ambos): `"<servicio> en <barberia>, <fechaLocal>"` (ej. `"Corte clásico en Barbería Centro, jue 4 dic, 10:00"`).
+  - `titulo` (D-126): `"Tu cita es mañana"` (24 h) y `"Tu cita es hoy a las 18:00"` (1 h). «Hoy» y «mañana» se calculan al enviar con el día local de la barbería: si el envío se atrasa o cruza la medianoche y no es ninguno de los dos, `"Tu cita es el martes 22 dic"`.
+  - `cuerpo` (ambos): `"<servicio> en <barberia> · <fechaLocal>"` (ej. `"Corte clásico en Barbería Centro · jueves 4 dic, 10:00"`).
   - `datos`: `{ tipo: "RECORDATORIO_CITA", citaId }`; solo `tipo` y `citaId`.
 - Fallo de envío (RN-NOT-A): usa `EnvioNotificaciones`. Un fallo se registra en el log (sin tokens) y ese recordatorio no se reintenta (mejor uno de menos que uno repetido); nunca altera el estado ni los demás datos de la cita. Los tokens `DeviceNotRegistered` quedan `activo` falso.
 
 Trabajo `vencerAnticipos` (RN-34, RN-AGE-A, PAG-06, D-22):
 - Trabajo periódico `vencer-anticipos` en `pg-boss` cada minuto (cron `* * * * *` en UTC) que llama a la función pura `vencerAnticipos()`.
 - Reutiliza `cancelarVencidas` de `reservas` (sin filtro de barberos) en una transacción `READ COMMITTED`: pasa a `CANCELADA` todas las `PENDIENTE` con `anticipoVenceEn < ahora` (ocupa hasta `anticipoVenceEn` inclusive), con `canceladaPorId` nulo, `canceladaEn = ahora`, `motivoCancelacion = "Anticipo vencido"`, `archivoFotoReferencia = null` y `RegistroAuditoria` (`accion: "ANTICIPO_VENCIDO"`, `actorId: null`).
-- Tras el commit: elimina del almacén las fotos de referencia liberadas (`eliminarFotosReferencia`, RN-AGE-A) y llama a `avisarCita("CITA_CANCELADA", id)` (avisa al cliente y al barbero asignado; el sistema no excluye a nadie, RN-NOT-B). Si `POST /citas` u otra ejecución la canceló antes, la actualización condicionada evita duplicar auditoría o avisos.
+- Tras el commit: elimina del almacén las fotos de referencia liberadas (`eliminarFotosReferencia`, RN-AGE-A) y llama a `avisarCita("CITA_CANCELADA", id)` (D-126: avisa solo al cliente, «Tu reserva venció»; el barbero y el panel no se enteran de una reserva que nunca se confirmó). Si `POST /citas` u otra ejecución la canceló antes, la actualización condicionada evita duplicar auditoría o avisos.
 - Cola (`pg-boss`): crea sus tablas en el esquema `pgboss` de la misma base PostgreSQL; no arranca en pruebas (`NODE_ENV=test`). Si no puede arrancar en desarrollo, registra el error y la API sigue funcionando; ante `SIGINT`/`SIGTERM` detiene con `boss.stop({ graceful: true })`. Si un worker lanza error (ej. deadlock `40P01`), lo registra y termina limpio para reintentar al minuto siguiente. Los tres workers periódicos sondean cada 30 s (`pollingIntervalSeconds: 30`).
 
 Lista de espera (NOT-04, D-21, D-22, D-52):
@@ -83,7 +83,7 @@ Lista de espera (NOT-04, D-21, D-22, D-52):
     - Si la disponibilidad lanza un error de negocio por recurso no vigente (`NO_ENCONTRADO`, `RECURSO_INACTIVO` o `SERVICIO_NO_OFRECIDO`: barbería no publicada/inactiva, servicio o barbero desactivado, barbero que dejó de ofrecer el servicio), borra las inscripciones de ese grupo sin avisar y sin registrar error.
     - Si lanza otro error inesperado, lo registra en el log y continúa con los demás grupos.
     - Si hay al menos un horario libre, avisa a **todos** los inscritos elegibles del grupo: antes de enviar cada aviso, borra la inscripción de forma atómica (`deleteMany({ where: { id } })`) y envía solo si `count === 1` (el aviso no reserva: el primero que reserva con `POST /citas` se lo queda, RN-11). Un fallo de Expo solo se registra en el log sin reintentar (RN-NOT-A).
-  - Push `HORARIO_LIBERADO`: `titulo` = `"Se liberó un horario"`, `cuerpo` = `"Hay espacio para <servicio> en <barberia>, <diaLocal>"` (ej. `"Hay espacio para Corte clásico en Barbería Centro, jue 4 dic"`), `datos` = `{ tipo: "HORARIO_LIBERADO", barberiaId, servicioId, fecha, barberoId? }` (sin teléfono, correo ni notas).
+  - Push `HORARIO_LIBERADO`: `titulo` = `"Se liberó un horario"`, `cuerpo` = `"Hay espacio para <servicio> en <barberia>, <diaLocal>"` (ej. `"Hay espacio para Corte clásico en Barbería Centro, jueves 4 dic"`), `datos` = `{ tipo: "HORARIO_LIBERADO", barberiaId, servicioId, fecha, barberoId? }` (sin teléfono, correo ni notas).
 
 Bandeja de notificaciones (E4B.D, D-54, RN-NOT-C):
 - Punto único de envío: toda emisión de aviso (`avisarCita`, `recordarCitas`, `ofrecerHorariosLiberados`, `solicitarResenas` y futuros) inserta su fila en `Notificacion` para cada usuario destinatario **antes** de enviar por `EnvioNotificaciones`, incluso si el usuario no tiene ningún `DispositivoPush` activo o si Expo falla (RN-NOT-A). Un fallo al guardar la notificación se registra en el log sin revertir la operación principal de la cita.
@@ -147,14 +147,14 @@ El permiso de notificaciones no tiene diseño: se usa el diálogo del sistema (H
 - NOT-02: Dada una cita nueva de un cliente con cuenta, cuando se crea con POST /citas, entonces EnvioNotificaciones recibe un aviso `CITA_CREADA` para los dispositivos del barbero y otro para los del cliente, con `citaId`.
 - NOT-02: Dada una cita manual de un cliente sin cuenta (RES-16), cuando se crea, entonces solo se avisa al barbero.
 - NOT-02: Dada una cita cancelada por el cliente, cuando se cancela, entonces el aviso `CITA_CANCELADA` llega al barbero y no al cliente; si cancela el barbero o el propietario, llega al cliente y, si cancela el propietario, también al barbero asignado.
-- NOT-02: Dada una cita PENDIENTE cuyo anticipo vence (RN-34), cuando el proceso la cancela, entonces se avisa al cliente y al barbero.
+- NOT-02 (D-126): Dada una cita PENDIENTE cuyo anticipo vence (RN-34), cuando el proceso la cancela, entonces solo se avisa al cliente («Tu reserva venció»); ni el barbero ni la bandeja del panel reciben nada.
 - NOT-02: Dado un usuario sin dispositivos o con EnvioNotificaciones lanzando un error, cuando se crea o cancela una cita, entonces la respuesta es la misma (201 o 200) y la cita queda guardada.
 - NOT-02: Dado un token que Expo marca `DeviceNotRegistered`, cuando se envía un aviso, entonces ese DispositivoPush queda `activo` falso.
 - NOT-02: Dado un aviso, cuando se inspecta su `datos`, entonces solo tiene `tipo` y `citaId`.
-- NOT-01: Dada una cita CONFIRMADA con clienteId creada 30 h antes de su inicio (jue 4 dic 10:00 `America/Guayaquil`, 15:00 UTC), cuando faltan 24 h exactas y se ejecuta `recordarCitas()`, entonces el cliente recibe un aviso con `titulo: "Recordatorio de cita"`, `cuerpo: "Corte clásico en Barbería Centro, jue 4 dic, 10:00"`, `datos: { tipo: "RECORDATORIO_CITA", citaId }` (solo esas dos claves, sin teléfono, correo ni notas), `recordatorio24hEnviadoEn` queda en `ahora`, y el barbero no recibe aviso.
-- NOT-01: Dada una cita CONFIRMADA creada más de 1 h antes de su inicio, cuando falta 1 h (o menos, con `iniciaEn > ahora`) y se ejecuta `recordarCitas()`, entonces el cliente recibe `titulo: "Tu cita es pronto"`, `cuerpo: "<servicio> en <barberia>, <fechaLocal>"`, `datos: { tipo: "RECORDATORIO_CITA", citaId }`, y `recordatorio1hEnviadoEn` queda en `ahora`.
-- NOT-01: Dada una cita CONFIRMADA creada 30 h antes con ambos campos nulos cuando ya falta 1 h exactas (API apagada), al ejecutar `recordarCitas()` solo se envía el de 1 h (`"Tu cita es pronto"`) y `recordatorio24hEnviadoEn` sigue nulo.
-- NOT-01: Dada una cita creada 23 h antes de su inicio, cuando faltan 20 h no se envía el de 24 h y cuando falta 1 h sí se envía el de 1 h; creada 1 h exactas o 45 min antes, no se envía ninguno.
+- NOT-01: Dada una cita CONFIRMADA con clienteId creada 30 h antes de su inicio (jue 4 dic 10:00 `America/Guayaquil`, 15:00 UTC), cuando faltan 24 h exactas y se ejecuta `recordarCitas()`, entonces el cliente recibe un aviso con `titulo: "Tu cita es mañana"`, `cuerpo: "Corte clásico en Barbería Centro · jueves 4 dic, 10:00"`, `datos: { tipo: "RECORDATORIO_CITA", citaId }` (solo esas dos claves, sin teléfono, correo ni notas), `recordatorio24hEnviadoEn` queda en `ahora`, y el barbero no recibe aviso.
+- NOT-01: Dada una cita CONFIRMADA creada 3 h o más antes de su inicio, cuando falta 1 h (o menos, con `iniciaEn > ahora`) y se ejecuta `recordarCitas()`, entonces el cliente recibe `titulo: "Tu cita es hoy a las 10:00"`, `cuerpo: "<servicio> en <barberia> · <fechaLocal>"`, `datos: { tipo: "RECORDATORIO_CITA", citaId }`, y `recordatorio1hEnviadoEn` queda en `ahora`.
+- NOT-01: Dada una cita CONFIRMADA creada 30 h antes con ambos campos nulos cuando ya falta 1 h exactas (API apagada), al ejecutar `recordarCitas()` solo se envía el de 1 h (`"Tu cita es hoy a las 10:00"`) y `recordatorio24hEnviadoEn` sigue nulo.
+- NOT-01, D-126: Dada una cita creada 23 h antes de su inicio, cuando faltan 20 h no se envía el de 24 h y cuando falta 1 h sí se envía el de 1 h; creada 2 h 59 min antes no recibe el de 1 h y creada 3 h exactas sí.
 - NOT-01: Dadas citas PENDIENTE, CANCELADA, COMPLETADA o AUSENTE, una CONFIRMADA ya iniciada (`iniciaEn <= ahora`) o manual (`clienteId` nulo), cuando se ejecuta `recordarCitas()`, entonces no se envía ningún aviso.
 - NOT-01: Dada una cita elegible para 24 h (o 1 h), cuando `recordarCitas()` se ejecuta dos veces seguidas o en paralelo, entonces `EnvioNotificaciones` recibe un solo aviso.
 - NOT-01, RN-NOT-A: Dado `EnvioNotificaciones` fallando o devolviendo `DeviceNotRegistered`, cuando se ejecuta `recordarCitas()`, entonces no lanza error, registra el fallo, la cita sigue CONFIRMADA con `recordatorioXEnviadoEn` marcado (no se reintenta), las demás citas se procesan igual y el token inválido queda `activo` falso.
@@ -182,10 +182,24 @@ Ninguna abierta. Decididas (D-30, D-51, D-52, D-54 y D-55):
 2. RN-NOT-A y RN-NOT-B quedan en docs/reglas.md (D-30); RN-NOT-C y RN-NOT-D por D-54 y D-55.
 3. Máximo 10 dispositivos por usuario (D-30); formato de fecha "mar 3 dic": decidido, lo más simple.
 4. Cancelación por el propietario: se avisa al cliente y al barbero asignado (D-30).
-5. Cita PENDIENTE por anticipo: avisa al crearse como las demás; se revisa en la etapa 5 (D-30).
+5. Cita PENDIENTE por anticipo: no avisa a nadie hasta que el pago la confirma (D-126, que ajusta D-30).
 6. Recordatorios periódicos (`recordar-citas`), solo al cliente en CONFIRMADA, columnas de envío y textos neutros: D-51.
 7. Lista de espera (`ListaEspera`, `ofrecerHorariosLiberados`, `HAY_HORARIOS_DISPONIBLES`, `LIMITE_LISTA_ESPERA`): D-52.
 8. Bandeja `Notificacion`, contador en `/usuarios/yo` y purga a 60 días: D-54. Preferencias `NOT-07`: D-55.
+
+## E4D.AR: avisos que no se repiten y dicen lo importante (D-126)
+- Sin pago no hay aviso: ver Avisos (NOT-02). `procesarAviso` avisa al confirmar (cliente «Cita confirmada», barbero asignado en ese momento «Nueva cita»), una sola vez; con el pago ya llegado fuera de plazo (cita cancelada o cancelada por esa llegada) avisa solo al cliente «Tu pago llegó tarde». `crearCita` decide con el estado devuelto por la transacción de creación, no releyendo.
+- Bandeja de la app (`barberiaId` nulo): al guardar `CITA_CREADA`, `CITA_CANCELADA`, `CITA_SERVICIO_CAMBIADO`, `RECORDATORIO_CITA` o `RESENA_SOLICITADA` con `citaId`, una transacción con bloqueo (por usuario y cita) crea la fila nueva y borra las anteriores de esa cita y ese usuario. Si el guardado falla o la preferencia está apagada, el anterior se conserva; el push se envía igual (salvo lo siguiente). Con el bloqueo tomado se relee la cita: un `CITA_CREADA` o `RECORDATORIO_CITA` que ya no corresponde a su estado, fecha o destinatario no se guarda ni se envía.
+- Quien cambia o cancela su propia cita no recibe aviso (RN-NOT-B) y se borran sus avisos anteriores de esa cita (`retirarAvisosDeCita`, con el mismo bloqueo). El conteo sin leer sale de las filas guardadas. No se tocan la bandeja del panel ni los avisos sin cita.
+- Tocar un push cuyo aviso ya fue reemplazado abre la cita sin error (la app ignora el 404 al marcarlo leído).
+- Criterios:
+  - Dada una reserva con anticipo, cuando se crea, se reprograma o se reasigna siendo PENDIENTE, entonces no hay aviso para nadie.
+  - Dado un anticipo aprobado, cuando llega por webhook y por retorno a la vez, entonces cliente y barbero reciben un solo aviso cada uno.
+  - Dado un pago que llega con la cita ya CANCELADA (o PENDIENTE vencida), entonces solo el cliente recibe «Tu pago llegó tarde», una vez, y reemplaza al anterior de esa cita.
+  - Dada una cita creada y pagada enseguida, entonces el cliente y el barbero reciben un solo aviso cada uno.
+  - Dada una cita que se cancela o reprograma justo después de crearse, entonces no queda un «Cita confirmada» viejo ni se envía su push.
+  - Dado un recordatorio en curso de una cita que se cancela, entonces no se guarda ni se envía.
+  - Dado un aviso nuevo de la misma cita, cuando el usuario ya tenía otro, entonces queda solo el nuevo; con la preferencia apagada o el guardado fallido, el anterior se conserva; dos citas o dos usuarios no se pisan.
 
 ## E4B.L: avisos que abren su destino y bloqueos (D-80)
 - Tipos nuevos: `BLOQUEO_CREADO`, `BLOQUEO_POR_APROBAR` (a los propietarios ACTIVO) y `BLOQUEO_RECHAZADO` (al barbero), con `datos` `{ tipo, barberiaId, bloqueoId }`. No dependen de NOT-07.

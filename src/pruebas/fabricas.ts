@@ -294,6 +294,8 @@ interface DatosCita {
   telefonoCliente?: string;
   estado?: EstadoCita;
   anticipoVenceEn?: Date | null;
+  // D-126: una cita con anticipo (PENDIENTE hasta pagar) lleva su política; sin ella nace CONFIRMADA.
+  politicaAnticipo?: object | null;
   archivoFotoReferencia?: string | null;
   recordatorio24hEnviadoEn?: Date | null;
   recordatorio1hEnviadoEn?: Date | null;
@@ -320,12 +322,39 @@ export async function crearCitaDePrueba(datos: DatosCita) {
       duracionReserva: servicio.duracionMinutos,
       estado: datos.estado ?? 'CONFIRMADA',
       anticipoVenceEn: datos.anticipoVenceEn ?? null,
+      ...(datos.politicaAnticipo ? { politicaAnticipo: datos.politicaAnticipo } : {}),
       archivoFotoReferencia: datos.archivoFotoReferencia ?? null,
       recordatorio24hEnviadoEn: datos.recordatorio24hEnviadoEn ?? null,
       recordatorio1hEnviadoEn: datos.recordatorio1hEnviadoEn ?? null,
       completadaEn: datos.completadaEn ?? null,
       resenaSolicitadaEn: datos.resenaSolicitadaEn ?? null,
       ...(datos.creadoEn ? { creadoEn: datos.creadoEn } : {}),
+    },
+  });
+}
+
+// D-126: política de anticipo mínima y válida para citas de prueba que nacieron PENDIENTES.
+export const POLITICA_ANTICIPO_DE_PRUEBA = {
+  monto: '3.00',
+  venceEn: '2026-12-01T10:30:00.000Z',
+  devolucionHastaEn: '2026-12-06T10:00:00.000Z',
+  zonaHoraria: 'America/Guayaquil',
+  condiciones: 'Condiciones de prueba',
+  minutosMinCancelacion: 120,
+};
+
+// D-126: deja la auditoría que escribe el pago al confirmar una cita (CITA_CONFIRMADA); así una
+// cancelación posterior cuenta como la de una cita que sí estuvo confirmada.
+export async function marcarConfirmadaPorPagoDePrueba(citaId: string, barberiaId: string) {
+  await baseDatos.registroAuditoria.create({
+    data: {
+      id: siguienteId(),
+      barberiaId,
+      entidadId: citaId,
+      tipoEntidad: 'Cita',
+      accion: 'CITA_CONFIRMADA',
+      antes: { estado: 'PENDIENTE' },
+      despues: { estado: 'CONFIRMADA' },
     },
   });
 }

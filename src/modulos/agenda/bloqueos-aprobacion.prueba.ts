@@ -360,40 +360,40 @@ describe('D-113 (T10.135): texto rangoLocal en avisos de bloqueos', () => {
     new Date(`${fecha}T${hora}:00${desfase}`);
 
   it('formatea todos los casos en la zona horaria de la barberia (America/Guayaquil)', () => {
-    // 1. Un dia completo: lun 28 dic 00:00 a mar 29 dic 00:00
+    // 1. Un dia completo: lunes 28 dic 00:00 a martes 29 dic 00:00
     expect(
       rangoLocal(fechaUtc('2026-12-28', '00:00'), fechaUtc('2026-12-29', '00:00'), guayaquil),
-    ).toBe('lun 28 dic, día completo');
+    ).toBe('lunes 28 dic, día completo');
 
-    // 2. Varios dias completos: lun 28 dic 00:00 a lun 4 ene 00:00
+    // 2. Varios dias completos: lunes 28 dic 00:00 a lunes 4 ene 00:00
     expect(
       rangoLocal(fechaUtc('2026-12-28', '00:00'), fechaUtc('2027-01-04', '00:00'), guayaquil),
-    ).toBe('lun 28 dic a dom 3 ene');
+    ).toBe('lunes 28 dic a domingo 3 ene');
 
-    // 3. Desde una hora hasta medianoche de otro dia: mie 23 dic 14:15 a lun 28 dic 00:00
+    // 3. Desde una hora hasta medianoche de otro dia: mie 23 dic 14:15 a lunes 28 dic 00:00
     expect(
       rangoLocal(fechaUtc('2026-12-23', '14:15'), fechaUtc('2026-12-28', '00:00'), guayaquil),
-    ).toBe('mié 23 dic, 14:15 a dom 27 dic');
+    ).toBe('miércoles 23 dic, 14:15 a domingo 27 dic');
 
-    // 4. Mismo dia sin medianoche: lun 28 dic 14:00 a 15:00
+    // 4. Mismo dia sin medianoche: lunes 28 dic 14:00 a 15:00
     expect(
       rangoLocal(fechaUtc('2026-12-28', '14:00'), fechaUtc('2026-12-28', '15:00'), guayaquil),
-    ).toBe('lun 28 dic, 14:00 a 15:00');
+    ).toBe('lunes 28 dic, 14:00 a 15:00');
 
-    // 5. Mismo dia terminando en la medianoche siguiente: vie 4 dic 12:00 a sab 5 dic 00:00
+    // 5. Mismo dia terminando en la medianoche siguiente: viernes 4 dic 12:00 a sab 5 dic 00:00
     expect(
       rangoLocal(fechaUtc('2026-12-04', '12:00'), fechaUtc('2026-12-05', '00:00'), guayaquil),
-    ).toBe('vie 4 dic, 12:00 a 24:00');
+    ).toBe('viernes 4 dic, 12:00 a 24:00');
 
-    // 6. Termina otro dia a hora no medianoche (empezando a una hora): sab 5 dic 09:00 a dom 6 dic 09:00
+    // 6. Termina otro dia a hora no medianoche (empezando a una hora): sab 5 dic 09:00 a domingo 6 dic 09:00
     expect(
       rangoLocal(fechaUtc('2026-12-05', '09:00'), fechaUtc('2026-12-06', '09:00'), guayaquil),
-    ).toBe('sáb 5 dic, 09:00 a dom 6 dic, 09:00');
+    ).toBe('sábado 5 dic, 09:00 a domingo 6 dic, 09:00');
 
-    // 7. Empieza en medianoche y termina otro dia a hora no medianoche: sab 5 dic 00:00 a dom 6 dic 09:00
+    // 7. Empieza en medianoche y termina otro dia a hora no medianoche: sab 5 dic 00:00 a domingo 6 dic 09:00
     expect(
       rangoLocal(fechaUtc('2026-12-05', '00:00'), fechaUtc('2026-12-06', '09:00'), guayaquil),
-    ).toBe('sáb 5 dic, 00:00 a dom 6 dic, 09:00');
+    ).toBe('sábado 5 dic, 00:00 a domingo 6 dic, 09:00');
   });
 
   it('usa la zona horaria de la barberia (Europe/Madrid) en los avisos al propietario y al barbero', async () => {
@@ -411,39 +411,39 @@ describe('D-113 (T10.135): texto rangoLocal en avisos de bloqueos', () => {
       {
         iniciaEn: fechaUtc('2026-12-28', '00:00', '+01:00').toISOString(),
         terminaEn: fechaUtc('2026-12-29', '00:00', '+01:00').toISOString(),
-        esperado: 'lun 28 dic, día completo',
+        esperado: 'lunes 28 dic, día completo',
       },
       {
         iniciaEn: fechaUtc('2026-12-23', '14:15', '+01:00').toISOString(),
         terminaEn: fechaUtc('2026-12-28', '00:00', '+01:00').toISOString(),
-        esperado: 'mié 23 dic, 14:15 a dom 27 dic',
+        esperado: 'miércoles 23 dic, 14:15 a domingo 27 dic',
       },
       {
         iniciaEn: fechaUtc('2026-12-04', '12:00', '+01:00').toISOString(),
         terminaEn: fechaUtc('2026-12-05', '00:00', '+01:00').toISOString(),
-        esperado: 'vie 4 dic, 12:00 a 24:00',
+        esperado: 'viernes 4 dic, 12:00 a 24:00',
       },
       {
         iniciaEn: fechaUtc('2026-12-28', '14:00', '+01:00').toISOString(),
         terminaEn: fechaUtc('2026-12-28', '15:00', '+01:00').toISOString(),
-        esperado: 'lun 28 dic, 14:00 a 15:00',
+        esperado: 'lunes 28 dic, 14:00 a 15:00',
       },
       {
         iniciaEn: fechaUtc('2026-12-05', '00:00', '+01:00').toISOString(),
         terminaEn: fechaUtc('2026-12-06', '09:00', '+01:00').toISOString(),
-        esperado: 'sáb 5 dic, 00:00 a dom 6 dic, 09:00',
+        esperado: 'sábado 5 dic, 00:00 a domingo 6 dic, 09:00',
       },
       {
         iniciaEn: fechaUtc('2026-12-28', '00:00', '+01:00').toISOString(),
         terminaEn: fechaUtc('2027-01-04', '00:00', '+01:00').toISOString(),
-        esperado: 'lun 28 dic a dom 3 ene',
+        esperado: 'lunes 28 dic a domingo 3 ene',
       },
     ];
 
     let bloqueoRechazableId = '';
     for (const caso of casos) {
       const creado = await crear({ iniciaEn: caso.iniciaEn, terminaEn: caso.terminaEn });
-      if (caso.esperado === 'lun 28 dic a dom 3 ene') {
+      if (caso.esperado === 'lunes 28 dic a domingo 3 ene') {
         bloqueoRechazableId = creado.id;
       }
       // RN-AGE-C (T10.142): los casos comparten fechas para probar los formatos de rangoLocal,
@@ -466,7 +466,7 @@ describe('D-113 (T10.135): texto rangoLocal en avisos de bloqueos', () => {
     await esperarAvisosBloqueoEnCurso();
 
     expect(envio.avisosA(T_CARLOS).map((aviso) => aviso.cuerpo)).toContain(
-      'Tu bloqueo del lun 28 dic a dom 3 ene no fue aprobado. Ese horario vuelve a estar disponible.',
+      'Tu bloqueo del lunes 28 dic a domingo 3 ene no fue aprobado. Ese horario vuelve a estar disponible.',
     );
   });
 });

@@ -216,9 +216,9 @@ describe('T10.45 (AUT-09, RN-NOT-E, D-84): aislamiento por barberia, roles, curs
       { barberiaId: IDS_PRUEBA.barberia, enviarPush: false },
     );
     await enviarAvisoAUsuario(IDS_PRUEBA.propietario, {
-      titulo: 'Recordatorio',
+      titulo: 'Cita cancelada',
       cuerpo: 'Corte en otra barberia',
-      datos: { tipo: 'RECORDATORIO_CITA', citaId: randomUUID() },
+      datos: { tipo: 'CITA_CANCELADA', citaId: randomUUID() },
     });
 
     const filaPanel = await baseDatos.notificacion.findFirstOrThrow({
@@ -234,7 +234,7 @@ describe('T10.45 (AUT-09, RN-NOT-E, D-84): aislamiento por barberia, roles, curs
       .set(auth(IDS_PRUEBA.propietario));
     expect(bandejaApp.status).toBe(200);
     expect(bandejaApp.body.datos).toHaveLength(1);
-    expect(bandejaApp.body.datos[0].tipo).toBe('RECORDATORIO_CITA');
+    expect(bandejaApp.body.datos[0].tipo).toBe('CITA_CANCELADA');
     expect(bandejaApp.body.meta.noLeidas).toBe(1);
 
     // Desde la app no se puede marcar una notificacion del panel (404) ni se toca con /notificaciones/leidas.

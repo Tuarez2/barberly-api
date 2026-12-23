@@ -161,7 +161,7 @@ Panel 2.0 (`docs/especificaciones/panel-2.md`): menú lateral con íconos en dos
 ### Barlis Premium · Fase 1 A
 
 - **Panel.** Barbería muestra el título arriba y, desde `lg`, el formulario a dos tercios con vista previa fija a un tercio. El acceso identifica el panel en Iniciar sesión y Registro. Recuperar clave y Acción de cuenta comparten la marca Barlis. El menú lateral recuerda el tema y los grupos plegados, con Perfil y Cerrar sesión al pie.
-- **Notificaciones.** En las tres bandejas, el punto rojo y el título en negrita indican que un aviso está sin leer. El cuerpo de los nuevos avisos aporta los datos de la cita.
+- **Notificaciones.** En las tres bandejas, el punto y el título en negrita indican que un aviso está sin leer. El cuerpo de los nuevos avisos aporta los datos de la cita y, al cliente, la barbería. En las bandejas de la app (cliente y barbero, D-126) quedan filas iguales sin tarjeta, una barra superior con «N sin leer» y «Marcar leídas» (o «Todo leído»), ajustes con la tuerca, hora «17:00» / «Ayer» / «15 dic», y solo el último aviso de cada cita; el círculo de deslizar solo sale al deslizar.
 - **Cliente.** El acceso a Descubre tu estilo está encima de las pestañas. La acción para adjuntar una foto aparece en Revisa tu cita y, cuando falta la foto, en el detalle de cita. Dónde hacértelo muestra las fotos disponibles. El anticipo pendiente resume el importe, el saldo y el plazo de devolución, con las condiciones desplegables y un estado visible mientras abre el pago.
 - **Barbero.** Hoy protege la zona segura superior y ofrece una acción compacta por hueco libre. Semana evolucionó al diseño Premium con navegación entre semanas, resumen con anillo y `FranjaDia` (D-113).
 

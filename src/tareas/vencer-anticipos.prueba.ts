@@ -22,6 +22,7 @@ import {
   IDS_PRUEBA,
   idPrueba,
   limpiarBase,
+  POLITICA_ANTICIPO_DE_PRUEBA,
 } from '../pruebas/fabricas';
 import { detenerTareas, ejecutarTrabajo, iniciarTareas, vencerAnticipos } from './index';
 
@@ -76,7 +77,7 @@ afterAll(async () => {
 });
 
 describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
-  it('RN-34: cancela PENDIENTE vencidas en todas las barberias, audita, borra foto y avisa a cliente y barbero', async () => {
+  it('RN-34, D-126: cancela PENDIENTE vencidas en todas las barberias, audita, borra foto y avisa solo al cliente', async () => {
     const vencidaCentro = await crearCitaDePrueba({
       barberiaId: CENTRO,
       perfilBarberoId: CARLOS,
@@ -84,6 +85,7 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       clienteId: CLIENTE,
       iniciaEn: INICIO_FUTURO,
       estado: 'PENDIENTE',
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
       anticipoVenceEn: new Date(AHORA.getTime() - MINUTO),
       creadoEn: new Date(AHORA.getTime() - 16 * MINUTO),
     });
@@ -101,6 +103,7 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       clienteId: ANA,
       iniciaEn: INICIO_FUTURO,
       estado: 'PENDIENTE',
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
       anticipoVenceEn: new Date(AHORA.getTime() - 5 * MINUTO),
       creadoEn: new Date(AHORA.getTime() - 20 * MINUTO),
     });
@@ -113,6 +116,7 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       clienteId: ANA,
       iniciaEn: new Date(INICIO_FUTURO.getTime() + 60 * MINUTO),
       estado: 'PENDIENTE',
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
       anticipoVenceEn: AHORA,
       creadoEn: new Date(AHORA.getTime() - 15 * MINUTO),
     });
@@ -125,6 +129,7 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       clienteId: CLIENTE,
       iniciaEn: new Date(INICIO_FUTURO.getTime() + 120 * MINUTO),
       estado: 'PENDIENTE',
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
       anticipoVenceEn: new Date(AHORA.getTime() + 10 * MINUTO),
       creadoEn: new Date(AHORA.getTime() - 5 * MINUTO),
     });
@@ -184,43 +189,36 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
 
     // Foto eliminada del almacen tras el commit (RN-AGE-A).
     await envio.esperar(
-      () =>
-        avisosA(T_CLIENTE).length > 0 &&
-        avisosA(T_CARLOS).length > 0 &&
-        avisosA(T_ANA).length > 0 &&
-        avisosA(T_ANDRES).length > 0,
-      'CITA_CANCELADA para clientes y barberos de las citas vencidas',
+      () => avisosA(T_CLIENTE).length > 0 && avisosA(T_ANA).length > 1,
+      'Tu reserva venció para los clientes de las citas vencidas',
     );
+    await envio.esperarSilencio();
     expect(almacen.eliminados).toEqual([claveFoto]);
     expect(await almacen.listar(`citas/${vencidaCentro.id}/`)).toEqual([]);
 
-    // Avisos CITA_CANCELADA a cliente y barbero (el sistema no excluye a nadie).
+    // D-126: una reserva que nunca se confirmó avisa solo a su cliente («Tu reserva venció»); ni los
+    // barberos ni el panel se enteran.
     expect(avisosA(T_CLIENTE)).toEqual([
       expect.objectContaining({
+        titulo: 'Tu reserva venció',
         datos: { tipo: 'CITA_CANCELADA', citaId: vencidaCentro.id },
       }),
     ]);
-    expect(avisosA(T_CARLOS)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          datos: { tipo: 'CITA_CANCELADA', citaId: vencidaCentro.id },
-        }),
-        expect.objectContaining({ datos: { tipo: 'CITA_CANCELADA', citaId: limiteExacto.id } }),
-      ]),
-    );
     expect(avisosA(T_ANA)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
+          titulo: 'Tu reserva venció',
           datos: { tipo: 'CITA_CANCELADA', citaId: vencidaNorte.id },
         }),
-        expect.objectContaining({ datos: { tipo: 'CITA_CANCELADA', citaId: limiteExacto.id } }),
+        expect.objectContaining({
+          titulo: 'Tu reserva venció',
+          datos: { tipo: 'CITA_CANCELADA', citaId: limiteExacto.id },
+        }),
       ]),
     );
-    expect(avisosA(T_ANDRES)).toEqual([
-      expect.objectContaining({
-        datos: { tipo: 'CITA_CANCELADA', citaId: vencidaNorte.id },
-      }),
-    ]);
+    expect(avisosA(T_CARLOS)).toEqual([]);
+    expect(avisosA(T_ANDRES)).toEqual([]);
+    expect(await baseDatos.notificacion.count({ where: { barberiaId: { not: null } } })).toBe(0);
   });
 
   it('RN-34 (idempotencia): repetir vencerAnticipos no duplica auditoria ni avisos', async () => {
@@ -231,21 +229,19 @@ describe('RN-34, RN-AGE-A, NOT-02: vencerAnticipos', () => {
       clienteId: CLIENTE,
       iniciaEn: INICIO_FUTURO,
       estado: 'PENDIENTE',
+      politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
       anticipoVenceEn: new Date(AHORA.getTime() - MINUTO),
       creadoEn: new Date(AHORA.getTime() - 16 * MINUTO),
     });
 
     expect(await vencerAnticipos()).toBe(1);
-    await envio.esperar(
-      () => avisosA(T_CLIENTE).length === 1 && avisosA(T_CARLOS).length === 1,
-      'primer aviso CITA_CANCELADA',
-    );
+    await envio.esperar(() => avisosA(T_CLIENTE).length === 1, 'primer aviso «Tu reserva venció»');
 
     expect(await vencerAnticipos()).toBe(0);
     await envio.esperarSilencio();
 
     expect(avisosA(T_CLIENTE)).toHaveLength(1);
-    expect(avisosA(T_CARLOS)).toHaveLength(1);
+    expect(avisosA(T_CARLOS)).toHaveLength(0);
     expect(await baseDatos.registroAuditoria.count({ where: { accion: 'ANTICIPO_VENCIDO' } })).toBe(
       1,
     );

@@ -42,6 +42,8 @@ import {
   avisarCambioServicioPropietario,
   avisarCita,
   enviarAvisoAUsuario,
+  rastrearAvisoSegundoPlano,
+  retirarAvisosDeCita,
   fechaLocal,
 } from '../notificaciones/servicio';
 import { aResena, puedeResenarCita, SELECCION_RESENA } from '../resenas/servicio';
@@ -1420,7 +1422,10 @@ export async function crearCita(clienteId: string, entrada: EntradaCrearCita): P
       // NOT-02, RN-NOT-A: tras el commit y sin esperar. Las vencidas (RN-34) avisan aunque la clave
       // estuviera repetida, porque su cancelacion si se confirmo.
       for (const vencidaId of resultado.vencidas.ids) avisarCita('CITA_CANCELADA', vencidaId);
-      if (resultado.creada) avisarCita('CITA_CREADA', resultado.fila.id);
+      // D-126: se decide con el estado que devolvió la transacción de creación, no releyendo la cita:
+      // una reserva con anticipo (PENDIENTE) no avisa; avisa el pago al confirmarla.
+      if (resultado.creada && resultado.fila.estado === 'CONFIRMADA')
+        avisarCita('CITA_CREADA', resultado.fila.id);
       return { cita: aCita(resultado.fila, resultado.instante), creada: resultado.creada };
     } catch (error) {
       // D-19: la restriccion de respaldo vio un cruce que la logica no detecto.
@@ -1906,6 +1911,8 @@ function avisarReprogramacion(
     cambioBarbero: boolean;
     anteriorUsuarioId: string;
     nuevoUsuarioId: string;
+    // D-126: una cita PENDIENTE por anticipo no avisa a nadie al reprogramarse.
+    confirmada: boolean;
   },
 ): void {
   const {
@@ -1917,7 +1924,12 @@ function avisarReprogramacion(
     cambioBarbero,
     anteriorUsuarioId,
     nuevoUsuarioId,
+    confirmada,
   } = datos;
+  // RN-NOT-B, D-126: el cliente no recibe aviso por su propio cambio y se borran sus avisos
+  // anteriores de la cita (su «Cita confirmada» ya tiene otra fecha).
+  rastrearAvisoSegundoPlano(retirarAvisosDeCita(clienteId, citaId));
+  if (!confirmada) return;
   const detalleAnterior = `${servicioNombre}, ${fechaLocal(anteriorIniciaEn, zona)}`;
   const detalleNuevo = `${servicioNombre}, ${fechaLocal(nuevaIniciaEn, zona)}`;
   const envios: Array<
@@ -1962,14 +1974,17 @@ function avisarReprogramacion(
   for (const [usuarioDestino, aviso] of envios) {
     // Nunca al cliente (es quien actua), tampoco si un barbero reservo consigo mismo.
     if (usuarioDestino === clienteId) continue;
-    void enviarAvisoAUsuario(usuarioDestino, aviso).catch((error: unknown) =>
-      registro.error(
-        {
-          tipo: aviso.datos.tipo,
-          citaId,
-          error: error instanceof Error ? error.message : 'desconocido',
-        },
-        'No se pudo enviar el aviso push de reprogramacion',
+    rastrearAvisoSegundoPlano(
+      enviarAvisoAUsuario(usuarioDestino, aviso, { iniciaEn: nuevaIniciaEn }).catch(
+        (error: unknown) =>
+          registro.error(
+            {
+              tipo: aviso.datos.tipo,
+              citaId,
+              error: error instanceof Error ? error.message : 'desconocido',
+            },
+            'No se pudo enviar el aviso push de reprogramacion',
+          ),
       ),
     );
   }
@@ -2266,6 +2281,7 @@ export async function reprogramarCita(
         cambioBarbero: resultado.cambioBarbero,
         anteriorUsuarioId: resultado.anteriorUsuarioId,
         nuevoUsuarioId: resultado.nuevoUsuarioId,
+        confirmada: resultado.fila.estado === 'CONFIRMADA',
       });
       return aCita(resultado.fila, resultado.instante);
     } catch (error) {
@@ -2313,6 +2329,7 @@ function avisarCambioServicio(
     servicioNuevo: string;
     iniciaEn: Date;
     zona: string;
+    barberiaNombre: string;
     barberoUsuarioId: string;
     clienteId: string | null;
     clienteNombreCorto: string | null;
@@ -2325,28 +2342,39 @@ function avisarCambioServicio(
     servicioNuevo,
     iniciaEn,
     zona,
+    barberiaNombre,
     barberoUsuarioId,
     clienteId,
     clienteNombreCorto,
   } = datos;
-  const aviso = {
+  const cuando = fechaLocal(iniciaEn, zona);
+  const avisoBarbero = {
     titulo: 'Servicio de cita cambiado',
-    cuerpo: `${servicioAnterior} → ${servicioNuevo}, ${fechaLocal(iniciaEn, zona)}`,
+    cuerpo: `${servicioAnterior} → ${servicioNuevo}, ${cuando}`,
     datos: { tipo: 'CITA_SERVICIO_CAMBIADO' as const, citaId },
+  };
+  // D-126: todo aviso al cliente sobre una cita dice la barbería.
+  const avisoCliente = {
+    ...avisoBarbero,
+    cuerpo: `${servicioAnterior} → ${servicioNuevo} en ${barberiaNombre} · ${cuando}`,
   };
   const destinos = new Set<string>([barberoUsuarioId]);
   if (clienteId !== null) destinos.add(clienteId);
-  destinos.delete(actorId);
+  // RN-NOT-B, D-126: quien cambia el servicio no recibe aviso y pierde los anteriores de esa cita.
+  if (destinos.delete(actorId)) rastrearAvisoSegundoPlano(retirarAvisosDeCita(actorId, citaId));
 
   for (const usuarioDestino of destinos) {
-    void enviarAvisoAUsuario(usuarioDestino, aviso).catch((error: unknown) =>
-      registro.error(
-        {
-          tipo: aviso.datos.tipo,
-          citaId,
-          error: error instanceof Error ? error.message : 'desconocido',
-        },
-        'No se pudo enviar el aviso push de cambio de servicio',
+    const aviso = usuarioDestino === clienteId ? avisoCliente : avisoBarbero;
+    rastrearAvisoSegundoPlano(
+      enviarAvisoAUsuario(usuarioDestino, aviso).catch((error: unknown) =>
+        registro.error(
+          {
+            tipo: aviso.datos.tipo,
+            citaId,
+            error: error instanceof Error ? error.message : 'desconocido',
+          },
+          'No se pudo enviar el aviso push de cambio de servicio',
+        ),
       ),
     );
   }
@@ -2633,6 +2661,7 @@ export async function cambiarServicioCita(
         servicioNuevo: resultado.fila.servicio.nombre,
         iniciaEn: resultado.fila.iniciaEn,
         zona: resultado.fila.barberia.zonaHoraria,
+        barberiaNombre: resultado.fila.barberia.nombre,
         barberoUsuarioId: resultado.barberoUsuarioId,
         clienteId: resultado.clienteId,
         clienteNombreCorto: resultado.clienteNombreCorto,

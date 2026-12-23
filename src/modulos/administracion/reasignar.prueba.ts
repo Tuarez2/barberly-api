@@ -25,6 +25,7 @@ import {
   IDS_PRUEBA,
   idPrueba,
   limpiarBase,
+  POLITICA_ANTICIPO_DE_PRUEBA,
 } from '../../pruebas/fabricas';
 import { cabeceraDePrueba, tokenDePrueba } from '../../pruebas/sesiones';
 
@@ -328,12 +329,32 @@ describe('ADM-09, RN-PNL-B, D-64: PATCH /api/v1/citas/:id/reasignar', () => {
     ]);
     expect(avisosA(T_CLIENTE)).toEqual([
       {
-        titulo: expect.any(String),
-        cuerpo: expect.stringContaining('Diego'),
+        titulo: 'Tu cita cambió de barbero',
+        // D-126: todo aviso al cliente sobre una cita nombra la barberia.
+        cuerpo: expect.stringMatching(
+          /^Diego te atenderá · Corte.+ en Barberia Centro · martes 8 dic, 10:00\.$/,
+        ),
         datos: { tipo: 'CITA_CREADA', citaId: id },
       },
     ]);
     expect(destinos()).toEqual([T_LUIS, T_DIEGO, T_CLIENTE].sort());
+  });
+
+  it('D-126: reasignar una PENDIENTE por anticipo no avisa a nadie y no deja avisos en la bandeja', async () => {
+    const id = await cita({ estado: 'PENDIENTE', hora: '11:00' });
+    await baseDatos.cita.update({
+      where: { id },
+      data: {
+        anticipoVenceEn: new Date(AHORA.getTime() + 15 * MINUTO),
+        politicaAnticipo: POLITICA_ANTICIPO_DE_PRUEBA,
+      },
+    });
+
+    await reasignar(id);
+    await envio.esperarSilencio();
+
+    expect(envio.enviados).toEqual([]);
+    expect(await baseDatos.notificacion.count()).toBe(0);
   });
 
   it('D-67: una cita sin cuenta avisa solo a Luis y a Diego (nunca a un cliente sin cuenta)', async () => {

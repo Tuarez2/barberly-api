@@ -823,11 +823,20 @@ describe('NOT-02, RN-NOT-A, RN-NOT-B: avisos de Registrar cita', () => {
       () => avisosA(T_LUIS).length > 0 && avisosA(T_CLIENTE).length > 0,
       'CITA_CREADA para Luis y el cliente',
     );
-    for (const token of [T_LUIS, T_CLIENTE]) {
-      expect(avisosA(token), token).toEqual([
-        expect.objectContaining({ datos: { tipo: 'CITA_CREADA', citaId: cita.id } }),
-      ]);
-    }
+    expect(avisosA(T_LUIS)).toEqual([
+      expect.objectContaining({
+        titulo: 'Nueva cita',
+        datos: { tipo: 'CITA_CREADA', citaId: cita.id },
+      }),
+    ]);
+    // D-126: el cliente recibe «Cita confirmada» y el aviso nombra la barberia.
+    expect(avisosA(T_CLIENTE)).toEqual([
+      expect.objectContaining({
+        titulo: 'Cita confirmada',
+        cuerpo: expect.stringContaining('en Barberia Centro · '),
+        datos: { tipo: 'CITA_CREADA', citaId: cita.id },
+      }),
+    ]);
     expect(destinos()).toEqual([T_LUIS, T_CLIENTE].sort());
   });
 

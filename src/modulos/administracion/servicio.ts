@@ -79,7 +79,13 @@ import {
   SELECCION_CITA_AGENDA,
   zonaValida,
 } from '../agenda/servicio';
-import { enviarAvisoAUsuario, avisarCita, fechaLocal } from '../notificaciones/servicio';
+import {
+  enviarAvisoAUsuario,
+  avisarCita,
+  fechaLocal,
+  rastrearAvisoSegundoPlano,
+  retirarAvisosDeCita,
+} from '../notificaciones/servicio';
 import {
   aCita,
   cargarRango,
@@ -2308,44 +2314,6 @@ function buscarCitaPorClave(
   });
 }
 
-// Tras el commit y sin esperar (RN-NOT-A). Avisa al barbero asignado y al cliente con cuenta, nunca a
-// quien actua (RN-NOT-B) ni a un cliente sin cuenta (clienteId nulo).
-function avisarCitaRegistrada(citaId: string, actorId: string): void {
-  const registrarFallo = (error: unknown) =>
-    registro.error(
-      {
-        tipo: 'CITA_CREADA',
-        citaId,
-        error: error instanceof Error ? error.message : 'desconocido',
-      },
-      'No se pudo enviar el aviso push de la cita',
-    );
-  void (async () => {
-    const cita = await baseDatos.cita.findUnique({
-      where: { id: citaId },
-      select: {
-        clienteId: true,
-        iniciaEn: true,
-        servicio: { select: { nombre: true } },
-        barberia: { select: { zonaHoraria: true } },
-        perfilBarbero: { select: { membresia: { select: { usuarioId: true } } } },
-      },
-    });
-    if (!cita) return;
-    const destinos = new Set([cita.perfilBarbero.membresia.usuarioId]);
-    if (cita.clienteId) destinos.add(cita.clienteId);
-    destinos.delete(actorId);
-    const aviso = {
-      titulo: 'Nueva cita',
-      cuerpo: `${cita.servicio.nombre} · ${fechaLocal(cita.iniciaEn, cita.barberia.zonaHoraria)}.`,
-      datos: { tipo: 'CITA_CREADA' as const, citaId },
-    };
-    await Promise.all(
-      [...destinos].map((usuarioId) => enviarAvisoAUsuario(usuarioId, aviso).catch(registrarFallo)),
-    );
-  })().catch(registrarFallo);
-}
-
 export async function registrarCita(
   contexto: ContextoAdministracion,
   entrada: EntradaRegistrarCita,
@@ -2479,7 +2447,10 @@ export async function registrarCita(
       const resultado = await baseDatos.$transaction(registrar, OPCIONES_TRANSACCION);
       eliminarFotosReferencia(resultado.vencidas.fotos);
       for (const vencidaId of resultado.vencidas.ids) avisarCita('CITA_CANCELADA', vencidaId);
-      if (resultado.creada) avisarCitaRegistrada(resultado.fila.id, usuarioId);
+      // RN-NOT-A, RN-NOT-B, D-126: el barbero asignado recibe «Nueva cita» y el cliente con cuenta
+      // «Cita confirmada»; nunca quien registra. La cita del personal nace CONFIRMADA.
+      if (resultado.creada)
+        avisarCita('CITA_CREADA', resultado.fila.id, false, { actorId: usuarioId });
       return { cita: aCita(resultado.fila, resultado.instante), creada: resultado.creada };
     } catch (error) {
       // D-19: la restriccion de respaldo vio un cruce.
@@ -2553,11 +2524,18 @@ function avisarReasignacion(
     nuevoNombre: string;
     zona: string;
     iniciaEn: Date;
+    barberiaNombre: string;
+    // D-126: una cita PENDIENTE por anticipo no avisa a nadie al reasignarse.
+    confirmada: boolean;
     avisos: ResultadoReasignacion['avisos'];
   },
 ): void {
-  const { citaId, texto, nuevoNombre, zona, iniciaEn, avisos } = datos;
-  const detalle = `${texto}, ${fechaLocal(iniciaEn, zona)}`;
+  const { citaId, texto, nuevoNombre, zona, iniciaEn, barberiaNombre, confirmada, avisos } = datos;
+  // RN-NOT-B, D-126: quien reasigna no recibe aviso y pierde los anteriores de esa cita.
+  rastrearAvisoSegundoPlano(retirarAvisosDeCita(actorId, citaId));
+  if (!confirmada) return;
+  const cuando = fechaLocal(iniciaEn, zona);
+  const detalle = `${texto}, ${cuando}`;
   const envios: Array<
     [
       string,
@@ -2590,21 +2568,23 @@ function avisarReasignacion(
       avisos.clienteId,
       {
         titulo: 'Tu cita cambió de barbero',
-        cuerpo: `${nuevoNombre} te atenderá · ${detalle}.`,
+        cuerpo: `${nuevoNombre} te atenderá · ${texto} en ${barberiaNombre} · ${cuando}.`,
         datos: { tipo: 'CITA_CREADA', citaId },
       },
     ]);
   }
   for (const [usuarioId, aviso] of envios) {
     if (usuarioId === actorId) continue;
-    void enviarAvisoAUsuario(usuarioId, aviso).catch((error: unknown) =>
-      registro.error(
-        {
-          tipo: aviso.datos.tipo,
-          citaId,
-          error: error instanceof Error ? error.message : 'desconocido',
-        },
-        'No se pudo enviar el aviso push de la cita',
+    rastrearAvisoSegundoPlano(
+      enviarAvisoAUsuario(usuarioId, aviso, { iniciaEn }).catch((error: unknown) =>
+        registro.error(
+          {
+            tipo: aviso.datos.tipo,
+            citaId,
+            error: error instanceof Error ? error.message : 'desconocido',
+          },
+          'No se pudo enviar el aviso push de la cita',
+        ),
       ),
     );
   }
@@ -2776,6 +2756,8 @@ export async function reasignarCita(
         nuevoNombre: resultado.fila.perfilBarbero.nombreVisible,
         zona: resultado.fila.barberia.zonaHoraria,
         iniciaEn: resultado.fila.iniciaEn,
+        barberiaNombre: resultado.fila.barberia.nombre,
+        confirmada: resultado.fila.estado === 'CONFIRMADA',
         avisos: resultado.avisos,
       });
       return aCita(resultado.fila, resultado.instante);

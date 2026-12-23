@@ -57,12 +57,10 @@ export const limitarInvitacionesPorBarberia = rateLimit({
   },
 });
 
-// D-115: IP del invitado para las claves de limite. Usa req.ip (que respeta `trust proxy`,
-// PROXIES_CONFIABLES) y agrupa IPv6 por subred para que cambiar de direccion no evada el limite.
-function claveInvitadoPorIp(ip: string | undefined): string {
-  return `ip:${ipKeyGenerator(ip ?? 'desconocida')}`;
-}
-
+// D-115: la clave del invitado usa req.ip (que respeta `trust proxy`, PROXIES_CONFIABLES) y agrupa
+// IPv6 por subred con ipKeyGenerator para que cambiar de direccion no evada el limite. La llamada
+// va escrita dentro de cada keyGenerator: express-rate-limit lee el texto de la funcion y, si ve
+// `req.ip` sin `ipKeyGenerator`, avisa con ERR_ERL_KEY_GEN_IPV6 aunque la clave sea correcta.
 // D-115: lectura publica sin sesion (GET de barberias, servicios, barberos, portafolio y resenas):
 // 120 por minuto por IP sumando todas esas rutas. Solo cuenta a los invitados; con sesion se salta y
 // siguen los limites de siempre. Va despues de autenticarOpcional.
@@ -75,7 +73,7 @@ export const limitarLecturaPublicaPorIp = rateLimit({
   legacyHeaders: false,
   identifier: 'lectura-publica-ip',
   skip: (req) => req.usuario !== undefined,
-  keyGenerator: (req) => claveInvitadoPorIp(req.ip),
+  keyGenerator: (req) => `ip:${ipKeyGenerator(req.ip ?? 'desconocida')}`,
   handler: (_req, _res, next) => {
     next(demasiadasSolicitudes());
   },
@@ -93,7 +91,7 @@ export const limitarLibreHoyPorUsuario = rateLimit({
   legacyHeaders: false,
   identifier: 'libre-hoy-usuario',
   skip: (req) => req.query.libreHoy !== 'true',
-  keyGenerator: (req) => req.usuario?.id ?? claveInvitadoPorIp(req.ip),
+  keyGenerator: (req) => req.usuario?.id ?? `ip:${ipKeyGenerator(req.ip ?? 'desconocida')}`,
   handler: (_req, _res, next) => {
     next(demasiadasSolicitudes());
   },

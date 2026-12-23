@@ -27,7 +27,7 @@ import { funcionalidadDisponible } from '../../compartido/plan';
 import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import type { Prisma } from '../../generado/prisma/client';
-import { avisarCita } from '../notificaciones/servicio';
+import { avisarCita, avisarPagoTardio } from '../notificaciones/servicio';
 import { eliminarFotosReferencia } from '../reservas/servicio';
 import {
   anticipoPausadoPorDevoluciones,
@@ -362,10 +362,18 @@ async function procesarAviso(aviso: AvisoPago) {
       barberiaId: pago.barberiaId,
       devolucion,
       cancelada: pendiente && !confirmar,
+      // D-126: los avisos dependen del cambio de estado de la cita, no del proveedor de pago.
+      confirmada: confirmar,
+      pagoTardio: devolver && (pendiente || pago.cita.estado === 'CANCELADA'),
+      pagoRechazado: pendiente && !confirmar && Boolean(vigente) && !aprobado,
+      monto: cobro.monto,
       foto: pago.cita.archivoFotoReferencia,
       ofrecerHorario: pendiente && !confirmar && vigente,
     };
   }, transaccion);
+  // D-126: tras el commit y una sola vez (la segunda vía vuelve antes de llegar aquí).
+  if (resultado?.confirmada) avisarCita('CITA_CREADA', resultado.citaId);
+  if (resultado?.pagoTardio) avisarPagoTardio(resultado.citaId, resultado.monto);
   if (resultado?.cancelada) {
     if (resultado.ofrecerHorario)
       void import('../../tareas/ofrecer-horarios-liberados')
@@ -377,7 +385,12 @@ async function procesarAviso(aviso: AvisoPago) {
           );
         });
     if (resultado.foto) eliminarFotosReferencia([resultado.foto]);
-    avisarCita('CITA_CANCELADA', resultado.citaId, resultado.devolucion !== null);
+    // Un pago tardío ya avisó al cliente con su propio texto; el barbero y el panel nunca se enteran
+    // de una reserva que no se confirmó.
+    if (!resultado.pagoTardio)
+      avisarCita('CITA_CANCELADA', resultado.citaId, resultado.devolucion !== null, {
+        causa: resultado.pagoRechazado ? 'PAGO_RECHAZADO' : 'VENCIDA',
+      });
   }
   if (resultado?.devolucion)
     await procesarReversoPendiente(resultado.devolucion, resultado.barberiaId);
