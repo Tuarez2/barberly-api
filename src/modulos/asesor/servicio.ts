@@ -72,6 +72,11 @@ import {
 } from './esquemas';
 import type { FormularioPruebatelo } from './imagen';
 import { exigirClienteConectado } from './cancelacion';
+import {
+  filtrarEstilosRecomendados,
+  MAXIMO_RECOMENDACIONES,
+  recortarMotivo,
+} from './recomendaciones';
 
 const ESTILOS_POR_CODIGO = new Map<CodigoEstiloCorte, EstiloCorte>(
   ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo]),
@@ -130,21 +135,6 @@ export async function cambiarConsentimientoIa(
 // D-34, D-76, D-102: los periodos de los limites son el dia (tope de analisis) y el mes calendario
 // (Pruebatelo) de America/Guayaquil, sin importar la barberia.
 const ZONA_LIMITE = 'America/Guayaquil';
-// RN-30, T5.13
-const MAXIMO_RECOMENDACIONES = 3;
-const MAXIMO_MOTIVO = 120;
-
-// Recorta a 120 caracteres en el ultimo espacio y agrega "…" sin cortar palabras a la mitad.
-function recortarMotivo(motivo: string): string {
-  const limpio = motivo.trim();
-  if (limpio.length <= MAXIMO_MOTIVO) return limpio.replace(/\p{Cs}/gu, '');
-  const base = limpio.slice(0, MAXIMO_MOTIVO - 1);
-  const ultimoEspacio = limpio[MAXIMO_MOTIVO - 1] === ' ' ? base.length : base.lastIndexOf(' ');
-  const corte = ultimoEspacio > 0 ? base.slice(0, ultimoEspacio) : base;
-  // El corte por longitud no puede dejar medio emoji: la base no lo guarda.
-  return `${corte.replace(/\p{Cs}/gu, '').trimEnd()}…`;
-}
-
 const noEncontrada = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramos esa barbería');
 
 const iaNoDisponible = () =>
@@ -417,30 +407,6 @@ function pruebateloActivo(usuarioId: string): Promise<boolean> {
     );
 }
 
-// RN-30, D-49, T5.13: solo codigos de ESTILOS_CORTE, sin repetidos, en el orden del proveedor,
-// hasta 3 y con el motivo recortado a 120 caracteres en el ultimo espacio. D-128: la indicacion es
-// la de la IA si sirve y, si no, la base de la ficha.
-function filtrarEstilosRecomendados(
-  recomendaciones: SalidaValidadaAsesorEstilos['recomendaciones'],
-): { codigoEstilo: CodigoEstiloCorte; motivo: string; indicacionBarbero: string }[] {
-  const elegidas: { codigoEstilo: CodigoEstiloCorte; motivo: string; indicacionBarbero: string }[] =
-    [];
-  for (const recomendacion of recomendaciones) {
-    if (elegidas.length === MAXIMO_RECOMENDACIONES) break;
-    const codigo = recomendacion.codigoEstilo.trim().toLowerCase();
-    if (!esCodigoEstiloCorte(codigo)) continue;
-    if (elegidas.some((elegida) => elegida.codigoEstilo === codigo)) continue;
-    elegidas.push({
-      codigoEstilo: codigo,
-      motivo: recortarMotivo(recomendacion.motivo),
-      indicacionBarbero:
-        indicacionSegura(recomendacion.indicacionBarbero, MAXIMO_INDICACION_BARBERO) ??
-        FICHAS_CORTE[codigo].indicacionBase,
-    });
-  }
-  return elegidas;
-}
-
 // POST /asesor-estilo (D-48, D-49, D-76): analiza de 1 a 3 fotos contra ESTILOS_CORTE y guarda ConsultaEstilo
 // con barberiaId = null. Descuenta 1 solo si el analisis termina, con 1, 2 o 3 fotos (RN-IA-A).
 export async function recomendarEstiloApp(
@@ -460,7 +426,11 @@ export async function recomendarEstiloApp(
     );
   }
 
-  const elegidas = filtrarEstilosRecomendados(salida.recomendaciones);
+  const elegidas = filtrarEstilosRecomendados(
+    salida.recomendaciones,
+    esCodigoEstiloCorte,
+    (codigo) => FICHAS_CORTE[codigo].indicacionBase,
+  );
   const rasgos = {
     formaRostro: salida.rasgos.formaRostro,
     tipoCabello: salida.rasgos.tipoCabello,
