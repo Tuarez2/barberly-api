@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "admin:suscripcion": "tsx scripts/admin-suscripcion.ts",
+    "evaluar:cortes": "tsx --env-file-if-exists=.env scripts/evaluar-cortes.ts",
     "seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "semilla:demo": "tsx --env-file-if-exists=.env prisma/semilla-demo.ts",
     "semilla:firebase": "tsx --env-file-if-exists=.env prisma/semilla-firebase.ts",

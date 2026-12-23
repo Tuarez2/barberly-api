@@ -1,0 +1,181 @@
+// informe.html de la evaluacion (D-130): sin internet ni librerias. Las imagenes son los archivos de
+// la misma carpeta y «Copiar resumen» arma un texto sin ellas. Todo texto se escapa, tambien el de la IA.
+import type { CorteDiccionario } from '../../compartido/fichas-corte/diccionario';
+import type { UsoGemini } from '../../compartido/proveedores-ia/proveedor-gemini';
+
+export type FotoUsada = 'frente' | 'perfil';
+
+export interface ResultadoCorte {
+  corte: CorteDiccionario;
+  foto: FotoUsada;
+  duracionMs: number | null;
+  tokens: UsoGemini | null;
+  // Nombre del archivo de la imagen dentro de la carpeta; null si no hubo.
+  archivo: string | null;
+  error: string | null;
+}
+
+export interface ResultadoAnalisis {
+  fotos: string;
+  duracionMs: number | null;
+  tokens: UsoGemini | null;
+  rasgos: Record<string, string> | null;
+  elegidos: { codigo: string; nombre: string; motivo: string; indicacionBarbero: string }[];
+  error: string | null;
+}
+
+export interface DatosInforme {
+  fecha: string;
+  versionDiccionario: string;
+  versionInstrucciones: string;
+  modeloAnalisis: string;
+  modeloImagen: string;
+  limiteAppMs: number;
+  criterios: readonly string[];
+  aprobar: string;
+  analisis: ResultadoAnalisis | null;
+  cortes: readonly ResultadoCorte[];
+}
+
+const ENTIDADES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+const e = (texto: string) => texto.replace(/[&<>"']/g, (signo) => ENTIDADES[signo] ?? signo);
+
+const segundos = (ms: number | null) => (ms === null ? '—' : `${(ms / 1000).toFixed(1)} s`);
+
+function textoTokens(tokens: UsoGemini | null): string {
+  if (!tokens) return 'tokens: —';
+  const n = (valor: number | null) => valor ?? '—';
+  return `tokens: entrada ${n(tokens.promptTokenCount)}, salida ${n(tokens.candidatesTokenCount)}, razonamiento ${n(tokens.thoughtsTokenCount)}`;
+}
+
+function seccionAnalisis(analisis: ResultadoAnalisis): string {
+  const resumen = [
+    `Análisis (${analisis.fotos}) · ${segundos(analisis.duracionMs)} · ${textoTokens(analisis.tokens)}`,
+    ...(analisis.error ? [`Error: ${analisis.error}`] : []),
+    ...Object.entries(analisis.rasgos ?? {}).map(([nombre, valor]) => `${nombre}: ${valor}`),
+    ...analisis.elegidos.map(
+      (el) => `Elegido ${el.codigo}: ${el.motivo} | ${el.indicacionBarbero}`,
+    ),
+  ].join('\n');
+  const rasgos = Object.entries(analisis.rasgos ?? {})
+    .map(([nombre, valor]) => `<dt>${e(nombre)}</dt><dd>${e(valor)}</dd>`)
+    .join('');
+  const elegidos = analisis.elegidos
+    .map(
+      (el) =>
+        `<li><strong>${e(el.nombre)}</strong> (${e(el.codigo)})<br>${e(el.motivo)}<br><em>Dile a tu barbero:</em> ${e(el.indicacionBarbero)}</li>`,
+    )
+    .join('');
+  return `<section data-resumen="${e(resumen)}">
+<h2>Análisis con todos los cortes recomendables</h2>
+<p class="meta">Fotos: ${e(analisis.fotos)} · ${segundos(analisis.duracionMs)} · ${e(textoTokens(analisis.tokens))}</p>
+${analisis.error ? `<p class="error">${e(analisis.error)}</p>` : `<dl>${rasgos}</dl><ol>${elegidos}</ol>`}
+</section>`;
+}
+
+function seccionCorte(resultado: ResultadoCorte, indice: number, datos: DatosInforme): string {
+  const { corte, foto, duracionMs, tokens, archivo, error } = resultado;
+  const resumen = `${corte.codigo} · foto de ${foto} · ${segundos(duracionMs)} · ${textoTokens(tokens)}${error ? ` · ${error}` : ''}`;
+  const excede =
+    duracionMs !== null && duracionMs > datos.limiteAppMs
+      ? ` · <strong>en la app habría vencido (${segundos(datos.limiteAppMs)})</strong>`
+      : '';
+  const ficha = (
+    [
+      ['Laterales', corte.laterales],
+      ['Nuca', corte.nuca],
+      ['Arriba', corte.arriba],
+      ['Frente', corte.frente],
+      ['Debe verse', corte.debeVerse],
+      ['Dile a tu barbero', corte.indicacionBarbero],
+    ] as const
+  )
+    .map(([nombre, valor]) => `<dt>${nombre}</dt><dd>${e(valor)}</dd>`)
+    .join('');
+  const imagen = archivo
+    ? `<img src="${e(archivo)}" alt="Resultado">`
+    : `<p class="error">${e(error ?? 'Sin imagen')}</p>`;
+  const criterios = archivo
+    ? datos.criterios
+        .map(
+          (criterio, j) =>
+            `<fieldset><legend>${e(criterio)}</legend><label><input type="radio" name="c${indice}-${j}" value="Sí"> Sí</label> <label><input type="radio" name="c${indice}-${j}" value="No"> No</label></fieldset>`,
+        )
+        .join('')
+    : '';
+  return `<section data-resumen="${e(resumen)}">
+<h2>${e(corte.nombre)} <small>${e(corte.codigo)}</small></h2>
+<p class="meta">Foto usada: de ${foto} · ${segundos(duracionMs)} · ${e(textoTokens(tokens))}${excede}</p>
+<div class="par">
+<figure><img src="original-${foto}.jpg" alt="Original"><figcaption>Original (${foto})</figcaption></figure>
+<figure>${imagen}<figcaption>Resultado</figcaption></figure>
+</div>
+<dl>${ficha}</dl>
+${criterios}
+<label class="nota">Nota libre<textarea rows="2"></textarea></label>
+</section>`;
+}
+
+const ESTILOS = `body{font-family:system-ui,sans-serif;max-width:60rem;margin:auto;padding:1rem;color:#1b1b1b}
+section{border-top:1px solid #ccc;padding:1rem 0}.par{display:flex;gap:1rem}figure{margin:0;flex:1}
+img{width:100%;height:auto;border-radius:.5rem}dl{display:grid;grid-template-columns:9rem 1fr;gap:.25rem}dd{margin:0}
+dt,.meta,figcaption{color:#555;font-size:.9rem}fieldset{border:0;padding:.25rem 0;display:flex;gap:1rem;align-items:center}
+legend{float:left;width:24rem}.error{color:#a00;font-weight:600}textarea{display:block;width:100%}button{font-size:1rem;padding:.5rem 1rem}`;
+
+// Sin datos interpolados: todo lo lee del documento.
+const GUION = `document.getElementById('copiar').addEventListener('click', async () => {
+  const lineas = [document.body.dataset.cabecera];
+  for (const seccion of document.querySelectorAll('section[data-resumen]')) {
+    lineas.push('', seccion.dataset.resumen);
+    for (const grupo of seccion.querySelectorAll('fieldset')) {
+      const marcado = grupo.querySelector('input:checked');
+      lineas.push('- ' + grupo.querySelector('legend').textContent + ': ' + (marcado ? marcado.value : 'sin marcar'));
+    }
+    const nota = seccion.querySelector('textarea');
+    if (nota && nota.value.trim()) lineas.push('Nota: ' + nota.value.trim());
+  }
+  const salida = document.getElementById('resumen');
+  const aviso = document.getElementById('aviso');
+  salida.value = lineas.join('\\n');
+  salida.hidden = false;
+  salida.select();
+  try {
+    await navigator.clipboard.writeText(salida.value);
+    aviso.textContent = 'Copiado';
+  } catch {
+    aviso.textContent = 'Cópialo del cuadro';
+  }
+});`;
+
+export function generarInforme(datos: DatosInforme): string {
+  const cabecera = `Evaluación de cortes ${datos.fecha} · diccionario ${datos.versionDiccionario} · instrucciones ${datos.versionInstrucciones} · análisis ${datos.modeloAnalisis} · imagen ${datos.modeloImagen}`;
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Evaluación de cortes ${e(datos.fecha)}</title>
+<style>${ESTILOS}</style>
+</head>
+<body data-cabecera="${e(cabecera)}">
+<h1>Evaluación de cortes</h1>
+<p class="meta">${e(cabecera)}</p>
+<p>${e(datos.aprobar)}</p>
+${datos.analisis ? seccionAnalisis(datos.analisis) : ''}
+${datos.cortes.map((resultado, i) => seccionCorte(resultado, i, datos)).join('\n')}
+<section>
+<button type="button" id="copiar">Copiar resumen</button> <span id="aviso" role="status"></span>
+<textarea id="resumen" rows="16" readonly hidden></textarea>
+</section>
+<script>${GUION}</script>
+</body>
+</html>
+`;
+}
