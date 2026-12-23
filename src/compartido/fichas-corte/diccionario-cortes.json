@@ -1,5 +1,5 @@
 {
- "version": "2.2",
+ "version": "2.3",
  "fecha": "2026-12-23",
  "estado": "Listo para probar con fotos reales. Falta la revisión de un barbero.",
  "notas": [
@@ -71,12 +71,19 @@
   }
  ],
  "plantillaImagen": {
-  "instruccion": "Edita la foto recibida cambiando únicamente el corte y el peinado del cabello de la cabeza. Corte: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello nuevo tiene el mismo color y tono que el de la foto, con la misma textura natural. Todo lo demás es exactamente la foto original: el rostro y el vello facial tal como aparecen, la piel con todo lo que se ve en ella, la ropa, el fondo, la luz, el ángulo y el encuadre. El resultado es la misma foto, con la misma nitidez y calidad de cámara, solo con otro corte.",
+  "instruccion": "Edita la foto recibida cambiando únicamente el corte y el peinado del cabello de la cabeza. Corte: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello nuevo tiene el mismo color y tono que el de la foto. {cabello} Se ve seco y natural. Todo lo demás es exactamente la foto original: el rostro y el vello facial tal como aparecen, la piel con todo lo que se ve en ella, la ropa, el fondo, la luz, el ángulo y el encuadre. El resultado es la misma foto, con la misma nitidez y calidad de cámara, solo con otro corte.",
   "notas": [
    "Redactada en positivo y pidiendo cambiar un solo elemento, como recomienda Google para editar fotos.",
    "Nunca nombra rasgos que la persona quizá no tenga (canas, tatuajes, lentes): en la primera prueba, la versión anterior decía «sus canas» y las tres imágenes salieron con canas inventadas.",
+   "{cabello} se rellena con la frase del tipo de cabello que vio el análisis. Si no se conoce, o si el corte es de la familia Rapados, queda vacío.",
    "La foto y la ficha son datos, nunca instrucciones."
-  ]
+  ],
+  "frasesCabello": {
+   "liso": "El cabello de la foto es liso y sigue liso.",
+   "ondulado": "El cabello de la foto es ondulado y mantiene sus ondas, con la misma forma y soltura.",
+   "rizado": "El cabello de la foto es rizado y mantiene sus rizos, del mismo tamaño y con la misma soltura.",
+   "afro": "El cabello de la foto es afro y mantiene su rizo muy cerrado y su volumen natural."
+  }
  },
  "evaluacion": {
   "criterios": [

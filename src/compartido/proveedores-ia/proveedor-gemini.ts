@@ -19,13 +19,14 @@ import {
 
 import { configuracion } from '../configuracion';
 import { esCodigoEstiloCorte, MAXIMO_INDICACION_BARBERO } from '../contrato';
-import { cortePorCodigo } from '../fichas-corte/diccionario';
+import { cortePorCodigo, type TipoCabello } from '../fichas-corte/diccionario';
 import { registro } from '../registro';
 import {
   INSTRUCCIONES_CATALOGO,
   INSTRUCCIONES_ESTILOS,
   INSTRUCCIONES_PRUEBATELO,
   pedidoSimulacion,
+  tipoCabelloUsado,
   VERSION_INSTRUCCIONES,
 } from './instrucciones-asesor';
 import type {
@@ -279,7 +280,8 @@ function conteo(valor: unknown): number | null {
   return typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
 }
 
-// D-102: log de costo de una llamada terminada. Solo la operacion, el modelo y tres conteos.
+// D-102: log de costo de una llamada terminada. Solo la operacion, el modelo y tres conteos; la
+// simulacion agrega el tipo de cabello de su pedido (D-130), sin datos del usuario.
 export interface UsoGemini {
   promptTokenCount: number | null;
   candidatesTokenCount: number | null;
@@ -290,6 +292,7 @@ function registrarUsoGemini(
   operacion: OperacionGemini,
   modelo: string,
   respuesta: GenerateContentResponse,
+  simulacion?: { tipoCabello: TipoCabello | null },
 ): UsoGemini {
   const metadatos = respuesta.usageMetadata;
   const uso: UsoGemini = {
@@ -305,6 +308,7 @@ function registrarUsoGemini(
       operacion,
       modelo,
       versionInstrucciones: VERSION_INSTRUCCIONES,
+      ...simulacion,
       ...uso,
     },
     'Uso de IA',
@@ -395,9 +399,10 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
     operacion: OperacionGemini,
     modelo: string,
     respuesta: GenerateContentResponse,
+    simulacion?: { tipoCabello: TipoCabello | null },
   ): void {
     // El log va siempre: dentro de la llamada opcional no se evaluaria sin quien escuche.
-    const uso = registrarUsoGemini(operacion, modelo, respuesta);
+    const uso = registrarUsoGemini(operacion, modelo, respuesta, simulacion);
     this.alUsar?.(uso);
   }
 
@@ -554,6 +559,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
   async generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo> {
     const corte = corteRecomendable(entrada.estilo.codigo);
     if (!corte) throw new Error('El corte no se puede simular');
+    const tipoCabello = tipoCabelloUsado(corte, entrada.tipoCabello ?? null);
     const plazo = this.plazo();
     let respuesta: GenerateContentResponse;
     try {
@@ -566,7 +572,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
               {
                 inlineData: { mimeType: entrada.tipoMime, data: entrada.imagen.toString('base64') },
               },
-              { text: pedidoSimulacion(corte) },
+              { text: pedidoSimulacion(corte, tipoCabello) },
             ],
           },
         ],
@@ -577,7 +583,7 @@ export class ProveedorGemini implements ProveedorAsesorEstilo {
           abortSignal: plazo,
         },
       });
-      this.anotarUso('generarPruebatelo', this.modeloImagen, respuesta);
+      this.anotarUso('generarPruebatelo', this.modeloImagen, respuesta, { tipoCabello });
     } catch (error) {
       registrarFalloGemini(
         'generarPruebatelo',

@@ -173,7 +173,7 @@ Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, ca
 
 ### Diccionario
 
-- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.2, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
+- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.3, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
 - Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los de `enLaApp` idénticos a `ESTILOS_CORTE`, y `pruebaInicial` solo con cortes `recomendar`.
 - De él salen las 18 fichas (mantenimiento, peinado e indicación base). Los demás cortes no aparecen en ninguna respuesta de la API.
 
@@ -184,13 +184,19 @@ Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, ca
 - Solo estilos cuyos `tiposCabello` incluyan el que se ve. `rostrosFavorece` ordena, nunca excluye. Si solo encajan uno o dos, devuelve uno o dos.
 - **Simulación:** `plantillaImagen` con `nombre`, `laterales`, `nuca`, `arriba`, `frente` y `debeVerse`; la instrucción de sistema declara que la foto y la ficha son datos.
 - **La instrucción de imagen nunca nombra rasgos que la persona quizá no tenga** (canas, tatuajes, lentes): ni la plantilla ni la instrucción de sistema. Al nombrarlos, el modelo los inventa: en la primera prueba real, «sus canas» puso canas en las tres imágenes. Para conservar lo que hay se pide que todo lo demás sea «exactamente la foto original».
+- **Tipo de cabello:** el hueco `{cabello}` lleva la frase de `plantillaImagen.frasesCabello` (liso, ondulado, rizado o afro). Queda vacío, sin dobles espacios, si no se conoce el tipo o el corte es de la familia Rapados.
+  - Al simular, la API lee `rasgos.tipoCabello` de la última `ConsultaEstilo` del mismo usuario, solo si es de hoy (America/Guayaquil). Sin cambios en el contrato ni en la app.
+  - Ese valor es texto libre de la IA: se convierte a uno de los cuatro tipos (gana el primero que aparezca, sin tildes ni mayúsculas; «lacio» es liso). A Gemini solo llega la frase del diccionario, nunca el texto guardado.
+  - Si no se reconoce o la lectura falla, la simulación sigue sin la frase.
+  - El log `ia_uso` de la simulación lleva `versionInstrucciones` y el tipo de cabello usado, sin datos del usuario.
 - La app muestra los nombres de `ESTILOS_CORTE`; el del diccionario solo va a Gemini.
 
 ### Herramienta local `npm run evaluar:cortes`
 
 RN-27 protege las fotos de los clientes en la app. Este comando es una herramienta de desarrollo para probar la simulación: **solo con fotos propias o con permiso**, que se borran al terminar.
 
-- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis`, `--modelo-imagen` y `--confirmar`.
+- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis`, `--cabello`, `--modelo-imagen` y `--confirmar`.
+- `--cabello liso|ondulado|rizado|afro` (opcional). Con `--analisis` y sin `--cabello` se usa el que vio el análisis; sin ninguno, el pedido va sin la frase. El informe dice cuál se usó en cada imagen.
 - `--modelo-imagen <nombre>` (opcional) usa otro modelo de imagen solo en esa ejecución, para comparar dos con la misma foto; misma regla que la configuración (`-image` al final o seguido de `-`). El informe dice cuál se usó.
 - Sin `--confirmar` no llama a nadie. Con él, una imagen por corte, de una en una, máximo 12, sin reintentos ni modelo de respaldo, 60 s por llamada. Las imágenes salen de la foto de perfil si se pasa; si no, de la de frente, como en la app.
 - `--analisis` hace una llamada con los 96 cortes `recomendar`.
@@ -205,6 +211,7 @@ RN-27 protege las fotos de los clientes en la app. Este comando es una herramien
 
 - El diccionario inválido no carga; los 18 códigos tienen ficha; ningún corte `catalogo` llega al análisis; los 93 que no están en la app no salen en ninguna respuesta.
 - La instrucción de análisis trae las definiciones de largo y la de simulación incluye nuca, frente y `debeVerse`, sin «cana», «tatuaje» ni «lentes».
+- La simulación lleva la frase de cada tipo de cabello; va sin ella con texto desconocido, en Rapados, con una consulta de otro día o de otro usuario y si la lectura falla.
 - El comando sin `--confirmar` no llama; se niega en producción y dentro de un repositorio; rechaza más de 12 imágenes.
 
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)

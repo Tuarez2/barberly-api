@@ -36,8 +36,10 @@ import {
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { exigirCupoIntentoAsesor } from '../../compartido/limites';
+import type { TipoCabello } from '../../compartido/fichas-corte/diccionario';
 import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
 import { indicacionSegura } from '../../compartido/fichas-corte/indicacion';
+import { tipoCabelloDe } from '../../compartido/fichas-corte/tipo-cabello';
 import {
   barberiaAceptaReservas,
   errorBarberiaPausada,
@@ -905,12 +907,35 @@ export async function reservarPruebatelo(usuarioId: string): Promise<ReservaPrue
 }
 
 // Salida fuera del esquema Zod o bytes que no son del tipo declarado: IA_NO_DISPONIBLE.
+// D-130: el tipo de cabello del ultimo analisis de hoy (America/Guayaquil) del mismo usuario. El
+// texto guardado es libre y solo sale de aqui convertido a uno de los cuatro tipos. Si no hay, o la
+// lectura falla, la simulacion sigue sin la frase del cabello.
+async function tipoCabelloDeHoy(usuarioId: string): Promise<TipoCabello | null> {
+  const { inicio, renuevaEn } = diaLimite(ahora());
+  try {
+    const consulta = await baseDatos.consultaEstilo.findFirst({
+      where: { usuarioId, creadoEn: { gte: inicio, lt: renuevaEn } },
+      orderBy: { creadoEn: 'desc' },
+      select: { rasgos: true },
+    });
+    return tipoCabelloDe((consulta?.rasgos as { tipoCabello?: unknown } | undefined)?.tipoCabello);
+  } catch {
+    registro.warn(
+      { modulo: 'asesor', operacion: 'pruebatelo' },
+      'No se pudo leer el tipo de cabello',
+    );
+    return null;
+  }
+}
+
 async function generar(
   contexto: ContextoPruebatelo,
   { imagen, tipoMime }: ImagenRecibida,
 ): Promise<SalidaValidadaPruebatelo> {
+  const { usuarioId, estilo } = contexto;
+  const tipoCabello = await tipoCabelloDeHoy(usuarioId);
   const salida = await llamarProveedor('pruebatelo', () =>
-    proveedorAsesorEstilo().generarPruebatelo({ imagen, tipoMime, estilo: contexto.estilo }),
+    proveedorAsesorEstilo().generarPruebatelo({ imagen, tipoMime, estilo, tipoCabello }),
   );
   const resultado = esquemaSalidaPruebatelo.safeParse(salida);
   if (!resultado.success || tipoPorContenido(resultado.data.imagen) !== resultado.data.tipoMime) {

@@ -8,7 +8,11 @@ import { indicacionSegura } from './indicacion';
 
 export const LARGOS_CABELLO = ['rapado', 'corto', 'medio', 'largo'] as const;
 
-// Los huecos de plantillaImagen: cada uno se rellena con el campo del corte de igual nombre.
+export const TIPOS_CABELLO = ['liso', 'ondulado', 'rizado', 'afro'] as const;
+export type TipoCabello = (typeof TIPOS_CABELLO)[number];
+
+// Los huecos de plantillaImagen: cada uno se rellena con el campo del corte de igual nombre, salvo
+// {cabello}, que lleva la frase de frasesCabello.
 export const HUECOS_PLANTILLA = [
   'nombre',
   'laterales',
@@ -16,6 +20,7 @@ export const HUECOS_PLANTILLA = [
   'arriba',
   'frente',
   'debeVerse',
+  'cabello',
 ] as const;
 
 const texto = z.string().min(1);
@@ -61,7 +66,7 @@ const esquemaCorte = z.strictObject({
   ),
   debeVerse: texto,
   variantes: z.array(texto),
-  tiposCabello: z.array(z.enum(['liso', 'ondulado', 'rizado', 'afro'])).min(1),
+  tiposCabello: z.array(z.enum(TIPOS_CABELLO)).min(1),
   largoNecesario: z.enum(LARGOS_CABELLO),
   rostrosFavorece: z.array(
     z.enum(['ovalado', 'redondo', 'cuadrado', 'alargado', 'diamante', 'triangular']),
@@ -91,6 +96,7 @@ export const esquemaDiccionario = z
         `La plantilla debe tener exactamente los huecos ${HUECOS_PLANTILLA.join(', ')}`,
       ),
       notas: z.array(texto),
+      frasesCabello: z.record(z.enum(TIPOS_CABELLO), texto),
     }),
     evaluacion: z.strictObject({ criterios: z.array(texto).min(1), aprobar: texto }),
     pruebaInicial: z.strictObject({

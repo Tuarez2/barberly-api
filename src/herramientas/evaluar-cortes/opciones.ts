@@ -5,6 +5,8 @@ import {
   type CorteDiccionario,
   cortePorCodigo,
   DICCIONARIO,
+  type TipoCabello,
+  TIPOS_CABELLO,
 } from '../../compartido/fichas-corte/diccionario';
 import { MODELO_DE_IMAGEN } from '../../compartido/proveedores-ia/variables';
 
@@ -17,6 +19,7 @@ export const AYUDA = `Uso: npm run -s --logs-max=0 evaluar:cortes -- --foto <rut
   --cortes <a,b,c>       Códigos del diccionario (máximo ${MAXIMO_IMAGENES})
   --grupo <grupo>        corto, medio o largo: el largo que YA tiene la persona de la foto
   --analisis             Una llamada de análisis con todos los cortes recomendables
+  --cabello <tipo>       liso, ondulado, rizado o afro; sin esto, el que vea --analisis
   --modelo-imagen <m>    Otro modelo de imagen (-image) solo para esta ejecución
   --confirmar            Sin esto no se llama a nadie`;
 
@@ -29,6 +32,8 @@ export interface Opciones {
   cortes: CorteDiccionario[];
   analisis: boolean;
   confirmar: boolean;
+  // null: el que vea el analisis o, sin analisis, ninguno.
+  cabello: TipoCabello | null;
   // null: el de GEMINI_MODELO_IMAGEN.
   modeloImagen: string | null;
 }
@@ -42,6 +47,7 @@ function leerArgumentos(argv: readonly string[]) {
         perfil: { type: 'string' },
         cortes: { type: 'string' },
         grupo: { type: 'string' },
+        cabello: { type: 'string' },
         'modelo-imagen': { type: 'string' },
         analisis: { type: 'boolean', default: false },
         confirmar: { type: 'boolean', default: false },
@@ -81,6 +87,13 @@ function leerModeloImagen(modelo: string | undefined): string | null {
   return modelo;
 }
 
+function leerCabello(cabello: string | undefined): TipoCabello | null {
+  if (cabello === undefined) return null;
+  const tipo = TIPOS_CABELLO.find((uno) => uno === cabello);
+  if (!tipo) throw new ErrorUso('--cabello debe ser liso, ondulado, rizado o afro');
+  return tipo;
+}
+
 export function leerOpciones(argv: readonly string[]): Opciones {
   const valores = leerArgumentos(argv);
   if (!valores.foto) throw new ErrorUso('Falta --foto');
@@ -107,6 +120,7 @@ export function leerOpciones(argv: readonly string[]): Opciones {
     cortes,
     analisis: valores.analisis,
     confirmar: valores.confirmar,
+    cabello: leerCabello(valores.cabello),
     modeloImagen: leerModeloImagen(valores['modelo-imagen']),
   };
 }
