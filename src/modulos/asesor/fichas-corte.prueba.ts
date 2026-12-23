@@ -193,11 +193,14 @@ describe('D-128: indicacionBarbero no es de fiar', () => {
   });
 });
 
-describe('D-128: desde una barberia manda la primera etiqueta del servicio', () => {
+describe('D-128, D-131: sin cortes ofrecidos manda la primera etiqueta recomendable', () => {
   const ETIQUETADO = '10000000-0000-4000-8000-000000000e01';
   const SIN_ETIQUETA = '10000000-0000-4000-8000-000000000e02';
 
   beforeEach(async () => {
+    // Los servicios del escenario no marcan nada: ningun corte se ofrece (los de abajo no tienen
+    // barbero).
+    await baseDatos.servicio.updateMany({ data: { etiquetasEstilo: [] } });
     const base = { barberiaId: CENTRO, precio: '10.00', duracionMinutos: 30 };
     await baseDatos.servicio.create({
       data: { ...base, id: ETIQUETADO, nombre: 'Degradado', etiquetasEstilo: ['mullet', 'fade'] },

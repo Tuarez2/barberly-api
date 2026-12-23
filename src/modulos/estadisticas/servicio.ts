@@ -619,7 +619,8 @@ async function asesorDelPeriodo(contexto: ContextoEstadisticas, rango: RangoLoca
         AND (ce."barberiaId" = ${contexto.barberiaId}::uuid OR c.id IS NOT NULL)
     `,
     baseDatos.$queryRaw<{ servicioId: string; nombre: string; veces: number }[]>`
-      SELECT s.id::text AS "servicioId", s.nombre, COUNT(*)::int AS veces
+      -- D-131: dos cortes de una consulta pueden llevar al mismo servicio; cuenta una vez.
+      SELECT s.id::text AS "servicioId", s.nombre, COUNT(DISTINCT ce.id)::int AS veces
       FROM consultas_estilo ce
       CROSS JOIN LATERAL jsonb_array_elements(
         CASE WHEN jsonb_typeof(ce.recomendaciones) = 'array' THEN ce.recomendaciones ELSE '[]'::jsonb END

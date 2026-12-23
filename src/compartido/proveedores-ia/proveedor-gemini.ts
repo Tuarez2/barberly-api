@@ -18,7 +18,7 @@ import {
 } from '@google/genai';
 
 import { configuracion } from '../configuracion';
-import { esCodigoEstiloCorte, MAXIMO_INDICACION_BARBERO } from '../contrato';
+import { MAXIMO_INDICACION_BARBERO } from '../contrato';
 import { cortePorCodigo, type TipoCabello } from '../fichas-corte/diccionario';
 import { registro } from '../registro';
 import {
@@ -62,11 +62,14 @@ function fichaParaIa(corte: NonNullable<ReturnType<typeof corteRecomendable>>) {
   };
 }
 
-// El corte del servicio es el de su primera etiqueta, igual que en mantenimiento y peinado.
+// Por servicios (D-131: solo si la barberia no ofrece ningun corte): el corte de su primera etiqueta
+// recomendable, igual que en mantenimiento y peinado.
 function corteDelServicio(etiquetas: string | undefined) {
-  const codigo = etiquetas?.split(',').find(esCodigoEstiloCorte);
-  const corte = codigo ? corteRecomendable(codigo) : null;
-  return corte ? { corte: fichaParaIa(corte) } : {};
+  for (const codigo of etiquetas?.split(',') ?? []) {
+    const corte = corteRecomendable(codigo);
+    if (corte) return { corte: fichaParaIa(corte) };
+  }
+  return {};
 }
 
 // D-76: cada foto precedida por su rol, como dato; frente primero.
