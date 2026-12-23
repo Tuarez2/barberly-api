@@ -6,6 +6,7 @@ import {
   limpiarImagenEnMemoria,
   ocuparLecturaMultipart,
 } from '../../compartido/imagen-subida';
+import { ConsultaCancelada, senalDeCliente } from './cancelacion';
 import type { ConsultaBarberiasPorEstilo, EntradaConsentimientoIa } from './esquemas';
 import { LIMITE_DRENAJE_FOTOS_ASESOR, leerFormularioPruebatelo, leerFotosAsesor } from './imagen';
 import * as servicio from './servicio';
@@ -27,22 +28,27 @@ export async function cambiarConsentimientoIa(req: Request, res: Response): Prom
 export async function recomendarEstiloApp(req: Request, res: Response): Promise<void> {
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const usuarioId = req.usuario.id;
+  // D-129: se pide antes de leer las fotos, para no perder un cierre que llegue mientras tanto.
+  const senal = senalDeCliente(res);
   let liberarLectura: (() => void) | null = null;
   try {
     liberarLectura = await ocuparLecturaMultipart(req, res, usuarioId, LIMITE_DRENAJE_FOTOS_ASESOR);
     if (!liberarLectura) return;
     const lectura = await leerFotosAsesor(req, res);
-    if (lectura.conexionCortada) return;
+    if (lectura.conexionCortada || senal.aborted) return;
     const contexto = await servicio.prepararConsultaEstiloApp(usuarioId);
     const liberar = servicio.reservarConsultaEnCurso(usuarioId);
     try {
       const vigente = await servicio.confirmarLimiteDiario(contexto);
       const fotos = lectura.fotos();
-      const datos = await servicio.recomendarEstiloApp(vigente, fotos);
-      res.status(200).json({ datos });
+      const datos = await servicio.recomendarEstiloApp(vigente, fotos, senal);
+      if (!senal.aborted) res.status(200).json({ datos });
     } finally {
       liberar();
     }
+  } catch (error) {
+    // D-129: sin cliente no hay a quien responder y cancelar no es un error.
+    if (!(error instanceof ConsultaCancelada)) throw error;
   } finally {
     liberarLectura?.();
     limpiarImagenEnMemoria(req);
@@ -68,22 +74,26 @@ export async function recomendarEstilo(req: Request, res: Response): Promise<voi
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   const usuarioId = req.usuario.id;
   const barberiaId = typeof req.params.id === 'string' ? req.params.id : '';
+  // D-129: se pide antes de leer las fotos, para no perder un cierre que llegue mientras tanto.
+  const senal = senalDeCliente(res);
   let liberarLectura: (() => void) | null = null;
   try {
     liberarLectura = await ocuparLecturaMultipart(req, res, usuarioId, LIMITE_DRENAJE_FOTOS_ASESOR);
     if (!liberarLectura) return;
     const lectura = await leerFotosAsesor(req, res);
-    if (lectura.conexionCortada) return;
+    if (lectura.conexionCortada || senal.aborted) return;
     const contexto = await servicio.prepararConsultaEstilo(usuarioId, barberiaId);
     const liberar = servicio.reservarConsultaEnCurso(usuarioId);
     try {
       const vigente = await servicio.confirmarLimiteDiario(contexto);
       const fotos = lectura.fotos();
-      const datos = await servicio.recomendarEstilo(vigente, fotos);
-      res.status(200).json({ datos });
+      const datos = await servicio.recomendarEstilo(vigente, fotos, senal);
+      if (!senal.aborted) res.status(200).json({ datos });
     } finally {
       liberar();
     }
+  } catch (error) {
+    if (!(error instanceof ConsultaCancelada)) throw error;
   } finally {
     liberarLectura?.();
     limpiarImagenEnMemoria(req);

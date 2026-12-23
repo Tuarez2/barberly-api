@@ -336,6 +336,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AR | `funcionalidad/avisos-claros` | T10.200 a T10.204 | Avisos que no se repiten y dicen lo importante (D-126): sin pago no hay aviso, textos con barbería y día completo, recordatorios por zona, un aviso por cita en la bandeja y bandeja uniforme de cliente y barbero |
 | E4D.AS | `funcionalidad/camara-asesor` | T10.205 a T10.209 | Cámara del asesor: una sola guía y fotos que sirven (D-127): encabezado con salida clara y sin menú, guías fijas que coinciden con las reglas, un solo botón y textos con línea de apoyo |
 | E4D.AT | `funcionalidad/corte-ideal` | T10.210 a T10.215 | Tu corte ideal: una opción clara y qué decirle al barbero (D-128): lista con una sola opción abierta, fichas de corte en la API, imagen en un mismo marco, límites claros y la indicación en las notas de la cita |
+| E4D.AU | `funcionalidad/analizando-estilo` | T10.216 a T10.222 | «Analizando tu estilo» (D-129): pantalla completa con la foto y los puntos del rostro, cancelar de verdad en la API, 45 s en la app, topes de intentos y error con reintento sin repetir las fotos |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -560,6 +561,13 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.213 | App: marco único de imagen, generación por tarjeta, «Guardar» y aviso al salir | IA-10, RN-27, D-72, D-128 | `funcionalidad/corte-ideal` | T10.212 | hecha |
 | T10.214 | App: límites claros con los números de la API | IA-07, RN-29, D-128 | `funcionalidad/corte-ideal` | T10.213 | hecha |
 | T10.215 | App: «Dile a tu barbero» en las notas de la cita | IA-05, RES-06, D-43, D-128 | `funcionalidad/corte-ideal` | T10.214 | hecha |
+| T10.216 | Docs: decisión D-129, hoja de ruta E4D.AU, especificación del asesor, `pantallas.md`, `identidad-visual.md` y `errores.md` | IA-02, D-129 | `funcionalidad/analizando-estilo` | T10.215 | hecha |
+| T10.217 | API: cancelar el análisis cuando el cliente cierra la conexión y topes de intentos por hora y por día | IA-03, IA-04, RN-29, RN-IA-A, RN-IA-C, D-129 | `funcionalidad/analizando-estilo` | T10.216 | hecha |
+| T10.218 | App: envío cancelable, 45 s, respuestas viejas ignoradas y un solo dueño de las fotos temporales | IA-02, RN-27, D-129 | `funcionalidad/analizando-estilo` | T10.217 | hecha |
+| T10.219 | App: pantalla «Analizando tu estilo» con la foto, la línea y los puntos del rostro | IA-02, RN-27, D-26, D-129 | `funcionalidad/analizando-estilo` | T10.218 | hecha |
+| T10.220 | App: error con salida, reintento con las mismas fotos y aviso del tope | IA-02, RN-27, D-129 | `funcionalidad/analizando-estilo` | T10.219 | hecha |
+| T10.221 | API: demora opcional del proveedor simulado (`IA_SIMULADO_DEMORA_MS`) | IA-03, D-129 | `funcionalidad/analizando-estilo` | T10.220 | hecha |
+| T10.222 | App: «Analizando tu estilo» se queda hasta abrir los resultados, sin mostrar la cámara | IA-02, RN-27, D-129 | `funcionalidad/analizando-estilo` | T10.221 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -629,6 +637,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AGE-06, AGE-07, IA-08, IA-09, NOT-05, NOT-06, NOT-07.
 
 Seguridad / despliegue diferidos:
+- **Obligatorio antes de publicar en Play (RN-27, D-129):** si Android cierra la app a mitad de un análisis, las fotos temporales quedan en la caché. Guardarlas en una carpeta propia y vaciarla al abrir la app.
 - Textos legales (D-118): `legal-lopdp.md` (punto 6 de la sección de datos) dice que la ubicación se solicita solo al tocar «Cerca de ti»; con D-118 la app también la usa, sin pedirla, si el permiso ya estaba concedido. Revisar el texto antes de publicar en Play Store.
 - Proteger la apertura con huella o rostro (opcional, desde Perfil). La sesión ya se mantiene abierta, así que protege la app en vez de reemplazar el inicio de sesión. Requiere módulo nativo y una compilación nueva (D-117).
 - Token de solo lectura dedicado para el tablero TV (`/tablero`) en lugar de mantener abierta la sesión del propietario en el dispositivo del local (D-82).

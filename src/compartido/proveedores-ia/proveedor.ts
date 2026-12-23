@@ -68,10 +68,21 @@ export interface SalidaPruebatelo {
   tipoMime: string;
 }
 
+export interface OpcionesLlamadaAsesor {
+  // D-129: se aborta si el cliente cierra la conexion antes de tener la respuesta.
+  senal?: AbortSignal;
+}
+
 // La salida no es de fiar: quien llama la valida con los esquemas de salida.ts.
 export interface ProveedorAsesorEstilo {
-  analizar(entrada: EntradaAsesorEstilo): Promise<SalidaAsesorEstilo>;
-  analizarEstilos(entrada: EntradaAsesorEstilos): Promise<SalidaAsesorEstilos>;
+  analizar(
+    entrada: EntradaAsesorEstilo,
+    opciones?: OpcionesLlamadaAsesor,
+  ): Promise<SalidaAsesorEstilo>;
+  analizarEstilos(
+    entrada: EntradaAsesorEstilos,
+    opciones?: OpcionesLlamadaAsesor,
+  ): Promise<SalidaAsesorEstilos>;
   generarPruebatelo(entrada: EntradaPruebatelo): Promise<SalidaPruebatelo>;
 }
 
@@ -85,7 +96,7 @@ function crearProveedor(): ProveedorAsesorEstilo {
       { modeloRespaldo: configuracion.GEMINI_MODELO_RESPALDO },
     );
   }
-  return new ProveedorSimulado();
+  return new ProveedorSimulado({ demoraMs: configuracion.IA_SIMULADO_DEMORA_MS });
 }
 
 let predeterminado: ProveedorAsesorEstilo | undefined;

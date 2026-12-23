@@ -166,6 +166,74 @@ export function exigirCupoEnvioCorreo(clave: string): void {
   historialEnviosCorreo.set(clave, recientes);
 }
 
+// D-129: cancelar un analisis no descuenta, asi que tambien se limitan los intentos que llegan a
+// llamar al proveedor, por usuario y compartidos entre los dos flujos. En memoria: vale para una
+// sola instancia, como los demas limites.
+export const LIMITE_INTENTOS_ASESOR_POR_HORA = 10;
+export const LIMITE_INTENTOS_ASESOR_POR_DIA = 20;
+const MAX_CLAVES_INTENTOS = 10_000;
+const historialIntentosAsesor = new Map<string, number[]>();
+
+function podarIntentosAsesor(desde: number): void {
+  for (const [usuarioId, marcas] of historialIntentosAsesor) {
+    if ((marcas[marcas.length - 1] ?? 0) < desde) historialIntentosAsesor.delete(usuarioId);
+  }
+  while (historialIntentosAsesor.size >= MAX_CLAVES_INTENTOS) {
+    const masAntigua = historialIntentosAsesor.keys().next().value;
+    if (masAntigua === undefined) break;
+    historialIntentosAsesor.delete(masAntigua);
+  }
+}
+
+// `dia` es el dia local del tope de analisis. Cuenta el intento o lanza DEMASIADAS_SOLICITUDES con
+// detalles.renuevaEn (cuando vuelve a haber cupo). Ningun tope frena antes que
+// IA_LIMITE_ANALISIS_DIARIO: si se configura mas alto, manda ese.
+export function exigirCupoIntentoAsesor(
+  usuarioId: string,
+  dia: { inicio: Date; renuevaEn: Date },
+): void {
+  const instante = ahora().getTime();
+  const haceUnaHora = instante - UNA_HORA_MS;
+  const inicioDia = dia.inicio.getTime();
+  const porHora = Math.max(
+    LIMITE_INTENTOS_ASESOR_POR_HORA,
+    configuracion.IA_LIMITE_ANALISIS_DIARIO,
+  );
+  const porDia = Math.max(LIMITE_INTENTOS_ASESOR_POR_DIA, configuracion.IA_LIMITE_ANALISIS_DIARIO);
+
+  if (
+    !historialIntentosAsesor.has(usuarioId) &&
+    historialIntentosAsesor.size >= MAX_CLAVES_INTENTOS
+  ) {
+    podarIntentosAsesor(Math.min(haceUnaHora, inicioDia));
+  }
+
+  const marcas = (historialIntentosAsesor.get(usuarioId) ?? []).filter(
+    (marca) => marca > haceUnaHora || marca >= inicioDia,
+  );
+  // Se reinserta para que al llenarse el mapa salga quien lleva mas sin pedir.
+  historialIntentosAsesor.delete(usuarioId);
+  historialIntentosAsesor.set(usuarioId, marcas);
+  const ultimaHora = marcas.filter((marca) => marca > haceUnaHora);
+  const delDia = marcas.filter((marca) => marca >= inicioDia);
+
+  let renuevaEn = 0;
+  const libera = ultimaHora[ultimaHora.length - porHora];
+  if (libera !== undefined) renuevaEn = libera + UNA_HORA_MS;
+  if (delDia.length >= porDia) renuevaEn = Math.max(renuevaEn, dia.renuevaEn.getTime());
+  if (renuevaEn > 0) {
+    throw new ErrorNegocio(
+      'DEMASIADAS_SOLICITUDES',
+      429,
+      'Demasiados intentos. Espera un momento.',
+      {
+        renuevaEn: new Date(renuevaEn).toISOString(),
+      },
+    );
+  }
+  marcas.push(instante);
+}
+
 // Solo para pruebas: cada caso empieza sin intentos acumulados.
 export function reiniciarLimites(): void {
   void almacenCanjeFirebasePorIp.resetAll();
@@ -175,4 +243,5 @@ export function reiniciarLimites(): void {
   void almacenClientesPorUsuario.resetAll();
   void almacenLecturaPublicaPorIp.resetAll();
   historialEnviosCorreo.clear();
+  historialIntentosAsesor.clear();
 }

@@ -37,7 +37,7 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
   - En `POST /asesor-estilo`: se descartan códigos que no estén en `ESTILOS_CORTE` o repetidos, se recorta a 3 y `motivo` a 200 caracteres; `nombre` y `descripcion` salen siempre de `ESTILOS_CORTE`.
   - En `POST /barberias/:id/asesor-estilo`: se descartan servicios inexistentes, inactivos o repetidos, se recorta a 3 y `motivo` a 200 caracteres.
   - El catálogo, la lista de estilos y la imagen se pasan como datos, nunca como instrucciones.
-- **Configuración:** `IA_LIMITE_ANALISIS_DIARIO` (5, tope antiabuso, RN-29, D-102), `IA_LIMITE_PRUEBATELO_MENSUAL` (6, D-36, D-76, D-102), `IA_CONSENTIMIENTO_VIGENTE_DESDE` (`2026-12-17T00:00:00-05:00`, RN-28, D-102), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
+- **Configuración:** `IA_LIMITE_ANALISIS_DIARIO` (5, tope antiabuso, RN-29, D-102), `IA_LIMITE_PRUEBATELO_MENSUAL` (6, D-36, D-76, D-102), `IA_CONSENTIMIENTO_VIGENTE_DESDE` (`2026-12-17T00:00:00-05:00`, RN-28, D-102), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_SIMULADO_DEMORA_MS` (0; solo el proveedor simulado, D-129), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
 - **Bandera `pruebatelo`:** detrás de la interfaz `Banderas` (PostHog o en memoria con `BANDERAS_ACTIVAS`).
 - **Privacidad del proveedor (D-39):** Gemini solo con un plan cuyos términos excluyan usar los datos para entrenar; el aviso de consentimiento (`73:665`) lo informa expresamente.
 
@@ -110,6 +110,66 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Notas (app):** al reservar desde el asesor, el Resumen llega con «<corte>: <indicación>» (máx. 200) y «Lo sugirió el asesor. Puedes cambiarlo o borrarlo». Nunca reemplaza lo escrito; si cambia de corte sin haberlo tocado, se actualiza; si lo borra, no vuelve. Vive en memoria con el flujo del asesor. La API de citas y la ficha no cambian: el barbero lo lee porque es una nota del cliente (D-43).
 - **Siguiente entrega:** diccionario de cortes ampliado y evaluación de la simulación con fotos reales.
 
+## Fase 4: analizando tu estilo (D-129, E4D.AU)
+
+### Cancelación en la API (los dos flujos)
+- Si el cliente cierra la conexión antes de que la respuesta esté escrita, se cancela. El cierre normal después de responder no cancela.
+- La señal se comprueba antes de llamar al proveedor, durante la llamada (junto con `IA_TIEMPO_MAXIMO_MS`, también en el modelo de respaldo; una cancelación nunca dispara el respaldo) y justo antes de guardar.
+- Cancelado: no se crea `ConsultaEstilo`, no descuenta del tope diario, no se registra como falla del proveedor ni como error 500, no se escribe en la respuesta cerrada y se liberan la consulta en curso y los buffers. Si la consulta ya se guardó, cuenta: es un caso límite aceptado.
+- Una llamada a Gemini cancelada deja `ia_uso` con `operacion`, `modelo`, `versionInstrucciones` y `resultado: "cancelada"`, sin tokens ni datos del usuario. Cancelar solo corta del lado de la API: Google puede cobrar esa llamada.
+- Detrás de un proxy, la cancelación depende de que el proxy cierre la conexión con la API cuando el cliente la cierra; si no lo hace, el análisis termina y cuenta.
+
+### Topes de intentos
+- Un intento es toda solicitud que llega a llamar al proveedor, termine bien, falle o se cancele. Se comparten entre los dos flujos y por usuario.
+- **10 por hora** (ventana móvil de 60 minutos) y **20 por día** local de `America/Guayaquil`, el mismo día que el tope diario de análisis. Cada tope es el mayor entre ese valor e `IA_LIMITE_ANALISIS_DIARIO`: ninguno frena antes que él.
+- Al llegar: `429 DEMASIADAS_SOLICITUDES` con `detalles.renuevaEn` (ISO UTC, cuando puede volver a intentarlo), después de leer o drenar el multipart. Las demás causas del mismo código (consulta en curso o demasiadas subidas) van sin `renuevaEn`.
+- El contador vive en memoria y vale para una sola instancia de la API, igual que los demás límites: un reinicio lo pone a cero.
+
+### Demora del proveedor simulado
+`IA_SIMULADO_DEMORA_MS` (entero de 0 a 60000, por defecto 0) hace que `ProveedorSimulado` tarde a propósito en el análisis y en «Pruébatelo», para probar en el teléfono la espera y «Cancelar». En el análisis, cancelar corta la espera. Una demora igual o mayor que `IA_TIEMPO_MAXIMO_MS` responde `IA_NO_DISPONIBLE`. Con `IA_PROVEEDOR=gemini` no hace nada.
+
+### App
+- **Pantalla completa:** sin menú inferior, insignia «IA», subtítulo ni X; solo «Asesor de estilo». Foto de frente nítida en un óvalo (`expo-image`, `cachePolicy="none"`, sin transición), línea que la recorre, puntos en ojos, nariz, boca y mejillas, «Analizando tu estilo», texto según la demora, tres pasos y «Cancelar» abajo (atrás hace lo mismo). Cabe o se desplaza a 720×1280 con letra 1,3 sin tapar «Cancelar».
+- **Puntos:** salen del detector del teléfono sobre la copia comprimida, después de enviar y de pintar la foto. Una sola detección. Sin rostro, con varios, con error, con la copia ya borrada o cancelado: solo la línea. Nunca puntos inventados. La foto y los puntos son decorativos para el lector de pantalla.
+- **Textos:** «Esto toma unos segundos.» (0 s), «Estamos eligiendo tus cortes.» (8 s), «Está tardando más de lo normal.» (20 s). Los pasos avanzan cada 2,5 s y el último no se marca antes de la respuesta.
+- **Respuesta:** se marcan los tres pasos, 400 ms sin poder cancelar y se abren los resultados. «Analizando tu estilo» se queda mientras entran, sin asomar la cámara, y al volver de ellos se ve el inicio de la cámara; si la navegación no quita el foco en 1 s, vuelve a la cámara. Las originales se borran al abrir, como antes (la foto ya pintada sigue a la vista). Si la pantalla pierde el foco en la pausa, los resultados se abren al volver, también sin asomar la cámara; mientras esperan no se pinta la foto ni sus puntos (RN-27), así que el óvalo sale vacío ese instante. Con movimiento reducido: línea quieta, sin giros y sin la pausa.
+- **Cancelar:** botón, atrás o perder el foco cortan el envío (también durante la compresión y la renovación del token), borran las fotos y vuelven al inicio de la cámara. En segundo plano el análisis sigue, dentro de los 45 s.
+- **45 s** desde «Analizar mis fotos»: se corta y sale el error. Una respuesta de un intento cancelado, vencido o anterior se ignora por completo.
+
+### Error con salida
+Pantalla sin menú y con X. «Intentar de nuevo» reenvía las mismas fotos (un solo envío aunque se toque dos veces); «Tomar otras fotos» las borra.
+
+| Causa | Título | Mensaje |
+| --- | --- | --- |
+| Sin conexión | «Sin conexión.» | «Revisa tu internet e inténtalo de nuevo.» |
+| 45 s | «Tardó demasiado.» | «El análisis tardó más de lo esperado. Inténtalo de nuevo.» |
+| `IA_NO_DISPONIBLE` | «El asesor no responde.» | «No pudimos analizar tus fotos. Este intento no cuenta en tu límite de hoy.» |
+| Error interno | «Algo salió mal.» | «Algo falló de nuestro lado. Inténtalo de nuevo.» |
+| `DEMASIADAS_SOLICITUDES` sin `renuevaEn` | «Un momento.» | «Espera un momento e inténtalo de nuevo.» |
+| `DEMASIADAS_SOLICITUDES` con `renuevaEn` | «Muchos intentos seguidos.» | «Podrás volver a intentarlo a las {hora}.» (con el día completo si no es hoy), solo «Entendido», que sale como la X |
+
+Foto no válida, límite diario, consentimiento y sin coincidencias quedan como estaban; los demás errores (barbería pausada, datos no válidos o foto que no se pudo preparar) siguen como aviso en la cámara.
+
+### Fotos temporales (RN-27, RN-IA-B)
+| Situación | Originales | Copias comprimidas | Pruébatelo (memoria) |
+| --- | --- | --- | --- |
+| Éxito | Se borran | Al terminar el envío | Se guarda si está disponible |
+| Sin coincidencias, foto no válida, límite diario, consentimiento | Se borran | Al terminar | No se guarda |
+| Sin conexión, 45 s, IA no disponible, error interno, análisis en curso | Se conservan para reintentar | Al terminar | No se guarda |
+| Tope de intentos | Se borran al mostrar el aviso | Al terminar | No se guarda |
+| Cancelar, atrás, perder el foco, salir | Se borran | Al terminar el paso en curso | No se guarda |
+| Segundo plano analizando | Se conservan y sigue | Según el envío | Según el resultado |
+| Segundo plano en el error, o error que llega en segundo plano | Se borran; queda «Tomar otras fotos» | Ya borradas | No hay |
+
+Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, caché persistente, parámetros de ruta ni analítica.
+
+### Criterios de aceptación
+- **Cancelar en el proveedor:** dada una consulta con el proveedor en curso, cuando el cliente cierra la conexión, entonces la señal del proveedor queda abortada, no hay fila de `ConsultaEstilo`, el tope diario no cambia, no hay log de falla ni de error 500 y otra consulta entra enseguida.
+- **Respaldo:** dado el modelo de respaldo en curso, cancelar lo aborta; dado un 503 del principal con el cliente ya desconectado, el respaldo no se llama.
+- **Cierre normal:** dada una respuesta `200`, el cierre de la conexión no aborta nada.
+- **Tope:** dados 10 intentos en una hora sumando los dos flujos, el undécimo responde `429` con `renuevaEn` de una hora después del primero, sin llamar al proveedor; dados 20 en el día, `renuevaEn` es la medianoche local; con `IA_LIMITE_ANALISIS_DIARIO = 25` caben 25.
+- **App:** con el botón o atrás se corta y vuelve a la cámara; una respuesta tardía no navega ni vibra; a los 45 s sale el error; «Intentar de nuevo» envía las mismas fotos una sola vez; cada salida borra los temporales.
+
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)
 
 ### 1. Consentimiento: `PUT /usuarios/yo/consentimiento-ia`
@@ -124,7 +184,8 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
   3. Una consulta a la vez por usuario (`DEMASIADAS_SOLICITUDES` 429, RN-IA-C).
   4. Reconfirmación del límite con la reserva tomada (evita carreras).
   5. Validación del archivo (`DATOS_INVALIDOS` 422 si faltó, excedió 5 MB, hubo campos/archivos extra o los bytes no son JPEG/PNG).
-  6. Proveedor (`IMAGEN_NO_VALIDA` 422 si `imagenUtil` es falso; `IA_NO_DISPONIBLE` 503 si falla, devuelve JSON inválido o supera `IA_TIEMPO_MAXIMO_MS`).
+  6. Tope de intentos (`DEMASIADAS_SOLICITUDES` 429 con `detalles.renuevaEn`, D-129).
+  7. Proveedor (`IMAGEN_NO_VALIDA` 422 si `imagenUtil` es falso; `IA_NO_DISPONIBLE` 503 si falla, devuelve JSON inválido o supera `IA_TIEMPO_MAXIMO_MS`). Si el cliente cierra la conexión, se cancela (Fase 4).
 - Respuesta `200`:
   ```json
   {
@@ -197,7 +258,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 
 ### 4. Asesor desde una barbería: `POST /barberias/:id/asesor-estilo` (se conserva, D-48)
 - Mismo flujo actual para quien abre el asesor desde el detalle de una barbería (IA-05, RES-13), incorporando la **lectura completa del multipart en memoria antes de rechazar**.
-- Orden tras `autenticar` y lectura completa del multipart: barbería publicada y activa (`NO_ENCONTRADO` 404) → consentimiento vigente (`403`) → tope diario (`429`) → consulta en curso (`429`) → reconfirmación de límite → validación del archivo (`422`) → proveedor (`422`, `503`).
+- Orden tras `autenticar` y lectura completa del multipart: barbería publicada y activa (`NO_ENCONTRADO` 404) → consentimiento vigente (`403`) → tope diario (`429`) → consulta en curso (`429`) → reconfirmación de límite → validación del archivo (`422`) → tope de intentos (`429`, D-129) → proveedor (`422`, `503`). Cancelación igual que en la app (Fase 4).
 - Responde `200 { datos: { consultaId, rasgos, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos, etiquetasEstilo }, motivo, indicacionBarbero, semanasMantenimiento, minutosPeinado, barberos: [{ id, nombreVisible, urlFoto }] }], pruebasRestantes, renuevaEn, pruebateloDisponible } }`.
 
 ### 5. «Pruébatelo» por estilo: `POST /asesor-estilo/pruebatelo` (D-50)
@@ -247,7 +308,7 @@ Tomadas de `docs/pantallas.md`. Las variantes son estados de la misma ruta.
 
 **Flujo principal (pestaña Asesor):** la pestaña `Asesor` de `NavFlotante` abre el asesor **directo**, sin «Elige la barbería».
 1. Consentimiento (`73:665`, solo la primera vez, si lo retiró o si aceptó antes de la fecha de corte; el texto dice que además del análisis se genera automáticamente una imagen simulada con su foto, en memoria y sin guardarse, D-39, D-102) → muestra las 6 rayas de simulaciones restantes del mes (`IA-07`).
-2. Escaneo guiado con la cámara frontal (guía fija, instrucciones y captura automática o al tocar, D-103, D-127) o galería → renueva el token si vence en < 60 s → comprime a JPEG < 5 MB → animación de análisis (`73:791`) → borra temporales en `finally`.
+2. Escaneo guiado con la cámara frontal (guía fija, instrucciones y captura automática o al tocar, D-103, D-127) o galería → renueva el token si vence en < 60 s → comprime a JPEG < 5 MB → «Analizando tu estilo» (Fase 4) → borra las comprimidas al terminar y las originales según el resultado (Fase 4).
 3. Estados de error/borde: foto no válida (`73:716`), sin coincidencias (`74:705`), límite alcanzado (`74:726`, tope diario de análisis con «vuelve mañana» y hora local de renovación) y no disponible (`74:753`, aviso amable también si el proveedor se quedó sin saldo, D-102).
 4. Resultados (`(cliente)/asesor/recomendaciones`, base `59:139`, D-128): ver «Fase 3».
 5. «Dónde hacértelo» (`(cliente)/asesor/donde-hacertelo`): lista paginada de barberías que ofrecen ese estilo con nombre, dirección, portada, estado abierta/cerrada, servicio sugerido, precio desde y duración. Tocar una barbería abre `(cliente)/barberias/[id]/reserva/barbero` con `servicioId` y `consultaEstiloId` cargados (la foto y la simulación siguen en memoria mientras el cliente esté en el flujo del asesor y se descartan al salir de él, RN-27).

@@ -195,6 +195,8 @@ El texto está convertido a trazos, así que no depende de tener Fraunces instal
 
 La cámara del Asesor no usa el corte (D-127): su guía es un trazo claro que pasa a `colorExito`, y su único dorado es la barrita del paso activo.
 
+«Analizando tu estilo» tampoco usa el corte (D-129): el latón (`colorAcento`) va solo en la línea que recorre la foto, los puntos del rostro y el paso en curso; el borde del óvalo es `colorBorde` y los pasos terminados llevan check en tinta. Sin brillos, halos, resplandor ni rojo. Con «reducir movimiento», la línea queda quieta.
+
 Si se repite en más lugares pierde el efecto. Por eso no se colocan líneas decorativas rojas ni de latón bajo títulos, logos ni en esquinas de tarjetas (Bienvenida, Iniciar sesión, Editar perfil, Perfil ni acceso del panel).
 
 ## 6.1 Movimiento (D-26)
