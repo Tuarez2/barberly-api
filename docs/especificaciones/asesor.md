@@ -37,7 +37,7 @@ Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 
   - En `POST /asesor-estilo`: se descartan códigos que no estén en `ESTILOS_CORTE` o repetidos, se recorta a 3 y `motivo` a 200 caracteres; `nombre` y `descripcion` salen siempre de `ESTILOS_CORTE`.
   - En `POST /barberias/:id/asesor-estilo`: se descartan servicios inexistentes, inactivos o repetidos, se recorta a 3 y `motivo` a 200 caracteres.
   - El catálogo, la lista de estilos y la imagen se pasan como datos, nunca como instrucciones.
-- **Configuración:** `IA_LIMITE_ANALISIS_DIARIO` (5, tope antiabuso, RN-29, D-102), `IA_LIMITE_PRUEBATELO_MENSUAL` (6, D-36, D-76, D-102), `IA_CONSENTIMIENTO_VIGENTE_DESDE` (`2026-12-17T00:00:00-05:00`, RN-28, D-102), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
+- **Configuración:** `IA_LIMITE_ANALISIS_DIARIO` (5, tope antiabuso, RN-29, D-102), `IA_LIMITE_PRUEBATELO_MENSUAL` (6, D-36, D-76, D-102), `IA_CONSENTIMIENTO_VIGENTE_DESDE` (`2026-12-17T00:00:00-05:00`, RN-28, D-102), `IA_TIEMPO_MAXIMO_MS` (15000), `IA_SIMULADO_DEMORA_MS` (0; solo el proveedor simulado, D-129), `IA_PROVEEDOR`, `GEMINI_API_KEY`, `GEMINI_MODELO`, `GEMINI_MODELO_IMAGEN`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `BANDERAS_ACTIVAS` (ej. `pruebatelo`); validadas con Zod.
 - **Bandera `pruebatelo`:** detrás de la interfaz `Banderas` (PostHog o en memoria con `BANDERAS_ACTIVAS`).
 - **Privacidad del proveedor (D-39):** Gemini solo con un plan cuyos términos excluyan usar los datos para entrenar; el aviso de consentimiento (`73:665`) lo informa expresamente.
 
@@ -124,6 +124,9 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **10 por hora** (ventana móvil de 60 minutos) y **20 por día** local de `America/Guayaquil`, el mismo día que el tope diario de análisis. Cada tope es el mayor entre ese valor e `IA_LIMITE_ANALISIS_DIARIO`: ninguno frena antes que él.
 - Al llegar: `429 DEMASIADAS_SOLICITUDES` con `detalles.renuevaEn` (ISO UTC, cuando puede volver a intentarlo), después de leer o drenar el multipart. Las demás causas del mismo código (consulta en curso o demasiadas subidas) van sin `renuevaEn`.
 - El contador vive en memoria y vale para una sola instancia de la API, igual que los demás límites: un reinicio lo pone a cero.
+
+### Demora del proveedor simulado
+`IA_SIMULADO_DEMORA_MS` (entero de 0 a 60000, por defecto 0) hace que `ProveedorSimulado` tarde a propósito en el análisis y en «Pruébatelo», para probar en el teléfono la espera y «Cancelar». En el análisis, cancelar corta la espera. Una demora igual o mayor que `IA_TIEMPO_MAXIMO_MS` responde `IA_NO_DISPONIBLE`. Con `IA_PROVEEDOR=gemini` no hace nada.
 
 ### App
 - **Pantalla completa:** sin menú inferior, insignia «IA», subtítulo ni X; solo «Asesor de estilo». Foto de frente nítida en un óvalo (`expo-image`, `cachePolicy="none"`, sin transición), línea que la recorre, puntos en ojos, nariz, boca y mejillas, «Analizando tu estilo», texto según la demora, tres pasos y «Cancelar» abajo (atrás hace lo mismo). Cabe o se desplaza a 720×1280 con letra 1,3 sin tapar «Cancelar».

@@ -270,6 +270,31 @@ describe('D-129: cancelar el analisis al cerrar la conexion', () => {
   });
 });
 
+describe('D-129: cancelar durante la demora del proveedor simulado', () => {
+  it.each([
+    ['sin barberia', RUTA_APP, 'analizarEstilos' as const],
+    ['desde una barberia', RUTA_BARBERIA, 'analizar' as const],
+  ])('RN-IA-A (%s): no guarda ni descuenta y libera la consulta', async (_flujo, ruta, metodo) => {
+    const lento = new ProveedorSimulado({ demoraMs: 60_000 });
+    const llamada = vi.spyOn(lento, metodo);
+    fijarProveedorAsesorEstilo(lento);
+    configuracion.IA_LIMITE_ANALISIS_DIARIO = 1;
+
+    const { peticion } = abrirConsulta(ruta);
+    await vi.waitFor(() => expect(llamada).toHaveBeenCalled());
+    const senal = llamada.mock.calls[0]?.[1]?.senal;
+    peticion.destroy();
+    await abortada(senal);
+    await expect(llamada.mock.results[0]?.value).rejects.toThrow('cancelada');
+    expect(await consultasGuardadas()).toBe(0);
+
+    // Con tope diario 1, si la cancelada hubiera contado esta se rechazaria.
+    instalarProveedorAsesorDePrueba();
+    expect((await consultar(ruta)).status).toBe(200);
+    expect(await consultasGuardadas()).toBe(1);
+  });
+});
+
 describe('D-129: topes de intentos al asesor', () => {
   it('10 por hora entre los dos flujos: el 429 trae renuevaEn y llega con el cuerpo leido', async () => {
     proveedor.fallar('rechazo');

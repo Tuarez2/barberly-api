@@ -199,3 +199,20 @@ describe('Configuracion del asesor de estilo (D-23, D-39)', () => {
     expect(resumenConRespaldo.GEMINI_MODELO_LIGERO).toBe('gemini-2.5-flash');
   });
 });
+
+describe('IA_SIMULADO_DEMORA_MS (D-129)', () => {
+  it('sin valor no demora', async () => {
+    fijarEntorno({ NODE_ENV: 'development', IA_SIMULADO_DEMORA_MS: undefined });
+    expect((await cargarConfiguracion()).IA_SIMULADO_DEMORA_MS).toBe(0);
+  });
+
+  it('acepta un entero de 0 a 60000', async () => {
+    fijarEntorno({ NODE_ENV: 'development', IA_SIMULADO_DEMORA_MS: '60000' });
+    expect((await cargarConfiguracion()).IA_SIMULADO_DEMORA_MS).toBe(60_000);
+  });
+
+  it.each(['-1', '60001', '1.5', 'mucho'])('rechaza %s al arrancar', async (valor) => {
+    fijarEntorno({ NODE_ENV: 'development', IA_SIMULADO_DEMORA_MS: valor });
+    expect(await errorAlCargar()).toContain('IA_SIMULADO_DEMORA_MS');
+  });
+});

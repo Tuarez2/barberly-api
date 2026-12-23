@@ -33,6 +33,9 @@ export const variablesAsesorEstilo = {
   IA_CONSENTIMIENTO_VIGENTE_DESDE: z.coerce.date().default(new Date('2026-12-17T00:00:00-05:00')),
   // CU-16 A4: tiempo maximo de respuesta del proveedor.
   IA_TIEMPO_MAXIMO_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
+  // D-129: demora del ProveedorSimulado, para ver en el telefono la espera y «Cancelar». Con gemini
+  // no hace nada.
+  IA_SIMULADO_DEMORA_MS: z.coerce.number().int().min(0).max(60_000).default(0),
   // D-77: limite mensual de sugerencias de IA asistida por barberia (mes calendario America/Guayaquil).
   IA_LIMITE_SUGERENCIAS_BARBERIA_MENSUAL: z.coerce.number().int().min(1).max(10_000).default(100),
   // D-77: tiempo maximo de respuesta para sugerencias de IA asistida (portafolio y panel).
