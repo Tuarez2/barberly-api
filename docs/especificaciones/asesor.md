@@ -13,7 +13,7 @@ El asesor es **mixto** (D-48):
 | IA-01 (D-102) | Consentimiento explícito antes de la primera consulta, con el aviso de que además del análisis se genera una imagen simulada con su foto, en memoria y sin guardarse (D-39); se puede dar y retirar, y quien aceptó antes de `IA_CONSENTIMIENTO_VIGENTE_DESDE` vuelve a aceptar | Debe |
 | IA-02 | Foto por selfie o galería con guía de encuadre: solo app; la API recibe un archivo | Debe |
 | IA-03 | Analizar la foto: forma del rostro, tipo y largo del cabello, notas | Debe |
-| IA-04 (D-48, D-49) | Sin barbería: hasta 3 estilos de la lista fija `ESTILOS_CORTE` con nombre, descripción y motivo personalizado, más «Dónde hacértelo» por estilo. Desde una barbería: hasta 3 servicios activos de esa barbería con motivo, precio, duración y barberos | Debe |
+| IA-04 (D-48, D-49, D-128) | Sin barbería: hasta 3 estilos de la lista fija `ESTILOS_CORTE` con nombre, descripción, motivo personalizado, indicación para el barbero, semanas de mantenimiento y minutos de peinado, más «Dónde hacértelo» por estilo. Desde una barbería: hasta 3 servicios activos de esa barbería con lo mismo, precio, duración y barberos | Debe |
 | IA-05, RES-13 (D-37, D-48) | Reservar una recomendación: desde una barbería o desde «Dónde hacértelo», la app abre la reserva con barbería y servicio elegidos y `POST /citas` acepta `consultaEstiloId` opcional (en cualquier barbería si la consulta fue sin barbería) | Debe |
 | IA-06, AGE-12 | Foto de referencia y ficha para el barbero: especificado con RES-14 (D-38, D-43) en `agenda.md` | Debe |
 | IA-07 (D-102, D-127) | Contador de simulaciones restantes del mes (texto en «Revisa tus fotos»; 6 rayas en el consentimiento), también en `GET /usuarios/yo`; el análisis no muestra contador, solo un tope antiabuso diario de 5 (D-35, D-76) | Debe |
@@ -26,13 +26,13 @@ RN-27, RN-28, RN-29, RN-30 y RN-IA-A a RN-IA-C. Ver `docs/reglas.md`. SEG-13 (fo
 Referencia: DERCAS §9.2 (`Usuario.consentimientoIaEn`, `ConsultaEstilo`), D-36 (`UsoPruebatelo`) y D-48 a D-50.
 
 - **Lista fija de estilos (`ESTILOS_CORTE`, D-49):** vive en `src/compartido/contrato.ts` (copiada a app y panel). Son 18 estilos con `{ codigo, nombre, descripcion }` en español (`fade`, `fade-bajo`, `fade-alto`, `taper`, `undercut`, `buzz-cut`, `pompadour`, `quiff`, `crew-cut`, `french-crop`, `side-part`, `slick-back`, `mohicano`, `cesar`, `flat-top`, `mullet`, `texturizado`, `afro-natural`). `Servicio.etiquetasEstilo` solo admite códigos de esa lista (T2.3, T2.10), y la IA sin barbería solo puede recomendar códigos de esa lista.
-- **`ConsultaEstilo` (D-48):** `id`, `usuarioId`, `barberiaId` (**opcional / nullable** desde T5.11: nulo cuando la consulta viene de `POST /asesor-estilo`; con UUID cuando viene de `POST /barberias/:id/asesor-estilo`), `rasgos` (jsonb), `recomendaciones` (jsonb: `[{ codigoEstilo, motivo }]` sin barbería o `[{ servicioId, motivo }]` con barbería), `citaId` (nulo), `creadoEn`, `actualizadoEn`. Nunca guarda la foto ni la imagen de «Pruébatelo».
+- **`ConsultaEstilo` (D-48):** `id`, `usuarioId`, `barberiaId` (**opcional / nullable** desde T5.11: nulo cuando la consulta viene de `POST /asesor-estilo`; con UUID cuando viene de `POST /barberias/:id/asesor-estilo`), `rasgos` (jsonb), `recomendaciones` (jsonb: `[{ codigoEstilo, motivo, indicacionBarbero }]` sin barbería o `[{ servicioId, motivo, indicacionBarbero }]` con barbería; las filas anteriores a D-128 no traen `indicacionBarbero` y se siguen leyendo), `citaId` (nulo), `creadoEn`, `actualizadoEn`. Nunca guarda la foto ni la imagen de «Pruébatelo».
 - **`UsoPruebatelo` (D-36, D-50):** `id`, `usuarioId`, `barberiaId` (opcional / nullable desde T5.11, por compatibilidad con filas previas), `servicioId` (opcional / nullable desde T5.11), `estilo` (`varchar(40)` opcional / nullable desde T5.11: código de `ESTILOS_CORTE` guardado por `POST /asesor-estilo/pruebatelo`), `creadoEn`, `actualizadoEn`. Sin imagen ni rasgos. Una fila por generación terminada; cuenta el límite de 6 al mes por usuario (D-76, D-102).
 - **Interfaz `ProveedorAsesorEstilo` (§8.7, `src/compartido/proveedores-ia/`):**
   - `analizar({ imagen: Buffer, tipoMime, catalogo })`: flujo desde barbería (servicios activos de la barbería).
-  - `analizarEstilos({ imagen: Buffer, tipoMime, estilos })`: flujo sin barbería (recibe los 18 estilos de `ESTILOS_CORTE` y devuelve `{ imagenUtil, rasgos, recomendaciones: [{ codigoEstilo, motivo }] }`).
+  - `analizarEstilos({ imagen: Buffer, tipoMime, estilos })`: flujo sin barbería (recibe los 18 estilos de `ESTILOS_CORTE` y devuelve `{ imagenUtil, rasgos, recomendaciones: [{ codigoEstilo, motivo, indicacionBarbero }] }`).
   - `generarPruebatelo({ imagen, tipoMime, servicio })`: acepta el objetivo a simular (`{ id, nombre, descripcion?, etiquetasEstilo? }` o `{ codigo, nombre, descripcion }` del estilo de D-49) y devuelve `{ imagen, tipoMime }`.
-  - Implementaciones: `ProveedorGemini` (`IA_PROVEEDOR=gemini`, Gemini Flash + `GEMINI_MODELO_IMAGEN`) y `ProveedorSimulado` (pruebas y desarrollo, determinista: recomienda los primeros 3 estilos o servicios y devuelve una imagen fija).
+  - Implementaciones: `ProveedorGemini` (`IA_PROVEEDOR=gemini`, Gemini Flash + `GEMINI_MODELO_IMAGEN`) y `ProveedorSimulado` (pruebas y desarrollo, determinista: recomienda los primeros 3 estilos o servicios y devuelve una imagen fija 3:4 con una figura neutra y «Vista de prueba», nunca la foto recibida; D-128).
 - **Validación y saneamiento (RN-30, D-49):** la salida del proveedor se valida con Zod estricto (claves extra rechazadas). Fallo del esquema o proveedor, o más de 15 s (`IA_TIEMPO_MAXIMO_MS`): `IA_NO_DISPONIBLE` 503.
   - En `POST /asesor-estilo`: se descartan códigos que no estén en `ESTILOS_CORTE` o repetidos, se recorta a 3 y `motivo` a 200 caracteres; `nombre` y `descripcion` salen siempre de `ESTILOS_CORTE`.
   - En `POST /barberias/:id/asesor-estilo`: se descartan servicios inexistentes, inactivos o repetidos, se recorta a 3 y `motivo` a 200 caracteres.
@@ -97,6 +97,19 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Privacidad:** ni video ni fotogramas se guardan; la foto final sigue la ruta de la fase 1 (archivo temporal que se borra en `finally`, RN-27). La foto de la cámara se mueve a la caché con un nombre único y se espera a que termine; si falla, se borra el original y la captura falla con el aviso amable. El límite de 6 simulaciones y el consentimiento vigente no cambian (D-102).
 - **Desarrollo:** solo en builds de desarrollo, un panel muestra yaw, brillo, ISO y exposición con sus umbrales.
 
+## Fase 3: Tu corte ideal (D-128, E4D.AT)
+- **Fichas por estilo (`src/compartido/fichas-corte/`):** una ficha por código de `ESTILOS_CORTE` con semanas de mantenimiento, minutos de peinado, indicación base (máx. 160, sin medidas) y la descripción para la IA de laterales y parte superior. Es la única fuente de esos datos y no la decide la IA; si a un estilo le falta su ficha no compila. Agregar campos o corregir textos no toca contrato, app ni panel. Valores **provisionales hasta que los revise un barbero**.
+- **Instrucciones de Gemini:** análisis (con y sin barbería) e imagen en un solo archivo, con una versión que sale en `ia_uso` (`versionInstrucciones`), sin fotos ni texto de la respuesta.
+- **Lo que responde la IA:** `motivo` (máx. 120) con el efecto del corte y por qué conviene, sin repetir rasgos ni nombre del corte, en positivo (nada de defectos, atractivo, edad, origen o salud, ni «disimula» u «oculta»); `indicacionBarbero` (máx. 160) sobre laterales, parte de arriba y acabado. Sale en la misma llamada del análisis.
+- **Salida no fiable:** si `indicacionBarbero` falta, pasa de 160 o trae medidas (cualquier número, centímetros, milímetros, dedos, o máquina, peine o «al» con un número escrito), se usa la indicación base del estilo. Nunca hace fallar el análisis. Desde una barbería la ficha es la de la primera etiqueta del servicio; sin etiqueta, mantenimiento y peinado son nulos e `indicacionBarbero` es la de la IA si vale, o nula.
+- **Simulación:** cambia solo largo, forma y peinado y el corte debe notarse; conserva identidad, rasgos, piel, expresión, barba, color y textura natural del cabello, ropa, ángulo, luz, encuadre y fondo; sin texto, accesorios ni otras personas. Recibe como datos el nombre, los laterales y la parte superior de la ficha.
+- **Resultados (app):** encabezado con volver, «Tu corte ideal» y, si la opción abierta tiene simulación, «Guardar» (luego «Guardada»); rasgos «Rostro …», «Cabello …» y el largo, sin duplicar palabras; lista vertical con exactamente una opción abierta, empezando por la primera («Mejor opción»), sin cambiar el orden. La abierta: nombre, imagen, porqué, «cada N semanas», «N minutos», «Dile a tu barbero» y, desde una barbería, precio, duración y barberos. Las demás, en «Otras opciones para ti» («Mira cómo te quedaría la que más te guste»): miniatura, nombre, porqué en 2 líneas, mantenimiento y «Ver cómo me quedaría». Tocar la tarjeta la abre sin gastar; el botón la abre y genera. Un botón rojo fijo sigue a la abierta. Se conservan el aviso orientativo y el de imagen simulada.
+- **Imagen (app):** el mismo marco 3:4 para antes y después, «Preparando cómo te quedaría…» y foto de referencia (una foto real del portafolio de ese estilo, etiquetada «Foto de referencia»; si no hay o no carga, sin hueco). Una generación a la vez; si falla, foto de referencia, mensaje amable y reintento en esa tarjeta. La automática de la primera sigue saliendo una sola vez por análisis.
+- **Salir (app):** con simulaciones sin guardar, el botón volver y el atrás de Android abren «¿Salir sin guardar tu simulación?» con «Guardar y salir» (guarda todas; si falla, se queda y lo explica) y «Salir sin guardar». No se interceptan los reinicios de navegación ni aparece al reservar, al terminar la cita, al cerrar sesión o sin nada pendiente.
+- **Límites (app):** en el consentimiento, «Revisa tus fotos» y al final de los resultados, con los números de `limitesIa`: «5 análisis al día y 6 simulaciones al mes». La frase «Cada análisis usa una simulación para mostrarte la primera opción» sale en consentimiento y resultados solo si la primera opción puede simularse. Las restantes solo con 2 o menos; con 0, «Usaste tus 6 simulaciones de este mes. Se renuevan el 1 de <mes>» y sin botones de generar. Límite diario: «Llegaste a tus 5 análisis de hoy. Vuelve mañana». Sin `limitesIa` (perfil guardado sin conexión) se usan los textos sin número.
+- **Notas (app):** al reservar desde el asesor, el Resumen llega con «<corte>: <indicación>» (máx. 200) y «Lo sugirió el asesor. Puedes cambiarlo o borrarlo». Nunca reemplaza lo escrito; si cambia de corte sin haberlo tocado, se actualiza; si lo borra, no vuelve. Vive en memoria con el flujo del asesor. La API de citas y la ficha no cambian: el barbero lo lee porque es una nota del cliente (D-43).
+- **Siguiente entrega:** diccionario de cortes ampliado y evaluación de la simulación con fotos reales.
+
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)
 
 ### 1. Consentimiento: `PUT /usuarios/yo/consentimiento-ia`
@@ -131,7 +144,10 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
             "nombre": "Fade bajo",
             "descripcion": "Degradado que empieza sobre la oreja"
           },
-          "motivo": "Suaviza los laterales y equilibra la proporción del rostro."
+          "motivo": "Te da un contorno limpio y más presencia arriba.",
+          "indicacionBarbero": "Degradado bajo sobre la oreja y la nuca. Arriba con largo y acabado natural.",
+          "semanasMantenimiento": 2,
+          "minutosPeinado": 3
         }
       ],
       "pruebasRestantes": 6,
@@ -182,7 +198,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 ### 4. Asesor desde una barbería: `POST /barberias/:id/asesor-estilo` (se conserva, D-48)
 - Mismo flujo actual para quien abre el asesor desde el detalle de una barbería (IA-05, RES-13), incorporando la **lectura completa del multipart en memoria antes de rechazar**.
 - Orden tras `autenticar` y lectura completa del multipart: barbería publicada y activa (`NO_ENCONTRADO` 404) → consentimiento vigente (`403`) → tope diario (`429`) → consulta en curso (`429`) → reconfirmación de límite → validación del archivo (`422`) → proveedor (`422`, `503`).
-- Responde `200 { datos: { consultaId, rasgos, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos, etiquetasEstilo }, motivo, barberos: [{ id, nombreVisible, urlFoto }] }], pruebasRestantes, renuevaEn, pruebateloDisponible } }`.
+- Responde `200 { datos: { consultaId, rasgos, sinCoincidencias, recomendaciones: [{ servicio: { id, nombre, descripcion, precio, duracionMinutos, etiquetasEstilo }, motivo, indicacionBarbero, semanasMantenimiento, minutosPeinado, barberos: [{ id, nombreVisible, urlFoto }] }], pruebasRestantes, renuevaEn, pruebateloDisponible } }`.
 
 ### 5. «Pruébatelo» por estilo: `POST /asesor-estilo/pruebatelo` (D-50)
 - Único endpoint de «Pruébatelo» (se retira `POST /barberias/:id/asesor-estilo/pruebatelo`).
@@ -198,7 +214,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **En el flujo desde una barbería (app):** cada servicio recomendado incluye `etiquetasEstilo`; la app envía el primer código de `etiquetasEstilo` a `POST /asesor-estilo/pruebatelo`, y si el servicio no tiene etiquetas de estilo, oculta el botón «Pruébatelo».
 
 ### 6. Contador en perfil y vínculo con citas
-- `GET /usuarios/yo` devuelve `pruebasIaRestantes` (6 menos los `UsoPruebatelo` del mes) y `renuevaEn` (día 1 del mes siguiente); ya no devuelve `consultasIaRestantes` (D-35, D-76, D-102). `consentimientoIaEn` es `null` si el consentimiento es anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE`.
+- `GET /usuarios/yo` devuelve `limitesIa: { analisisDiarios, simulacionesMensuales }` (D-128), `pruebasIaRestantes` (6 menos los `UsoPruebatelo` del mes) y `renuevaEn` (día 1 del mes siguiente); ya no devuelve `consultasIaRestantes` (D-35, D-76, D-102). `consentimientoIaEn` es `null` si el consentimiento es anterior a `IA_CONSENTIMIENTO_VIGENTE_DESDE`.
 - `POST /citas` (`consultaEstiloId` opcional, D-37, D-48):
   - Debe pertenecer al usuario autenticado (`usuarioId`).
   - Si `ConsultaEstilo.barberiaId` **no es nulo**, debe coincidir con la barbería de la cita; si es de otra barbería → `NO_ENCONTRADO` 404.
@@ -233,7 +249,7 @@ Tomadas de `docs/pantallas.md`. Las variantes son estados de la misma ruta.
 1. Consentimiento (`73:665`, solo la primera vez, si lo retiró o si aceptó antes de la fecha de corte; el texto dice que además del análisis se genera automáticamente una imagen simulada con su foto, en memoria y sin guardarse, D-39, D-102) → muestra las 6 rayas de simulaciones restantes del mes (`IA-07`).
 2. Escaneo guiado con la cámara frontal (guía fija, instrucciones y captura automática o al tocar, D-103, D-127) o galería → renueva el token si vence en < 60 s → comprime a JPEG < 5 MB → animación de análisis (`73:791`) → borra temporales en `finally`.
 3. Estados de error/borde: foto no válida (`73:716`), sin coincidencias (`74:705`), límite alcanzado (`74:726`, tope diario de análisis con «vuelve mañana» y hora local de renovación) y no disponible (`74:753`, aviso amable también si el proveedor se quedó sin saldo, D-102).
-4. Resultados (`(cliente)/asesor/recomendaciones`, base `59:139`): rasgos detectados + hasta 3 tarjetas de estilo con nombre, descripción y motivo personalizado. Los 3 cortes aparecen apenas termina el análisis (RNF-19) y la primera tarjeta pide sola su simulación una vez (esqueleto «Generando tu simulación…» y luego antes/después); si falla, no quedan simulaciones o la bandera está apagada, la tarjeta ofrece «Pruébatelo» manual o el aviso de renovación sin bloquear nada (D-102). Cada tarjeta ofrece **«Pruébatelo»** (cuando `pruebateloDisponible` es `true`, con `DeslizadorAntesDespues` y aviso «simulación») y **«Dónde hacértelo»**.
+4. Resultados (`(cliente)/asesor/recomendaciones`, base `59:139`, D-128): ver «Fase 3».
 5. «Dónde hacértelo» (`(cliente)/asesor/donde-hacertelo`): lista paginada de barberías que ofrecen ese estilo con nombre, dirección, portada, estado abierta/cerrada, servicio sugerido, precio desde y duración. Tocar una barbería abre `(cliente)/barberias/[id]/reserva/barbero` con `servicioId` y `consultaEstiloId` cargados (la foto y la simulación siguen en memoria mientras el cliente esté en el flujo del asesor y se descartan al salir de él, RN-27).
 
 ## Criterios de aceptación
@@ -297,6 +313,14 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 ### App móvil (T5.12)
 - **Renovación previa:** Dado un `tokenAcceso` que expira en menos de 60 segundos, cuando la app va a enviar la foto a `POST /asesor-estilo` o `POST /asesor-estilo/pruebatelo`, entonces llama primero a `renovarSesion()` y sube el `FormData` ya con el token nuevo.
 - **Flujo directo y descarte de foto:** Al abrir la pestaña Asesor no aparece «Elige la barbería», sino el flujo directo consentimiento → cámara → análisis → resultados con los 3 estilos → Pruébatelo con `DeslizadorAntesDespues` / «Dónde hacértelo» → reserva paso 2 con `servicioId` y `consultaEstiloId`. Al ir a «Dónde hacértelo» o a reservar y volver, la foto y las simulaciones siguen en memoria; al salir del asesor, cerrar sesión o pasar 10 minutos en segundo plano se descartan (RN-27, D-103).
+
+### Tu corte ideal (D-128)
+- **Indicación:** dada una respuesta del proveedor sin `indicacionBarbero`, con «2 cm» o con 161 caracteres, el análisis responde `200` con la indicación base del estilo; con una válida, la conserva. En ambos casos se llama una vez al proveedor.
+- **Sin etiqueta:** dado un servicio sin etiqueta, `semanasMantenimiento` y `minutosPeinado` son `null`.
+- **Perfil:** `GET /usuarios/yo` trae `limitesIa` con los valores configurados.
+- **Abrir no gasta:** dada una tarjeta compacta, tocarla no llama a `pruebatelo`; tocar «Ver cómo me quedaría» sí, y mientras tanto los demás botones quedan desactivados.
+- **Salir:** con una simulación sin guardar, volver abre la confirmación; guardada, sin simulaciones o avanzando a la reserva, no.
+- **Notas:** dado el asesor, el Resumen llega con la sugerencia; editada o borrada no se reemplaza; una reserva posterior sin `consultaEstiloId` no la recibe.
 
 ## Pruebas
 - Casos PO: PO-11, PO-12, PO-14 (§12.2); cada código de error del orden de arriba en ambos flujos (sin barbería y con barbería).
