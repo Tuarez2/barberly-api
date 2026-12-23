@@ -106,13 +106,15 @@ Herramienta **local** para ver cómo quedan los cortes del diccionario sobre una
 
 > RN-27 protege las fotos de los clientes en la app: nunca se guardan. Este comando sí deja la foto y los resultados en tu computador, así que úsalo **solo con fotos tuyas o de alguien que te dio permiso**, y bórralas al terminar.
 
+Escríbelo siempre con `-s --logs-max=0`: sin eso, `npm` repite la ruta de la foto en la consola y la guarda en `~/.npm/_logs`.
+
 Necesita `IA_PROVEEDOR=gemini` y `GEMINI_API_KEY` en tu archivo de variables, con un proyecto de Google con facturación activa (D-39). Desde `api/`:
 
 ```bash
 # Sin --confirmar no llama a nadie: muestra modelo, cortes y número de llamadas.
-npm run evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo corto
+npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo corto
 # Genera las imágenes (cada una es una llamada de pago).
-npm run evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo corto --confirmar
+npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo corto --confirmar
 ```
 
 | Opción                        | Qué hace                                                                           |

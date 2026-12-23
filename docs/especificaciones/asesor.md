@@ -98,7 +98,7 @@ Por eso, **en todos los endpoints multipart del asesor** (`POST /asesor-estilo`,
 - **Desarrollo:** solo en builds de desarrollo, un panel muestra yaw, brillo, ISO y exposición con sus umbrales.
 
 ## Fase 3: Tu corte ideal (D-128, E4D.AT)
-- **Fichas por estilo (`src/compartido/fichas-corte/`):** una ficha por código de `ESTILOS_CORTE` con semanas de mantenimiento, minutos de peinado, indicación base (máx. 160, sin medidas) y la descripción para la IA de laterales y parte superior. Es la única fuente de esos datos y no la decide la IA; desde D-130 salen del diccionario de cortes (Fase 5). Agregar campos o corregir textos no toca contrato, app ni panel. Valores **provisionales hasta que los revise un barbero**.
+- **Fichas por estilo (`src/compartido/fichas-corte/`):** una ficha por código de `ESTILOS_CORTE` con semanas de mantenimiento, minutos de peinado, indicación base (máx. 160, sin medidas); cómo es el corte para la IA sale del diccionario (Fase 5). Es la única fuente de esos datos y no la decide la IA; desde D-130 salen del diccionario de cortes (Fase 5). Agregar campos o corregir textos no toca contrato, app ni panel. Valores **provisionales hasta que los revise un barbero**.
 - **Instrucciones de Gemini:** análisis (con y sin barbería) e imagen en un solo archivo, con una versión que sale en `ia_uso` (`versionInstrucciones`), sin fotos ni texto de la respuesta.
 - **Lo que responde la IA:** `motivo` (máx. 120) con el efecto del corte y por qué conviene, sin repetir rasgos ni nombre del corte, en positivo (nada de defectos, atractivo, edad, origen o salud, ni «disimula» u «oculta»); `indicacionBarbero` (máx. 160) sobre laterales, parte de arriba y acabado. Sale en la misma llamada del análisis.
 - **Salida no fiable:** si `indicacionBarbero` falta, pasa de 160 o trae medidas (cualquier número, centímetros, milímetros, dedos, o máquina, peine o «al» con un número escrito), se usa la indicación base del estilo. Nunca hace fallar el análisis. Desde una barbería la ficha es la de la primera etiqueta del servicio; sin etiqueta, mantenimiento y peinado son nulos e `indicacionBarbero` es la de la IA si vale, o nula.
@@ -193,6 +193,7 @@ RN-27 protege las fotos de los clientes en la app. Este comando es una herramien
 - Sin `--confirmar` no llama a nadie. Con él, una imagen por corte, de una en una, máximo 12, sin reintentos ni modelo de respaldo, 60 s por llamada. Las imágenes salen de la foto de perfil si se pasa; si no, de la de frente, como en la app.
 - `--analisis` hace una llamada con los 96 cortes `recomendar`.
 - Usa el mismo `ProveedorGemini`, las mismas instrucciones y el mismo filtro que la app. La foto se prepara como en la app (768 px de ancho, JPEG, sin metadatos). No toca la base de datos ni los límites.
+- Se ejecuta como `npm run -s --logs-max=0 evaluar:cortes -- …`, para que `npm` no repita ni guarde la ruta de la foto.
 - Se niega con `NODE_ENV=production`, con `IA_PROVEEDOR` distinto de `gemini` y si el destino está dentro de un repositorio.
 - Resultados en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`: fotos preparadas, una imagen por corte, `informe.html` (sin internet) y `resultados.json` (sin rutas, clave ni imágenes).
 - Si una imagen falla se sigue con las demás; con cuota agotada o clave no válida la tanda se detiene.
