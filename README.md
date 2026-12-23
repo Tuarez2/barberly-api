@@ -123,7 +123,7 @@ npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo cort
 | `--vista frente\|perfil`      | Fuerza una vista para todos los cortes (`perfil` pide `--perfil`)                  |
 | `--cortes a,b,c`              | Códigos del diccionario; solo los `recomendar`, máximo 12                          |
 | `--grupo corto\|medio\|largo` | Los de `pruebaInicial`, según el largo que **ya tiene** la persona de la foto      |
-| `--analisis`                  | Una llamada de análisis con los 96 cortes recomendables: rasgos y hasta 3 elegidos |
+| `--analisis`                  | Una llamada de análisis: rasgos, corte que ya lleva, candidatas y hasta 3 elegidos |
 | `--cabello <tipo>`            | `liso`, `ondulado`, `rizado` o `afro`; sin esto, el que vea `--analisis`           |
 | `--modelo-imagen <nombre>`    | Otro modelo de imagen (`…-image` o `gemini-nano-banana-…`) solo en esa ejecución   |
 | `--razonamiento <nivel>`      | `minimo` o `alto` para el modelo de imagen; sin esto no se pide (D-133)            |
