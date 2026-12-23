@@ -348,17 +348,17 @@ export async function subirFoto(
   }
 }
 
-// GET /barberias/:id/barberos/:perfilId/portafolio (D-74).
-// Publico si la barberia esta activa y publicada y la membresia del barbero esta ACTIVO (con
-// usuario activo). El propietario ACTIVO y el barbero dueno ACTIVO ven el portafolio de su barberia
-// aunque no este publicada (y el propietario tambien si el barbero esta inactivo) con respaldo de
-// consentimiento.
 // Los codigos validos, en el orden de la lista.
 function enOrdenDeLista(estilos: string[]): CodigoEstiloCorte[] {
   const presentes = new Set(estilos);
   return ESTILOS_CORTE.map((estilo) => estilo.codigo).filter((codigo) => presentes.has(codigo));
 }
 
+// GET /barberias/:id/barberos/:perfilId/portafolio (D-74).
+// Publico si la barberia esta activa y publicada y la membresia del barbero esta ACTIVO (con
+// usuario activo). El propietario ACTIVO y el barbero dueno ACTIVO ven el portafolio de su barberia
+// aunque no este publicada (y el propietario tambien si el barbero esta inactivo) con respaldo de
+// consentimiento.
 export async function listarPortafolio(
   barberiaIdRuta: string,
   perfilIdRuta: string,

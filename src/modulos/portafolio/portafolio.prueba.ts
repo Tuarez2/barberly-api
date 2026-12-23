@@ -473,6 +473,23 @@ describe('D-74: listado paginado, filtro por estilo y visibilidad (GET)', () => 
     expect(filtrado.body.meta.estilosConFotos).toEqual(['fade', 'taper']);
   });
 
+  it('D-131: meta.estilosConFotos no incluye fotos de otro barbero ni de otra barberia', async () => {
+    await crearFotoDirecta({ estilo: 'fade' });
+    await crearFotoDirecta({ estilo: 'mullet', perfilBarberoId: LUIS });
+    await crearFotoDirecta({
+      estilo: 'taper',
+      perfilBarberoId: ANDRES,
+      barberiaId: NORTE,
+    });
+
+    const respuesta = await request(app)
+      .get(rutaPortafolio(CENTRO, CARLOS))
+      .set(cabeceraDePrueba(tokenDePrueba(CLIENTE)));
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.meta.estilosConFotos).toEqual(['fade']);
+  });
+
   it('visibilidad: barberia no publicada oculta al cliente (404), visible para dueno y propietario con consentimiento', async () => {
     const foto = await crearFotoDirecta({ estilo: 'fade' });
     await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });
