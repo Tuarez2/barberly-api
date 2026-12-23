@@ -12,6 +12,7 @@ import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { configuracion } from '../../compartido/configuracion';
 import { ESTILOS_CORTE } from '../../compartido/contrato';
+import { FICHAS_CORTE } from '../../compartido/fichas-corte/fichas';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   desinstalarAlmacenDePrueba,
@@ -246,6 +247,9 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
     expect(datos.recomendaciones[0]).toEqual({
       estilo: ESTILOS_CORTE[0],
       motivo: expect.any(String),
+      indicacionBarbero: FICHAS_CORTE.fade.indicacionBase,
+      semanasMantenimiento: FICHAS_CORTE.fade.semanasMantenimiento,
+      minutosPeinado: FICHAS_CORTE.fade.minutosPeinado,
     });
 
     const consulta = await baseDatos.consultaEstilo.findUniqueOrThrow({
@@ -283,10 +287,16 @@ describe('D-48, D-49: POST /api/v1/asesor-estilo (sin barberia)', () => {
       {
         estilo: ESTILOS_CORTE.find((e) => e.codigo === 'fade-bajo'),
         motivo: motivoRecortado,
+        indicacionBarbero: FICHAS_CORTE['fade-bajo'].indicacionBase,
+        semanasMantenimiento: FICHAS_CORTE['fade-bajo'].semanasMantenimiento,
+        minutosPeinado: FICHAS_CORTE['fade-bajo'].minutosPeinado,
       },
       {
         estilo: ESTILOS_CORTE.find((e) => e.codigo === 'pompadour'),
         motivo: 'Aporta altura',
+        indicacionBarbero: FICHAS_CORTE.pompadour.indicacionBase,
+        semanasMantenimiento: FICHAS_CORTE.pompadour.semanasMantenimiento,
+        minutosPeinado: FICHAS_CORTE.pompadour.minutosPeinado,
       },
     ]);
   });

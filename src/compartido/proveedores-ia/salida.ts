@@ -19,6 +19,9 @@ export const esquemaSalidaAsesorEstilo = z.strictObject({
         servicioId: z.string().max(100),
         // RN-30, T5.13: servicio.ts lo recorta a 120 sin fallar la consulta; aqui solo se descarta lo desmedido.
         motivo: z.string().trim().max(2000),
+        // D-128: opcional y sin validar aqui; servicio.ts usa la indicacion base si no sirve, para
+        // que nunca haga fallar el analisis.
+        indicacionBarbero: z.unknown().optional(),
       }),
     )
     .max(50),
@@ -41,6 +44,9 @@ export const esquemaSalidaAsesorEstilos = z.strictObject({
         codigoEstilo: z.string().max(100),
         // RN-30, T5.13: servicio.ts lo recorta a 120 sin fallar la consulta; aqui solo se descarta lo desmedido.
         motivo: z.string().trim().max(2000),
+        // D-128: opcional y sin validar aqui; servicio.ts usa la indicacion base si no sirve, para
+        // que nunca haga fallar el analisis.
+        indicacionBarbero: z.unknown().optional(),
       }),
     )
     .max(50),
