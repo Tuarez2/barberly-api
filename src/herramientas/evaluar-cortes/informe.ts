@@ -1,6 +1,6 @@
 // informe.html de la evaluacion (D-130): sin internet ni librerias. Las imagenes son los archivos de
 // la misma carpeta y «Copiar resumen» arma un texto sin ellas. Todo texto se escapa, tambien el de la IA.
-import type { CorteDiccionario } from '../../compartido/fichas-corte/diccionario';
+import type { CorteDiccionario, TipoCabello } from '../../compartido/fichas-corte/diccionario';
 import type { UsoGemini } from '../../compartido/proveedores-ia/proveedor-gemini';
 
 export type FotoUsada = 'frente' | 'perfil';
@@ -8,6 +8,8 @@ export type FotoUsada = 'frente' | 'perfil';
 export interface ResultadoCorte {
   corte: CorteDiccionario;
   foto: FotoUsada;
+  // El de la frase del pedido; null si fue sin ella.
+  tipoCabello: TipoCabello | null;
   duracionMs: number | null;
   tokens: UsoGemini | null;
   // Nombre del archivo de la imagen dentro de la carpeta; null si no hubo.
@@ -80,8 +82,9 @@ ${analisis.error ? `<p class="error">${e(analisis.error)}</p>` : `<dl>${rasgos}<
 }
 
 function seccionCorte(resultado: ResultadoCorte, indice: number, datos: DatosInforme): string {
-  const { corte, foto, duracionMs, tokens, archivo, error } = resultado;
-  const resumen = `${corte.codigo} · foto de ${foto} · ${segundos(duracionMs)} · ${textoTokens(tokens)}${error ? ` · ${error}` : ''}`;
+  const { corte, foto, tipoCabello, duracionMs, tokens, archivo, error } = resultado;
+  const cabello = `cabello: ${tipoCabello ?? 'sin frase'}`;
+  const resumen = `${corte.codigo} · foto de ${foto} · ${cabello} · ${segundos(duracionMs)} · ${textoTokens(tokens)}${error ? ` · ${error}` : ''}`;
   const excede =
     duracionMs !== null && duracionMs > datos.limiteAppMs
       ? ` · <strong>en la app habría vencido (${segundos(datos.limiteAppMs)})</strong>`
@@ -111,7 +114,7 @@ function seccionCorte(resultado: ResultadoCorte, indice: number, datos: DatosInf
     : '';
   return `<section data-resumen="${e(resumen)}">
 <h2>${e(corte.nombre)} <small>${e(corte.codigo)}</small></h2>
-<p class="meta">Foto usada: de ${foto} · ${segundos(duracionMs)} · ${e(textoTokens(tokens))}${excede}</p>
+<p class="meta">Foto usada: de ${foto} · ${cabello} · ${segundos(duracionMs)} · ${e(textoTokens(tokens))}${excede}</p>
 <div class="par">
 <figure><img src="original-${foto}.jpg" alt="Original"><figcaption>Original (${foto})</figcaption></figure>
 <figure>${imagen}<figcaption>Resultado</figcaption></figure>

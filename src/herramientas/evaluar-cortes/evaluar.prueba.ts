@@ -191,6 +191,11 @@ describe('D-130: evaluar:cortes no llama ni escribe cuando no debe', () => {
       ['--foto', 'frente.jpg', '--cortes', 'edgar', '--grupo', 'corto'],
       'dos',
     ],
+    [
+      'un cabello raro',
+      ['--foto', 'frente.jpg', '--cortes', 'edgar', '--cabello', 'lacio'],
+      'afro',
+    ],
     ['un grupo raro', ['--foto', 'frente.jpg', '--grupo', 'enorme'], 'corto, medio o largo'],
     ['nada que hacer', ['--foto', 'frente.jpg'], '--analisis'],
     ['sin foto', ['--cortes', 'edgar'], 'Falta --foto'],
@@ -252,8 +257,14 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
 
     const json = await leer('resultados.json');
     expect(JSON.parse(json).cortes).toEqual([
-      { corte: 'edgar', foto: 'frente', duracionMs: expect.any(Number), tokens: null, error: null },
-      { corte: 'cesar', foto: 'frente', duracionMs: expect.any(Number), tokens: null, error: null },
+      ...['edgar', 'cesar'].map((corte) => ({
+        corte,
+        foto: 'frente',
+        tipoCabello: null,
+        duracionMs: expect.any(Number),
+        tokens: null,
+        error: null,
+      })),
     ]);
     for (const texto of [json, informe, salida()]) {
       expect(texto).not.toContain(raiz);
@@ -353,6 +364,20 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     lineas = [];
     await correr(argv);
     expect(salida()).toContain('Imágenes: gemini-imagen,');
+  });
+
+  it.each([
+    ['sin --cabello ni --analisis no usa ninguno', [], null],
+    ['con --cabello usa ese', ['--cabello', 'ondulado'], 'ondulado'],
+    ['con --analisis usa el que vio el analisis', ['--analisis'], 'liso'],
+    ['--cabello manda sobre el analisis', ['--analisis', '--cabello', 'afro'], 'afro'],
+  ] as const)('%s, menos en los rapados', async (_caso, extra, tipo) => {
+    await correr(['--foto', 'frente.jpg', '--cortes', 'edgar,buzz-cut', ...extra, '--confirmar']);
+
+    expect(doble.simulaciones.map((s) => s.tipoCabello)).toEqual([tipo, null]);
+    const { cortes } = JSON.parse(await leer('resultados.json'));
+    expect(cortes.map((c: { tipoCabello: string | null }) => c.tipoCabello)).toEqual([tipo, null]);
+    expect(await leer('informe.html')).toContain(`cabello: ${tipo ?? 'sin frase'}`);
   });
 
   it('usa el ProveedorGemini, la instruccion y la plantilla de la app', async () => {

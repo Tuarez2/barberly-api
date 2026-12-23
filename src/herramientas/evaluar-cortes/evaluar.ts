@@ -12,9 +12,14 @@ import {
   CORTES_RECOMENDABLES,
   cortePorCodigo,
   DICCIONARIO,
+  type TipoCabello,
 } from '../../compartido/fichas-corte/diccionario';
+import { tipoCabelloDe } from '../../compartido/fichas-corte/tipo-cabello';
 import { tipoPorContenido } from '../../compartido/imagen-subida';
-import { VERSION_INSTRUCCIONES } from '../../compartido/proveedores-ia/instrucciones-asesor';
+import {
+  tipoCabelloUsado,
+  VERSION_INSTRUCCIONES,
+} from '../../compartido/proveedores-ia/instrucciones-asesor';
 import type {
   FotoAsesorEstilo,
   ProveedorAsesorEstilo,
@@ -144,11 +149,13 @@ async function simular(
   proveedor: ProveedorAsesorEstilo,
   imagen: Buffer,
   corte: { codigo: string; nombre: string },
+  tipoCabello: TipoCabello | null,
 ) {
   const salida = await proveedor.generarPruebatelo({
     imagen,
     tipoMime: 'image/jpeg',
     estilo: { codigo: corte.codigo, nombre: corte.nombre, descripcion: '' },
+    tipoCabello,
   });
   const resultado = esquemaSalidaPruebatelo.safeParse(salida);
   if (!resultado.success || tipoPorContenido(resultado.data.imagen) !== resultado.data.tipoMime) {
@@ -187,6 +194,10 @@ function anunciar(
   if (cortes.length > 0) {
     escribir(`Imágenes: ${modeloImagen}, desde la foto de ${foto}`);
     for (const corte of cortes) escribir(`  - ${corte.codigo} (${corte.nombre})`);
+    const sinOpcion = analisis
+      ? 'el que vea el análisis'
+      : 'sin indicar: el pedido va sin esa frase';
+    escribir(`Tipo de cabello: ${opciones.cabello ?? sinOpcion}`);
   }
   escribir(`Llamadas a Gemini: ${cortes.length + (analisis ? 1 : 0)}`);
 }
@@ -280,15 +291,20 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     await volcar();
   }
 
+  // --cabello manda; sin el, el que vio el analisis, convertido igual que en la app.
+  const cabello = opciones.cabello ?? tipoCabelloDe(informe.analisis?.rasgos?.tipoCabello);
+  if (opciones.analisis && opciones.cortes.length > 0) {
+    escribir(`Tipo de cabello para las imágenes: ${cabello ?? 'sin indicar'}`);
+  }
   for (const [indice, corte] of opciones.cortes.entries()) {
-    const base = { corte, foto: usada };
+    const base = { corte, foto: usada, tipoCabello: tipoCabelloUsado(corte, cabello) };
     if (detenida) {
       resultados.push({ ...base, duracionMs: null, tokens: null, archivo: null, error: DETENIDA });
       continue;
     }
     escribir(`${indice + 1}/${opciones.cortes.length} ${corte.codigo}…`);
     const { valor, fallo, duracionMs, tokens } = await conTokens(() =>
-      simular(proveedor, fotos.perfil ?? fotos.frente, corte),
+      simular(proveedor, fotos.perfil ?? fotos.frente, corte, base.tipoCabello),
     );
     let archivo: string | null = null;
     if (valor) {
@@ -329,9 +345,10 @@ function resumenJson(informe: DatosInforme): string {
       elegidos: analisis.elegidos.map((elegido) => elegido.codigo),
       error: analisis.error,
     },
-    cortes: informe.cortes.map(({ corte, foto, duracionMs, tokens, error }) => ({
+    cortes: informe.cortes.map(({ corte, foto, tipoCabello, duracionMs, tokens, error }) => ({
       corte: corte.codigo,
       foto,
+      tipoCabello,
       duracionMs,
       tokens,
       error,
