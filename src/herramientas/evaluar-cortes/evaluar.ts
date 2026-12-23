@@ -10,6 +10,7 @@ import { DateTime } from 'luxon';
 
 import {
   CORTES_RECOMENDABLES,
+  type CorteDiccionario,
   cortePorCodigo,
   DICCIONARIO,
   type TipoCabello,
@@ -177,12 +178,13 @@ async function leerFotos(opciones: Opciones, directorio: string) {
   return { frente, perfil };
 }
 
-function anunciar(
-  dependencias: Dependencias,
-  opciones: Opciones,
-  foto: FotoUsada,
-  modeloImagen: string,
-): void {
+// Como la app (D-131): cada corte usa su vista; sin foto de perfil, siempre la de frente.
+function fotoDe(corte: CorteDiccionario, opciones: Opciones): FotoUsada {
+  const vista = opciones.vista ?? corte.vistaSimulacion;
+  return vista === 'perfil' && opciones.perfil !== null ? 'perfil' : 'frente';
+}
+
+function anunciar(dependencias: Dependencias, opciones: Opciones, modeloImagen: string): void {
   const { configuracion, escribir } = dependencias;
   const { cortes, analisis } = opciones;
   escribir(`Diccionario ${DICCIONARIO.version} · instrucciones ${VERSION_INSTRUCCIONES}`);
@@ -192,8 +194,12 @@ function anunciar(
     );
   }
   if (cortes.length > 0) {
-    escribir(`Imágenes: ${modeloImagen}, desde la foto de ${foto}`);
-    for (const corte of cortes) escribir(`  - ${corte.codigo} (${corte.nombre})`);
+    escribir(`Imágenes: ${modeloImagen}`);
+    for (const corte of cortes) {
+      escribir(
+        `  - ${corte.codigo} (${corte.nombre}), desde la foto de ${fotoDe(corte, opciones)}`,
+      );
+    }
     const sinOpcion = analisis
       ? 'el que vea el análisis'
       : 'sin indicar: el pedido va sin esa frase';
@@ -218,10 +224,8 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     return 1;
   }
   const fotos = await leerFotos(opciones, directorioActual);
-  // Como la app (D-76): Pruebatelo usa la de perfil si se tomo y, si no, la de frente.
-  const usada: FotoUsada = fotos.perfil ? 'perfil' : 'frente';
   const modeloImagen = opciones.modeloImagen ?? configuracion.GEMINI_MODELO_IMAGEN;
-  anunciar(dependencias, opciones, usada, modeloImagen);
+  anunciar(dependencias, opciones, modeloImagen);
   if (!opciones.confirmar) {
     escribir('No se llamó a nadie. Agrega --confirmar para ejecutar.');
     return 0;
@@ -297,6 +301,7 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     escribir(`Tipo de cabello para las imágenes: ${cabello ?? 'sin indicar'}`);
   }
   for (const [indice, corte] of opciones.cortes.entries()) {
+    const usada = fotoDe(corte, opciones);
     const base = { corte, foto: usada, tipoCabello: tipoCabelloUsado(corte, cabello) };
     if (detenida) {
       resultados.push({ ...base, duracionMs: null, tokens: null, archivo: null, error: DETENIDA });
@@ -304,7 +309,12 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     }
     escribir(`${indice + 1}/${opciones.cortes.length} ${corte.codigo}…`);
     const { valor, fallo, duracionMs, tokens } = await conTokens(() =>
-      simular(proveedor, fotos.perfil ?? fotos.frente, corte, base.tipoCabello),
+      simular(
+        proveedor,
+        usada === 'perfil' && fotos.perfil ? fotos.perfil : fotos.frente,
+        corte,
+        base.tipoCabello,
+      ),
     );
     let archivo: string | null = null;
     if (valor) {

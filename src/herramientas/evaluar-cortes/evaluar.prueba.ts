@@ -199,6 +199,16 @@ describe('D-130: evaluar:cortes no llama ni escribe cuando no debe', () => {
     ['un grupo raro', ['--foto', 'frente.jpg', '--grupo', 'enorme'], 'corto, medio o largo'],
     ['nada que hacer', ['--foto', 'frente.jpg'], '--analisis'],
     ['sin foto', ['--cortes', 'edgar'], 'Falta --foto'],
+    [
+      'una vista inventada',
+      ['--foto', 'frente.jpg', '--cortes', 'edgar', '--vista', 'nuca'],
+      '--vista',
+    ],
+    [
+      'vista de perfil sin foto de perfil',
+      ['--foto', 'frente.jpg', '--cortes', 'edgar', '--vista', 'perfil'],
+      'pide --perfil',
+    ],
     ['una foto que no esta', ['--foto', 'otra/ruta.jpg', '--cortes', 'edgar'], 'No pude leer'],
     ['una opcion rara', ['--foto', 'frente.jpg', '/una/ruta'], 'desconocida'],
   ];
@@ -272,20 +282,39 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     }
   });
 
-  it('con --perfil las imagenes salen de la de perfil y el informe lo dice', async () => {
-    await correr([
+  // D-131: edgar se ve de frente y taper de perfil.
+  const conPerfil = (extra: string[] = []) =>
+    correr([
       '--foto',
       'frente.jpg',
       '--perfil',
       'lado.jpg',
       '--cortes',
-      'edgar',
+      'edgar,taper',
+      ...extra,
       '--confirmar',
     ]);
+  const fotosUsadas = async () =>
+    JSON.parse(await leer('resultados.json')).cortes.map((c: { foto: string }) => c.foto);
 
+  it('con --perfil cada corte usa su vista y el informe lo dice', async () => {
+    await conPerfil();
+
+    expect(await fotosUsadas()).toEqual(['frente', 'perfil']);
     expect(await leer('informe.html')).toContain('Foto usada: de perfil');
-    expect(JSON.parse(await leer('resultados.json')).cortes[0].foto).toBe('perfil');
     expect(await readdir(await carpetaUnica())).toContain('original-perfil.jpg');
+  });
+
+  it.each(['frente', 'perfil'])('--vista %s se impone a la de cada corte', async (vista) => {
+    await conPerfil(['--vista', vista]);
+
+    expect(await fotosUsadas()).toEqual([vista, vista]);
+  });
+
+  it('sin --perfil un corte de perfil sale de la de frente', async () => {
+    await correr(['--foto', 'frente.jpg', '--cortes', 'taper', '--confirmar']);
+
+    expect(await fotosUsadas()).toEqual(['frente']);
   });
 
   it('si una falla sigue con las demas y dice el motivo', async () => {
@@ -363,7 +392,7 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     expect(JSON.parse(await leer('resultados.json')).modeloImagen).toBe('gemini-otro-image');
     lineas = [];
     await correr(argv);
-    expect(salida()).toContain('Imágenes: gemini-imagen,');
+    expect(salida()).toContain('Imágenes: gemini-imagen\n');
   });
 
   it.each([
