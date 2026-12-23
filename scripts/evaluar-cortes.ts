@@ -23,11 +23,11 @@ process.exitCode = await evaluarCortes({
   directorioActual: process.env.INIT_CWD ?? process.cwd(),
   escribir: (linea) => process.stdout.write(`${linea}\n`),
   // Sin modelo de respaldo: una llamada por imagen y ningun reintento.
-  crearProveedor: (alUsar) =>
+  crearProveedor: (alUsar, modeloImagen) =>
     new ProveedorGemini(
       configuracion.GEMINI_API_KEY ?? '',
       configuracion.GEMINI_MODELO,
-      configuracion.GEMINI_MODELO_IMAGEN,
+      modeloImagen,
       { tiempoMaximoMs: TIEMPO_MAXIMO_EVALUACION_MS, alUsar },
     ),
 });

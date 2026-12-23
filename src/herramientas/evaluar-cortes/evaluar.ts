@@ -57,7 +57,7 @@ export interface Dependencias {
   // Desde donde se resuelven las rutas relativas de --foto y --perfil.
   directorioActual: string;
   escribir: (linea: string) => void;
-  crearProveedor: (alUsar: (uso: UsoGemini) => void) => ProveedorAsesorEstilo;
+  crearProveedor: (alUsar: (uso: UsoGemini) => void, modeloImagen: string) => ProveedorAsesorEstilo;
 }
 
 const MOTIVOS: Record<MotivoFalloGemini, string> = {
@@ -170,7 +170,12 @@ async function leerFotos(opciones: Opciones, directorio: string) {
   return { frente, perfil };
 }
 
-function anunciar(dependencias: Dependencias, opciones: Opciones, foto: FotoUsada): void {
+function anunciar(
+  dependencias: Dependencias,
+  opciones: Opciones,
+  foto: FotoUsada,
+  modeloImagen: string,
+): void {
   const { configuracion, escribir } = dependencias;
   const { cortes, analisis } = opciones;
   escribir(`Diccionario ${DICCIONARIO.version} · instrucciones ${VERSION_INSTRUCCIONES}`);
@@ -180,7 +185,7 @@ function anunciar(dependencias: Dependencias, opciones: Opciones, foto: FotoUsad
     );
   }
   if (cortes.length > 0) {
-    escribir(`Imágenes: ${configuracion.GEMINI_MODELO_IMAGEN}, desde la foto de ${foto}`);
+    escribir(`Imágenes: ${modeloImagen}, desde la foto de ${foto}`);
     for (const corte of cortes) escribir(`  - ${corte.codigo} (${corte.nombre})`);
   }
   escribir(`Llamadas a Gemini: ${cortes.length + (analisis ? 1 : 0)}`);
@@ -204,7 +209,8 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
   const fotos = await leerFotos(opciones, directorioActual);
   // Como la app (D-76): Pruebatelo usa la de perfil si se tomo y, si no, la de frente.
   const usada: FotoUsada = fotos.perfil ? 'perfil' : 'frente';
-  anunciar(dependencias, opciones, usada);
+  const modeloImagen = opciones.modeloImagen ?? configuracion.GEMINI_MODELO_IMAGEN;
+  anunciar(dependencias, opciones, usada, modeloImagen);
   if (!opciones.confirmar) {
     escribir('No se llamó a nadie. Agrega --confirmar para ejecutar.');
     return 0;
@@ -226,7 +232,7 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
     versionDiccionario: DICCIONARIO.version,
     versionInstrucciones: VERSION_INSTRUCCIONES,
     modeloAnalisis: configuracion.GEMINI_MODELO,
-    modeloImagen: configuracion.GEMINI_MODELO_IMAGEN,
+    modeloImagen,
     limiteAppMs: configuracion.IA_TIEMPO_MAXIMO_MS,
     criterios: DICCIONARIO.evaluacion.criterios,
     aprobar: DICCIONARIO.evaluacion.aprobar,
@@ -240,7 +246,7 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
   };
 
   let uso: UsoGemini | null = null;
-  const proveedor = dependencias.crearProveedor((nuevo) => (uso = nuevo));
+  const proveedor = dependencias.crearProveedor((nuevo) => (uso = nuevo), modeloImagen);
   // Los tokens de la ultima llamada, si llego a responder.
   const conTokens = async <T>(llamada: () => Promise<T>) => {
     uso = null;

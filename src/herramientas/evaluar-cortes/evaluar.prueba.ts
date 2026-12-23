@@ -178,6 +178,11 @@ describe('D-130: evaluar:cortes no llama ni escribe cuando no debe', () => {
     .join(',');
 
   const malas: [string, string[], string][] = [
+    ...['gemini-3.8-flash', '/una/ruta-image', ''].map((modelo): [string, string[], string] => [
+      `el modelo de imagen «${modelo}»`,
+      ['--foto', 'frente.jpg', '--cortes', 'edgar', `--modelo-imagen=${modelo}`],
+      'termina en -image',
+    ]),
     ['mas de 12 imagenes', ['--foto', 'frente.jpg', '--cortes', trece], 'Máximo 12'],
     ['un corte de catalogo', ['--foto', 'frente.jpg', '--cortes', 'waves'], 'catálogo'],
     ['un corte que no existe', ['--foto', 'frente.jpg', '--cortes', 'no-existe'], 'no existe'],
@@ -328,6 +333,28 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     expect(JSON.parse(await leer('resultados.json')).analisis.elegidos).toEqual(['edgar']);
   });
 
+  it('--modelo-imagen cambia el modelo solo de esa ejecucion y el informe lo dice', async () => {
+    const modelos: string[] = [];
+    const crearProveedor: Dependencias['crearProveedor'] = (_alUsar, modeloImagen) => {
+      modelos.push(modeloImagen);
+      return doble;
+    };
+    const argv = ['--foto', 'frente.jpg', '--cortes', 'edgar'];
+
+    await correr([...argv, '--modelo-imagen', 'gemini-otro-image-preview'], { crearProveedor });
+    expect(salida()).toContain('Imágenes: gemini-otro-image-preview');
+    await correr([...argv, '--modelo-imagen', 'gemini-otro-image', '--confirmar'], {
+      crearProveedor,
+    });
+
+    expect(modelos).toEqual(['gemini-otro-image']);
+    expect(await leer('informe.html')).toContain('imagen gemini-otro-image');
+    expect(JSON.parse(await leer('resultados.json')).modeloImagen).toBe('gemini-otro-image');
+    lineas = [];
+    await correr(argv);
+    expect(salida()).toContain('Imágenes: gemini-imagen,');
+  });
+
   it('usa el ProveedorGemini, la instruccion y la plantilla de la app', async () => {
     const cuerpos: {
       systemInstruction: { parts: { text: string }[] };
@@ -351,8 +378,8 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     });
 
     const codigo = await correr(['--foto', 'frente.jpg', '--cortes', 'edgar', '--confirmar'], {
-      crearProveedor: (alUsar) =>
-        new ProveedorGemini(CLAVE, 'gemini-analisis', 'gemini-imagen', { alUsar, fetch }),
+      crearProveedor: (alUsar, modeloImagen) =>
+        new ProveedorGemini(CLAVE, 'gemini-analisis', modeloImagen, { alUsar, fetch }),
     });
 
     expect(codigo).toBe(0);

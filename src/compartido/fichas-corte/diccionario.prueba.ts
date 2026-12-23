@@ -21,8 +21,8 @@ const corte = (copia: typeof DICCIONARIO, codigo: string) => {
 };
 
 describe('D-130: diccionario de cortes', () => {
-  it('es la version 2.1, con 111 cortes y los 18 del contrato marcados en la app', () => {
-    expect(DICCIONARIO.version).toBe('2.1');
+  it('es la version 2.2, con 111 cortes y los 18 del contrato marcados en la app', () => {
+    expect(DICCIONARIO.version).toBe('2.2');
     expect(DICCIONARIO.cortes).toHaveLength(111);
     expect(CORTES_RECOMENDABLES).toHaveLength(96);
     const enLaApp = DICCIONARIO.cortes.filter((c) => c.enLaApp).map((c) => c.codigo);

@@ -6,6 +6,7 @@ import {
   cortePorCodigo,
   DICCIONARIO,
 } from '../../compartido/fichas-corte/diccionario';
+import { MODELO_DE_IMAGEN } from '../../compartido/proveedores-ia/variables';
 
 export const MAXIMO_IMAGENES = 12;
 
@@ -16,6 +17,7 @@ export const AYUDA = `Uso: npm run -s --logs-max=0 evaluar:cortes -- --foto <rut
   --cortes <a,b,c>       Códigos del diccionario (máximo ${MAXIMO_IMAGENES})
   --grupo <grupo>        corto, medio o largo: el largo que YA tiene la persona de la foto
   --analisis             Una llamada de análisis con todos los cortes recomendables
+  --modelo-imagen <m>    Otro modelo de imagen (-image) solo para esta ejecución
   --confirmar            Sin esto no se llama a nadie`;
 
 // Error de como se llamo al comando: su mensaje se muestra tal cual.
@@ -27,6 +29,8 @@ export interface Opciones {
   cortes: CorteDiccionario[];
   analisis: boolean;
   confirmar: boolean;
+  // null: el de GEMINI_MODELO_IMAGEN.
+  modeloImagen: string | null;
 }
 
 function leerArgumentos(argv: readonly string[]) {
@@ -38,6 +42,7 @@ function leerArgumentos(argv: readonly string[]) {
         perfil: { type: 'string' },
         cortes: { type: 'string' },
         grupo: { type: 'string' },
+        'modelo-imagen': { type: 'string' },
         analisis: { type: 'boolean', default: false },
         confirmar: { type: 'boolean', default: false },
       },
@@ -66,6 +71,16 @@ function codigosPedidos(cortes: string | undefined, grupo: string | undefined): 
   return [...new Set(lista)];
 }
 
+// La regla de la configuracion, y solo caracteres de nombre de modelo: el valor va en la URL de
+// Google y en el informe, asi que ahi nunca cabe una ruta.
+function leerModeloImagen(modelo: string | undefined): string | null {
+  if (modelo === undefined) return null;
+  if (!/^[a-z0-9._-]{1,80}$/i.test(modelo) || !MODELO_DE_IMAGEN.test(modelo)) {
+    throw new ErrorUso('--modelo-imagen debe ser un modelo de imagen (termina en -image)');
+  }
+  return modelo;
+}
+
 export function leerOpciones(argv: readonly string[]): Opciones {
   const valores = leerArgumentos(argv);
   if (!valores.foto) throw new ErrorUso('Falta --foto');
@@ -92,5 +107,6 @@ export function leerOpciones(argv: readonly string[]): Opciones {
     cortes,
     analisis: valores.analisis,
     confirmar: valores.confirmar,
+    modeloImagen: leerModeloImagen(valores['modelo-imagen']),
   };
 }
