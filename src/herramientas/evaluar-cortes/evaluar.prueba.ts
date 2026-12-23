@@ -408,6 +408,23 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     expect(analisis.elegidos).toEqual(['edgar']);
   });
 
+  it('D-134: con 4 candidatas que se notan, el informe dice que la cuarta sobra', async () => {
+    doble.respuesta = {
+      ...doble.respuesta,
+      recomendaciones: ['edgar', 'fade', 'taper', 'crew-cut'].map((codigoEstilo) => ({
+        codigoEstilo,
+        motivo: 'Te da orden.',
+        cambio: 'claro',
+      })),
+    };
+
+    expect(await correr(['--foto', 'frente.jpg', '--analisis', '--confirmar'])).toBe(0);
+
+    expect(await leer('informe.html')).toContain(
+      'Candidata crew-cut · cambio: claro · la API la quita: ya hay 3',
+    );
+  });
+
   it('D-134: si la IA no devuelve el corte actual completo, el informe lo dice', async () => {
     expect(await correr(['--foto', 'frente.jpg', '--analisis', '--confirmar'])).toBe(0);
 

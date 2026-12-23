@@ -496,7 +496,7 @@ Manda sobre lo anterior de esta especificación donde difiera.
 - Regla 7: «En cada recomendación, cambio compara laterales, nuca, arriba y frente del corte con tu corteActual: "poco" si laterales y nuca ya están como pide y arriba casi no cambia; "claro" si al menos una zona cambia a simple vista; "grande" si cambian mucho varias zonas. No recomiendes el corte que la persona ya lleva ni uno con cambio "poco": el cambio tiene que verse. Si aun así incluyes uno que casi no cambia, márcalo "poco"; nunca lo marques "claro" para que pase».
 - Desde una barbería, un servicio sin `corte` lleva `cambio` «claro».
 - **Cinco candidatas, tres resultados:** la regla 3 y `maxItems` piden hasta 5, de la más a la menos adecuada, sin rellenar.
-- **Orden del JSON:** se pide con `propertyOrdering`, escrito solo en la función `conOrden` de `proveedor-gemini.ts`. La documentación web de Google no lo menciona junto a `responseJsonSchema`; el SDK sí. Si Google respondiera 400, se quita esa línea.
+- **Orden del JSON:** se pide con `propertyOrdering`, escrito solo en la función `enOrden` de `proveedor-gemini.ts`. La documentación web de Google no lo menciona junto a `responseJsonSchema`; el SDK sí. Si Google respondiera 400, se quita esa línea.
 
 ### Filtro de la API
 
@@ -511,7 +511,7 @@ Manda sobre lo anterior de esta especificación donde difiera.
 ### Diccionario 2.7
 
 - La plantilla pide «el mismo color, el mismo tono y el mismo brillo que en la foto» y añade «El corte se ve recién hecho y la diferencia con la foto se nota a simple vista».
-- `taper-medio`, `taper-alto`, `burst-fade`, `rizado-taper`, `rizado-fade`, `drop-fade` y `temp-fade` piden un difuminado visible, casi a piel. `taper` y `taper-bajo` no cambian.
+- `taper-medio`, `taper-alto`, `burst-fade`, `rizado-taper`, `rizado-fade`, `drop-fade` y `temp-fade` piden un difuminado visible, casi a piel (`rizado-taper`, muy corto en el borde). `taper` y `taper-bajo` no cambian.
 
 ### Herramienta
 

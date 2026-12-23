@@ -111,6 +111,25 @@ describe('D-131: desde una barberia que marca cortes', () => {
     expect(proveedor.llamadas).toHaveLength(0);
   });
 
+  it('D-134: descarta las «poco» y no guarda ni responde corteActual ni cambio', async () => {
+    proveedor.responder({
+      imagenUtil: true,
+      rasgos: { ...RASGOS_PRUEBA },
+      corteActual: { laterales: 'cortos', nuca: 'corta', arriba: 'rizo', frente: 'suelta' },
+      recomendaciones: [
+        { codigoEstilo: 'french-crop', motivo: 'Te da orden.', cambio: 'poco' },
+        { codigoEstilo: 'mullet', motivo: 'Te da orden.', cambio: 'grande' },
+        { codigoEstilo: 'edgar', motivo: 'Te da orden.', cambio: 'claro' },
+      ],
+    });
+
+    const lista = await recomendadas();
+
+    expect(lista.map((recomendada) => recomendada.estilo?.codigo)).toEqual(['mullet', 'edgar']);
+    const consulta = await baseDatos.consultaEstilo.findFirstOrThrow();
+    expect(JSON.stringify([lista, consulta])).not.toMatch(/corteActual|cambio/);
+  });
+
   it('cada corte lleva su servicio mas barato, aunque dos caigan en el mismo', async () => {
     elegir('french-crop', 'mullet', 'edgar');
 
