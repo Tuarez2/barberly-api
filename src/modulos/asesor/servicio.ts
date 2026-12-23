@@ -906,7 +906,6 @@ export async function reservarPruebatelo(usuarioId: string): Promise<ReservaPrue
   };
 }
 
-// Salida fuera del esquema Zod o bytes que no son del tipo declarado: IA_NO_DISPONIBLE.
 // D-130: el tipo de cabello del ultimo analisis de hoy (America/Guayaquil) del mismo usuario. El
 // texto guardado es libre y solo sale de aqui convertido a uno de los cuatro tipos. Si no hay, o la
 // lectura falla, la simulacion sigue sin la frase del cabello.
@@ -928,6 +927,7 @@ async function tipoCabelloDeHoy(usuarioId: string): Promise<TipoCabello | null> 
   }
 }
 
+// Salida fuera del esquema Zod o bytes que no son del tipo declarado: IA_NO_DISPONIBLE.
 async function generar(
   contexto: ContextoPruebatelo,
   { imagen, tipoMime }: ImagenRecibida,
