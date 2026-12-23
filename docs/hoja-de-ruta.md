@@ -551,7 +551,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.205 | Docs: decisión D-127, hoja de ruta E4D.AS, especificación del asesor, `pantallas.md` e `identidad-visual.md` | IA-02, D-127 | `funcionalidad/camara-asesor` | T10.204 | hecha |
 | T10.206 | App: encabezado con salida (X y atrás), menú oculto en cámara y revisión, simulaciones en la revisión | IA-02, IA-07, RN-27, D-127 | `funcionalidad/camara-asesor` | T10.205 | hecha |
 | T10.207 | App: una sola guía fija por pose, con la misma geometría que las reglas de captura | IA-02, D-127 | `funcionalidad/camara-asesor` | T10.206 | hecha |
-| T10.208 | App: botón único con anillo, bloqueo de doble foto, cabello completo, perfil desde 35° e inclinación | IA-02, RN-27, D-127 | `funcionalidad/camara-asesor` | T10.207 | hecha |
+| T10.208 | App: botón único con anillo, bloqueo de doble foto, cabello completo, de lado desde 25° en selfie y 35° con la trasera, e inclinación | IA-02, RN-27, D-127 | `funcionalidad/camara-asesor` | T10.207 | hecha |
 | T10.209 | App: instrucción en vivo y línea de apoyo, y flash solo con ícono | IA-02, D-127 | `funcionalidad/camara-asesor` | T10.208 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
