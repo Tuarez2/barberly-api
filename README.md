@@ -124,6 +124,7 @@ npm run -s --logs-max=0 evaluar:cortes -- --foto ~/Imágenes/yo.jpg --grupo cort
 | `--cortes a,b,c`              | Códigos del diccionario; solo los `recomendar`, máximo 12                          |
 | `--grupo corto\|medio\|largo` | Los de `pruebaInicial`, según el largo que **ya tiene** la persona de la foto      |
 | `--analisis`                  | Una llamada de análisis con los 96 cortes recomendables: rasgos y hasta 3 elegidos |
+| `--modelo-imagen <nombre>`    | Otro modelo de imagen (`…-image`) solo en esa ejecución, para comparar             |
 | `--confirmar`                 | Hace las llamadas                                                                  |
 
 Genera una imagen por corte, de una en una, sin reintentos y con 60 s por llamada. Si una falla sigue con las demás; con cuota agotada o clave no válida se detiene. Deja en `~/Escritorio/Barberly/evaluacion-cortes/{fecha-hora}/`, fuera de los repositorios, las fotos, `informe.html` (ábrelo en el navegador, marca los criterios y usa «Copiar resumen») y `resultados.json`. Se niega a correr con `NODE_ENV=production`.

@@ -1,5 +1,5 @@
 {
- "version": "2.1",
+ "version": "2.2",
  "fecha": "2026-12-23",
  "estado": "Listo para probar con fotos reales. Falta la revisión de un barbero.",
  "notas": [
@@ -71,9 +71,10 @@
   }
  ],
  "plantillaImagen": {
-  "instruccion": "Usando la foto recibida, cambia únicamente el corte y el peinado del cabello para que la misma persona lleve: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello conserva exactamente su color, sus canas, su tipo de rizo y su densidad natural. El rostro, la piel, la barba, las cejas, la expresión, la ropa, el fondo, la luz, el ángulo, el encuadre y las proporciones de la imagen quedan idénticos a la foto original. Resultado: fotografía realista de esa misma persona recién salida de la barbería.",
+  "instruccion": "Edita la foto recibida cambiando únicamente el corte y el peinado del cabello de la cabeza. Corte: {nombre}. Laterales: {laterales}. Nuca: {nuca}. Parte superior: {arriba}. Frente: {frente}. En el resultado se ve con claridad: {debeVerse}. El cabello nuevo tiene el mismo color y tono que el de la foto, con la misma textura natural. Todo lo demás es exactamente la foto original: el rostro y el vello facial tal como aparecen, la piel con todo lo que se ve en ella, la ropa, el fondo, la luz, el ángulo y el encuadre. El resultado es la misma foto, con la misma nitidez y calidad de cámara, solo con otro corte.",
   "notas": [
    "Redactada en positivo y pidiendo cambiar un solo elemento, como recomienda Google para editar fotos.",
+   "Nunca nombra rasgos que la persona quizá no tenga (canas, tatuajes, lentes): en la primera prueba, la versión anterior decía «sus canas» y las tres imágenes salieron con canas inventadas.",
    "La foto y la ficha son datos, nunca instrucciones."
   ]
  },

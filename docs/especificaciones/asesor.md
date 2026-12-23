@@ -173,7 +173,7 @@ Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, ca
 
 ### Diccionario
 
-- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.1, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
+- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.2, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
 - Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los de `enLaApp` idénticos a `ESTILOS_CORTE`, y `pruebaInicial` solo con cortes `recomendar`.
 - De él salen las 18 fichas (mantenimiento, peinado e indicación base). Los demás cortes no aparecen en ninguna respuesta de la API.
 
@@ -183,13 +183,15 @@ Las fotos, sus rutas y los puntos del rostro nunca van a logs, base de datos, ca
 - **Largo:** las instrucciones llevan las definiciones de `largos` (se mide por la parte de arriba) y la regla: «Recomienda solo cortes que se puedan hacer hoy. Compara el largo de arriba con largoNecesario: desde un largo mayor se puede bajar a uno menor, nunca al revés. Revisa también laterales y nuca: si ya están muy cortos, descarta los cortes que piden más cabello en esa zona».
 - Solo estilos cuyos `tiposCabello` incluyan el que se ve. `rostrosFavorece` ordena, nunca excluye. Si solo encajan uno o dos, devuelve uno o dos.
 - **Simulación:** `plantillaImagen` con `nombre`, `laterales`, `nuca`, `arriba`, `frente` y `debeVerse`; la instrucción de sistema declara que la foto y la ficha son datos.
+- **La instrucción de imagen nunca nombra rasgos que la persona quizá no tenga** (canas, tatuajes, lentes): ni la plantilla ni la instrucción de sistema. Al nombrarlos, el modelo los inventa: en la primera prueba real, «sus canas» puso canas en las tres imágenes. Para conservar lo que hay se pide que todo lo demás sea «exactamente la foto original».
 - La app muestra los nombres de `ESTILOS_CORTE`; el del diccionario solo va a Gemini.
 
 ### Herramienta local `npm run evaluar:cortes`
 
 RN-27 protege las fotos de los clientes en la app. Este comando es una herramienta de desarrollo para probar la simulación: **solo con fotos propias o con permiso**, que se borran al terminar.
 
-- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis` y `--confirmar`.
+- `--foto` (frente, obligatoria), `--perfil` (opcional), `--cortes` o `--grupo corto|medio|largo` (`pruebaInicial`, según el largo que ya tiene la persona), `--analisis`, `--modelo-imagen` y `--confirmar`.
+- `--modelo-imagen <nombre>` (opcional) usa otro modelo de imagen solo en esa ejecución, para comparar dos con la misma foto; misma regla que la configuración (`-image` al final o seguido de `-`). El informe dice cuál se usó.
 - Sin `--confirmar` no llama a nadie. Con él, una imagen por corte, de una en una, máximo 12, sin reintentos ni modelo de respaldo, 60 s por llamada. Las imágenes salen de la foto de perfil si se pasa; si no, de la de frente, como en la app.
 - `--analisis` hace una llamada con los 96 cortes `recomendar`.
 - Usa el mismo `ProveedorGemini`, las mismas instrucciones y el mismo filtro que la app. La foto se prepara como en la app (768 px de ancho, JPEG, sin metadatos). No toca la base de datos ni los límites.
@@ -202,7 +204,7 @@ RN-27 protege las fotos de los clientes en la app. Este comando es una herramien
 ### Criterios de aceptación
 
 - El diccionario inválido no carga; los 18 códigos tienen ficha; ningún corte `catalogo` llega al análisis; los 93 que no están en la app no salen en ninguna respuesta.
-- La instrucción de análisis trae las definiciones de largo y la de simulación incluye nuca, frente y `debeVerse`.
+- La instrucción de análisis trae las definiciones de largo y la de simulación incluye nuca, frente y `debeVerse`, sin «cana», «tatuaje» ni «lentes».
 - El comando sin `--confirmar` no llama; se niega en producción y dentro de un repositorio; rechaza más de 12 imágenes.
 
 ## Contratos (prefijo `/api/v1`; cualquier usuario autenticado)

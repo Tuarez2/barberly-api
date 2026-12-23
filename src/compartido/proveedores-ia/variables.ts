@@ -3,6 +3,9 @@
 // .superRefine(exigirClaveGemini). Solo importa zod: configuracion.ts no puede depender de nada mas.
 import { z } from 'zod';
 
+// Un modelo "-image" (tambien "-image-preview") genera imagenes; los demas, texto.
+export const MODELO_DE_IMAGEN = /-image(?:-|$)/i;
+
 const esquemaModeloAnalisis = (nombre: string) =>
   z
     .string()
@@ -10,7 +13,7 @@ const esquemaModeloAnalisis = (nombre: string) =>
     .min(1)
     .max(80)
     .refine(
-      (modelo) => !/-image(?:-|$)/i.test(modelo),
+      (modelo) => !MODELO_DE_IMAGEN.test(modelo),
       `${nombre} no puede terminar en -image; usa GEMINI_MODELO_IMAGEN para Pruébatelo`,
     );
 
