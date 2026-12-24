@@ -296,10 +296,27 @@ async function sincronizarCorreo(usuarioId: string): Promise<DatosCorreoConfirma
 
   let cambiados: number;
   try {
-    ({ count: cambiados } = await baseDatos.usuario.updateMany({
-      where: { id: usuarioId, activo: true, firebaseUid: uid, correo: usuario.correo },
-      data: { correo: nuevo, correoAnteriorHash: deshace ? null : huellaCorreo(usuario.correo) },
-    }));
+    cambiados = await baseDatos.$transaction(async (tx) => {
+      const { count } = await tx.usuario.updateMany({
+        where: { id: usuarioId, activo: true, firebaseUid: uid, correo: usuario.correo },
+        data: { correo: nuevo, correoAnteriorHash: deshace ? null : huellaCorreo(usuario.correo) },
+      });
+      if (count > 0) {
+        // Sin ningun correo (RNF-17).
+        await tx.registroAuditoria.create({
+          data: {
+            barberiaId: null,
+            actorId: usuarioId,
+            accion: 'CAMBIAR_CORREO',
+            tipoEntidad: 'Usuario',
+            entidadId: usuarioId,
+            antes: Prisma.JsonNull,
+            despues: { deshacer: deshace },
+          },
+        });
+      }
+      return count;
+    });
   } catch (error) {
     if (!esDuplicado(error)) throw error;
     // Otra cuenta tomo el correo antes del clic: Firebase vuelve al anterior. Si falla, la base
@@ -339,6 +356,28 @@ async function sincronizarCorreo(usuarioId: string): Promise<DatosCorreoConfirma
   return { correo: nuevo, resultado: 'CAMBIADO' };
 }
 
+const ESPERA_CORREO_MS = 3_000;
+
+// Para el inicio de sesion: si Firebase tarda, se entra con el correo de la base y la puesta al dia
+// termina sola o queda para el siguiente inicio.
+async function sincronizarSinDemorar(
+  usuarioId: string,
+): Promise<DatosCorreoConfirmado | undefined> {
+  const puesta = sincronizarCorreo(usuarioId).catch((error: unknown) => {
+    registro.error({ codigoFallo: codigoDeFallo(error) }, 'No se pudo poner al dia el correo');
+    return undefined;
+  });
+  let temporizador: NodeJS.Timeout | undefined;
+  const limite = new Promise<undefined>((resolver) => {
+    temporizador = setTimeout(() => resolver(undefined), ESPERA_CORREO_MS);
+  });
+  try {
+    return await Promise.race([puesta, limite]);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
 // D-40: canjea el ID token de Firebase por la sesion de la API (los mismos tokens de D-17). El
 // idToken y el uid nunca se registran (RNF-17).
 export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionFirebase> {
@@ -375,13 +414,11 @@ export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<Da
     versionTerminos = aceptados.versionTerminos;
   }
 
-  // D-139: si el token trae otro correo, se pone al dia; un fallo no impide iniciar sesion.
+  // D-139: si el token trae otro correo, se pone al dia; ni un fallo ni la demora de Firebase
+  // impiden iniciar sesion.
   let sincronizado: DatosCorreoConfirmado | undefined;
   if (hallado.correo !== correo) {
-    sincronizado = await sincronizarCorreo(hallado.id).catch((error: unknown) => {
-      registro.error({ codigoFallo: codigoDeFallo(error) }, 'No se pudo poner al dia el correo');
-      return undefined;
-    });
+    sincronizado = await sincronizarSinDemorar(hallado.id);
   }
 
   const usuario: UsuarioFirebase = {
