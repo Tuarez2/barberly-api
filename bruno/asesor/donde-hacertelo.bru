@@ -5,13 +5,15 @@ meta {
 }
 
 get {
-  url: {{urlBase}}/asesor-estilo/barberias?estilo=fade&pagina=1&limite=10
+  url: {{urlBase}}/asesor-estilo/barberias?estilo=fade&lat=-0.944&lng=-80.729&pagina=1&limite=10
   body: none
   auth: bearer
 }
 
 params:query {
   estilo: fade
+  lat: -0.944
+  lng: -80.729
   pagina: 1
   limite: 10
 }
@@ -25,5 +27,5 @@ assert {
 }
 
 docs {
-  D-48, D-49. Barberías publicadas y activas con al menos un servicio activo del estilo pedido ofrecido por un barbero activo, ordenadas por precioDesde y nombre.
+  D-48, D-49. Barberías publicadas y activas con al menos un servicio activo del estilo pedido ofrecido por un barbero activo, por cercanía si se envían lat y lng (opcionales y juntas, D-135) y si no por precioDesde y nombre.
 }

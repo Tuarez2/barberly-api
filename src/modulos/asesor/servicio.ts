@@ -73,7 +73,7 @@ import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
-import { listadasPorIds } from '../barberias/servicio';
+import { listadasPorIds, sqlDistancia } from '../barberias/servicio';
 import {
   type DatosConsentimientoIa,
   type EntradaConsentimientoIa,
@@ -540,17 +540,24 @@ interface FilaBarberiaPorEstilo {
 
 // D-48, D-49, D-33: una fila por barberia publicada y activa que ofrece el estilo en al menos un
 // servicio activo asignado a un barbero ACTIVO con Usuario activo. Muestra el servicio elegible mas
-// economico y ordena por precioDesde ASC, barberia.nombre ASC, barberia.id ASC.
+// economico. Con lat y lng (D-135) ordena por distancia, sin coordenadas al final, y empata por
+// precioDesde, nombre e id; sin ellas la distancia es NULL en todas y queda ese desempate. lat y lng
+// solo son parametros de la consulta (RN-BUS-A).
 export async function listarBarberiasPorEstilo(
   consulta: ConsultaBarberiasPorEstilo,
   usuarioId: string,
 ): Promise<RespuestaBarberiasPorEstilo> {
   const desplazamiento = (consulta.pagina - 1) * consulta.limite;
+  const coordenadas =
+    consulta.lat !== undefined && consulta.lng !== undefined
+      ? { lat: consulta.lat, lng: consulta.lng }
+      : undefined;
 
   const candidatas = Prisma.sql`
     SELECT
       b."id" AS "barberiaId",
       b."nombre" AS "barberiaNombre",
+      ${sqlDistancia(coordenadas)} AS "distancia",
       s."id" AS "servicioId",
       s."nombre" AS "servicioNombre",
       s."descripcion" AS "servicioDescripcion",
@@ -571,7 +578,8 @@ export async function listarBarberiasPorEstilo(
   const [filas, conteo] = await baseDatos.$transaction([
     baseDatos.$queryRaw<FilaBarberiaPorEstilo[]>`
       SELECT c.* FROM (${candidatas}) c
-      ORDER BY c."servicioPrecio" ASC, c."barberiaNombre" ASC, c."barberiaId" ASC
+      ORDER BY c."distancia" ASC NULLS LAST, c."servicioPrecio" ASC, c."barberiaNombre" ASC,
+        c."barberiaId" ASC
       LIMIT ${consulta.limite} OFFSET ${desplazamiento}`,
     baseDatos.$queryRaw<{ total: number }[]>`
       SELECT count(*)::int AS "total" FROM (${candidatas}) c`,
@@ -581,7 +589,7 @@ export async function listarBarberiasPorEstilo(
   // E4D.F, D-74: hasta 3 fotos recientes del estilo por barberia (solo barberos activos).
   const barberiaIds = filas.map((fila) => fila.barberiaId);
   const [listadas, filasFotos] = await Promise.all([
-    listadasPorIds(barberiaIds, usuarioId),
+    listadasPorIds(barberiaIds, usuarioId, coordenadas),
     barberiaIds.length === 0
       ? Promise.resolve([])
       : baseDatos.$queryRaw<{ barberiaId: string; id: string; clave: string; estilo: string }[]>`

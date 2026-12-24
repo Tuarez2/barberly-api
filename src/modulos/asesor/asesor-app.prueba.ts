@@ -903,3 +903,122 @@ describe('D-48, D-49: GET /api/v1/asesor-estilo/barberias ("Donde hacertelo")', 
     expect((await consultarBarberias({ estilo: 'fade' }, null)).status).toBe(401);
   });
 });
+
+describe('D-135, RN-BUS-A: "Donde hacertelo" por cercania', () => {
+  // 1 km son 0,0089932 grados de latitud y 5 km 0,044966 (Haversine, R = 6371 km).
+  const LAT = '-2.17';
+  const LNG = '-79.92';
+  const A_1KM = '-2.161007';
+  const B_5KM = '-2.125034';
+
+  async function crearBarberiaFade(
+    indice: number,
+    nombre: string,
+    precio: string,
+    latitud?: string,
+  ) {
+    const propietario = await crearUsuarioDePrueba({
+      id: idPrueba(500 + indice),
+      correo: `cerca.propietario${indice}@barberly.test`,
+    });
+    const barbero = await crearUsuarioDePrueba({
+      id: idPrueba(520 + indice),
+      correo: `cerca.barbero${indice}@barberly.test`,
+    });
+    const { barberia, servicios } = await crearBarberiaDePrueba({
+      id: idPrueba(540 + indice),
+      propietarioId: propietario.id,
+      nombre,
+      latitud,
+      longitud: latitud === undefined ? undefined : LNG,
+      servicios: [{ nombre: 'Fade', precio, duracionMinutos: 30, etiquetasEstilo: ['fade'] }],
+    });
+    await baseDatos.barberia.update({ where: { id: barberia.id }, data: { publicada: true } });
+    await crearBarberoDePrueba({
+      usuarioId: barbero.id,
+      barberiaId: barberia.id,
+      servicioIds: [servicios[0]!.id],
+    });
+  }
+
+  type Fila = { barberia: { nombre: string; distanciaKm: number | null } };
+  const nombres = (respuesta: { body: { datos: Fila[] } }) =>
+    respuesta.body.datos.map((fila) => fila.barberia.nombre);
+  const distancias = (respuesta: { body: { datos: Fila[] } }) =>
+    respuesta.body.datos.map((fila) => fila.barberia.distanciaKm);
+
+  // La mas cercana es la mas cara y la que no tiene coordenadas la mas barata: los dos ordenes
+  // salen al reves.
+  beforeEach(async () => {
+    await baseDatos.barberia.updateMany({
+      where: { id: { in: [CENTRO, NORTE] } },
+      data: { publicada: false },
+    });
+    await crearBarberiaFade(1, 'A Cercana', '12.00', A_1KM);
+    await crearBarberiaFade(2, 'B Media', '6.00', B_5KM);
+    await crearBarberiaFade(3, 'C Sin pin', '4.00');
+  });
+
+  it('con lat y lng ordena por distancia, deja al final las sin coordenadas y devuelve distanciaKm', async () => {
+    const respuesta = await consultarBarberias({ estilo: 'fade', lat: LAT, lng: LNG });
+
+    expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
+    expect(nombres(respuesta)).toEqual(['A Cercana', 'B Media', 'C Sin pin']);
+    expect(distancias(respuesta)).toEqual([1, 5, null]);
+  });
+
+  it('sin lat ni lng ordena por precio, como antes, y distanciaKm es null', async () => {
+    const respuesta = await consultarBarberias({ estilo: 'fade' });
+
+    expect(nombres(respuesta)).toEqual(['C Sin pin', 'B Media', 'A Cercana']);
+    expect(distancias(respuesta)).toEqual([null, null, null]);
+  });
+
+  it('empata por precio, luego nombre, a la misma distancia y entre las sin coordenadas', async () => {
+    await crearBarberiaFade(4, 'AA Cara', '20.00', A_1KM);
+    await crearBarberiaFade(5, 'Z Barata', '3.00', A_1KM);
+    await crearBarberiaFade(6, 'AA Sin pin', '4.00');
+
+    const respuesta = await consultarBarberias({ estilo: 'fade', lat: LAT, lng: LNG });
+
+    expect(nombres(respuesta)).toEqual([
+      'Z Barata',
+      'A Cercana',
+      'AA Cara',
+      'B Media',
+      'AA Sin pin',
+      'C Sin pin',
+    ]);
+  });
+
+  it('dos paginas con las mismas coordenadas no repiten ni saltan barberias', async () => {
+    await crearBarberiaFade(4, 'D Igual que A', '12.00', A_1KM);
+    const base = { estilo: 'fade', lat: LAT, lng: LNG, limite: 2 };
+
+    const primera = await consultarBarberias({ ...base, pagina: 1 });
+    const segunda = await consultarBarberias({ ...base, pagina: 2 });
+
+    expect([...nombres(primera), ...nombres(segunda)]).toEqual([
+      'A Cercana',
+      'D Igual que A',
+      'B Media',
+      'C Sin pin',
+    ]);
+    expect(segunda.body.meta).toEqual({ pagina: 2, limite: 2, total: 4 });
+  });
+
+  it.each([
+    ['solo lat', { lat: LAT }],
+    ['solo lng', { lng: LNG }],
+    ['lat fuera de rango', { lat: '91.5', lng: LNG }],
+    ['lng fuera de rango', { lat: LAT, lng: '-181.5' }],
+    ['lat que no es un numero', { lat: 'norte', lng: LNG }],
+  ])('%s responde 422 sin repetir el valor recibido', async (_caso, coordenadas) => {
+    const respuesta = await consultarBarberias({ estilo: 'fade', ...coordenadas });
+
+    expect(respuesta.status).toBe(422);
+    expect(respuesta.body.error.codigo).toBe('DATOS_INVALIDOS');
+    const cuerpo = JSON.stringify(respuesta.body);
+    for (const valor of Object.values(coordenadas)) expect(cuerpo).not.toContain(valor);
+  });
+});

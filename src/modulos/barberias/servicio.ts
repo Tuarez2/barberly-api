@@ -103,7 +103,7 @@ interface FilaListado {
 
 // Distancia Haversine (km, R = 6371) entre la barberia b y lat/lng. lat y lng son parametros de
 // Prisma.sql: solo viven durante la consulta (RN-BUS-A). Sin coordenadas, NULL.
-function sqlDistancia(coordenadas: { lat: number; lng: number } | undefined): Prisma.Sql {
+export function sqlDistancia(coordenadas: { lat: number; lng: number } | undefined): Prisma.Sql {
   if (!coordenadas) return Prisma.sql`NULL::float8`;
   const { lat, lng } = coordenadas;
   return Prisma.sql`CASE WHEN b."latitud" IS NULL OR b."longitud" IS NULL THEN NULL::float8 ELSE
@@ -273,16 +273,18 @@ function aperturasDeCerradas(filas: FilaListado[]): Promise<Map<string, string |
   );
 }
 
-// Barberias visibles con esos ids (con esFavorita, precioDesde y proximoHorarioHoy; sin distancia):
-// las filas del listado para GET /asesor-estilo/barberias, por el mismo constructor.
+// Barberias visibles con esos ids (con esFavorita, precioDesde, proximoHorarioHoy y, si hay lat y
+// lng, distanciaKm): las filas del listado para GET /asesor-estilo/barberias, por el mismo
+// constructor.
 export async function listadasPorIds(
   ids: string[],
   usuarioId: string,
+  coordenadas?: { lat: number; lng: number },
 ): Promise<Map<string, BarberiaListada>> {
   if (ids.length === 0) return new Map();
   const instanteIso = ahora().toISOString();
   const filas = await baseDatos.$queryRaw<FilaListado[]>(
-    sqlFilasBase(usuarioId, instanteIso, undefined, [
+    sqlFilasBase(usuarioId, instanteIso, coordenadas, [
       Prisma.sql`b."id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`,
     ]),
   );

@@ -39,7 +39,7 @@ Editar perfil, Contraseña, Avisos, Invitaciones, Cambiar rol, Ayuda y Eliminar 
 | Mis citas Historial (con "Reservar de nuevo" y "Califica tu visita") | 71:567 | `(cliente)/(pestanas)/citas` | `GET /citas/mias` (D-57, D-59) |
 | Asesor de la app (pestaña Asesor del menú flotante: consentimiento, cámara, análisis y estados) | 73:665, 58:135, 73:791, 73:716, 74:726, 74:705, 74:753 | `(cliente)/(pestanas)/asesor` | `PUT /usuarios/yo/consentimiento-ia`, `POST /asesor-estilo` (D-48, D-49) |
 | Recomendaciones del asesor de la app (3 estilos, Pruébatelo y «Dónde hacértelo») | 59:139 (adaptada a estilos) | `(cliente)/asesor/recomendaciones` | Resultado de `POST /asesor-estilo`, `POST /asesor-estilo/pruebatelo` (D-48, D-50) |
-| Dónde hacértelo (barberías por estilo → reserva paso 2) | Sin nodo (componentes App 2.0) | `(cliente)/asesor/donde-hacertelo` | `GET /asesor-estilo/barberias?estilo=` (D-48, D-49) |
+| Dónde hacértelo (barberías por estilo, por cercanía; «Reservar» → paso 2 y la tarjeta → detalle con el servicio marcado) | Sin nodo (componentes App 2.0) | `(cliente)/asesor/donde-hacertelo` | `GET /asesor-estilo/barberias?estilo=&lat=&lng=` (D-48, D-49, D-135) |
 | Descubre tu estilo (desde detalle de barbería) | 73:665 | `(cliente)/barberias/[id]/asesor` | `PUT /usuarios/yo/consentimiento-ia`, `POST /barberias/:id/asesor-estilo` |
 | Recomendaciones (desde detalle de barbería) | 59:139 | `(cliente)/barberias/[id]/asesor/recomendaciones` | Resultado de `POST /barberias/:id/asesor-estilo`, `POST /barberias/:id/asesor-estilo/pruebatelo` |
 | Detalle de cita (2.0: Cómo llegar, Agregar al calendario, Reservar de nuevo, Califica tu visita) | 72:590 | `(cliente)/citas/[id]` | `GET /citas/:id`, `PUT` y `DELETE /citas/:id/foto-referencia` (D-59) |
