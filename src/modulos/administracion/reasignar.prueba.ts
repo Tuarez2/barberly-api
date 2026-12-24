@@ -134,8 +134,14 @@ async function reasignar(
   };
 }
 // Control para los casos de rechazo: una reasignacion valida a otra hora prueba que la ruta existe.
+// Espera sus tres avisos, que salen sin esperar: uno tardio contaria como del caso que sigue.
 async function control() {
   await reasignar(await cita({ hora: '16:00' }));
+  await envio.esperar(
+    () => [T_LUIS, T_DIEGO, T_CLIENTE].every((token) => avisosA(token).length > 0),
+    'los avisos del control',
+  );
+  envio.reiniciar();
 }
 
 function esperarError(respuesta: request.Response, estado: number, codigo: string) {

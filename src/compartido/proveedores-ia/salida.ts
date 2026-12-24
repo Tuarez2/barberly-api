@@ -5,6 +5,19 @@ import { z } from 'zod';
 
 const rasgo = z.string().trim().min(1).max(80);
 
+// D-134: cuanto cambia una recomendacion respecto del corte que la persona ya lleva, y como es ese
+// corte. Ninguno de los dos puede hacer fallar el analisis: un cambio ausente o raro cuenta como
+// «claro», y un corte actual incompleto o desmedido se ignora entero.
+export const CAMBIOS = ['poco', 'claro', 'grande'] as const;
+export type Cambio = (typeof CAMBIOS)[number];
+const cambio = z.enum(CAMBIOS).catch('claro');
+
+const corteActual = z
+  .object({ laterales: rasgo, nuca: rasgo, arriba: rasgo, frente: rasgo })
+  .optional()
+  .catch(undefined);
+export type CorteActual = z.infer<typeof corteActual>;
+
 export const esquemaSalidaAsesorEstilo = z.strictObject({
   imagenUtil: z.boolean(),
   rasgos: z.strictObject({
@@ -13,6 +26,7 @@ export const esquemaSalidaAsesorEstilo = z.strictObject({
     largoCabello: rasgo,
     notas: z.string().trim().max(300).nullish(),
   }),
+  corteActual,
   recomendaciones: z
     .array(
       z.strictObject({
@@ -22,6 +36,7 @@ export const esquemaSalidaAsesorEstilo = z.strictObject({
         // D-128: opcional y sin validar aqui; servicio.ts usa la indicacion base si no sirve, para
         // que nunca haga fallar el analisis.
         indicacionBarbero: z.unknown().optional(),
+        cambio,
       }),
     )
     .max(50),
@@ -38,6 +53,7 @@ export const esquemaSalidaAsesorEstilos = z.strictObject({
     largoCabello: rasgo,
     notas: z.string().trim().max(300).nullish(),
   }),
+  corteActual,
   recomendaciones: z
     .array(
       z.strictObject({
@@ -47,6 +63,7 @@ export const esquemaSalidaAsesorEstilos = z.strictObject({
         // D-128: opcional y sin validar aqui; servicio.ts usa la indicacion base si no sirve, para
         // que nunca haga fallar el analisis.
         indicacionBarbero: z.unknown().optional(),
+        cambio,
       }),
     )
     .max(50),

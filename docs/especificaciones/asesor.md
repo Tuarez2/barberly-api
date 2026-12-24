@@ -185,7 +185,7 @@ Manda sobre lo anterior de esta especificación donde difiera.
 
 ### Diccionario
 
-- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.6, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
+- `src/compartido/fichas-corte/diccionario-cortes.json` es una copia idéntica del archivo del equipo (versión 2.7, 111 cortes) y la única fuente de textos; no se reescribe en el repositorio.
 - Se valida con Zod al cargar (la API no arranca si falla): códigos únicos, `corteBase` existente, enums cerrados, indicación de hasta 160 caracteres y sin medidas, los códigos idénticos a los de `ESTILOS_CORTE`, `populares` solo con recomendables, y `pruebaInicial` solo con cortes `recomendar`.
 - De él salen las fichas de los 96 recomendables (mantenimiento, peinado e indicación base) y la lista del contrato.
 
@@ -485,3 +485,45 @@ Manda sobre lo anterior de esta especificación donde difiera.
 - Recorte: rostro centrado, pegado a un borde, pequeño, grande, de lado, sin rostro, dos parecidos, uno principal con otro lejano y foto horizontal.
 - Los temporales se borran al terminar, al fallar y al cancelar.
 - `evaluar:cortes` manda el razonamiento solo si se pide.
+
+## E4D.AZ: un cambio que se nota (D-134)
+
+Manda sobre lo anterior de esta especificación donde difiera.
+
+### Análisis (los dos flujos)
+
+- La respuesta de Gemini lleva `corteActual` (`laterales`, `nuca`, `arriba` y `frente`, en pocas palabras y solo lo que se ve) **antes** de `recomendaciones`, y cada recomendación su `cambio`: `poco`, `claro` o `grande`.
+- Regla 7: «En cada recomendación, cambio compara laterales, nuca, arriba y frente del corte con tu corteActual: "poco" si laterales y nuca ya están como pide y arriba casi no cambia; "claro" si al menos una zona cambia a simple vista; "grande" si cambian mucho varias zonas. No recomiendes el corte que la persona ya lleva ni uno con cambio "poco": el cambio tiene que verse. Si aun así incluyes uno que casi no cambia, márcalo "poco"; nunca lo marques "claro" para que pase».
+- Desde una barbería, un servicio sin `corte` lleva `cambio` «claro».
+- **Cinco candidatas, tres resultados:** la regla 3 y `maxItems` piden hasta 5, de la más a la menos adecuada, sin rellenar.
+- **Orden del JSON:** se pide con `propertyOrdering`, escrito solo en la función `enOrden` de `proveedor-gemini.ts`. La documentación web de Google no lo menciona junto a `responseJsonSchema`; el SDK sí. Si Google respondiera 400, se quita esa línea.
+
+### Filtro de la API
+
+1. Quita las inválidas (código o servicio desconocido) y las repetidas.
+2. Quita las `poco` si queda al menos una `claro` o `grande`; si todas son `poco`, conserva solo la primera.
+3. Se queda con las 3 primeras.
+
+- Sin `cambio`, o con un valor que no es de la lista, cuenta como `claro`.
+- `corteActual` ausente, incompleto o con un campo de más de 80 caracteres se ignora entero.
+- Ni `corteActual` ni `cambio` hacen fallar el análisis, se guardan en la base o salen en la respuesta. El log dice solo cuántas se descartaron, y solo si hubo alguna.
+
+### Diccionario 2.7
+
+- La plantilla pide «el mismo color, el mismo tono y el mismo brillo que en la foto» y añade «El corte se ve recién hecho y la diferencia con la foto se nota a simple vista».
+- `taper-medio`, `taper-alto`, `burst-fade`, `rizado-taper`, `rizado-fade`, `drop-fade` y `temp-fade` piden un difuminado visible, casi a piel (`rizado-taper`, muy corto en el borde). `taper` y `taper-bajo` no cambian.
+
+### Herramienta
+
+- `evaluar:cortes --analisis` muestra `corteActual`, las candidatas con su `cambio`, cuáles quitaría la API y por qué.
+
+### App
+
+- Las flechas y el borde del asa de `deslizador-antes-despues` usan `colorVelo` sobre `colorSobrePrimario`: contraste de al menos 4,5:1 en claro y en oscuro.
+
+### Criterios de aceptación
+
+- El filtro: una `poco` entre otras, todas `poco`, sin `cambio`, con un valor raro, repetidas, y 5 candidatas con 2 `poco` devuelven 3. En los dos flujos.
+- `corteActual` ausente, incompleto o demasiado largo no hace fallar el análisis.
+- `corteActual` y `cambio` no llegan a la base ni a la respuesta.
+- La plantilla rellenada de los 96 cortes no deja huecos ni espacios dobles, y los dos JSON del diccionario son idénticos.

@@ -50,13 +50,26 @@ export interface RasgosAsesorEstilo {
 export interface SalidaAsesorEstilo {
   imagenUtil: boolean;
   rasgos: RasgosAsesorEstilo;
-  recomendaciones: { servicioId: string; motivo: string; indicacionBarbero?: unknown }[];
+  // D-134: corteActual y cambio se validan en salida.ts, que nunca falla por ellos.
+  corteActual?: unknown;
+  recomendaciones: {
+    servicioId: string;
+    motivo: string;
+    indicacionBarbero?: unknown;
+    cambio?: unknown;
+  }[];
 }
 
 export interface SalidaAsesorEstilos {
   imagenUtil: boolean;
   rasgos: RasgosAsesorEstilo;
-  recomendaciones: { codigoEstilo: string; motivo: string; indicacionBarbero?: unknown }[];
+  corteActual?: unknown;
+  recomendaciones: {
+    codigoEstilo: string;
+    motivo: string;
+    indicacionBarbero?: unknown;
+    cambio?: unknown;
+  }[];
 }
 
 // IA-10 (D-36, D-50): la foto y el estilo elegido de ESTILOS_CORTE (D-49).

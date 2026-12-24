@@ -138,19 +138,33 @@ async function analizar(proveedor: ProveedorAsesorEstilo, fotos: readonly FotoAs
     throw new SalidaNoValida('No encontró un solo rostro reconocible en la foto');
   }
   const recomendables = new Set(CORTES_RECOMENDABLES.map((corte) => corte.codigo));
-  const elegidos = filtrarEstilosRecomendados(
+  const filtradas = filtrarEstilosRecomendados(
     resultado.data.recomendaciones,
     (codigo): codigo is string => recomendables.has(codigo),
     (codigo) => cortePorCodigo(codigo)?.indicacionBarbero ?? '',
-  ).map(({ codigoEstilo, motivo, indicacionBarbero }) => ({
+  );
+  const nombreDe = (codigo: string) => cortePorCodigo(codigo)?.nombre ?? codigo;
+  const elegidos = filtradas.elegidas.map(({ codigoEstilo, motivo, indicacionBarbero }) => ({
     codigo: codigoEstilo,
-    nombre: cortePorCodigo(codigoEstilo)?.nombre ?? codigoEstilo,
+    nombre: nombreDe(codigoEstilo),
     motivo,
     indicacionBarbero,
   }));
+  // D-134: todo lo que propuso la IA, y por que la API quitaria cada una.
+  const candidatas = resultado.data.recomendaciones.map(({ codigoEstilo, cambio }, indice) => {
+    const codigo = codigoEstilo.trim().toLowerCase();
+    return {
+      codigo,
+      nombre: nombreDe(codigo),
+      cambio,
+      descarte: filtradas.motivos[indice] ?? null,
+    };
+  });
   const { formaRostro, tipoCabello, largoCabello, notas } = resultado.data.rasgos;
   return {
     elegidos,
+    candidatas,
+    corteActual: resultado.data.corteActual ?? null,
     rasgos: { formaRostro, tipoCabello, largoCabello, ...(notas ? { notas } : {}) },
   };
 }
@@ -303,6 +317,8 @@ async function ejecutar(dependencias: Dependencias): Promise<number> {
       tokens,
       rasgos: valor?.rasgos ?? null,
       elegidos: valor?.elegidos ?? [],
+      corteActual: valor?.corteActual ?? null,
+      candidatas: valor?.candidatas ?? [],
       error: fallo?.texto ?? null,
     };
     informe.analisis = analisis;
@@ -377,6 +393,12 @@ function resumenJson(informe: DatosInforme): string {
       foto: analisis.fotos,
       duracionMs: analisis.duracionMs,
       tokens: analisis.tokens,
+      corteActual: analisis.corteActual,
+      candidatas: analisis.candidatas.map(({ codigo, cambio, descarte }) => ({
+        codigo,
+        cambio,
+        descarte,
+      })),
       elegidos: analisis.elegidos.map((elegido) => elegido.codigo),
       error: analisis.error,
     },

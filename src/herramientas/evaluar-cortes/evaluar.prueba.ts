@@ -378,6 +378,60 @@ describe('D-130: evaluar:cortes con --confirmar', () => {
     expect(JSON.parse(await leer('resultados.json')).analisis.elegidos).toEqual(['edgar']);
   });
 
+  it('D-134: el informe muestra el corte que ya lleva, cada cambio y lo que la API quitaria', async () => {
+    doble.respuesta = {
+      ...doble.respuesta,
+      corteActual: { laterales: 'muy <cortos>', nuca: 'corta', arriba: 'rizo', frente: 'suelta' },
+      recomendaciones: [
+        { codigoEstilo: 'edgar', motivo: 'Uno.', cambio: 'grande' },
+        { codigoEstilo: 'fade', motivo: 'Dos.', cambio: 'poco' },
+        { codigoEstilo: 'edgar', motivo: 'Tres.', cambio: 'claro' },
+        { codigoEstilo: 'no-existe', motivo: 'Cuatro.', cambio: 'claro' },
+      ],
+    };
+
+    expect(await correr(['--foto', 'frente.jpg', '--analisis', '--confirmar'])).toBe(0);
+
+    const informe = await leer('informe.html');
+    expect(informe).toContain('<dt>laterales</dt><dd>muy &lt;cortos&gt;</dd>');
+    for (const linea of [
+      'edgar · cambio: grande · se queda',
+      'fade · cambio: poco · la API la quita: cambia poco',
+      'edgar · cambio: claro · la API la quita: repetida',
+      'no-existe · cambio: claro · la API la quita: no es un corte recomendable',
+    ]) {
+      expect(informe).toContain(`Candidata ${linea}`);
+    }
+    const { analisis } = JSON.parse(await leer('resultados.json'));
+    expect(analisis.corteActual.nuca).toBe('corta');
+    expect(analisis.candidatas[1]).toEqual({ codigo: 'fade', cambio: 'poco', descarte: 'poco' });
+    expect(analisis.elegidos).toEqual(['edgar']);
+  });
+
+  it('D-134: con 4 candidatas que se notan, el informe dice que la cuarta sobra', async () => {
+    doble.respuesta = {
+      ...doble.respuesta,
+      recomendaciones: ['edgar', 'fade', 'taper', 'crew-cut'].map((codigoEstilo) => ({
+        codigoEstilo,
+        motivo: 'Te da orden.',
+        cambio: 'claro',
+      })),
+    };
+
+    expect(await correr(['--foto', 'frente.jpg', '--analisis', '--confirmar'])).toBe(0);
+
+    expect(await leer('informe.html')).toContain(
+      'Candidata crew-cut · cambio: claro · la API la quita: ya hay 3',
+    );
+  });
+
+  it('D-134: si la IA no devuelve el corte actual completo, el informe lo dice', async () => {
+    expect(await correr(['--foto', 'frente.jpg', '--analisis', '--confirmar'])).toBe(0);
+
+    expect(await leer('informe.html')).toContain('La IA no lo devolvió completo.');
+    expect(JSON.parse(await leer('resultados.json')).analisis.corteActual).toBeNull();
+  });
+
   it('--modelo-imagen cambia el modelo solo de esa ejecucion y el informe lo dice', async () => {
     const modelos: string[] = [];
     const crearProveedor: Dependencias['crearProveedor'] = (_alUsar, modeloImagen) => {
