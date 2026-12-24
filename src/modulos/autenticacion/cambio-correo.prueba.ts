@@ -144,6 +144,17 @@ describe('D-139: como entra la cuenta', () => {
     expect(escrito).not.toContain(ANTERIOR);
   });
 
+  it('Firebase sin responder: ACCESO_NO_DISPONIBLE a los 5 segundos', async () => {
+    const errores = vi.spyOn(registro, 'error');
+    vi.spyOn(directorioFirebaseDePrueba, 'consultarCuenta').mockReturnValue(new Promise(() => {}));
+    const inicio = performance.now();
+    const respuesta = await metodos();
+    expect(performance.now() - inicio).toBeGreaterThanOrEqual(4_900);
+    expect(respuesta.status).toBe(503);
+    expect(respuesta.body.error.codigo).toBe('ACCESO_NO_DISPONIBLE');
+    expect(JSON.stringify(errores.mock.calls)).toContain('limite-de-espera');
+  }, 15_000);
+
   it('401 sin sesion en las tres rutas', async () => {
     expect((await request(app).get('/api/v1/usuarios/yo/metodos-acceso')).status).toBe(401);
     expect((await request(app).post('/api/v1/usuarios/yo/correo').send({})).status).toBe(401);
