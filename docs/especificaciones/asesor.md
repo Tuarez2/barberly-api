@@ -280,10 +280,11 @@ RN-27 protege las fotos de los clientes en la app. Este comando es una herramien
 ### 3. «Dónde hacértelo» por estilo: `GET /asesor-estilo/barberias` (D-48, D-49)
 - Parámetros de consulta (esquema estricto; parámetro extra → `DATOS_INVALIDOS` 422):
   - `estilo` (obligatorio): código válido de `ESTILOS_CORTE`. Si falta o no existe en la lista → `DATOS_INVALIDOS` 422.
+  - `lat` y `lng` (opcionales, D-135): juntas, con la misma validación que `GET /barberias` (latitud −90 a 90, longitud −180 a 180). Una sola, o fuera de rango → `DATOS_INVALIDOS` 422 sin repetir el valor recibido. Solo se usan durante la consulta: no van a la base, a la caché, a los logs ni a la auditoría (RN-BUS-A).
   - `pagina` (opcional, defecto `1`, entero ≥ 1) y `limite` (opcional, defecto `10`, entero 1 a 50; §10.1).
 - Inclusión: solo barberías con `activo = true` y `publicada = true` que tengan **al menos un servicio** con `activo = true`, cuyo `etiquetasEstilo` contenga `estilo` y que esté asignado (`ServicioBarbero`) a **al menos un barbero** con `Membresia.estado = 'ACTIVO'` y `Usuario.activo = true` (D-33).
 - Servicio mostrado por barbería: si una barbería tiene varios servicios elegibles para ese estilo, selecciona el de **menor precio** (desempate: menor `duracionMinutos`, luego `nombre` ascendente, luego `id` ascendente). `precioDesde` coincide con el precio de ese servicio (texto decimal con 2 decimales, RN-PAG-A) y `duracionMinutos` es su duración entera.
-- Orden de la lista: `precioDesde` ascendente, desempate por `barberia.nombre` ascendente y `barberia.id` ascendente.
+- Orden de la lista: sin `lat`/`lng`, `precioDesde` ascendente, desempate por `barberia.nombre` ascendente y `barberia.id` ascendente. Con `lat`/`lng` (D-135), por distancia ascendente, las barberías sin coordenadas al final y los empates por `precioDesde`, `barberia.nombre` y `barberia.id`. El orden termina en `id`, así que es estable entre páginas.
 - Respuesta `200`:
   ```json
   {
@@ -311,7 +312,7 @@ RN-27 protege las fotos de los clientes en la app. Este comando es una herramien
   }
   ```
 - Si ninguna barbería publicada ofrece ese estilo: `200 { datos: [], meta: { pagina, limite, total: 0 } }`.
-- E4B.G (D-58): `datos[].barberia` comparte `esquemaBarberiaListada` con `GET /barberias` (busqueda.md): además de `id`, `nombre`, `direccion`, `urlPortada` y `abierta`, trae `calificacionPromedio`, `totalResenas`, `esFavorita`, `distanciaKm` (siempre `null`: este endpoint no recibe `lat`/`lng`), `proximoHorarioHoy` (ISO UTC o `null`, solo para la página devuelta) y `precioDesde`. Se llenan reutilizando el mismo constructor de filas del listado; aquí `precioDesde` de la fila de nivel superior sigue siendo el del servicio elegido para el estilo. Criterio: dado `estilo=fade` con una barbería favorita con hueco hoy 15:30 local, la fila trae `esFavorita: true` y `proximoHorarioHoy` en ISO UTC.
+- E4B.G (D-58): `datos[].barberia` comparte `esquemaBarberiaListada` con `GET /barberias` (busqueda.md): además de `id`, `nombre`, `direccion`, `urlPortada` y `abierta`, trae `calificacionPromedio`, `totalResenas`, `esFavorita`, `distanciaKm` (con `lat` y `lng`, km con 1 decimal calculados como en `GET /barberias`; `null` sin ellas o si la barbería no tiene coordenadas, D-135), `proximoHorarioHoy` (ISO UTC o `null`, solo para la página devuelta) y `precioDesde`. Se llenan reutilizando el mismo constructor de filas del listado; aquí `precioDesde` de la fila de nivel superior sigue siendo el del servicio elegido para el estilo. Criterio: dado `estilo=fade` con una barbería favorita con hueco hoy 15:30 local, la fila trae `esFavorita: true` y `proximoHorarioHoy` en ISO UTC.
 
 ### 4. Asesor desde una barbería: `POST /barberias/:id/asesor-estilo` (se conserva, D-48)
 - Mismo flujo actual para quien abre el asesor desde el detalle de una barbería (IA-05, RES-13), incorporando la **lectura completa del multipart en memoria antes de rechazar**.
@@ -344,7 +345,7 @@ RN-27 protege las fotos de los clientes en la app. Este comando es una herramien
 | --- | --- | --- | --- |
 | PUT | `/usuarios/yo/consentimiento-ia` | C (Pub, D-31) | 200 |
 | POST | `/asesor-estilo` (D-48, D-49) | C (Pub, D-31) | 200 |
-| GET | `/asesor-estilo/barberias?estilo=&pagina=&limite=` (D-48, D-49) | C (Pub, D-31) | 200 |
+| GET | `/asesor-estilo/barberias?estilo=&pagina=&limite=&lat=&lng=` (D-48, D-49, D-135) | C (Pub, D-31) | 200 |
 | POST | `/asesor-estilo/pruebatelo` (D-50) | C (Pub, D-31) | 200 |
 | POST | `/barberias/:id/asesor-estilo` (flujo desde barbería) | C (Pub, D-31) | 200 |
 
@@ -368,7 +369,14 @@ Tomadas de `docs/pantallas.md`. Las variantes son estados de la misma ruta.
 2. Escaneo guiado con la cámara frontal (guía fija, instrucciones y captura automática o al tocar, D-103, D-127) o galería → renueva el token si vence en < 60 s → comprime a JPEG < 5 MB → «Analizando tu estilo» (Fase 4) → borra las comprimidas al terminar y las originales según el resultado (Fase 4).
 3. Estados de error/borde: foto no válida (`73:716`), sin coincidencias (`74:705`), límite alcanzado (`74:726`, tope diario de análisis con «vuelve mañana» y hora local de renovación) y no disponible (`74:753`, aviso amable también si el proveedor se quedó sin saldo, D-102).
 4. Resultados (`(cliente)/asesor/recomendaciones`, base `59:139`, D-128): ver «Fase 3».
-5. «Dónde hacértelo» (`(cliente)/asesor/donde-hacertelo`): lista paginada de barberías que ofrecen ese estilo con nombre, dirección, portada, estado abierta/cerrada, servicio sugerido, precio desde y duración. Tocar una barbería abre `(cliente)/barberias/[id]/reserva/barbero` con `servicioId` y `consultaEstiloId` cargados (la foto y la simulación siguen en memoria mientras el cliente esté en el flujo del asesor y se descartan al salir de él, RN-27).
+5. «Dónde hacértelo» (`(cliente)/asesor/donde-hacertelo`, D-135):
+   - **Encabezado:** título, nombre del corte y cuántas barberías lo hacen. Si la simulación de esa consulta y ese corte está en memoria, se ve pequeña junto al título con «Así te quedaría» e «Imagen simulada»; se lee de la memoria (nunca de la ruta) y se dibuja sin caché de disco (RN-27, RN-IA-B).
+   - **Ubicación:** con el permiso ya concedido se espera hasta 1,5 s con el esqueleto y la lista sale ordenada por cercanía. Si tarda más, sale por precio y no se reordena sola: queda «Ver las más cercanas», que aplica la posición al tocarlo. Sin permiso, el mismo botón lo pide. Al tocarlo muestra que carga y la lista vuelve al inicio; si se niega, falla o se agota el tiempo, sigue por precio con el mensaje de Explorar. Las coordenadas viven solo en memoria, en una clave de consulta que no se guarda en el teléfono.
+   - **Lejanía (con ubicación):** si la más cercana está a más de 50 km, «No hay barberías cerca que hagan este corte. Estas son las más próximas.» y «Ver mis otras opciones», que vuelve a «Tu corte ideal». Si hay cercanas y lejanas, las lejanas van bajo «Más lejos». Las barberías sin coordenadas van al final bajo «Sin ubicación registrada», nunca bajo «Más lejos».
+   - **Una sola barbería:** «Es la única que hace este corte por ahora» (si además está a más de 50 km, «…y está lejos de ti») y el mismo botón, sin un segundo aviso.
+   - **Tarjeta:** nombre completo hasta 2 líneas, estado sobre la portada, calificación y distancia, dirección, «Trabajos de la barbería con este corte» solo si hay fotos, «Servicio: <nombre>», «$18 · 45 min» y botón «Reservar» de tipo tinta, que abre `(cliente)/barberias/[id]/reserva/barbero` con `servicioId` y `consultaEstiloId`.
+   - **Tocar el resto de la tarjeta** abre `(cliente)/barberias/[id]` con `servicioId`, `consultaEstiloId` y `estilo`: el servicio sale marcado; si ya no existe o no está activo, nada marcado y sin error. Las reservas desde el detalle llevan el corte del asesor solo si el servicio elegido es ese (RES-13); al cambiar y volver al original, se recupera.
+   - La foto y la simulación siguen en memoria mientras el cliente esté en el flujo del asesor y se descartan al salir de él (RN-27).
 
 ## Criterios de aceptación
 Cada criterio debe poder escribirse como una prueba, con valores concretos.
@@ -420,6 +428,16 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - **Sin resultados:** Dado un estilo válido de `ESTILOS_CORTE` que ninguna barbería publicada ofrece, entonces responde `200 { datos: [], meta: { pagina: 1, limite: 10, total: 0 } }`.
 - **Validación:** Dado `estilo` ausente, un código fuera de `ESTILOS_CORTE`, `limite=51` o un parámetro extra, entonces responde `422 DATOS_INVALIDOS`; sin token, `401 AUTENTICACION_REQUERIDA`.
 
+- **Cercanía (D-135):** dadas tres barberías elegibles a 1 km, 5 km y sin coordenadas, con `lat` y `lng` responde en ese orden con `distanciaKm` `1`, `5` y `null`; sin ellas, por precio y con `distanciaKm: null`. Una sola coordenada o fuera de rango responde `422 DATOS_INVALIDOS`. Dos páginas seguidas con las mismas coordenadas no repiten ni saltan barberías.
+
+### «Dónde hacértelo» en la app (D-135)
+- **Ubicación a tiempo:** con permiso y posición antes de 1,5 s, la lista sale ya por cercanía.
+- **Ubicación lenta:** pasado 1,5 s sale por precio y no cambia sola; al tocar «Ver las más cercanas» se ordena por cercanía desde el inicio.
+- **Sin permiso o negado:** sigue por precio; al negarlo se ve el mensaje de Explorar.
+- **Todas lejos, mezcla, una sola y sin coordenadas:** un solo aviso o el separador que toca, también al cargar la segunda página.
+- **Privacidad:** las coordenadas no aparecen en lo que se guarda en el teléfono.
+- **Corte conservado:** reservar desde la tarjeta o desde la barbería envía `consultaEstiloId` mientras el servicio sea el sugerido.
+
 ### Vínculo con citas (`POST /citas`, D-37, D-48)
 - **Consulta sin barbería en cualquier barbería:** Dada una `ConsultaEstilo` del cliente creada con `POST /asesor-estilo` (`barberiaId = null`), cuando el cliente crea una cita en la barbería B enviando su `consultaEstiloId`, entonces responde `201` y guarda `ConsultaEstilo.citaId`; si otro usuario envía ese mismo `consultaEstiloId`, responde `404 NO_ENCONTRADO` y no crea la cita.
 - **Consulta con barbería sigue restringida:** Dada una `ConsultaEstilo` del cliente creada en la barbería A, cuando intenta reservar en la barbería B con ese `consultaEstiloId`, entonces responde `404 NO_ENCONTRADO` y no crea la cita.
@@ -445,11 +463,11 @@ Cada criterio debe poder escribirse como una prueba, con valores concretos.
 - Por regla: RN-27 (almacén, disco, BD, logs y `buffer.fill(0)`), RN-28, RN-29 (límite compartido entre ambos endpoints), RN-30 (filtro contra `ESTILOS_CORTE` y contra servicios de barbería), lectura completa del multipart antes de rechazar, «Dónde hacértelo» (filtros, orden, paginación), D-37 con `barberiaId = null` y `POST /asesor-estilo/pruebatelo`. Solo con `ProveedorSimulado`; sin llamadas reales a Gemini.
 
 ## Fuera de alcance
-- IA-08 y IA-09 (historial `GET /consultas-estilo/mias`, borrar historial), IA-11 e IA-12 (E5.C), orden por cercanía/valoración en «Dónde hacértelo» (se puede añadir después de E4B.G) y cobro de anticipo.
+- IA-08 y IA-09 (historial `GET /consultas-estilo/mias`, borrar historial), IA-11 e IA-12 (E5.C), orden por valoración en «Dónde hacértelo» (la cercanía llegó con D-135) y cobro de anticipo.
 
 ## Dudas
 Sin dudas abiertas. Decisiones cerradas en T5.10:
-- `GET /asesor-estilo/barberias`: requiere `autenticar` (`Pub`), devuelve 1 fila por barbería con su servicio elegible más económico (`precioDesde` + `duracionMinutos`), ordenado por `precioDesde` ascendente y luego `barberia.nombre` ascendente.
+- `GET /asesor-estilo/barberias`: requiere `autenticar` (`Pub`), devuelve 1 fila por barbería con su servicio elegible más económico (`precioDesde` + `duracionMinutos`), ordenado por `precioDesde` ascendente y luego `barberia.nombre` ascendente (por cercanía si recibe `lat` y `lng`, D-135).
 - `POST /barberias/:id/asesor-estilo/pruebatelo` se retira (D-50): queda únicamente `POST /asesor-estilo/pruebatelo`; en el flujo desde una barbería, `recomendaciones[].servicio` incluye `etiquetasEstilo`, la app envía el primer código y oculta «Pruébatelo» si el servicio no tiene etiquetas.
 - Al exceder 5 MB en los endpoints multipart del asesor, se drena como máximo hasta 10 MB totales antes de responder `422 DATOS_INVALIDOS`; si el cuerpo sigue pasando de 10 MB, se corta la conexión.
 
