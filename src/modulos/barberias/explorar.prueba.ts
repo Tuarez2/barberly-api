@@ -374,6 +374,11 @@ describe('BUS-02, BUS-03: q tambien busca en la direccion', () => {
       direccion: 'Av. Amazonas, Urdesa',
     });
     await crearBarberia({ id: idPrueba(711), nombre: 'Barber Sur', direccion: 'Centro' });
+    // D-140: q tambien mira los servicios; el de ejemplo ("Corte clasico") coincidiria con "clas".
+    await baseDatos.servicio.updateMany({
+      where: { nombre: 'Corte clasico' },
+      data: { nombre: 'Corte de tijera' },
+    });
 
     expect(nombres(await listar({ q: 'urdesa' }))).toEqual(['Clasica Norte']);
     expect(nombres(await listar({ q: 'URDÉSA' }))).toEqual(['Clasica Norte']);

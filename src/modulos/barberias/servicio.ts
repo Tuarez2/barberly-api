@@ -44,6 +44,21 @@ function patronContiene(texto: string): string {
   return `%${texto.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
+// D-140: q se busca palabra por palabra; a partir de la sexta se ignoran, para acotar la consulta.
+const MAXIMO_PALABRAS_BUSQUEDA = 6;
+
+// Una palabra en el nombre, la direccion o un servicio activo de la barberia b.
+function sqlContienePalabra(palabra: string): Prisma.Sql {
+  const patron = patronContiene(palabra);
+  return Prisma.sql`(unaccent(b."nombre") ILIKE unaccent(${patron}) ESCAPE '\\'
+    OR unaccent(b."direccion") ILIKE unaccent(${patron}) ESCAPE '\\'
+    OR EXISTS (
+      SELECT 1 FROM "servicios" s
+      WHERE s."barberiaId" = b."id" AND s."activo"
+        AND unaccent(s."nombre") ILIKE unaccent(${patron}) ESCAPE '\\'
+    ))`;
+}
+
 // Hora local de la barberia b en el instante dado: l."momento" (timestamp sin zona). El instante va
 // como ISO 8601 con "Z" y ::timestamptz: no depende de como @prisma/adapter-pg serializa un Date ni
 // de la zona de la sesion.
@@ -300,7 +315,8 @@ export async function listadasPorIds(
 
 // BUS-01 a BUS-04, BUS-09, D-07, D-31, D-58. Consultas etiquetadas (Prisma.sql, sin concatenar texto):
 // - Solo activas y publicadas; el listado es publico, tambien para sus miembros (D-32).
-// - q (nombre o direccion) y servicio sin tildes ni mayusculas: unaccent en ambos lados con ILIKE.
+// - q (cada palabra en el nombre, la direccion o un servicio activo, D-140) y servicio sin tildes
+//   ni mayusculas: unaccent en ambos lados con ILIKE.
 // - abierta en la zona horaria de cada barberia (sqlAbierta).
 // - Orden, distancia y paginacion en SQL; lat y lng solo como parametros (RN-BUS-A).
 // - libreHoy: prefiltro SQL, disponibilidad de las primeras 100 candidatas y paginacion despues.
@@ -319,11 +335,9 @@ export async function listar(
       : undefined;
   const filtros: Prisma.Sql[] = [];
   if (consulta.q !== undefined) {
-    const patron = patronContiene(consulta.q);
-    filtros.push(
-      Prisma.sql`(unaccent(b."nombre") ILIKE unaccent(${patron}) ESCAPE '\\'
-        OR unaccent(b."direccion") ILIKE unaccent(${patron}) ESCAPE '\\')`,
-    );
+    // Todas las palabras deben aparecer, cada una donde sea.
+    const palabras = consulta.q.split(/\s+/).slice(0, MAXIMO_PALABRAS_BUSQUEDA);
+    filtros.push(...palabras.map(sqlContienePalabra));
   }
   if (consulta.servicio !== undefined) {
     filtros.push(Prisma.sql`EXISTS (

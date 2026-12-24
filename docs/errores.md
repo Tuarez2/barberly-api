@@ -58,6 +58,10 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | FIRMA_INVALIDA | 401 | La notificación de la pasarela no tiene una firma válida |
 | INTERNO | 500 | Error interno (mensaje genérico; el detalle solo en logs) |
 
+## Lecciones de la app
+
+- **Jest no calcula medidas** (D-140): las pruebas de la app no ejecutan el motor de disposición (Yoga), así que un botón que se estira hasta llenar la pantalla pasa en verde. Un cambio en un componente base (`Presionable`, `Boton`, `Tarjeta` y similares) se prueba en el teléfono antes de fusionar.
+
 ## Dudas
 
 1. Para fallos de transporte de la pasarela se reutiliza ANTICIPO_NO_DISPONIBLE con 503 (§10.4).

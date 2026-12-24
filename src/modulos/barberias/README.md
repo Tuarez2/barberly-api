@@ -38,7 +38,7 @@ Exige `Authorization: Bearer <token de acceso>`; cualquier rol ve el mismo lista
 
 | Parámetro   | Regla                                                                                          |
 | ----------- | ---------------------------------------------------------------------------------------------- |
-| `q`         | 1 a 80 caracteres tras recortar; el nombre lo contiene, sin tildes ni mayúsculas               |
+| `q`         | 1 a 80 caracteres; cada palabra (máximo 6) en el nombre, la dirección o un servicio activo     |
 | `servicio`  | Igual que `q`, contra el nombre de un Servicio activo de la barbería (sin repetir la barbería) |
 | `abierta`   | `true`: solo las abiertas ahora; `false` o ausente: todas                                      |
 | `orden`     | `nombre` (por defecto), `cercania` (exige `lat` y `lng`) o `valoracion` (mínimo 3 reseñas)     |
@@ -76,7 +76,7 @@ Respuesta 200:
 - Búsqueda con `unaccent` de PostgreSQL en los dos lados e `ILIKE`; `%`, `_` y `\` del texto se escapan y se buscan literales. La consulta es `$queryRaw` con `Prisma.sql` etiquetada: nunca se concatena el texto.
 - `abierta` (D-31) se calcula en la `zonaHoraria` de cada barbería con el horario general (`perfilBarberoId` nulo) del día de hoy (0 = domingo): apertura inclusive, cierre y pausa exclusivos, y sin un Bloqueo de toda la barbería que cubra el instante. Los horarios y bloqueos de barberos no cuentan.
 - `urlPortada` se genera al leer con `urlPublicaArchivo` de `src/compartido/urls-archivos.ts` y es `null` sin portada; nunca se expone `archivoPortada`. Mientras no exista `AlmacenArchivos`, apunta a `/api/v1/almacen/<clave>`.
-- `q` busca en `nombre` y `direccion`. Orden, distancia (Haversine) y paginación de `nombre`, `cercania` y `valoracion` ocurren en SQL (`Prisma.sql`); sin coordenadas van al final (RN-BUS-B). `lat` y `lng` son parámetros de la consulta: no se guardan ni llegan al registro (solo `req.path`) ni a la auditoría (RN-BUS-A); los mensajes de validación no repiten sus valores.
+- `q` busca cada palabra en `nombre`, `direccion` y los nombres de servicios activos (D-140). Orden, distancia (Haversine) y paginación de `nombre`, `cercania` y `valoracion` ocurren en SQL (`Prisma.sql`); sin coordenadas van al final (RN-BUS-B). `lat` y `lng` son parámetros de la consulta: no se guardan ni llegan al registro (solo `req.path`) ni a la auditoría (RN-BUS-A); los mensajes de validación no repiten sus valores.
 - `proximoHorarioHoy`: primer hueco de hoy (día local de la barbería) en ISO UTC o `null`, solo para las barberías de la página. Usa `primerHorarioHoy` de `reservas/servicio.ts` (mismo cálculo de disponibilidad, Cualquiera disponible) con el servicio activo más corto de un barbero activo; hasta 5 cálculos en paralelo.
 - `abreEn` (D-118): próxima apertura (ISO UTC) de una barbería cerrada y visible, o `null` si está abierta, pausada o no abre en 7 días. Lo calcula `proxima-apertura.ts` con el horario general y los bloqueos de toda la barbería de las filas cerradas de la página, con dos consultas por lote; el orden por defecto pone primero las abiertas y al final las pausadas.
 - **Límite de `libreHoy`**: un prefiltro SQL (horario general hoy con cierre por llegar, sin Bloqueo vigente de la barbería y con servicio activo de barbero activo) deja las candidatas en el orden pedido; solo las **100 primeras** pasan por la disponibilidad y la paginación se aplica después. `meta.total` cuenta únicamente las que tienen hueco entre esas 100.
