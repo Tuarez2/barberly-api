@@ -375,6 +375,25 @@ describe('D-139: confirmar el correo nuevo', () => {
     expect((await enBase()).correo).toBe(ANTERIOR);
   });
 
+  it('si Firebase se queda sin responder, el inicio de sesion no espera', async () => {
+    vi.spyOn(directorioFirebaseDePrueba, 'consultarCuenta').mockReturnValue(new Promise(() => {}));
+    const respuesta = await canjear(NUEVO);
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos.usuario.correo).toBe(ANTERIOR);
+  }, 15_000);
+
+  it('audita el cambio una sola vez, sin ningun correo', async () => {
+    abrirEnlace();
+    await confirmar();
+    await confirmar();
+    const filas = await baseDatos.registroAuditoria.findMany({
+      where: { accion: 'CAMBIAR_CORREO' },
+    });
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({ actorId: anaId, despues: { deshacer: false } });
+    expect(JSON.stringify(filas)).not.toContain('@');
+  });
+
   it('si Firebase no responde al iniciar sesion, entra con el correo de la base', async () => {
     abrirEnlace();
     directorioFirebaseDePrueba.falloConsulta = true;

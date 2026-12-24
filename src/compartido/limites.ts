@@ -235,7 +235,6 @@ export function exigirCupoIntentoAsesor(
   marcas.push(instante);
 }
 
-// Solo para pruebas: cada caso empieza sin intentos acumulados.
 // D-139: las rutas de la cuenta consultan Firebase; 30 por minuto y usuario.
 export const limitarCuentaPorUsuario = rateLimit({
   windowMs: UN_MINUTO_MS,
@@ -250,6 +249,7 @@ export const limitarCuentaPorUsuario = rateLimit({
   },
 });
 
+// Solo para pruebas: cada caso empieza sin intentos acumulados.
 export function reiniciarLimites(): void {
   void almacenCuentaPorUsuario.resetAll();
   void almacenCanjeFirebasePorIp.resetAll();
