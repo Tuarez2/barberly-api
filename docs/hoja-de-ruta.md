@@ -610,11 +610,11 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.256 | App: flechas del deslizador visibles en los dos temas y contrato | IA-10, D-26, D-134 | `funcionalidad/cambio-que-se-nota` | T10.253 | hecha |
 | T10.257 | Panel: copiar el contrato | D-131, D-134 | `funcionalidad/cambio-que-se-nota` | T10.253 | hecha |
 | T10.258 | API: `GET /asesor-estilo/barberias` con `lat` y `lng`, distancia y orden por cercanía | IA-05, RN-BUS-A, D-135 | `funcionalidad/donde-hacertelo` | T10.257 | hecha |
-| T10.259 | Panel: copiar el contrato | D-135 | `funcionalidad/donde-hacertelo` | T10.258 | pendiente |
-| T10.260 | App: contrato y una sola función de precios | D-135 | `funcionalidad/donde-hacertelo` | T10.258 | pendiente |
-| T10.261 | App: «Dónde hacértelo», encabezado, simulación, ubicación y avisos | IA-05, RN-BUS-A, RN-27, RN-IA-B, D-135 | `funcionalidad/donde-hacertelo` | T10.260 | pendiente |
-| T10.262 | App: tarjeta de barbería del corte y color de texto de reprogramar | IA-05, D-135 | `funcionalidad/donde-hacertelo` | T10.261 | pendiente |
-| T10.263 | App: la barbería abre con el servicio marcado y conserva el corte del asesor | RES-13, IA-05, D-135 | `funcionalidad/donde-hacertelo` | T10.262 | pendiente |
+| T10.259 | Panel: copiar el contrato | D-135 | `funcionalidad/donde-hacertelo` | T10.258 | hecha |
+| T10.260 | App: contrato y una sola función de precios | D-135 | `funcionalidad/donde-hacertelo` | T10.258 | hecha |
+| T10.261 | App: «Dónde hacértelo», encabezado, simulación, ubicación y avisos | IA-05, RN-BUS-A, RN-27, RN-IA-B, D-135 | `funcionalidad/donde-hacertelo` | T10.260 | hecha |
+| T10.262 | App: tarjeta de barbería del corte y color de texto de reprogramar | IA-05, D-135 | `funcionalidad/donde-hacertelo` | T10.261 | hecha |
+| T10.263 | App: la barbería abre con el servicio marcado y conserva el corte del asesor | RES-13, IA-05, D-135 | `funcionalidad/donde-hacertelo` | T10.262 | hecha |
 | T10.264 | Docs: decisión D-135, hoja de ruta E4D.BA, especificación del asesor, pantallas y semilla | D-135 | `funcionalidad/donde-hacertelo` | T10.257 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
