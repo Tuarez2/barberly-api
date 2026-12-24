@@ -571,6 +571,19 @@ const esquemaCoordenadaConsulta = (campo: string, maximo: number) =>
     .refine((valor) => Math.abs(valor) <= maximo, `${campo} está fuera de rango`)
     .optional();
 
+// lat y lng siempre juntos (D-58). Sin repetir los valores recibidos.
+function exigirCoordenadasJuntas(
+  consulta: { lat?: number | undefined; lng?: number | undefined },
+  contexto: z.RefinementCtx,
+): void {
+  if ((consulta.lat === undefined) === (consulta.lng === undefined)) return;
+  contexto.addIssue({
+    code: 'custom',
+    path: [consulta.lat === undefined ? 'lat' : 'lng'],
+    message: 'lat y lng deben enviarse juntos',
+  });
+}
+
 export const esquemaConsultaBarberias = z
   .strictObject(
     {
@@ -599,14 +612,9 @@ export const esquemaConsultaBarberias = z
     },
   )
   .superRefine((consulta, contexto) => {
-    // lat y lng siempre juntos; cercania exige ambos (D-58). Sin repetir los valores recibidos.
-    if ((consulta.lat === undefined) !== (consulta.lng === undefined)) {
-      contexto.addIssue({
-        code: 'custom',
-        path: [consulta.lat === undefined ? 'lat' : 'lng'],
-        message: 'lat y lng deben enviarse juntos',
-      });
-    } else if (consulta.orden === 'cercania' && consulta.lat === undefined) {
+    // lat y lng siempre juntos; cercania exige ambos (D-58).
+    exigirCoordenadasJuntas(consulta, contexto);
+    if (consulta.orden === 'cercania' && consulta.lat === undefined && consulta.lng === undefined) {
       contexto.addIssue({
         code: 'custom',
         path: ['lat'],
@@ -3541,26 +3549,32 @@ export const esquemaRespuestaConsultaEstiloApp = z.object({
 
 export type RespuestaConsultaEstiloApp = z.infer<typeof esquemaRespuestaConsultaEstiloApp>;
 
-// Donde hacertelo, GET /asesor-estilo/barberias?estilo=&pagina=&limite= (D-48, D-49): barberias
-// publicadas y activas con al menos un servicio activo de ese estilo ofrecido por barbero activo.
-// Ordenadas por precioDesde ascendente y luego nombre de la barberia ascendente.
+// Donde hacertelo, GET /asesor-estilo/barberias?estilo=&pagina=&limite=&lat=&lng= (D-48, D-49,
+// D-135): barberias publicadas y activas con al menos un servicio activo de ese estilo ofrecido por
+// barbero activo. Sin lat ni lng, ordenadas por precioDesde y nombre; con ellas, por cercania (sin
+// coordenadas al final; empate por precio, nombre e id) y con barberia.distanciaKm.
 // GET /asesor-estilo/cortes-disponibles (D-131): si alguna barberia ofrece un corte recomendable.
 export const esquemaDatosCortesDisponibles = z.object({ hayCortes: z.boolean() });
 export type DatosCortesDisponibles = z.infer<typeof esquemaDatosCortesDisponibles>;
 export const esquemaRespuestaCortesDisponibles = z.object({ datos: esquemaDatosCortesDisponibles });
 
-export const esquemaConsultaBarberiasPorEstilo = z.strictObject(
-  {
-    estilo: esquemaCodigoEstiloCorte,
-    ...esquemaPaginacion.shape,
-  },
-  {
-    error: (problema) =>
-      problema.code === 'unrecognized_keys'
-        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
-        : 'Revisa los parámetros de búsqueda',
-  },
-);
+export const esquemaConsultaBarberiasPorEstilo = z
+  .strictObject(
+    {
+      estilo: esquemaCodigoEstiloCorte,
+      // RN-BUS-A: solo viven durante la consulta.
+      lat: esquemaCoordenadaConsulta('lat', 90),
+      lng: esquemaCoordenadaConsulta('lng', 180),
+      ...esquemaPaginacion.shape,
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+          : 'Revisa los parámetros de búsqueda',
+    },
+  )
+  .superRefine(exigirCoordenadasJuntas);
 
 export type ConsultaBarberiasPorEstilo = z.infer<typeof esquemaConsultaBarberiasPorEstilo>;
 
