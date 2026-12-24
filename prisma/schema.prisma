@@ -76,6 +76,8 @@ model Usuario {
   nombre              String    @db.VarChar(80)
   correo              String    @unique @db.VarChar(120)
   firebaseUid         String?   @unique @db.VarChar(128)
+  // D-139: huella SHA-256 del correo anterior, para reconocer un «deshacer».
+  correoAnteriorHash  String?   @db.VarChar(64)
   telefono            String?   @db.VarChar(20)
   claveHash           String?   @db.VarChar(100)
   archivoFoto         String?   @db.VarChar(255)
