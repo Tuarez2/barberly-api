@@ -307,6 +307,11 @@ describe('HU-BUS-03: busqueda por nombre (BUS-02)', () => {
   beforeEach(async () => {
     await crearBarberia({ nombre: 'Clásica Norte' });
     await crearBarberia({ nombre: 'Barber Sur' });
+    // D-140: q tambien mira los servicios; el de ejemplo ("Corte clasico") coincidiria con "clas".
+    await baseDatos.servicio.updateMany({
+      where: { nombre: 'Corte clasico' },
+      data: { nombre: 'Corte de tijera' },
+    });
   });
 
   it('HU-BUS-03: q=clas y q=CLÁS devuelven solo "Clásica Norte"', async () => {
@@ -379,6 +384,82 @@ describe('HU-BUS-03: busqueda por nombre (BUS-02)', () => {
     expect(respuesta.status).toBe(200);
     expect(nombres(respuesta)).toEqual(['Clásica Norte']);
     expect(respuesta.body.meta).toEqual({ pagina: 2, limite: 1, total: 2 });
+  });
+});
+
+describe('BUS-02, D-140: q busca tambien en los servicios activos, palabra por palabra', () => {
+  const servicio = (nombre: string) => ({ nombre, precio: '5.00', duracionMinutos: 30 });
+
+  async function crearEn(nombre: string, direccion: string, servicios: string[]) {
+    const creada = await crearBarberia({ nombre, servicios: servicios.map(servicio) });
+    await baseDatos.barberia.update({ where: { id: creada.barberia.id }, data: { direccion } });
+    return creada;
+  }
+
+  beforeEach(async () => {
+    await crearEn('Estilo Puerto', 'Malecón 10, Manta', ['Corte degradado', 'Diseño de cejas']);
+    await crearEn('Barbas del Mar', 'Calle 13, Manta', ['Afeitado clásico']);
+  });
+
+  it('D-140: encuentra por el nombre de un servicio activo, sin tildes ni mayusculas', async () => {
+    for (const q of ['AFEITADO', 'clasico', 'Afeitádo']) {
+      expect(nombres(await listar({ q }))).toContain('Barbas del Mar');
+    }
+    expect(nombres(await listar({ q: 'cejas' }))).toEqual(['Estilo Puerto']);
+  });
+
+  it('D-140: un servicio desactivado no cuenta', async () => {
+    await baseDatos.servicio.updateMany({
+      where: { nombre: 'Diseño de cejas' },
+      data: { activo: false },
+    });
+
+    expect(nombres(await listar({ q: 'cejas' }))).toEqual([]);
+  });
+
+  it('D-140: cada palabra debe aparecer en el nombre, la direccion o un servicio activo', async () => {
+    // "corte manta": Barbas del Mar esta en Manta pero no corta; las de Guayaquil cortan lejos.
+    expect(nombres(await listar({ q: 'corte manta' }))).toEqual(['Estilo Puerto']);
+    // Nombre, direccion y servicio a la vez, en cualquier orden y con espacios repetidos.
+    expect(nombres(await listar({ q: '  cejas   PUERTO malecon ' }))).toEqual(['Estilo Puerto']);
+    expect(nombres(await listar({ q: 'corte afeitado manta' }))).toEqual([]);
+  });
+
+  it.each([
+    ['%', 'Color 100% natural'],
+    ['_', 'Corte_nino'],
+  ])('D-140: %s en un servicio se busca literal, tambien entre varias palabras', async (q, s) => {
+    await crearEn('Literal', 'Av. Central, Portoviejo', [s]);
+
+    expect(nombres(await listar({ q }))).toEqual(['Literal']);
+    expect(nombres(await listar({ q: `portoviejo ${q}` }))).toEqual(['Literal']);
+  });
+
+  it('D-140: varios servicios que coinciden no duplican filas; total y paginacion no cambian', async () => {
+    await crearEn('Triple', 'Manta centro', ['Corte uno', 'Corte dos', 'Corte tres']);
+
+    const primera = await listar({ q: 'corte manta', limite: 1, pagina: 1 });
+    const segunda = await listar({ q: 'corte manta', limite: 1, pagina: 2 });
+
+    expect(nombres(primera)).toEqual(['Estilo Puerto']);
+    expect(nombres(segunda)).toEqual(['Triple']);
+    expect(segunda.body.meta).toEqual({ pagina: 2, limite: 1, total: 2 });
+  });
+
+  it('D-140: solo cuentan las 6 primeras palabras', async () => {
+    const seis = 'manta manta manta manta manta';
+
+    expect(nombres(await listar({ q: `${seis} zzz` }))).toEqual([]);
+    expect(nombres(await listar({ q: `${seis} manta zzz` }))).toEqual([
+      'Barbas del Mar',
+      'Estilo Puerto',
+    ]);
+  });
+
+  it('D-140, D-115: el invitado busca igual por servicio', async () => {
+    const respuesta = await request(app).get(RUTA).query({ q: 'corte manta' });
+
+    expect(nombres(respuesta)).toEqual(['Estilo Puerto']);
   });
 });
 

@@ -30,7 +30,7 @@ Referencia: DERCAS §9.2 y ampliaciones D-57, D-58. Tablas: Barberia, HorarioAte
 
 Listado, GET /barberias (BUS-01 a BUS-04, BUS-09, D-58):
 - Query:
-  - `q` (1 a 80 caracteres tras recortar; coincide si `nombre` o `direccion` lo contienen, sin tildes ni mayúsculas, con `%` y `_` literales; así buscar `"Urdesa"` encuentra barberías cuya dirección lo incluya, BUS-02).
+  - `q` (1 a 80 caracteres tras recortar; BUS-02 ampliado por D-140). Se parte por espacios en palabras y **cada una** debe aparecer en el `nombre`, en la `direccion` o en el nombre de un Servicio **activo** de la barbería, sin tildes ni mayúsculas y con `%` y `_` literales: `"Urdesa"` encuentra por dirección y `"corte manta"` encuentra las que hacen corte en Manta. Solo cuentan las 6 primeras palabras; el resto se ignora. Los demás filtros, el total y la paginación no cambian.
   - `servicio` (texto, 1 a 80 caracteres: barberías con un Servicio activo cuyo nombre lo contiene).
   - `abierta` (`true`: solo las abiertas ahora).
   - `libreHoy` (`true`: solo barberías con al menos un horario libre hoy para la duración mínima, definida abajo). Estrategia: (1) prefiltro SQL barato: publicada y activa, demás filtros, HorarioAtencion general con fila para el día local de hoy y `horaCierre` > hora local actual, sin Bloqueo de toda la barbería vigente ahora, y con al menos un servicio activo de un barbero activo (membresía ACTIVO y Usuario activo); (2) disponibilidad de `reservas` solo para las candidatas, en el orden pedido, con **tope de 100 candidatas**; (3) paginación después. Si hay más de 100 candidatas solo se evalúan las 100 primeras y `meta.total` cuenta únicamente las que pasaron esa evaluación.
