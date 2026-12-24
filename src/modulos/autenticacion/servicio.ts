@@ -262,10 +262,21 @@ const accesoNoDisponible = () =>
     'No pudimos consultar cómo entra tu cuenta. Inténtalo de nuevo.',
   );
 
+const LIMITE_CONSULTA_MS = 5_000;
+
+// Firebase puede quedarse sin responder; la pantalla que espera no.
+function conLimite<T>(tarea: Promise<T>, ms: number): Promise<T> {
+  let temporizador: NodeJS.Timeout | undefined;
+  const limite = new Promise<never>((_resolver, rechazar) => {
+    temporizador = setTimeout(() => rechazar(new FalloDirectorioFirebase('limite-de-espera')), ms);
+  });
+  return Promise.race([tarea, limite]).finally(() => clearTimeout(temporizador));
+}
+
 async function consultarCuentaFirebase(uid: string): Promise<CuentaFirebase> {
   let cuenta: CuentaFirebase | null;
   try {
-    cuenta = await directorioFirebase().consultarCuenta(uid);
+    cuenta = await conLimite(directorioFirebase().consultarCuenta(uid), LIMITE_CONSULTA_MS);
   } catch (error) {
     registro.error(
       { codigoFallo: codigoDeFallo(error) },
