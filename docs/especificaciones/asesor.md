@@ -240,11 +240,11 @@ Solo app. No cambian la API, el contrato, el motor de la cámara ni las dependen
 - En la cámara, «?» (44 pt, arriba a la derecha) la abre encima: la captura automática queda en pausa, al cerrarla la estabilidad empieza de cero, «atrás» solo la cierra y el dibujo se anima cada vez.
 
 ### Estado de cada foto
-Sale de la detección que ya hace el recorte (D-133), sobre la foto completa; no hay otra detección. Vive en memoria junto a la foto: no se guarda, no se registra ni se envía.
+Sale de la detección que ya hace el recorte (D-133), sobre la foto completa; no hay otra detección. Vive en memoria junto a la foto: no se guarda, no se registra ni se envía. Antes de contar, las cajas que comparten la mitad o más de la menor se unen en una (D-141): de una sola cara pueden salir dos.
 
 | Lo detectado (en este orden) | De frente | De lado |
 | --- | --- | --- |
-| Dos o más rostros de tamaño parecido | «Se ve más de una persona» | igual |
+| Dos o más rostros separados y de tamaño parecido | «Se ve más de una persona» | nada (D-141) |
 | El rostro principal toca o pasa un borde (1 % de margen) | «Tu cara sale cortada» | igual |
 | Menos de 0,15 de su alto libre sobre el rostro | «Tu cabello sale cortado» | igual |
 | Rostro principal completo | «Se ve bien» (check verde) | igual |
