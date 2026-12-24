@@ -342,6 +342,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AX | `funcionalidad/semilla-completa` | T10.238 a T10.245 | Semilla completa para probar todo el sistema (D-132): 9 barberías, fechas relativas a hoy, cuentas por caso, tareas automáticas sin avalancha y guía `docs/semilla-demo.md` |
 | E4D.AY | `funcionalidad/simulacion-fiel` | T10.246 a T10.251 | Simulación fiel a la persona (D-133): diccionario 2.6, reglas del análisis, comparación de modelos en `evaluar:cortes`, fotos a 1024 px y recorte a cabeza y hombros. **Pendiente:** elegir el modelo y el razonamiento de la imagen tras la comparación |
 | E4D.AZ | `funcionalidad/cambio-que-se-nota` | T10.252 a T10.257 | Un cambio que se nota (D-134): el análisis mira primero el corte que ya se lleva y la API descarta lo que casi no cambia, diccionario 2.7 y flechas del deslizador en modo oscuro. **Pendiente:** la prueba real con `evaluar:cortes` antes de fusionar la API |
+| E4D.BA | `funcionalidad/donde-hacertelo` | T10.258 a T10.264 | Dónde hacértelo (D-135): barberías por cercanía con distancia, avisos de lejanía y de única opción, tarjeta que dice qué son las fotos y deja conocer la barbería, y precios sin decimales cuando son exactos |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -608,6 +609,13 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.255 | API: `evaluar:cortes` muestra el corte actual, el cambio y los descartes | IA-10, RN-27, D-134 | `funcionalidad/cambio-que-se-nota` | T10.254 | hecha |
 | T10.256 | App: flechas del deslizador visibles en los dos temas y contrato | IA-10, D-26, D-134 | `funcionalidad/cambio-que-se-nota` | T10.253 | hecha |
 | T10.257 | Panel: copiar el contrato | D-131, D-134 | `funcionalidad/cambio-que-se-nota` | T10.253 | hecha |
+| T10.258 | API: `GET /asesor-estilo/barberias` con `lat` y `lng`, distancia y orden por cercanía | IA-05, RN-BUS-A, D-135 | `funcionalidad/donde-hacertelo` | T10.257 | pendiente |
+| T10.259 | Panel: copiar el contrato | D-135 | `funcionalidad/donde-hacertelo` | T10.258 | pendiente |
+| T10.260 | App: contrato y una sola función de precios | D-135 | `funcionalidad/donde-hacertelo` | T10.258 | pendiente |
+| T10.261 | App: «Dónde hacértelo», encabezado, simulación, ubicación y avisos | IA-05, RN-BUS-A, RN-27, RN-IA-B, D-135 | `funcionalidad/donde-hacertelo` | T10.260 | pendiente |
+| T10.262 | App: tarjeta de barbería del corte y color de texto de reprogramar | IA-05, D-135 | `funcionalidad/donde-hacertelo` | T10.261 | pendiente |
+| T10.263 | App: la barbería abre con el servicio marcado y conserva el corte del asesor | RES-13, IA-05, D-135 | `funcionalidad/donde-hacertelo` | T10.262 | pendiente |
+| T10.264 | Docs: decisión D-135, hoja de ruta E4D.BA, especificación del asesor, pantallas y semilla | D-135 | `funcionalidad/donde-hacertelo` | T10.257 | pendiente |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

@@ -148,6 +148,7 @@ Cuentas `@barberly.test`, contraseña común `Barberly2026`. **App** = teléfono
 | Límite mensual de simulaciones     | `cliente.simulaciones` | App            | «Pruébatelo» se rechaza hasta el día 1 (requiere la bandera `pruebatelo`)                              |
 | Aviso «ya te toca»                 | `cliente.volver`       | App            | Tiene el aviso en la bandeja                                                                           |
 | Distancia y «Dónde hacértelo»      | cualquier cliente      | App            | Tres barberías en Manabí (dos en Manta), con cortes en común a precios distintos                       |
+| «Dónde hacértelo» en Manabí | cualquier cliente | App | Cerca: «Buzz cut». Cerca y lejos: «Fade medio». Una sola y lejos: «Rizado con fade» (Quito). Sin fotos: «French crop», en Estudio Quilla |
 
 ### Lista de espera
 
