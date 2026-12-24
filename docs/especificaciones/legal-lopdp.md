@@ -81,7 +81,7 @@ Para prestar el servicio utilizamos proveedores tecnológicos que pueden procesa
 
 ### 2.6 Derechos del titular (LOPDP)
 Puedes ejercer tus derechos de **acceso, rectificación y actualización, eliminación, oposición, suspensión del tratamiento, portabilidad y revocación del consentimiento**:
-- Directamente desde la app: editar nombre, teléfono y foto en **Perfil → Edita tu perfil**; retirar consentimiento de IA en **Perfil → Asesor de estilo**; gestionar avisos en **Perfil → Notificaciones**; eliminar tu cuenta en **Perfil → Eliminar mi cuenta**.
+- Directamente desde la app: editar nombre, teléfono y foto en **Perfil → Edita tu perfil**; retirar consentimiento de IA en **Perfil → Permiso del asesor**; gestionar avisos en **Perfil → Notificaciones**; eliminar tu cuenta en **Perfil → Eliminar mi cuenta**.
 - Por correo electrónico a `[privacidad@dominio.ec]`, con respuesta dentro del plazo legal de 15 días previsto en la LOPDP. También puedes acudir ante la Superintendencia de Protección de Datos Personales del Ecuador.
 
 ---
