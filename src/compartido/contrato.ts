@@ -23,8 +23,25 @@ export type EstadoMembresia = (typeof ESTADOS_MEMBRESIA)[number];
 // Autenticacion: validaciones de perfil (§11.4, D-14, D-40). Mensajes en español: la app los muestra junto al campo.
 const BYTES_MAXIMOS_CLAVE = 72; // limite de bcrypt
 
+// D-139: celular de Ecuador. Una sola limpieza para escribir, pegar y validar: quita lo que no es
+// digito y el prefijo del pais (593 o 00593, con o sin el 0) y agrega el 0 al completar 9 digitos
+// que empiezan en 9. Lo escrito a medias no cambia. Primero se limpia y despues se corta a 10.
+export function limpiarCelular(texto: string): string {
+  const digitos = texto.replace(/\D/g, '').replace(/^(?:00)?593(?=0?9)/, '');
+  return /^9\d{8}$/.test(digitos) ? `0${digitos}` : digitos.slice(0, 10);
+}
+
+// El celular guardado (+5939XXXXXXXX) como se muestra: 09XXXXXXXX. Lo demas queda igual.
+export function mostrarCelular(telefono: string): string {
+  return /^\+5939\d{8}$/.test(telefono) ? `0${telefono.slice(4)}` : telefono;
+}
+
+// Solo convierte un celular de Ecuador en alguna de sus formas; fijos y numeros de otros paises
+// quedan igual.
 export function normalizarTelefono(telefono: string): string {
-  return /^09\d{8}$/.test(telefono) ? `+593${telefono.slice(1)}` : telefono;
+  const sinSeparadores = telefono.replace(/[\s\-.()]/g, '');
+  if (!/^(?:\+?593|00593)?0?9\d{8}$/.test(sinSeparadores)) return telefono;
+  return `+593${limpiarCelular(sinSeparadores).slice(1)}`;
 }
 
 // D-75: validacion compartida de nombre de persona (registro, Completa tu perfil, Editar perfil
@@ -128,7 +145,7 @@ export const esquemaCorreoVerificacion = z.strictObject(
 
 export type EntradaCorreoVerificacion = z.infer<typeof esquemaCorreoVerificacion>;
 
-// AUT-05: nombre y telefono con las reglas de §11.4; el correo no cambia en el MVP.
+// AUT-05: nombre y telefono con las reglas de §11.4; el correo se cambia aparte (D-139).
 export const esquemaEdicionPerfil = z
   .strictObject(
     {
@@ -148,6 +165,46 @@ export const esquemaEdicionPerfil = z
   );
 
 export type EntradaEdicionPerfil = z.infer<typeof esquemaEdicionPerfil>;
+
+// D-139: como entra la cuenta (GET /usuarios/yo/metodos-acceso). La consulta no escribe nada.
+export interface MetodosAcceso {
+  correo: boolean;
+  google: boolean;
+  // Firebase ya tiene otro correo verificado: falta POST /usuarios/yo/correo/confirmar.
+  correoPorConfirmar: boolean;
+}
+
+// D-139: POST /usuarios/yo/correo (202 neutro; nunca revela si el correo ya esta en uso). El
+// idToken es de una autenticacion de hace 5 minutos o menos.
+export const esquemaCambioCorreo = z.strictObject(
+  {
+    idToken: z
+      .string({ error: 'El ID token es obligatorio' })
+      .min(1, 'El ID token es obligatorio')
+      .max(4096, 'El ID token no es válido'),
+    correoNuevo: esquemaCorreo,
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía el correo nuevo',
+  },
+);
+
+export type EntradaCambioCorreo = z.infer<typeof esquemaCambioCorreo>;
+
+export interface DatosCambioCorreoSolicitado {
+  enviado: true;
+}
+
+export type ResultadoCambioCorreo = 'CAMBIADO' | 'SIN_CAMBIO' | 'OCUPADO';
+
+// D-139: POST /usuarios/yo/correo/confirmar. `correo` es el que queda en la cuenta.
+export interface DatosCorreoConfirmado {
+  correo: string;
+  resultado: ResultadoCambioCorreo;
+}
 
 // D-17: renovar y cerrar sesion reciben solo el token de renovacion (43 caracteres en base64url).
 export const esquemaTokenSesion = z.strictObject(
@@ -235,6 +292,8 @@ export interface DatosSesionFirebase {
   usuario: UsuarioFirebase;
   tokenAcceso: string;
   tokenRenovacion: string;
+  // D-139: el correo nuevo ya era de otra cuenta; se sigue con el anterior.
+  correoOcupado?: true;
 }
 
 // D-14, D-40: la forma de la sesion que guardan la app y el panel.

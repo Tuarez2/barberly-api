@@ -20,6 +20,9 @@ export interface GeneradorEnlacesFirebase {
   generarEnlaceVerificacion(correo: string): Promise<string>;
   // Devuelve null si Firebase responde auth/user-not-found (sin revelar la cuenta).
   generarEnlaceRecuperacion(correo: string): Promise<string | null>;
+  // D-139: enlace al correo nuevo; el correo cambia solo al abrirlo. Devuelve null si ese correo ya
+  // tiene cuenta (sin revelarlo).
+  generarEnlaceCambioCorreo(correoActual: string, correoNuevo: string): Promise<string | null>;
 }
 
 // Falla tecnica al hablar con Firebase Admin. Solo lleva el codigo: nunca credenciales ni oobCode.
@@ -30,7 +33,7 @@ export class FalloEnlacesFirebase extends Error {
   }
 }
 
-export type ModoAccionCuenta = 'verifyEmail' | 'resetPassword';
+export type ModoAccionCuenta = 'verifyEmail' | 'resetPassword' | 'verifyAndChangeEmail';
 
 // Toma exclusivamente oobCode de la URL devuelta por Firebase (ignora apiKey, dominio y continueUrl).
 export function extraerOobCode(enlaceFirebase: string): string {
@@ -67,7 +70,7 @@ function parsearCuentaServicio(valor: string): ServiceAccount {
   return JSON.parse(texto) as ServiceAccount;
 }
 
-function appEnlacesFirebase(): App {
+export function appConCredenciales(): App {
   const existente = getApps().find((app) => app.name === NOMBRE_APP_ENLACES);
   if (existente) return existente;
 
@@ -84,7 +87,7 @@ function appEnlacesFirebase(): App {
   );
 }
 
-function codigoDeErrorFirebase(error: unknown): string {
+export function codigoDeErrorFirebase(error: unknown): string {
   if (
     typeof error === 'object' &&
     error !== null &&
@@ -101,17 +104,29 @@ const CODIGOS_CUENTA_INEXISTENTE = new Set(['auth/user-not-found']);
 const generadorReal: GeneradorEnlacesFirebase = {
   async generarEnlaceVerificacion(correo) {
     try {
-      return await getAuth(appEnlacesFirebase()).generateEmailVerificationLink(correo);
+      return await getAuth(appConCredenciales()).generateEmailVerificationLink(correo);
     } catch (error: unknown) {
       throw new FalloEnlacesFirebase(codigoDeErrorFirebase(error));
     }
   },
   async generarEnlaceRecuperacion(correo) {
     try {
-      return await getAuth(appEnlacesFirebase()).generatePasswordResetLink(correo);
+      return await getAuth(appConCredenciales()).generatePasswordResetLink(correo);
     } catch (error: unknown) {
       const codigo = codigoDeErrorFirebase(error);
       if (CODIGOS_CUENTA_INEXISTENTE.has(codigo)) return null;
+      throw new FalloEnlacesFirebase(codigo);
+    }
+  },
+  async generarEnlaceCambioCorreo(correoActual, correoNuevo) {
+    try {
+      return await getAuth(appConCredenciales()).generateVerifyAndChangeEmailLink(
+        correoActual,
+        correoNuevo,
+      );
+    } catch (error: unknown) {
+      const codigo = codigoDeErrorFirebase(error);
+      if (codigo === 'auth/email-already-exists') return null;
       throw new FalloEnlacesFirebase(codigo);
     }
   },

@@ -15,6 +15,7 @@ const almacenCorreoCuentaPorIp = new MemoryStore();
 const almacenInvitacionesPorBarberia = new MemoryStore();
 const almacenLibreHoyPorUsuario = new MemoryStore();
 const almacenClientesPorUsuario = new MemoryStore();
+const almacenCuentaPorUsuario = new MemoryStore();
 const almacenLecturaPublicaPorIp = new MemoryStore();
 
 // D-81: limite por usuario (verificacion) o correo normalizado (recuperacion): 1/min y 5/hora.
@@ -234,8 +235,23 @@ export function exigirCupoIntentoAsesor(
   marcas.push(instante);
 }
 
+// D-139: las rutas de la cuenta consultan Firebase; 30 por minuto y usuario.
+export const limitarCuentaPorUsuario = rateLimit({
+  windowMs: UN_MINUTO_MS,
+  limit: 30,
+  store: almacenCuentaPorUsuario,
+  standardHeaders: false,
+  legacyHeaders: false,
+  identifier: 'cuenta-usuario',
+  keyGenerator: (req) => req.usuario?.id ?? 'anonimo',
+  handler: (_req, _res, next) => {
+    next(demasiadasSolicitudes());
+  },
+});
+
 // Solo para pruebas: cada caso empieza sin intentos acumulados.
 export function reiniciarLimites(): void {
+  void almacenCuentaPorUsuario.resetAll();
   void almacenCanjeFirebasePorIp.resetAll();
   void almacenCorreoCuentaPorIp.resetAll();
   void almacenInvitacionesPorBarberia.resetAll();

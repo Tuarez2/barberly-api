@@ -1,0 +1,31 @@
+meta {
+  name: Pedir cambio de correo en cuenta de Google
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{urlBase}}/usuarios/yo/correo
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebaseReciente}}",
+    "correoNuevo": "nuevo@ejemplo.ec"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.codigo: eq CORREO_NO_CAMBIABLE
+}
+
+docs {
+  D-139. La cuenta entra con Google.
+}

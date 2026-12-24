@@ -345,6 +345,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.BA | `funcionalidad/donde-hacertelo` | T10.258 a T10.264 | Dónde hacértelo (D-135): barberías por cercanía con distancia, avisos de lejanía y de única opción, tarjeta que dice qué son las fotos y deja conocer la barbería, y precios sin decimales cuando son exactos |
 | E4D.BC | `funcionalidad/laton-en-su-sitio` | T10.265 a T10.268 | El latón en su sitio (D-137): el latón marca solo lo especial de cada pantalla y lo seleccionado va en tinta también en modo claro; cambio solo visual en la app | — |
 | E4D.BD | `funcionalidad/perfil-con-vida` | T10.269 a T10.274 | Perfil con vida (D-138): cabecera compacta sin rojo, última visita con «Reservar de nuevo», accesos con sus datos, Cuenta más corta y bloque final; cambio solo en la app | — |
+| E4D.BE | `funcionalidad/tu-cuenta` | T10.275 a T10.281 | Tu cuenta (D-139): celular escrito como 09… en todos lados, Contraseña y Eliminar según cómo entra la cuenta y cambio de correo con enlace propio | — |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -628,6 +629,13 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.272 | Docs: ajustes de D-138, pantallas y especificación | D-138 | `funcionalidad/perfil-con-vida` | T10.271 | hecha |
 | T10.273 | App: Perfil sin campana, conservando el refresco del perfil al volver, con sus pruebas | D-138 | `funcionalidad/perfil-con-vida` | T10.272 | hecha |
 | T10.274 | Docs: Perfil sin campana en D-138, pantallas y especificaciones | D-138 | `funcionalidad/perfil-con-vida` | T10.273 | hecha |
+| T10.275 | Contrato y API: una sola limpieza del celular de Ecuador y `normalizarTelefono`, con pruebas | D-139, AUT-05 | `funcionalidad/tu-cuenta` | T10.274 | hecha |
+| T10.276 | API: métodos de acceso de la cuenta y cambio de correo, con pruebas | D-139, AUT-05, D-81 | `funcionalidad/tu-cuenta` | T10.275 | hecha |
+| T10.277 | Panel: `/accion-cuenta` acepta el cambio de correo y celular personal como 09… | D-139 | `funcionalidad/tu-cuenta` | T10.276 | hecha |
+| T10.278 | App: celular en Completar perfil, Editar perfil, Resumen de la reserva y Nueva cita | D-139 | `funcionalidad/tu-cuenta` | T10.275 | hecha |
+| T10.279 | App: Contraseña y Eliminar cuenta según cómo entra la cuenta | D-139, D-56 | `funcionalidad/tu-cuenta` | T10.276 | hecha |
+| T10.280 | App: cambiar el correo desde Editar perfil | D-139, AUT-05 | `funcionalidad/tu-cuenta` | T10.279 | hecha |
+| T10.281 | Docs: D-139, especificación, pantallas, errores y hoja de ruta | D-139 | `funcionalidad/tu-cuenta` | T10.280 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
@@ -697,6 +705,7 @@ Entrega: MVP estable en Google Play. Se cierra con los 14 casos PO de DERCAS §1
 Se programan al cerrar la etapa de su módulo, si hay tiempo: BUS-03, RES-12, AGE-06, AGE-07, IA-08, IA-09, NOT-05, NOT-06, NOT-07.
 
 Seguridad / despliegue diferidos:
+- **Obligatorio antes de publicar en Play (D-139):** al cambiar la contraseña o el correo, ofrecer cerrar las sesiones de los demás dispositivos. Hoy siguen abiertas.
 - **Obligatorio antes de publicar en Play (RN-27, D-129):** si Android cierra la app a mitad de un análisis, las fotos temporales quedan en la caché. Guardarlas en una carpeta propia y vaciarla al abrir la app.
 - Textos legales (D-118): `legal-lopdp.md` (punto 6 de la sección de datos) dice que la ubicación se solicita solo al tocar «Cerca de ti»; con D-118 la app también la usa, sin pedirla, si el permiso ya estaba concedido. Revisar el texto antes de publicar en Play Store.
 - Proteger la apertura con huella o rostro (opcional, desde Perfil). La sesión ya se mantiene abierta, así que protege la app en vez de reemplazar el inicio de sesión. Requiere módulo nativo y una compilación nueva (D-117).

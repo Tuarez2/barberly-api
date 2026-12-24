@@ -17,6 +17,11 @@ import {
   VERSION_TERMINOS_VIGENTE,
 } from '../../compartido/contrato';
 import {
+  type CuentaFirebase,
+  directorioFirebase,
+  FalloDirectorioFirebase,
+} from '../../compartido/directorio-firebase';
+import {
   construirEnlaceAccionCuenta,
   extraerOobCode,
   FalloEnlacesFirebase,
@@ -40,7 +45,11 @@ import { avisarCita, contarNotificacionesNoLeidas } from '../notificaciones/serv
 import { procesarReversoPendiente } from '../pagos/devoluciones';
 import { cancelarCitasFuturasDeClienteEnTx } from '../reservas/servicio';
 import type {
+  DatosCambioCorreoSolicitado,
+  DatosCorreoConfirmado,
   DatosRecuperacionSolicitada,
+  EntradaCambioCorreo,
+  MetodosAcceso,
   DatosRenovacion,
   DatosSesionFirebase,
   DatosTerminosAceptados,
@@ -59,7 +68,12 @@ import type {
   UsuarioFirebase,
   UsuarioSesion,
 } from './esquemas';
-import { plantillaRecuperarClave, plantillaVerificarCorreo } from './plantillas-correo';
+import {
+  plantillaCambiarCorreo,
+  plantillaCorreoCambiado,
+  plantillaRecuperarClave,
+  plantillaVerificarCorreo,
+} from './plantillas-correo';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const SEGUNDOS_URL_FOTO_PERFIL = 600; // 10 min, igual que la foto de referencia (dato personal, D-56)
@@ -220,6 +234,161 @@ async function resolverUsuario(
   }
 }
 
+// D-139: huella del correo anterior; basta para reconocer un «deshacer» sin guardar el correo.
+const huellaCorreo = (correo: string) => createHash('sha256').update(correo).digest('hex');
+
+// El correo de Firebase solo sirve si esta verificado y cabe en la columna.
+const correoUtil = (cuenta: CuentaFirebase): string | null => {
+  const correo = cuenta.correoVerificado ? cuenta.correo?.trim().toLowerCase() : undefined;
+  return correo && Array.from(correo).length <= CORREO_MAXIMO ? correo : null;
+};
+
+const codigoDeFallo = (error: unknown): string => {
+  if (error instanceof FalloEnlacesFirebase || error instanceof FalloDirectorioFirebase) {
+    return error.codigo;
+  }
+  return typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string'
+    ? error.code
+    : 'desconocido';
+};
+
+const accesoNoDisponible = () =>
+  new ErrorNegocio(
+    'ACCESO_NO_DISPONIBLE',
+    503,
+    'No pudimos consultar cómo entra tu cuenta. Inténtalo de nuevo.',
+  );
+
+const LIMITE_CONSULTA_MS = 5_000;
+
+// Firebase puede quedarse sin responder; la pantalla que espera no.
+function conLimite<T>(tarea: Promise<T>, ms: number): Promise<T> {
+  let temporizador: NodeJS.Timeout | undefined;
+  const limite = new Promise<never>((_resolver, rechazar) => {
+    temporizador = setTimeout(() => rechazar(new FalloDirectorioFirebase('limite-de-espera')), ms);
+  });
+  return Promise.race([tarea, limite]).finally(() => clearTimeout(temporizador));
+}
+
+async function consultarCuentaFirebase(uid: string): Promise<CuentaFirebase> {
+  let cuenta: CuentaFirebase | null;
+  try {
+    cuenta = await conLimite(directorioFirebase().consultarCuenta(uid), LIMITE_CONSULTA_MS);
+  } catch (error) {
+    registro.error(
+      { codigoFallo: codigoDeFallo(error) },
+      'No se pudo consultar la cuenta en Firebase',
+    );
+    throw accesoNoDisponible();
+  }
+  if (!cuenta) throw accesoNoDisponible();
+  return cuenta;
+}
+
+// D-139: pone en la base el correo verificado que Firebase tiene para ese uid (nunca el de un token,
+// que puede ser viejo). El cambio es condicional, asi que de dos llamadas simultaneas solo una
+// escribe y avisa. Volver al correo anterior (el enlace para deshacer) no genera otro aviso.
+async function sincronizarCorreo(usuarioId: string): Promise<DatosCorreoConfirmado> {
+  const usuario = await baseDatos.usuario.findFirst({
+    where: { id: usuarioId, activo: true },
+    select: { nombre: true, correo: true, firebaseUid: true, correoAnteriorHash: true },
+  });
+  if (!usuario) throw sesionInvalida();
+  const sinCambio: DatosCorreoConfirmado = { correo: usuario.correo, resultado: 'SIN_CAMBIO' };
+  if (!usuario.firebaseUid) return sinCambio;
+
+  const uid = usuario.firebaseUid;
+  const nuevo = correoUtil(await consultarCuentaFirebase(uid));
+  if (!nuevo || nuevo === usuario.correo) return sinCambio;
+  const deshace = usuario.correoAnteriorHash === huellaCorreo(nuevo);
+
+  let cambiados: number;
+  try {
+    cambiados = await baseDatos.$transaction(async (tx) => {
+      const { count } = await tx.usuario.updateMany({
+        where: { id: usuarioId, activo: true, firebaseUid: uid, correo: usuario.correo },
+        data: { correo: nuevo, correoAnteriorHash: deshace ? null : huellaCorreo(usuario.correo) },
+      });
+      if (count > 0) {
+        // Sin ningun correo (RNF-17).
+        await tx.registroAuditoria.create({
+          data: {
+            barberiaId: null,
+            actorId: usuarioId,
+            accion: 'CAMBIAR_CORREO',
+            tipoEntidad: 'Usuario',
+            entidadId: usuarioId,
+            antes: Prisma.JsonNull,
+            despues: { deshacer: deshace },
+          },
+        });
+      }
+      return count;
+    });
+  } catch (error) {
+    if (!esDuplicado(error)) throw error;
+    // Otra cuenta tomo el correo antes del clic: Firebase vuelve al anterior. Si falla, la base
+    // queda como esta y se reintenta en el siguiente inicio.
+    await directorioFirebase()
+      .restaurarCorreo(uid, usuario.correo)
+      .catch((fallo: unknown) => {
+        registro.error(
+          { codigoFallo: codigoDeFallo(fallo) },
+          'No se pudo restaurar el correo en Firebase',
+        );
+      });
+    return { correo: usuario.correo, resultado: 'OCUPADO' };
+  }
+
+  if (cambiados === 0) {
+    // Otra llamada se adelanto.
+    const actual = await baseDatos.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { correo: true },
+    });
+    const correo = actual?.correo ?? usuario.correo;
+    return { correo, resultado: correo === nuevo ? 'CAMBIADO' : 'SIN_CAMBIO' };
+  }
+
+  if (!deshace) {
+    despacharCorreoEnSegundoPlano('aviso-cambio-correo', () =>
+      envioCorreo().enviar(
+        plantillaCorreoCambiado({
+          para: usuario.correo,
+          nombre: usuario.nombre,
+          correoNuevo: nuevo,
+        }),
+      ),
+    );
+  }
+  return { correo: nuevo, resultado: 'CAMBIADO' };
+}
+
+const ESPERA_CORREO_MS = 3_000;
+
+// Para el inicio de sesion: si Firebase tarda, se entra con el correo de la base y la puesta al dia
+// termina sola o queda para el siguiente inicio.
+async function sincronizarSinDemorar(
+  usuarioId: string,
+): Promise<DatosCorreoConfirmado | undefined> {
+  const puesta = sincronizarCorreo(usuarioId).catch((error: unknown) => {
+    registro.error({ codigoFallo: codigoDeFallo(error) }, 'No se pudo poner al dia el correo');
+    return undefined;
+  });
+  let temporizador: NodeJS.Timeout | undefined;
+  const limite = new Promise<undefined>((resolver) => {
+    temporizador = setTimeout(() => resolver(undefined), ESPERA_CORREO_MS);
+  });
+  try {
+    return await Promise.race([puesta, limite]);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
 // D-40: canjea el ID token de Firebase por la sesion de la API (los mismos tokens de D-17). El
 // idToken y el uid nunca se registran (RNF-17).
 export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionFirebase> {
@@ -256,10 +425,17 @@ export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<Da
     versionTerminos = aceptados.versionTerminos;
   }
 
+  // D-139: si el token trae otro correo, se pone al dia; ni un fallo ni la demora de Firebase
+  // impiden iniciar sesion.
+  let sincronizado: DatosCorreoConfirmado | undefined;
+  if (hallado.correo !== correo) {
+    sincronizado = await sincronizarSinDemorar(hallado.id);
+  }
+
   const usuario: UsuarioFirebase = {
     id: hallado.id,
     nombre: hallado.nombre,
-    correo: hallado.correo,
+    correo: sincronizado?.correo ?? hallado.correo,
     telefono: hallado.telefono,
     urlFoto: await urlFotoPerfil(hallado.archivoFoto),
     perfilCompleto: hallado.telefono !== null,
@@ -267,7 +443,12 @@ export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<Da
     versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
   };
   const tokenRenovacion = await abrirSesion(baseDatos, usuario.id, entrada.dispositivo);
-  return { usuario, tokenAcceso: firmarTokenAcceso(usuario.id), tokenRenovacion };
+  return {
+    usuario,
+    tokenAcceso: firmarTokenAcceso(usuario.id),
+    tokenRenovacion,
+    ...(sincronizado?.resultado === 'OCUPADO' ? { correoOcupado: true as const } : {}),
+  };
 }
 
 // D-53, RN-CTA-A: guarda fecha y version vigente y audita ACEPTAR_TERMINOS en la misma transaccion.
@@ -670,7 +851,7 @@ const reautenticacionRequerida = () =>
   new ErrorNegocio(
     'REAUTENTICACION_REQUERIDA',
     401,
-    'Vuelve a confirmar tu identidad para eliminar tu cuenta',
+    'Vuelve a confirmar tu identidad para continuar',
   );
 
 async function verificarReautenticacionReciente(idToken: string): Promise<IdentidadFirebase> {
@@ -837,6 +1018,7 @@ async function eliminarCuentaEnTx(
       correo: `eliminado-${usuarioId}@barberly.invalid`,
       telefono: null,
       firebaseUid: null,
+      correoAnteriorHash: null,
       claveHash: null,
       archivoFoto: null,
       consentimientoIaEn: null,
@@ -914,7 +1096,7 @@ export async function eliminarCuenta(
 const enviosCorreoEnCurso = new Set<Promise<void>>();
 
 function despacharCorreoEnSegundoPlano(
-  tipo: 'verificacion' | 'recuperacion',
+  tipo: 'verificacion' | 'recuperacion' | 'cambio-correo' | 'aviso-cambio-correo',
   tarea: () => Promise<void>,
 ): void {
   const promesa = new Promise<void>((resolver) => {
@@ -923,15 +1105,7 @@ function despacharCorreoEnSegundoPlano(
         .catch((error: unknown) => {
           // RNF-17, D-81: solo tipo y codigoFallo (evita redactar 'codigo' en pino); nunca correo,
           // enlace, oobCode ni mensaje crudo.
-          const codigoFallo =
-            error instanceof FalloEnlacesFirebase
-              ? error.codigo
-              : typeof error === 'object' &&
-                  error !== null &&
-                  'code' in error &&
-                  typeof error.code === 'string'
-                ? error.code
-                : 'desconocido';
+          const codigoFallo = codigoDeFallo(error);
           registro.error({ tipo, codigoFallo }, 'No se pudo enviar el correo de cuenta');
         })
         .finally(resolver);
@@ -1002,6 +1176,96 @@ export function solicitarRecuperacionClave(
     const enlace = construirEnlaceAccionCuenta('resetPassword', oobCode);
     const mensaje = plantillaRecuperarClave({ para: correo, enlace });
     await envioCorreo().enviar(mensaje);
+  });
+
+  return { enviado: true };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tu cuenta: metodos de acceso y cambio de correo (D-139). El uid y los correos nunca se registran.
+
+// No escribe nada: la app decide si llama a confirmar.
+export async function consultarMetodosAcceso(usuarioId: string): Promise<MetodosAcceso> {
+  const usuario = await baseDatos.usuario.findFirst({
+    where: { id: usuarioId, activo: true },
+    select: { correo: true, firebaseUid: true },
+  });
+  if (!usuario) throw sesionInvalida();
+  if (!usuario.firebaseUid) throw accesoNoDisponible();
+  const cuenta = await consultarCuentaFirebase(usuario.firebaseUid);
+  const correo = correoUtil(cuenta);
+  return {
+    correo: cuenta.proveedores.includes('password'),
+    google: cuenta.proveedores.includes('google.com'),
+    correoPorConfirmar: correo !== null && correo !== usuario.correo,
+  };
+}
+
+export function confirmarCorreo(usuarioId: string): Promise<DatosCorreoConfirmado> {
+  return sincronizarCorreo(usuarioId);
+}
+
+// El enlace va al correo nuevo y el correo cambia solo al abrirlo. La respuesta es la misma aunque
+// ese correo ya este en uso.
+export async function solicitarCambioCorreo(
+  usuarioId: string,
+  entrada: EntradaCambioCorreo,
+): Promise<DatosCambioCorreoSolicitado> {
+  const identidad = await verificarReautenticacionReciente(entrada.idToken);
+  const usuario = await baseDatos.usuario.findFirst({
+    where: { id: usuarioId, activo: true },
+    select: { nombre: true, correo: true, firebaseUid: true, correoAnteriorHash: true },
+  });
+  if (!usuario) throw sesionInvalida();
+  if (usuario.firebaseUid !== identidad.uid) throw reautenticacionRequerida();
+
+  const { correoNuevo } = entrada;
+  const cuenta = await consultarCuentaFirebase(identidad.uid);
+  const actual = cuenta.correo?.trim().toLowerCase();
+  if (correoNuevo === usuario.correo || correoNuevo === actual) {
+    throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
+      { campo: 'correoNuevo', mensaje: 'Ese ya es tu correo' },
+    ]);
+  }
+  if (
+    !actual ||
+    !cuenta.proveedores.includes('password') ||
+    cuenta.proveedores.includes('google.com')
+  ) {
+    throw new ErrorNegocio(
+      'CORREO_NO_CAMBIABLE',
+      409,
+      'El correo de esta cuenta no se puede cambiar desde aquí',
+    );
+  }
+  exigirCupoEnvioCorreo(`cambio:${identidad.uid}`);
+
+  // Volver al correo anterior pedido desde la app es un cambio como cualquiera: lleva su aviso.
+  if (usuario.correoAnteriorHash === huellaCorreo(correoNuevo)) {
+    await baseDatos.usuario.update({
+      where: { id: usuarioId },
+      data: { correoAnteriorHash: null },
+    });
+  }
+
+  despacharCorreoEnSegundoPlano('cambio-correo', async () => {
+    const enUso = await baseDatos.usuario.findUnique({
+      where: { correo: correoNuevo },
+      select: { id: true },
+    });
+    if (enUso) return;
+    const enlaceFirebase = await generadorEnlacesFirebase().generarEnlaceCambioCorreo(
+      actual,
+      correoNuevo,
+    );
+    if (!enlaceFirebase) return;
+    const enlace = construirEnlaceAccionCuenta(
+      'verifyAndChangeEmail',
+      extraerOobCode(enlaceFirebase),
+    );
+    await envioCorreo().enviar(
+      plantillaCambiarCorreo({ para: correoNuevo, nombre: usuario.nombre, enlace }),
+    );
   });
 
   return { enviado: true };

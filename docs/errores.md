@@ -7,13 +7,15 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | DATOS_INVALIDOS | 422 | Algún campo no cumple su validación |
 | AUTENTICACION_REQUERIDA | 401 | Falta el token o es inválido |
 | TOKEN_VENCIDO | 401 | El token de acceso venció |
-| REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta) sin un ID token de Firebase emitido recientemente (D-56) |
+| REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta o cambiar el correo) sin un ID token de Firebase emitido recientemente (D-56, D-139) |
 | ACCESO_DENEGADO | 403 | El rol no permite la acción |
 | PLAN_PRO_REQUERIDO | 403 | La función está disponible en Pro (D-95) |
 | LIMITE_BARBEROS | 409 | El plan no admite otra activación de barbero (D-96) |
 | TERMINOS_PENDIENTES | 403 | El usuario no ha aceptado la versión vigente de Términos y Política de privacidad (D-53) |
 | NO_ENCONTRADO | 404 | Recurso inexistente o de otra barbería |
 | CORREO_REGISTRADO | 409 | El correo ya está vinculado con otra cuenta de Firebase (D-40) |
+| CORREO_NO_CAMBIABLE | 409 | Cambiar el correo de una cuenta que entra con Google (D-139) |
+| ACCESO_NO_DISPONIBLE | 503 | No se pudo consultar en Firebase cómo entra la cuenta (D-139) |
 | CORREO_NO_VERIFICADO | 403 | El ID token de Firebase no trae el correo verificado (D-40) |
 | CREDENCIALES_INVALIDAS | 401 | Sin uso desde D-40 (era: correo o contraseña incorrectos) |
 | CODIGO_INVALIDO | 422 | Sin uso desde D-40 (era: código de recuperación inválido, D-01) |

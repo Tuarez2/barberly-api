@@ -1,10 +1,15 @@
 import { Router } from 'express';
 
-import { limitarCanjeFirebasePorIp, limitarCorreoCuentaPorIp } from '../../compartido/limites';
+import {
+  limitarCanjeFirebasePorIp,
+  limitarCorreoCuentaPorIp,
+  limitarCuentaPorUsuario,
+} from '../../compartido/limites';
 import { autenticar, autenticarSinExigirTerminos, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaAceptarTerminos,
+  esquemaCambioCorreo,
   esquemaCanjeFirebase,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
@@ -66,6 +71,28 @@ rutasUsuarios.post(
 
 // AUT-05: autenticar (401/403 TERMINOS_PENDIENTES) → validar (422) → servicio.
 rutasUsuarios.patch('/yo', autenticar, validar(esquemaEdicionPerfil), controlador.editarPerfil);
+
+// D-139: como entra la cuenta y cambio de correo. Metodos y confirmar van en la lista blanca de
+// TERMINOS_PENDIENTES porque Eliminar cuenta los necesita.
+rutasUsuarios.get(
+  '/yo/metodos-acceso',
+  autenticarSinExigirTerminos,
+  limitarCuentaPorUsuario,
+  controlador.consultarMetodosAcceso,
+);
+rutasUsuarios.post(
+  '/yo/correo',
+  autenticar,
+  limitarCuentaPorUsuario,
+  validar(esquemaCambioCorreo),
+  controlador.solicitarCambioCorreo,
+);
+rutasUsuarios.post(
+  '/yo/correo/confirmar',
+  autenticarSinExigirTerminos,
+  limitarCuentaPorUsuario,
+  controlador.confirmarCorreo,
+);
 
 // E4B.E (D-56): foto de perfil privada del usuario autenticado (URL temporal firmada).
 rutasUsuarios.put('/yo/foto', autenticar, controlador.actualizarFotoPerfil);
