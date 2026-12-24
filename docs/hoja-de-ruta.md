@@ -345,6 +345,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.BA | `funcionalidad/donde-hacertelo` | T10.258 a T10.264 | Dónde hacértelo (D-135): barberías por cercanía con distancia, avisos de lejanía y de única opción, tarjeta que dice qué son las fotos y deja conocer la barbería, y precios sin decimales cuando son exactos |
 | E4D.BC | `funcionalidad/laton-en-su-sitio` | T10.265 a T10.268 | El latón en su sitio (D-137): el latón marca solo lo especial de cada pantalla y lo seleccionado va en tinta también en modo claro; cambio solo visual en la app | — |
 | E4D.BD | `funcionalidad/perfil-con-vida` | T10.269 a T10.274 | Perfil con vida (D-138): cabecera compacta sin rojo, última visita con «Reservar de nuevo», accesos con sus datos, Cuenta más corta y bloque final; cambio solo en la app | — |
+| E4D.BB | `funcionalidad/fotos-del-asesor` | T10.282 a T10.286 | Fotos del asesor (D-136): silueta de perfil en las dos cámaras con giro máximo en selfie, instrucciones la primera vez, estado de cada foto en la revisión y la foto de lado en «Analizando» | — |
 | E4D.BE | `funcionalidad/tu-cuenta` | T10.275 a T10.281 | Tu cuenta (D-139): celular escrito como 09… en todos lados, Contraseña y Eliminar según cómo entra la cuenta y cambio de correo con enlace propio | — |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
@@ -636,6 +637,11 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.279 | App: Contraseña y Eliminar cuenta según cómo entra la cuenta | D-139, D-56 | `funcionalidad/tu-cuenta` | T10.276 | hecha |
 | T10.280 | App: cambiar el correo desde Editar perfil | D-139, AUT-05 | `funcionalidad/tu-cuenta` | T10.279 | hecha |
 | T10.281 | Docs: D-139, especificación, pantallas, errores y hoja de ruta | D-139 | `funcionalidad/tu-cuenta` | T10.280 | hecha |
+| T10.282 | App: silueta de lado en las dos cámaras, giro y encuadre de la selfie, textos y panel, con sus pruebas | D-136, D-127 | `funcionalidad/fotos-del-asesor` | T10.281 | hecha |
+| T10.283 | App: tarjeta de instrucciones la primera vez y botón «?», con sus pruebas | D-136, RN-27 | `funcionalidad/fotos-del-asesor` | T10.282 | hecha |
+| T10.284 | App: estado de cada foto en «Revisa tus fotos», con sus pruebas | D-136, D-133, RN-27 | `funcionalidad/fotos-del-asesor` | T10.283 | hecha |
+| T10.285 | App: foto de lado en «Analizando», borde del paso y «Después» de Reprogramar, con sus pruebas | D-136, D-129 | `funcionalidad/fotos-del-asesor` | T10.284 | hecha |
+| T10.286 | Docs: D-136, especificación, pantallas y hoja de ruta | D-136 | `funcionalidad/fotos-del-asesor` | T10.285 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
