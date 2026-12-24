@@ -344,7 +344,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.AZ | `funcionalidad/cambio-que-se-nota` | T10.252 a T10.257 | Un cambio que se nota (D-134): el análisis mira primero el corte que ya se lleva y la API descarta lo que casi no cambia, diccionario 2.7 y flechas del deslizador en modo oscuro. **Pendiente:** la prueba real con `evaluar:cortes` antes de fusionar la API |
 | E4D.BA | `funcionalidad/donde-hacertelo` | T10.258 a T10.264 | Dónde hacértelo (D-135): barberías por cercanía con distancia, avisos de lejanía y de única opción, tarjeta que dice qué son las fotos y deja conocer la barbería, y precios sin decimales cuando son exactos |
 | E4D.BC | `funcionalidad/laton-en-su-sitio` | T10.265 a T10.268 | El latón en su sitio (D-137): el latón marca solo lo especial de cada pantalla y lo seleccionado va en tinta también en modo claro; cambio solo visual en la app | — |
-| E4D.BD | `funcionalidad/perfil-con-vida` | T10.269, T10.270 | Perfil con vida (D-138): cabecera compacta sin rojo, última visita con «Reservar de nuevo», accesos con sus datos, Cuenta más corta y bloque final; cambio solo en la app | — |
+| E4D.BD | `funcionalidad/perfil-con-vida` | T10.269 a T10.272 | Perfil con vida (D-138): cabecera compacta sin rojo, última visita con «Reservar de nuevo», accesos con sus datos, Cuenta más corta y bloque final; cambio solo en la app | — |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -624,6 +624,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.268 | Docs: identidad visual, decisión D-137, hoja de ruta y pantallas | D-137 | `funcionalidad/laton-en-su-sitio` | T10.267 | hecha |
 | T10.269 | App: cabecera de Perfil, «Tu última visita», accesos con datos, Cuenta, Ayuda y bloque final, con sus pruebas | D-138 | `funcionalidad/perfil-con-vida` | T10.268 | hecha |
 | T10.270 | Docs: decisión D-138, hoja de ruta, pantallas, identidad visual y especificación | D-138 | `funcionalidad/perfil-con-vida` | T10.269 | hecha |
+| T10.271 | App: campana en su fila, nombre sin palabras cortadas y refresco al volver a Perfil, con sus pruebas | D-138 | `funcionalidad/perfil-con-vida` | T10.270 | hecha |
+| T10.272 | Docs: ajustes de D-138, pantallas y especificación | D-138 | `funcionalidad/perfil-con-vida` | T10.271 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
