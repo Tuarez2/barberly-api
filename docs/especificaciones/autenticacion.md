@@ -9,7 +9,7 @@ Identificar a los usuarios con Firebase Authentication y canjear su ID token por
 | AUT-01, AUT-02 | Registrarse e iniciar sesión con Firebase (correo y contraseña o Google) y canjear el ID token por los tokens de la API; rol cliente por defecto (D-40) | Debe |
 | AUT-03 | Cerrar sesión invalidando el token de renovación del dispositivo y borrando la sesión local | Debe |
 | AUT-04 | Renovar el token de acceso con el de renovación, sin pedir la contraseña | Debe |
-| AUT-05 | Ver y editar nombre y teléfono; el correo no se cambia en el MVP | Debería |
+| AUT-05 | Ver y editar nombre y teléfono; cambiar el correo en cuentas de correo y contraseña (D-139) | Debería |
 | AUT-06 | Retirado: la contraseña vive en Firebase (D-40) | — |
 | AUT-07 | Recuperar la contraseña vía `POST /autenticacion/recuperar-clave` (genera enlace con `firebase-admin` y envía correo propio hacia `/accion-cuenta`, D-40, D-81) | Podría |
 | AUT-08 | Consultar las membresías tras iniciar sesión y mostrar la interfaz del rol | Debe |
@@ -71,7 +71,8 @@ Validaciones de perfil (§11.4; con D-40 aplican a PATCH /usuarios/yo y a "Compl
 
 Cuerpos (D-14):
 - Registro e inicio de sesión con clave propia: retirados (D-40).
-- Teléfono: se quitan espacios, guiones, puntos y paréntesis; 09XXXXXXXX se guarda como +5939XXXXXXXX, y cualquier otro número de 7 a 15 dígitos (con + opcional) se guarda tal cual.
+- Teléfono: se quitan espacios, guiones, puntos y paréntesis; un celular de Ecuador (`0991234567`, `991234567`, `593…`, `+593…`, `5930…`, `+5930…` o `00593…`) se guarda como `+593991234567`, y cualquier otro número de 7 a 15 dígitos (con + opcional) se guarda tal cual (D-139).
+- En las pantallas, el celular de una persona se escribe y se ve como `0991234567`; lo pegado o autocompletado se limpia primero (`limpiarCelular`) y después se limita a 10 dígitos. Error: «Escribe tu celular: 10 dígitos, empezando por 09» (D-139).
 
 Inicio de sesión con clave propia (D-16): retirado (D-40).
 
@@ -93,7 +94,18 @@ Registrar barbería, POST /barberias (AUT-10, D-13, D-07):
 - Errores: DATOS_INVALIDOS, AUTENTICACION_REQUERIDA. El cliente vuelve a pedir GET /usuarios/yo para ver la membresía nueva.
 
 Editar perfil, PATCH /usuarios/yo (AUT-05):
-- Cuerpo `{ nombre?, telefono? }` con al menos uno; vacío o con un campo extra (también `correo`, que no cambia en el MVP) → DATOS_INVALIDOS. Mismas validaciones y normalización del registro. Responde 200 `{ datos: { id, nombre, correo, telefono } }`.
+- Cuerpo `{ nombre?, telefono? }` con al menos uno; vacío o con un campo extra (también `correo`, que se cambia por su propio flujo, D-139) → DATOS_INVALIDOS. Mismas validaciones y normalización del registro. Responde 200 `{ datos: { id, nombre, correo, telefono } }`.
+
+Cómo entra la cuenta y cambio de correo (AUT-05, D-139):
+- `GET /usuarios/yo/metodos-acceso` (Pub, sin exigir Términos; no escribe): consulta Firebase por el uid de la cuenta y responde `200 { datos: { correo, google, correoPorConfirmar } }`. `correoPorConfirmar` es verdadero si Firebase tiene un correo verificado distinto del de la base. Sin respuesta de Firebase → `ACCESO_NO_DISPONIBLE` 503.
+- `POST /usuarios/yo/correo` (Pub), cuerpo estricto `{ idToken, correoNuevo }`: el ID token debe tener `auth_time` de 5 minutos como máximo y ser del mismo uid (`REAUTENTICACION_REQUERIDA` 401); la cuenta debe entrar con contraseña y sin Google (`CORREO_NO_CAMBIABLE` 409); el mismo correo → `DATOS_INVALIDOS` en `correoNuevo`. Límite 1/min y 5/h por cuenta (`429`). Responde siempre `202 { datos: { enviado: true } }`, esté o no ocupado el correo; el enlace (`verifyAndChangeEmail`, D-81) se genera y envía en segundo plano al correo nuevo y abre `/accion-cuenta`.
+- El correo cambia en Firebase solo al abrir el enlace. Antes, todo sigue con el anterior.
+- `POST /usuarios/yo/correo/confirmar` (Pub, sin exigir Términos) y el inicio de sesión ponen la base al día: leen en Firebase, por uid, el correo verificado (nunca el del token recibido). Resultado `CAMBIADO`, `SIN_CAMBIO` u `OCUPADO`, con el correo actual.
+  - Al cambiar, se envía un solo aviso al correo anterior, con el nuevo oculto (`a•••@dominio`) y sin enlaces, aunque coincidan «Ya lo confirmé» y un inicio de sesión.
+  - Si otra cuenta tomó el correo, se devuelve Firebase al anterior y la base no cambia. Si esa devolución falla, se registra solo el código y se reintenta en el siguiente inicio. Nunca impide iniciar sesión (`correoOcupado` en la respuesta del canje).
+  - Si el correo vuelve al anterior (enlace «deshacer» de Firebase), se sincroniza igual y sin otro aviso; se reconoce por la huella `correoAnteriorHash`.
+- Sesiones: las de la API no se cierran (pendiente antes de publicar en Play). Firebase envía además al correo anterior su propio aviso con enlace para deshacer (excepción aceptada a D-81).
+- Ni correos, ni tokens, ni uid, ni códigos `oobCode` en logs o auditoría (RNF-17).
 
 Invitaciones, GET /invitaciones/mias y PATCH /invitaciones/:id (ADM-04, CU-20, D-06, D-45; Pub):
 - `<invitacion>`: `{ id, rol, estado, barberia: { id, nombre } }`; `id` es el de la Membresia.
@@ -165,6 +177,9 @@ Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 | GET | /usuarios/yo (D-18, D-35, D-53, D-54, D-56) | Pub | 200 |
 | PATCH | /usuarios/yo (D-53) | Pub | 200 |
 | POST | /usuarios/yo/aceptar-terminos (D-53) | Pub | 200 |
+| GET | /usuarios/yo/metodos-acceso (D-139) | Pub | 200 |
+| POST | /usuarios/yo/correo (D-139) | Pub | 202 |
+| POST | /usuarios/yo/correo/confirmar (D-139) | Pub | 200 |
 | PUT, DELETE | /usuarios/yo/foto (D-56) | Pub | 200, 204 |
 | DELETE | /usuarios/yo (D-56) | Pub | 204 |
 | GET | /invitaciones/mias | Pub | 200 |
@@ -191,7 +206,7 @@ Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 - Si `GET /usuarios/yo` falla tras entrar con Google desde la hoja, la app va a `/` (error con «Reintentar»), conserva el destino y, al acertar, abre esa barbería con Explorar debajo.
 
 ## Errores
-DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, TOKEN_VENCIDO, REAUTENTICACION_REQUERIDA (D-56), TERMINOS_PENDIENTES (D-53), CORREO_REGISTRADO, CORREO_NO_VERIFICADO (D-40), PROPIETARIO_CON_BARBERIA_ACTIVA (D-56), CUENTA_BARBERO_CON_CITAS (D-56), DEMASIADAS_SOLICITUDES, NO_ENCONTRADO. CREDENCIALES_INVALIDAS y CODIGO_INVALIDO quedan sin uso (D-40). Ver docs/errores.md.
+DATOS_INVALIDOS, AUTENTICACION_REQUERIDA, TOKEN_VENCIDO, REAUTENTICACION_REQUERIDA (D-56), TERMINOS_PENDIENTES (D-53), CORREO_REGISTRADO, CORREO_NO_VERIFICADO (D-40), CORREO_NO_CAMBIABLE (D-139), ACCESO_NO_DISPONIBLE (D-139), PROPIETARIO_CON_BARBERIA_ACTIVA (D-56), CUENTA_BARBERO_CON_CITAS (D-56), DEMASIADAS_SOLICITUDES, NO_ENCONTRADO. CREDENCIALES_INVALIDAS y CODIGO_INVALIDO quedan sin uso (D-40). Ver docs/errores.md.
 
 ## Pantallas
 Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta. Toda pantalla nueva usa los estados globales (`80:1309`, `80:1331`, `80:1344`).
@@ -207,6 +222,7 @@ Tomadas de docs/pantallas.md. Las variantes son estados de la misma ruta. Toda p
 | Perfil del propietario (panel web, D-10) | 19:1482 | /perfil |
 | Editar perfil (con foto de perfil E4B.E) | 75:831 | (cliente)/perfil/editar |
 | Cambiar contraseña (solo proveedor correo) | sin nodo (App 2.0) | (cliente)/perfil/cambiar-clave |
+| Cambiar correo (solo correo y contraseña, D-139) | sin nodo (App 2.0) | (cliente)/perfil/cambiar-correo |
 | Invitaciones | 76:879 | (cliente)/perfil/invitaciones |
 | Cambiar de barbería o rol | 76:905 | (cliente)/perfil/cambiar-rol |
 | Ayuda y Eliminar mi cuenta | sin nodo (App 2.0) | (cliente)/perfil/ayuda, (cliente)/perfil/eliminar-cuenta |
@@ -256,7 +272,7 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 - E4B.E (foto de perfil, D-56): Dado un usuario autenticado que sube un WebP o JPEG de 2 MB en `PUT /usuarios/yo/foto`, entonces `200` con `urlFoto` y `GET /usuarios/yo` la devuelve; subir una segunda foto elimina la clave anterior; un GIF o archivo de 5 MB + 1 byte responde `DATOS_INVALIDOS` 422; `DELETE /usuarios/yo/foto` responde `204` y `urlFoto` vuelve a `null`.
 - E4B.E (RN-CTA-B, bloqueos al eliminar): Dado un propietario ACTIVO de una barbería activa, cuando llama `DELETE /usuarios/yo` con reautenticación válida, entonces `PROPIETARIO_CON_BARBERIA_ACTIVA` 409 y no modifica nada; dado un barbero con una cita `CONFIRMADA` futura asignada, entonces `CUENTA_BARBERO_CON_CITAS` 409; con `confirmacion` distinta de `"ELIMINAR"`, `DATOS_INVALIDOS` 422; con `idToken` emitido hace más de 5 minutos, `REAUTENTICACION_REQUERIDA` 401.
 - E4B.E (RN-CTA-C, eliminación exitosa): Dado un cliente con 1 cita futura `CONFIRMADA`, 1 cita pasada `COMPLETADA` con `Pago`, 1 `ListaEspera`, 1 `Favorito`, 1 `Notificacion`, 1 `DispositivoPush` y foto de perfil, cuando hace `DELETE /usuarios/yo` con `confirmacion: "ELIMINAR"` e `idToken` reciente, entonces `204`, su cita futura pasa a `CANCELADA` avisando al barbero, se borran sus listas de espera/dispositivos/notificaciones/favoritas/preferencias/foto, sus sesiones quedan revocadas, `Usuario` queda anonimizado (`activo: false`, `firebaseUid: null`), la cita pasada y su pago se conservan y cualquier petición posterior con su token responde `AUTENTICACION_REQUERIDA` 401; tras el `204`, la app llama a `user.delete()` en Firebase y cierra sesión aunque falle.
-- E4B.Q (D-81, acciones de cuenta): Dado `/accion-cuenta?mode=verifyEmail&oobCode=…`, el panel aplica `applyActionCode` con su configuración fija (ignorando `apiKey` y `continueUrl` de la URL), no guarda ni registra el `oobCode`, limpia la query y muestra `"Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."`; con `mode=resetPassword` valida con `verifyPasswordResetCode`, exige `esquemaClave` y ejecuta `confirmPasswordReset`; ante `auth/expired-action-code` o `auth/invalid-action-code` indica cómo pedir otro enlace (y solo en `DEV` muestra el código exacto de Firebase); con `recoverEmail` o `verifyAndChangeEmail` muestra `"Este enlace no se puede usar aquí"` sin llamar a Firebase.
+- E4B.Q (D-81, acciones de cuenta): Dado `/accion-cuenta?mode=verifyEmail&oobCode=…`, el panel aplica `applyActionCode` con su configuración fija (ignorando `apiKey` y `continueUrl` de la URL), no guarda ni registra el `oobCode`, limpia la query y muestra `"Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."`; con `mode=resetPassword` valida con `verifyPasswordResetCode`, exige `esquemaClave` y ejecuta `confirmPasswordReset`; ante `auth/expired-action-code` o `auth/invalid-action-code` indica cómo pedir otro enlace (y solo en `DEV` muestra el código exacto de Firebase); con `mode=verifyAndChangeEmail` aplica `applyActionCode` y muestra `"Tu correo quedó cambiado. Vuelve a la app y toca «Ya lo confirmé»."` (D-139); con `recoverEmail` muestra `"Este enlace no se puede usar aquí"` sin llamar a Firebase.
 - E4B.Q (D-81, autocomprobación): En «Verifica tu correo», al volver al primer plano en la app (`AppState` → `active`) o a la pestaña en el panel (`focus` / `visibilitychange`), comprueba automáticamente con `reload` + `getIdToken(true)` respetando un mínimo de 5 segundos entre intentos, entra si ya está verificado y permanece en silencio si todavía no lo está.
 - E4B.Q (D-81, correos desde la API): Dado un ID token válido con `correoVerificado: false`, `POST /autenticacion/correo-verificacion` responde `204` inmediatamente y envía en segundo plano el correo HTML+texto en español hacia `URL_PANEL/accion-cuenta?mode=verifyEmail&oobCode=…` usando destinatario y nombre del token (escapados contra HTML/enlaces), sin registrar `oobCode`, enlace ni correo; con `correoVerificado: true` responde `204` sin enviar; con token inválido responde `401`; superando 1/min o 5/h responde `429`. Dado `{ correo }`, `POST /autenticacion/recuperar-clave` responde siempre `202` `{ datos: { enviado: true } }` exista o no la cuenta y genera/envía en segundo plano hacia `URL_PANEL/accion-cuenta?mode=resetPassword&oobCode=…`, aplicando 1/min y 5/h por correo (`429`).
 
@@ -271,5 +287,5 @@ Editar perfil, Invitaciones y Cambiar de barbería o rol se reutilizan en (barbe
 Ninguna abierta (todas resueltas en D-53 y D-56). Los datos del titular entre `[corchetes]` en `docs/especificaciones/legal-lopdp.md` los completará el usuario antes de publicar.
 
 ## Referencias
-D-40, D-53, D-56, D-81; `docs/especificaciones/legal-lopdp.md`; DERCAS §2.3, §2.5, §3.1, §5.2, §5.3 (CU-20), §6, §9.1, §9.2, §10.1, §10.2, §11.1, §11.4, §11.6, §14.2, §15.1, Anexo B.
+D-40, D-53, D-56, D-81, D-139; `docs/especificaciones/legal-lopdp.md`; DERCAS §2.3, §2.5, §3.1, §5.2, §5.3 (CU-20), §6, §9.1, §9.2, §10.1, §10.2, §11.1, §11.4, §11.6, §14.2, §15.1, Anexo B.
 

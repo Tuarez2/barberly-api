@@ -629,13 +629,13 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.272 | Docs: ajustes de D-138, pantallas y especificación | D-138 | `funcionalidad/perfil-con-vida` | T10.271 | hecha |
 | T10.273 | App: Perfil sin campana, conservando el refresco del perfil al volver, con sus pruebas | D-138 | `funcionalidad/perfil-con-vida` | T10.272 | hecha |
 | T10.274 | Docs: Perfil sin campana en D-138, pantallas y especificaciones | D-138 | `funcionalidad/perfil-con-vida` | T10.273 | hecha |
-| T10.275 | Contrato y API: una sola limpieza del celular de Ecuador y `normalizarTelefono`, con pruebas | D-139, AUT-05 | `funcionalidad/tu-cuenta` | T10.274 | pendiente |
-| T10.276 | API: métodos de acceso de la cuenta y cambio de correo, con pruebas | D-139, AUT-05, D-81 | `funcionalidad/tu-cuenta` | T10.275 | pendiente |
-| T10.277 | Panel: `/accion-cuenta` acepta el cambio de correo y celular personal como 09… | D-139 | `funcionalidad/tu-cuenta` | T10.276 | pendiente |
-| T10.278 | App: celular en Completar perfil, Editar perfil, Resumen de la reserva y Nueva cita | D-139 | `funcionalidad/tu-cuenta` | T10.275 | pendiente |
-| T10.279 | App: Contraseña y Eliminar cuenta según cómo entra la cuenta | D-139, D-56 | `funcionalidad/tu-cuenta` | T10.276 | pendiente |
-| T10.280 | App: cambiar el correo desde Editar perfil | D-139, AUT-05 | `funcionalidad/tu-cuenta` | T10.279 | pendiente |
-| T10.281 | Docs: D-139, especificación, pantallas, errores y hoja de ruta | D-139 | `funcionalidad/tu-cuenta` | T10.280 | pendiente |
+| T10.275 | Contrato y API: una sola limpieza del celular de Ecuador y `normalizarTelefono`, con pruebas | D-139, AUT-05 | `funcionalidad/tu-cuenta` | T10.274 | hecha |
+| T10.276 | API: métodos de acceso de la cuenta y cambio de correo, con pruebas | D-139, AUT-05, D-81 | `funcionalidad/tu-cuenta` | T10.275 | hecha |
+| T10.277 | Panel: `/accion-cuenta` acepta el cambio de correo y celular personal como 09… | D-139 | `funcionalidad/tu-cuenta` | T10.276 | hecha |
+| T10.278 | App: celular en Completar perfil, Editar perfil, Resumen de la reserva y Nueva cita | D-139 | `funcionalidad/tu-cuenta` | T10.275 | hecha |
+| T10.279 | App: Contraseña y Eliminar cuenta según cómo entra la cuenta | D-139, D-56 | `funcionalidad/tu-cuenta` | T10.276 | hecha |
+| T10.280 | App: cambiar el correo desde Editar perfil | D-139, AUT-05 | `funcionalidad/tu-cuenta` | T10.279 | hecha |
+| T10.281 | Docs: D-139, especificación, pantallas, errores y hoja de ruta | D-139 | `funcionalidad/tu-cuenta` | T10.280 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
