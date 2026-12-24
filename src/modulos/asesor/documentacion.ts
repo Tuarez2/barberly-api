@@ -95,7 +95,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
     tags: ['asesor'],
     summary: 'Dónde hacértelo: barberías publicadas que ofrecen un estilo (D-48, D-49)',
     description:
-      'Lista paginada de barberías publicadas y activas que tienen al menos un servicio activo con el estilo pedido ofrecido por al menos un barbero activo (D-33). Devuelve una fila por barbería con su servicio elegible más económico (precioDesde y duracionMinutos) y hasta 3 fotos recientes del portafolio de ese estilo (D-74), ordenada por precioDesde ascendente y luego nombre de la barbería ascendente.',
+      'Lista paginada de barberías publicadas y activas que tienen al menos un servicio activo con el estilo pedido ofrecido por al menos un barbero activo (D-33). Devuelve una fila por barbería con su servicio elegible más económico (precioDesde y duracionMinutos) y hasta 3 fotos recientes del portafolio de ese estilo (D-74). Sin `lat` ni `lng`, ordenada por precioDesde ascendente y luego nombre de la barbería. Con `lat` y `lng` (juntos, en rango; solo se usan durante la consulta, RN-BUS-A), ordenada por cercanía, sin coordenadas al final y con los empates por precio, nombre e id; `barberia.distanciaKm` trae los km con 1 decimal (D-135).',
     security: SEGURIDAD_BEARER,
     request: {
       query: esquemaConsultaBarberiasPorEstilo,
@@ -114,7 +114,7 @@ export const registrarAsesor: RegistrarDocumentacion = (registro) => {
       ),
       403: respuestaError('TERMINOS_PENDIENTES'),
       422: respuestaError(
-        'DATOS_INVALIDOS: estilo ausente o fuera de ESTILOS_CORTE, o paginación inválida',
+        'DATOS_INVALIDOS: estilo ausente o fuera de ESTILOS_CORTE, paginación inválida, o lat/lng sueltos o fuera de rango',
       ),
     },
   });

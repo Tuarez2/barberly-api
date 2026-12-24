@@ -15,6 +15,10 @@ Asesor de estilo por IA (T5.1, D-23). Especificación: `docs/especificaciones/as
 
 Las rutas viven en `rutas.ts` de este módulo: `rutasConsentimientoIa` se monta en `/usuarios`, `rutasAsesorEstiloApp` en `/asesor-estilo` y `rutasAsesorEstilo` en `/barberias`. Todos los endpoints multipart leen el cuerpo completo en memoria (drenando hasta 10 MB si excede 5 MB, o hasta 20 MB en el análisis con varias fotos (D-76), y cortando la conexión más allá) antes de responder errores de negocio y limpian el `Buffer` con `fill(0)` en `finally` (RN-27).
 
+### GET /asesor-estilo/barberias (D-48, D-49, D-135)
+
+`estilo` (obligatorio), `pagina`, `limite` y, opcionales, `lat` y `lng` juntas y en rango. Sin coordenadas ordena por precio y nombre; con ellas por cercanía (sin coordenadas al final; empate por precio, nombre e id) y llena `barberia.distanciaKm`. Las coordenadas solo son parámetros de la consulta (RN-BUS-A).
+
 ### POST /barberias/:id/asesor-estilo (IA-03, IA-04, IA-07, T5.3)
 
 Multipart con los archivos `frente` (obligatorio), `perfil` y `nuca` (opcionales), cada uno una vez y sin otros campos (D-76). Cualquier usuario autenticado (D-31). Las fotos van juntas al proveedor, con su rol, y la consulta descuenta 1.
