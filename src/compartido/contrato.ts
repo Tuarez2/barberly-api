@@ -23,8 +23,25 @@ export type EstadoMembresia = (typeof ESTADOS_MEMBRESIA)[number];
 // Autenticacion: validaciones de perfil (§11.4, D-14, D-40). Mensajes en español: la app los muestra junto al campo.
 const BYTES_MAXIMOS_CLAVE = 72; // limite de bcrypt
 
+// D-139: celular de Ecuador. Una sola limpieza para escribir, pegar y validar: quita lo que no es
+// digito y el prefijo del pais (593 o 00593, con o sin el 0) y agrega el 0 al completar 9 digitos
+// que empiezan en 9. Lo escrito a medias no cambia. Primero se limpia y despues se corta a 10.
+export function limpiarCelular(texto: string): string {
+  const digitos = texto.replace(/\D/g, '').replace(/^(?:00)?593(?=0?9)/, '');
+  return /^9\d{8}$/.test(digitos) ? `0${digitos}` : digitos.slice(0, 10);
+}
+
+// El celular guardado (+5939XXXXXXXX) como se muestra: 09XXXXXXXX. Lo demas queda igual.
+export function mostrarCelular(telefono: string): string {
+  return /^\+5939\d{8}$/.test(telefono) ? `0${telefono.slice(4)}` : telefono;
+}
+
+// Solo convierte un celular de Ecuador en alguna de sus formas; fijos y numeros de otros paises
+// quedan igual.
 export function normalizarTelefono(telefono: string): string {
-  return /^09\d{8}$/.test(telefono) ? `+593${telefono.slice(1)}` : telefono;
+  const sinSeparadores = telefono.replace(/[\s\-.()]/g, '');
+  if (!/^(?:\+?593|00593)?0?9\d{8}$/.test(sinSeparadores)) return telefono;
+  return `+593${limpiarCelular(sinSeparadores).slice(1)}`;
 }
 
 // D-75: validacion compartida de nombre de persona (registro, Completa tu perfil, Editar perfil
