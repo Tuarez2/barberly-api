@@ -218,6 +218,7 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 | `giroSello`, `escalaEntradaSello` | −8° · 1,4 | Sello RESERVADO |
 | `escalaEntradaPortada` | 0,96 | Escala inicial del fundido alternativo |
 | `duracionCifras` | 600 ms | Conteo ascendente de las tres cifras de Hoy |
+| `duracionGiro` | 900 ms | Una vuelta del indicador de un botón en espera (D-140) |
 
 - El corte de 9° se dibuja de izquierda a derecha en los tres usos de la sección 6.
 - El ticket sube y gira de 75° a 0° con perspectiva 1000 y `resorteSuave`. Sigue el dibujo del corte durante `duracionLenta`. El sello RESERVADO cae de escala 1,4 a 1 en `duracionRapida`, girado −8°, con háptica de éxito al hacer contacto. El resplandor de latón es radial y estático.
@@ -225,7 +226,9 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 - Boton, Tarjeta, FilaOpcion y Chip pasan a escala 0,97 y cambian de tono en `duracionRapida`. Conservan la respuesta háptica al pulsar.
 - Las cifras de Hoy cuentan desde cero durante `duracionCifras`. Una cita elegible vibra al cruzar 72 puntos hacia cualquier lado y ejecuta la acción al soltarla.
 - Las entradas generales desvanecen y suben 8 px. Reanimated mueve y funde las superficies mediante transformaciones y opacidad.
-- **Carga:** esqueletos con un brillo suave en lugar de spinners.
+- **Carga de pantallas:** esqueletos con un brillo suave en lugar de spinners.
+- **Botón en espera (D-140):** al instante muestra un indicador giratorio pequeño del color del texto y la acción en curso («Guardando…», «Reservando…»), sin pulso de opacidad y sin cambiar de ancho ni de alto. Sin un texto propio conserva el suyo con el indicador. Con reducir movimiento el indicador queda quieto. El lector de pantalla lo anuncia una vez.
+- **Área táctil (D-140):** fija y sobre todo el botón; la escala de `escalaPresionado` se aplica solo a lo que se ve.
 - **Accesibilidad.** Con reducir movimiento activo, se muestra directamente el estado final. El tono al tocar cambia de inmediato y las vibraciones se mantienen.
 
 ## 7. Voz y textos
