@@ -52,6 +52,7 @@ describe('Correos propios de cuenta (D-81, T8.71)', () => {
     fijarGeneradorEnlacesFirebase({
       generarEnlaceVerificacion: generarVerificacion,
       generarEnlaceRecuperacion: generarRecuperacion,
+      generarEnlaceCambioCorreo: async () => null,
     });
   });
 

@@ -1,0 +1,30 @@
+meta {
+  name: Pedir cambio de correo
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{urlBase}}/usuarios/yo/correo
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebaseReciente}}",
+    "correoNuevo": "nuevo@ejemplo.ec"
+  }
+}
+
+assert {
+  res.status: eq 202
+}
+
+docs {
+  D-139. 202 igual aunque el correo este en uso.
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Pedir cambio de correo sin reautenticar
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{urlBase}}/usuarios/yo/correo
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebaseViejo}}",
+    "correoNuevo": "nuevo@ejemplo.ec"
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.body.error.codigo: eq REAUTENTICACION_REQUERIDA
+}
+
+docs {
+  D-139. idToken con mas de 5 minutos.
+}

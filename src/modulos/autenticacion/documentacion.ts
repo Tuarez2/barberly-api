@@ -6,12 +6,16 @@ import type { RegistrarDocumentacion } from '../../compartido/documentacion';
 import { respuestaError, SEGURIDAD_BEARER } from '../../compartido/documentacion';
 import {
   esquemaAceptarTerminos,
+  esquemaCambioCorreo,
   esquemaCanjeFirebase,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
   esquemaRecuperarClave,
   esquemaRespuestaAceptarTerminos,
+  esquemaRespuestaCambioCorreo,
+  esquemaRespuestaCorreoConfirmado,
+  esquemaRespuestaMetodosAcceso,
   esquemaRespuestaEdicionPerfil,
   esquemaRespuestaFotoPerfilDoc,
   esquemaRespuestaInvitacion,
@@ -317,6 +321,78 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
   const ERROR_SESION = respuestaError(
     'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: sin token, token inválido o cuenta inactiva (D-05)',
   );
+  const ERROR_ACCESO = respuestaError(
+    'ACCESO_NO_DISPONIBLE: no se pudo consultar la cuenta en Firebase',
+  );
+
+  registro.registerPath({
+    method: 'get',
+    path: '/usuarios/yo/metodos-acceso',
+    tags: ['autenticacion'],
+    summary: 'Saber cómo entra mi cuenta (D-139)',
+    description:
+      'Consulta Firebase por uid y no escribe nada. `correoPorConfirmar` es verdadero si Firebase ya tiene otro correo verificado. Lista blanca de TERMINOS_PENDIENTES (D-53).',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      200: {
+        description: 'Formas de entrar',
+        content: { 'application/json': { schema: esquemaRespuestaMetodosAcceso } },
+      },
+      401: ERROR_SESION,
+      429: respuestaError('DEMASIADAS_SOLICITUDES: 30 por minuto y usuario'),
+      503: ERROR_ACCESO,
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/usuarios/yo/correo',
+    tags: ['autenticacion'],
+    summary: 'Pedir el cambio de correo (AUT-05, D-139)',
+    description:
+      'Solo cuentas de correo y contraseña. `idToken` del mismo usuario con `auth_time` <= 5 min. Responde 202 igual aunque el correo ya esté en uso y envía en segundo plano el enlace al correo nuevo (URL_PANEL/accion-cuenta?mode=verifyAndChangeEmail). El correo cambia solo al abrirlo. 1 envío por minuto y 5 por hora.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': { schema: esquemaCambioCorreo.meta({ id: 'EntradaCambioCorreo' }) },
+        },
+      },
+    },
+    responses: {
+      202: {
+        description: 'Recibido',
+        content: { 'application/json': { schema: esquemaRespuestaCambioCorreo } },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA, TOKEN_VENCIDO o REAUTENTICACION_REQUERIDA (idToken inválido, ajeno o > 5 min)',
+      ),
+      409: respuestaError('CORREO_NO_CAMBIABLE: la cuenta usa Google'),
+      422: respuestaError('DATOS_INVALIDOS: correo mal escrito, igual al actual o campo extra'),
+      429: respuestaError('DEMASIADAS_SOLICITUDES'),
+      503: ERROR_ACCESO,
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/usuarios/yo/correo/confirmar',
+    tags: ['autenticacion'],
+    summary: 'Poner en la base el correo ya confirmado (D-139)',
+    description:
+      'Sin cuerpo. Copia el correo verificado que Firebase tiene para ese uid; también lo hace el canje al iniciar sesión. Avisa una vez al correo anterior (salvo al deshacer). OCUPADO: otra cuenta ya lo usa y Firebase vuelve al anterior. Lista blanca de TERMINOS_PENDIENTES.',
+    security: SEGURIDAD_BEARER,
+    responses: {
+      200: {
+        description: 'Correo que queda en la cuenta',
+        content: { 'application/json': { schema: esquemaRespuestaCorreoConfirmado } },
+      },
+      401: ERROR_SESION,
+      429: respuestaError('DEMASIADAS_SOLICITUDES: 30 por minuto y usuario'),
+      503: ERROR_ACCESO,
+    },
+  });
 
   registro.registerPath({
     method: 'get',

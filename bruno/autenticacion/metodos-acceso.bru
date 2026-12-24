@@ -1,0 +1,23 @@
+meta {
+  name: Como entra mi cuenta
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{urlBase}}/usuarios/yo/metodos-acceso
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  D-139. Consulta Firebase; no escribe nada.
+}

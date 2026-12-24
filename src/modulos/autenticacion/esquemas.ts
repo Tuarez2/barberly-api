@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import {
   esquemaAceptarTerminos,
+  esquemaCambioCorreo,
   esquemaCanjeFirebase,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
@@ -19,6 +20,7 @@ import {
 
 export {
   esquemaAceptarTerminos,
+  esquemaCambioCorreo,
   esquemaCanjeFirebase,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
@@ -30,6 +32,10 @@ export {
   esquemaTokenSesion,
 };
 export type {
+  DatosCambioCorreoSolicitado,
+  DatosCorreoConfirmado,
+  EntradaCambioCorreo,
+  MetodosAcceso,
   DatosRecuperacionSolicitada,
   DatosRenovacion,
   DatosSesionFirebase,
@@ -94,9 +100,36 @@ export const esquemaRespuestaSesionFirebase = z
       tokenRenovacion: z
         .string()
         .meta({ description: 'Token opaco; dura TOKEN_RENOVACION_DIAS, 30 por defecto (D-03)' }),
+      correoOcupado: z
+        .literal(true)
+        .optional()
+        .meta({ description: 'El correo nuevo ya es de otra cuenta; sigue el anterior (D-139)' }),
     }),
   })
   .meta({ id: 'RespuestaSesionFirebase' });
+
+export const esquemaRespuestaMetodosAcceso = z
+  .object({
+    datos: z.object({
+      correo: z.boolean(),
+      google: z.boolean(),
+      correoPorConfirmar: z.boolean(),
+    }),
+  })
+  .meta({ id: 'RespuestaMetodosAcceso' });
+
+export const esquemaRespuestaCambioCorreo = z
+  .object({ datos: z.object({ enviado: z.literal(true) }) })
+  .meta({ id: 'RespuestaCambioCorreo' });
+
+export const esquemaRespuestaCorreoConfirmado = z
+  .object({
+    datos: z.object({
+      correo: z.email(),
+      resultado: z.enum(['CAMBIADO', 'SIN_CAMBIO', 'OCUPADO']),
+    }),
+  })
+  .meta({ id: 'RespuestaCorreoConfirmado' });
 
 export const esquemaRespuestaAceptarTerminos = z
   .object({

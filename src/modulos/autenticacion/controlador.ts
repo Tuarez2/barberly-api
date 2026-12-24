@@ -4,6 +4,10 @@ import type { RespuestaExito } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagenCompleta, limpiarImagenEnMemoria } from '../../compartido/imagen-subida';
 import type {
+  DatosCambioCorreoSolicitado,
+  DatosCorreoConfirmado,
+  EntradaCambioCorreo,
+  MetodosAcceso,
   DatosRecuperacionSolicitada,
   DatosRenovacion,
   DatosSesionFirebase,
@@ -91,6 +95,38 @@ export async function aceptarTerminos(
     req.usuario.id,
     req.validado as EntradaAceptarTerminos,
   );
+  res.status(200).json({ datos });
+}
+
+// D-139: como entra la cuenta; solo lee.
+export async function consultarMetodosAcceso(
+  req: Request,
+  res: Response<RespuestaExito<MetodosAcceso>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.consultarMetodosAcceso(req.usuario.id);
+  res.status(200).json({ datos });
+}
+
+// D-139: 202 igual aunque el correo ya este en uso; el envio corre en segundo plano.
+export async function solicitarCambioCorreo(
+  req: Request,
+  res: Response<RespuestaExito<DatosCambioCorreoSolicitado>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.solicitarCambioCorreo(
+    req.usuario.id,
+    req.validado as EntradaCambioCorreo,
+  );
+  res.status(202).json({ datos });
+}
+
+export async function confirmarCorreo(
+  req: Request,
+  res: Response<RespuestaExito<DatosCorreoConfirmado>>,
+): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  const datos = await servicio.confirmarCorreo(req.usuario.id);
   res.status(200).json({ datos });
 }
 

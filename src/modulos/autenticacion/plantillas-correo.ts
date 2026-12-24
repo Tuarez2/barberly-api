@@ -51,15 +51,27 @@ interface DatosPlantilla {
   saludoHtml: string;
   saludoTexto: string;
   parrafos: readonly string[];
-  etiquetaBoton: string;
-  enlace: string;
+  // El aviso de correo cambiado no lleva boton ni enlace.
+  boton?: { etiqueta: string; enlace: string };
   notaSeguridad: string;
 }
 
+function htmlBoton(boton: { etiqueta: string; enlace: string }): string {
+  const enlaceHtml = escaparHtml(boton.enlace);
+  return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0;">
+            <tr>
+              <td style="border-radius:10px;background-color:${COLORES.primario};">
+                <a href="${enlaceHtml}" style="display:inline-block;padding:13px 22px;font-size:15px;font-weight:600;color:${COLORES.sobrePrimario};text-decoration:none;">${escaparHtml(boton.etiqueta)}</a>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:${COLORES.secundario};">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
+          <p style="margin:0 0 20px;font-size:12px;line-height:1.5;word-break:break-all;color:${COLORES.tinta};">${enlaceHtml}</p>`;
+}
+
 function construirCorreo(datos: DatosPlantilla): MensajeCorreo {
-  const enlaceHtml = escaparHtml(datos.enlace);
   const tituloHtml = escaparHtml(datos.titulo);
-  const botonHtml = escaparHtml(datos.etiquetaBoton);
+  const botonHtml = datos.boton ? htmlBoton(datos.boton) : '';
   const parrafosHtml = datos.parrafos
     .map(
       (p) =>
@@ -86,15 +98,7 @@ function construirCorreo(datos: DatosPlantilla): MensajeCorreo {
           <h1 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:1.25;color:${COLORES.tinta};">${tituloHtml}</h1>
           <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${COLORES.tinta};">${datos.saludoHtml}</p>
           ${parrafosHtml}
-          <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0;">
-            <tr>
-              <td style="border-radius:10px;background-color:${COLORES.primario};">
-                <a href="${enlaceHtml}" style="display:inline-block;padding:13px 22px;font-size:15px;font-weight:600;color:${COLORES.sobrePrimario};text-decoration:none;">${botonHtml}</a>
-              </td>
-            </tr>
-          </table>
-          <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:${COLORES.secundario};">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
-          <p style="margin:0 0 20px;font-size:12px;line-height:1.5;word-break:break-all;color:${COLORES.tinta};">${enlaceHtml}</p>
+          ${botonHtml}
           <p style="margin:0;padding-top:16px;border-top:1px solid ${COLORES.borde};font-size:12px;line-height:1.5;color:${COLORES.secundario};">${escaparHtml(datos.notaSeguridad)}</p>
         </td>
       </tr>
@@ -111,8 +115,7 @@ function construirCorreo(datos: DatosPlantilla): MensajeCorreo {
     '',
     ...datos.parrafos,
     '',
-    `${datos.etiquetaBoton}: ${datos.enlace}`,
-    '',
+    ...(datos.boton ? [`${datos.boton.etiqueta}: ${datos.boton.enlace}`, ''] : []),
     datos.notaSeguridad,
   ].join('\n');
 
@@ -136,8 +139,7 @@ export function plantillaVerificarCorreo(entrada: {
       'Confirma tu dirección de correo para terminar de activar tu cuenta en Barlis.',
       'Cuando termines, vuelve a la app y toca «Ya verifiqué» (o entra al panel web si eres propietario).',
     ],
-    etiquetaBoton: 'Verificar mi correo',
-    enlace: entrada.enlace,
+    boton: { etiqueta: 'Verificar mi correo', enlace: entrada.enlace },
     notaSeguridad:
       'Si no creaste una cuenta en Barlis, puedes ignorar este correo. El enlace es de un solo uso y caduca automáticamente.',
   });
@@ -154,9 +156,61 @@ export function plantillaRecuperarClave(entrada: { para: string; enlace: string 
       'Recibimos una solicitud para restablecer la contraseña de tu cuenta en Barlis.',
       'Abre el siguiente enlace para elegir una contraseña nueva.',
     ],
-    etiquetaBoton: 'Crear nueva contraseña',
-    enlace: entrada.enlace,
+    boton: { etiqueta: 'Crear nueva contraseña', enlace: entrada.enlace },
     notaSeguridad:
       'Si no pediste cambiar tu contraseña, puedes ignorar este correo con tranquilidad: tu contraseña actual seguirá funcionando.',
+  });
+}
+
+// D-139: enlace al correo nuevo; el correo cambia solo al abrirlo.
+export function plantillaCambiarCorreo(entrada: {
+  para: string;
+  nombre: string;
+  enlace: string;
+}): MensajeCorreo {
+  const nombreHtml = sanitizarNombreHtml(entrada.nombre);
+  const nombreTexto = sanitizarNombreTexto(entrada.nombre);
+  return construirCorreo({
+    para: entrada.para,
+    asunto: 'Confirma tu correo nuevo en Barlis',
+    titulo: 'Confirma tu correo nuevo',
+    saludoHtml: nombreHtml ? `Hola, ${nombreHtml}:` : 'Hola:',
+    saludoTexto: nombreTexto ? `Hola, ${nombreTexto}:` : 'Hola:',
+    parrafos: [
+      'Pediste entrar a Barlis con esta dirección de correo.',
+      'El cambio se hace al abrir el enlace. Después, vuelve a la app y toca «Ya lo confirmé».',
+    ],
+    boton: { etiqueta: 'Usar este correo', enlace: entrada.enlace },
+    notaSeguridad:
+      'Si no pediste este cambio, ignora este correo: la cuenta sigue como está. El enlace es de un solo uso y caduca automáticamente.',
+  });
+}
+
+// El correo nuevo nunca se escribe completo.
+function ocultarCorreo(correo: string): string {
+  const [usuario = '', dominio = ''] = correo.split('@');
+  return `${usuario.slice(0, 1)}•••@${dominio}`;
+}
+
+// D-139: aviso al correo anterior. Sin enlaces.
+export function plantillaCorreoCambiado(entrada: {
+  para: string;
+  nombre: string;
+  correoNuevo: string;
+}): MensajeCorreo {
+  const nombreHtml = sanitizarNombreHtml(entrada.nombre);
+  const nombreTexto = sanitizarNombreTexto(entrada.nombre);
+  return construirCorreo({
+    para: entrada.para,
+    asunto: 'El correo de tu cuenta de Barlis cambió',
+    titulo: 'Tu correo de acceso cambió',
+    saludoHtml: nombreHtml ? `Hola, ${nombreHtml}:` : 'Hola:',
+    saludoTexto: nombreTexto ? `Hola, ${nombreTexto}:` : 'Hola:',
+    parrafos: [
+      `Desde ahora tu cuenta de Barlis usa ${ocultarCorreo(entrada.correoNuevo)} para entrar.`,
+      'Si fuiste tú, no tienes que hacer nada.',
+    ],
+    notaSeguridad:
+      'Si no fuiste tú: a este correo llega también un aviso de Firebase con un enlace para deshacer el cambio. Después, cambia tu contraseña.',
   });
 }
