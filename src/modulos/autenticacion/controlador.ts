@@ -3,17 +3,20 @@ import type { Request, Response } from 'express';
 import type { RespuestaExito } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagenCompleta, limpiarImagenEnMemoria } from '../../compartido/imagen-subida';
+import { borrarCookiePanel, escribirCookiePanel, leerCookiePanel } from './cookie-panel';
 import type {
   DatosCambioCorreoSolicitado,
   DatosCorreoConfirmado,
-  EntradaCambioCorreo,
-  MetodosAcceso,
   DatosRecuperacionSolicitada,
   DatosRenovacion,
+  DatosRenovacionPanel,
   DatosSesionFirebase,
+  DatosSesionPanel,
   DatosTerminosAceptados,
   EntradaAceptarTerminos,
+  EntradaCambioCorreo,
   EntradaCanjeFirebase,
+  EntradaCerrarSesiones,
   EntradaCorreoVerificacion,
   EntradaEdicionPerfil,
   EntradaEliminarCuenta,
@@ -23,6 +26,7 @@ import type {
   FotoPerfil,
   Invitacion,
   InvitacionRespondida,
+  MetodosAcceso,
   PerfilUsuario,
   UsuarioSesion,
 } from './esquemas';
@@ -64,6 +68,58 @@ export async function cerrarSesion(req: Request, res: Response): Promise<void> {
   // autenticar va antes en la ruta; esto solo protege si alguien la quita.
   if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
   await servicio.cerrarSesion(req.usuario.id, req.validado as EntradaTokenSesion);
+  res.status(204).end();
+}
+
+// D-149 (T10.332): rutas del panel web con cookie HttpOnly (sin tokenRenovacion en cuerpo).
+export async function canjearFirebasePanel(
+  req: Request,
+  res: Response<RespuestaExito<DatosSesionPanel>>,
+): Promise<void> {
+  const { datos, tokenRenovacion, expiraEn } = await servicio.canjearFirebasePanel(
+    req.validado as EntradaCanjeFirebase,
+  );
+  escribirCookiePanel(res, tokenRenovacion, expiraEn);
+  res.status(200).json({ datos });
+}
+
+export async function renovarPanel(
+  req: Request,
+  res: Response<RespuestaExito<DatosRenovacionPanel>>,
+): Promise<void> {
+  try {
+    const resultado = await servicio.renovarPanel(leerCookiePanel(req));
+    if (resultado.rotarCookie) {
+      escribirCookiePanel(res, resultado.tokenRenovacion, resultado.expiraEn);
+    }
+    res.status(200).json({ datos: resultado.datos });
+  } catch (error) {
+    if (error instanceof ErrorNegocio && error.codigo === 'AUTENTICACION_REQUERIDA') {
+      borrarCookiePanel(res);
+    }
+    throw error;
+  }
+}
+
+export async function cerrarSesionPanel(req: Request, res: Response): Promise<void> {
+  await servicio.cerrarSesionPanel(leerCookiePanel(req));
+  borrarCookiePanel(res);
+  res.status(204).end();
+}
+
+// D-149 (T10.334): cerrar otras sesiones (autenticado) o todas tras restablecer clave (publico).
+export async function cerrarOtrasSesiones(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw new ErrorNegocio('AUTENTICACION_REQUERIDA', 401, 'Debes iniciar sesión');
+  await servicio.cerrarOtrasSesiones(
+    req.usuario.id,
+    req.usuario.sesionId,
+    req.validado as EntradaCerrarSesiones,
+  );
+  res.status(204).end();
+}
+
+export async function cerrarTodasSesiones(req: Request, res: Response): Promise<void> {
+  await servicio.cerrarTodasSesiones(req.validado as EntradaCerrarSesiones);
   res.status(204).end();
 }
 

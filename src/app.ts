@@ -18,7 +18,19 @@ app.set(
   (_direccion: string, salto: number) => salto < configuracion.PROXIES_CONFIABLES,
 );
 app.use(helmet());
-app.use(cors({ origin: configuracion.ORIGENES_CORS }));
+// D-149: credenciales solo para los origenes exactos de ORIGENES_CORS, nunca comodin.
+app.use(
+  cors({
+    origin: (origen, responder) => {
+      if (!origen || origen === '*') {
+        responder(null, false);
+        return;
+      }
+      responder(null, configuracion.ORIGENES_CORS.includes(origen));
+    },
+    credentials: true,
+  }),
+);
 app.use(
   rateLimit({
     windowMs: 60_000,

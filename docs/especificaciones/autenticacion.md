@@ -26,7 +26,7 @@ Validaciones de §11.4 (ver Modelo), más RN-CTA-A, RN-CTA-B y RN-CTA-C (D-53, D
 ## Modelo
 Referencia: DERCAS §9.2. Todas las tablas incluyen `creadoEn` y `actualizadoEn` (§9.1).
 - Usuario: id, nombre, correo, telefono (opcional, D-40), firebaseUid (único y opcional, D-40), claveHash (opcional y sin uso desde D-40; nunca se expone), archivoFoto (varchar(255) nula, D-56), terminosAceptadosEn (`timestamptz(3)` nula, D-53), versionTerminos (`varchar(20)` nula, D-53), activo, consentimientoIaEn.
-- TokenRenovacion: id, usuarioId, tokenHash, expiraEn, revocadoEn, dispositivo. Cada fila es una sesión: cada inicio o registro crea una, y cerrar sesión recibe el token de renovación y revoca solo esa fila. `dispositivo` es texto opcional (máximo 100) que envía la app, solo informativo (D-04).
+- TokenRenovacion: id, usuarioId, `sesionId` (UUID conservado al rotar, con índice, D-149), `cliente` (`APP` | `PANEL`, D-149), tokenHash, `iniciadaEn` (D-149), expiraEn (con índice), revocadoEn, dispositivo. Cada `sesionId` identifica una sesión: cada inicio o registro crea una, la rotación conserva `sesionId` e `iniciadaEn`, y cerrar sesión revoca toda esa `sesionId`. `dispositivo` es texto opcional (máximo 100) que envía el cliente, solo informativo (D-04). La tarea diaria `limpiarNotificaciones` elimina filas con `expiraEn` anterior a 1 día (D-149).
 - CodigoRecuperacion (D-01): se retira con D-40 (T1.30).
 - Membresia: usuarioId y barberiaId (par único), rol (PROPIETARIO, BARBERO), estado (INVITADO, ACTIVO, INACTIVO). El cliente no necesita membresía (§2.3). Al aceptar la invitación se crea PerfilBarbero (CU-20). Al rechazarla pasa a INACTIVO; solo se responde una membresía en INVITADO, y reinvitar devuelve esa misma fila a INVITADO (D-06).
 
@@ -50,14 +50,16 @@ Página propia de acciones de cuenta, correos desde la API y autocomprobación (
 - `POST /autenticacion/recuperar-clave` (Pública): cuerpo estricto `{ correo }` (`esquemaCorreo`, sin campos extra → `DATOS_INVALIDOS` 422). Límite de envíos: por IP y 1 por minuto / 5 por hora por correo normalizado → `DEMASIADAS_SOLICITUDES` 429 (aplicado antes de consultar Firebase). Responde `202` `{ datos: { enviado: true } }` inmediatamente —exista o no la cuenta, evitando revelar cuentas por respuesta o por tiempo— y realiza la generación y el envío en segundo plano (si Firebase devuelve `auth/user-not-found`, no envía nada; cualquier fallo se registra sin correo, enlace ni `oobCode`).
 - Autocomprobación en «Verifica tu correo»: además del botón «Ya verifiqué», tanto la app móvil (`AppState` al pasar a `active`) como el panel web (`focus` / `visibilitychange` al volver a la pestaña) comprueban solas la verificación (`reload` + `getIdToken(true)` + canje, sin reenviar correo) con un intervalo mínimo de 5 segundos entre intentos y sin mostrar error si sigue sin verificar. La app y el panel usan los nuevos endpoints de la API en lugar de `sendEmailVerification` y `sendPasswordResetEmail`.
 
-Sesiones (§11.4):
+Sesiones (§11.4, D-149):
 - El canje de Firebase devuelve los mismos tokens que antes el inicio de sesión (D-40).
-- Token de acceso: JWT de 15 minutos con el identificador del usuario (D-03).
-- Token de renovación: 30 días, guardado como hash y revocable por dispositivo; se rota en cada renovación y el anterior queda revocado (D-03).
-- Renovar con un token vencido, revocado o inexistente responde AUTENTICACION_REQUERIDA (401) sin distinguir la causa; TOKEN_VENCIDO es solo para el token de acceso (D-02).
-- En el teléfono: expo-secure-store. Transporte: solo HTTPS fuera del entorno local de desarrollo.
-- Los límites de inicio de sesión y de registro con clave propia (D-03, D-16) se retiran con D-40; queda el límite del canje.
-- Las duraciones y límites van en la configuración validada con Zod (D-03).
+- Token de acceso: JWT de 15 minutos con el identificador del usuario (`sub`) y el identificador de sesión (`sid`, UUID, D-149). Los tres middlewares (`autenticar`, `autenticarOpcional`, `autenticarSinExigirTerminos`) comprueban en la misma consulta del `Usuario` que esa sesión siga vigente (`revocadoEn` nulo y `expiraEn > ahora`); si no, responden `AUTENTICACION_REQUERIDA` 401. Los tokens heredados sin `sid` se aceptan hasta vencer.
+- Token de renovación de la app (`APP`): 30 días, guardado como hash SHA-256 y revocable por sesión; se rota en cada renovación conservando `sesionId` e `iniciadaEn` (D-03, D-149).
+- Token de renovación del panel (`PANEL`, D-149): viaja solo en cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/autenticacion/panel`, sin `Domain` (en producción `Secure` y nombre `__Secure-barlis_panel`; en desarrollo `barlis_panel`), nunca en el cuerpo ni en logs. Vence a las `TOKEN_PANEL_INACTIVIDAD_HORAS` (12 h por defecto) de la última renovación y a los `TOKEN_PANEL_MAXIMO_DIAS` (7 días por defecto) de `iniciadaEn`, lo que ocurra primero. Las tres rutas `/autenticacion/panel/*` exigen `Origin` exacto en `ORIGENES_CORS` (`403 ACCESO_DENEGADO`) y CORS con `credentials: true` solo para esos orígenes (sin comodín).
+- Requisito de despliegue (D-149): panel y API deben operar bajo el mismo dominio principal con HTTPS (por ejemplo `panel.midominio` y `api.midominio`) para que viaje la cookie `SameSite=Strict; Secure`; en desarrollo local deben abrirse con el mismo nombre de host (`localhost` con `localhost`).
+- Renovar con un token vencido, revocado o inexistente responde AUTENTICACION_REQUERIDA (401) sin distinguir la causa; TOKEN_VENCIDO es solo para el token de acceso (o para un token sin `sid` en `POST /usuarios/yo/sesiones/cerrar-otras`) (D-02, D-149).
+- En el teléfono: expo-secure-store. En el panel web: `tokenAcceso` solo en memoria, renovación por cookie `HttpOnly` (`credentials: 'include'` solo en `/autenticacion/panel/*`), limpieza de `barberly.tokenRenovacion` heredado, indicio ligero en `barberly.metodoAcceso`, cierre automático a las 12 h sin clic/tecla/toque/desplazamiento (con `/tablero` activo hasta los 7 días del servidor), serialización de renovaciones entre pestañas (`navigator.locks`) y cierre propagado (`BroadcastChannel` + `storage`). Transporte: solo HTTPS fuera del entorno local de desarrollo.
+- Los límites de inicio de sesión y de registro con clave propia (D-03, D-16) se retiran con D-40; queda el límite del canje y el límite por IP de `POST /autenticacion/cerrar-sesiones`.
+- Las duraciones y límites van en la configuración validada con Zod (D-03, D-149).
 - Los límites por IP usan la IP del cliente según PROXIES_CONFIABLES (D-15).
 - Usuario con `activo` falso: AUTENTICACION_REQUERIDA al canjear, al renovar o al usar su token de acceso, sin revelar que la cuenta existe (D-05, D-40).
 
@@ -76,10 +78,15 @@ Cuerpos (D-14):
 
 Inicio de sesión con clave propia (D-16): retirado (D-40).
 
-Renovar y cerrar sesión (D-17):
-- Renovar: `{ tokenRenovacion }` responde 200 `{ datos: { tokenAcceso, tokenRenovacion } }`. Revoca la fila anterior solo si sigue vigente y crea otra con el mismo `dispositivo` y 30 días desde la renovación; de dos renovaciones simultáneas solo una gana.
-- Cerrar sesión: con el token de acceso y `{ tokenRenovacion }`, revoca esa fila si es del usuario y responde 204; también 204, sin cambios, si ya estaba revocada, no existe o es de otro usuario.
-- No hay detección de reutilización de un token revocado en el MVP.
+Renovar, cerrar sesión y detección de reutilización (D-17, D-149):
+- Renovar (app): `POST /autenticacion/renovar` con `{ tokenRenovacion }` responde 200 `{ datos: { tokenAcceso, tokenRenovacion } }`. Bloquea por usuario (`FOR UPDATE`), revoca la fila anterior y crea otra con el mismo `sesionId`, `iniciadaEn` y `dispositivo` y 30 días nuevos.
+- Renovar (panel): `POST /autenticacion/panel/renovar` sin cuerpo, con `Origin` en `ORIGENES_CORS` y la cookie `HttpOnly`. Responde 200 `{ datos: { tokenAcceso } }` y rota la cookie (en 401 la borra).
+- Concurrencia y tolerancia de 30 s: si se reenvía un token rotado hace 30 s o menos y la sesión sigue vigente (tiene otra fila sin revocar ni vencer), el panel devuelve un `tokenAcceso` nuevo sin rotar ni tocar la cookie; la app devuelve `401` sin revocar la sesión. Tras cerrar sesión o revocar, siempre `401`.
+- Detección de reutilización (reemplaza «sin detección de reutilización» de D-17): si se reutiliza un token rotado hace más de 30 s mientras la sesión sigue vigente (panel o app), se revoca toda la `sesionId`, se registra un aviso sin tokens y se responde `401 AUTENTICACION_REQUERIDA`.
+- Cerrar sesión: en la app (`POST /autenticacion/cerrar-sesion`), con Bearer y `{ tokenRenovacion }`, revoca toda la `sesionId` si es del usuario y responde `204`; en el panel (`POST /autenticacion/panel/cerrar-sesion`), solo con `Origin` y la cookie, revoca la sesión si existe, responde `204` y borra siempre la cookie.
+- Cierre tras cambiar o restablecer contraseña (D-149):
+  - `POST /usuarios/yo/sesiones/cerrar-otras` (Pub, lista blanca de `TERMINOS_PENDIENTES`, `{ idToken }` reciente del mismo usuario): bloquea por usuario (`FOR UPDATE`), revoca todas las sesiones del usuario salvo el `sid` actual, borra sus `DispositivoPush` y audita `CERRAR_OTRAS_SESIONES` (`204`). Si el JWT no trae `sid`, responde `401 TOKEN_VENCIDO` para que el cliente renueve. Panel y app lo llaman tras `updatePassword` + `getIdToken(true)` (antes de cerrar Firebase) y muestran «Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.»; la app vuelve a registrar su token push. Si falla el cierre, informan sin mentir y ofrecen «Reintentar» repitiendo solo el cierre con el `idToken` en memoria.
+  - `POST /autenticacion/cerrar-sesiones` (Pública, límite por IP, `{ idToken }` reciente): revoca todas las sesiones del usuario, borra sus `DispositivoPush` y audita `CERRAR_TODAS_SESIONES`; responde `204` sin revelar si la cuenta existe. `/accion-cuenta` lo llama tras `confirmPasswordReset` iniciando sesión en Firebase solo para obtener el `idToken` y cerrando Firebase sin guardar la contraseña.
 - Cliente (T1.10 y el panel): una sola renovación a la vez; las solicitudes que reciben TOKEN_VENCIDO mientras tanto esperan esa renovación. Solo AUTENTICACION_REQUERIDA o DATOS_INVALIDOS borran la sesión local; un error de red, un tiempo agotado, un 429 o un 500 no la borran.
 - App (D-140): quien espera la renovación desiste a los 15 s y la petición sigue hasta 60 s; su respuesta solo se guarda si la sesión es la misma que la pidió (no si cerró sesión, cambió de cuenta o volvió a entrar) y no se lanza otra con el mismo token. Si al abrir la app la renovación falla sin un rechazo, se entra con el perfil guardado o se muestra «Reintentar».
 
@@ -175,9 +182,14 @@ Prefijo /api/v1. Pública = sin sesión; Pub = cualquier usuario autenticado.
 | POST | /autenticacion/recuperar-clave (AUT-07, D-81) | Pública | 202 |
 | POST | /autenticacion/renovar | Pública | 200 |
 | POST | /autenticacion/cerrar-sesion | Pub | 204 |
+| POST | /autenticacion/panel/firebase (D-149) | Pública (`Origin` en `ORIGENES_CORS`, cookie `HttpOnly`) | 200 |
+| POST | /autenticacion/panel/renovar (D-149) | Pública (`Origin` + cookie `HttpOnly`) | 200 |
+| POST | /autenticacion/panel/cerrar-sesion (D-149) | Pública (`Origin` + cookie `HttpOnly`) | 204 |
+| POST | /autenticacion/cerrar-sesiones (D-149) | Pública (límite IP + `idToken` reciente) | 204 |
 | GET | /usuarios/yo (D-18, D-35, D-53, D-54, D-56) | Pub | 200 |
 | PATCH | /usuarios/yo (D-53) | Pub | 200 |
 | POST | /usuarios/yo/aceptar-terminos (D-53) | Pub | 200 |
+| POST | /usuarios/yo/sesiones/cerrar-otras (D-149) | Pub (lista blanca Términos + `idToken` reciente) | 204 |
 | GET | /usuarios/yo/metodos-acceso (D-139) | Pub | 200 |
 | POST | /usuarios/yo/correo (D-139) | Pub | 202 |
 | POST | /usuarios/yo/correo/confirmar (D-139) | Pub | 200 |

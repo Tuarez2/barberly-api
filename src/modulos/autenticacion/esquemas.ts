@@ -5,6 +5,7 @@ import {
   esquemaAceptarTerminos,
   esquemaCambioCorreo,
   esquemaCanjeFirebase,
+  esquemaCerrarSesiones,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
@@ -22,6 +23,7 @@ export {
   esquemaAceptarTerminos,
   esquemaCambioCorreo,
   esquemaCanjeFirebase,
+  esquemaCerrarSesiones,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
@@ -38,10 +40,13 @@ export type {
   MetodosAcceso,
   DatosRecuperacionSolicitada,
   DatosRenovacion,
+  DatosRenovacionPanel,
   DatosSesionFirebase,
+  DatosSesionPanel,
   DatosTerminosAceptados,
   EntradaAceptarTerminos,
   EntradaCanjeFirebase,
+  EntradaCerrarSesiones,
   EntradaCorreoVerificacion,
   EntradaEdicionPerfil,
   EntradaEliminarCuenta,
@@ -151,6 +156,34 @@ export const esquemaRespuestaRenovacion = z
     }),
   })
   .meta({ id: 'RespuestaRenovacion' });
+
+export const esquemaRespuestaSesionPanel = z
+  .object({
+    datos: z.object({
+      usuario: esquemaUsuarioSesion.extend({
+        urlFoto: esquemaUrlFoto,
+        perfilCompleto: esquemaPerfilCompleto,
+        terminosVigentes: esquemaTerminosVigentes,
+        versionTerminosVigente: esquemaVersionTerminosVigente,
+      }),
+      tokenAcceso: z
+        .string()
+        .meta({ description: 'JWT con sid; dura TOKEN_ACCESO_MINUTOS (D-03, D-149)' }),
+      correoOcupado: z
+        .literal(true)
+        .optional()
+        .meta({ description: 'El correo nuevo ya es de otra cuenta; sigue el anterior (D-139)' }),
+    }),
+  })
+  .meta({ id: 'RespuestaSesionPanel' });
+
+export const esquemaRespuestaRenovacionPanel = z
+  .object({
+    datos: z.object({
+      tokenAcceso: z.string().meta({ description: 'JWT nuevo con sid (D-149)' }),
+    }),
+  })
+  .meta({ id: 'RespuestaRenovacionPanel' });
 
 export const esquemaRespuestaPerfil = z
   .object({

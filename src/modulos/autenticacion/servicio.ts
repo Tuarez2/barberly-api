@@ -48,13 +48,15 @@ import type {
   DatosCambioCorreoSolicitado,
   DatosCorreoConfirmado,
   DatosRecuperacionSolicitada,
-  EntradaCambioCorreo,
-  MetodosAcceso,
   DatosRenovacion,
+  DatosRenovacionPanel,
   DatosSesionFirebase,
+  DatosSesionPanel,
   DatosTerminosAceptados,
   EntradaAceptarTerminos,
+  EntradaCambioCorreo,
   EntradaCanjeFirebase,
+  EntradaCerrarSesiones,
   EntradaCorreoVerificacion,
   EntradaEdicionPerfil,
   EntradaEliminarCuenta,
@@ -64,6 +66,7 @@ import type {
   FotoPerfil,
   Invitacion,
   InvitacionRespondida,
+  MetodosAcceso,
   PerfilUsuario,
   UsuarioFirebase,
   UsuarioSesion,
@@ -75,9 +78,23 @@ import {
   plantillaVerificarCorreo,
 } from './plantillas-correo';
 
-const DIA_MS = 24 * 60 * 60 * 1000;
+const HORA_MS = 60 * 60 * 1000;
+const DIA_MS = 24 * HORA_MS;
+const VENTANA_GRACIA_ROTACION_MS = 30_000;
 const SEGUNDOS_URL_FOTO_PERFIL = 600; // 10 min, igual que la foto de referencia (dato personal, D-56)
 const PIXELES_MAXIMOS_FOTO = 40_000_000;
+
+type ClienteSesion = 'APP' | 'PANEL';
+
+export interface ResultadoCanjePanel {
+  datos: DatosSesionPanel;
+  tokenRenovacion: string;
+  expiraEn: Date;
+}
+
+export type ResultadoRenovacionPanel =
+  | { datos: DatosRenovacionPanel; rotarCookie: false }
+  | { datos: DatosRenovacionPanel; rotarCookie: true; tokenRenovacion: string; expiraEn: Date };
 
 // RNF-17: nunca claveHash ni tokenHash.
 const seleccionUsuario = { id: true, nombre: true, correo: true, telefono: true } as const;
@@ -98,8 +115,8 @@ const sesionInvalida = () =>
 const esNoEncontrado = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
 
-function firmarTokenAcceso(usuarioId: string): string {
-  return jwt.sign({}, configuracion.JWT_SECRETO, {
+function firmarTokenAcceso(usuarioId: string, sesionId: string): string {
+  return jwt.sign({ sid: sesionId }, configuracion.JWT_SECRETO, {
     algorithm: 'HS256',
     subject: usuarioId,
     expiresIn: configuracion.TOKEN_ACCESO_MINUTOS * 60,
@@ -111,24 +128,46 @@ function hashTokenRenovacion(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-type ClienteSesion = Pick<Prisma.TransactionClient, 'tokenRenovacion'>;
+type ClienteTablaSesion = Pick<Prisma.TransactionClient, 'tokenRenovacion'>;
 
-// D-04: cada canje abre su propia sesion (una fila de TokenRenovacion).
+function calcularExpiracion(cliente: ClienteSesion, momento: Date, iniciadaEn: Date): Date {
+  if (cliente === 'APP') {
+    return new Date(momento.getTime() + configuracion.TOKEN_RENOVACION_DIAS * DIA_MS);
+  }
+  const porInactividad = momento.getTime() + configuracion.TOKEN_PANEL_INACTIVIDAD_HORAS * HORA_MS;
+  const porMaximo = iniciadaEn.getTime() + configuracion.TOKEN_PANEL_MAXIMO_DIAS * DIA_MS;
+  return new Date(Math.min(porInactividad, porMaximo));
+}
+
+// D-04, D-149: abre una sesion nueva (sesionId nuevo) o emite un token rotado dentro de la misma.
 async function abrirSesion(
-  cliente: ClienteSesion,
+  clienteDb: ClienteTablaSesion,
   usuarioId: string,
   dispositivo: string | undefined,
-): Promise<string> {
+  opciones: {
+    cliente: ClienteSesion;
+    sesionId?: string;
+    iniciadaEn?: Date;
+    momento?: Date;
+  },
+): Promise<{ sesionId: string; tokenRenovacion: string; expiraEn: Date }> {
+  const momento = opciones.momento ?? ahora();
+  const sesionId = opciones.sesionId ?? randomUUID();
+  const iniciadaEn = opciones.iniciadaEn ?? momento;
+  const expiraEn = calcularExpiracion(opciones.cliente, momento, iniciadaEn);
   const tokenRenovacion = randomBytes(32).toString('base64url');
-  await cliente.tokenRenovacion.create({
+  await clienteDb.tokenRenovacion.create({
     data: {
       usuarioId,
+      sesionId,
+      cliente: opciones.cliente,
       tokenHash: hashTokenRenovacion(tokenRenovacion),
-      expiraEn: new Date(ahora().getTime() + configuracion.TOKEN_RENOVACION_DIAS * DIA_MS),
+      iniciadaEn,
+      expiraEn,
       dispositivo: dispositivo ?? null,
     },
   });
-  return tokenRenovacion;
+  return { sesionId, tokenRenovacion, expiraEn };
 }
 
 // D-40, D-53, D-56: los datos del usuario que devuelve el canje. RNF-17: nunca firebaseUid ni claveHash.
@@ -389,9 +428,16 @@ async function sincronizarSinDemorar(
   }
 }
 
-// D-40: canjea el ID token de Firebase por la sesion de la API (los mismos tokens de D-17). El
-// idToken y el uid nunca se registran (RNF-17).
-export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionFirebase> {
+async function canjearFirebaseComun(
+  entrada: EntradaCanjeFirebase,
+  cliente: ClienteSesion,
+): Promise<{
+  usuario: UsuarioFirebase;
+  tokenAcceso: string;
+  tokenRenovacion: string;
+  expiraEn: Date;
+  correoOcupado?: true;
+}> {
   let identidad: IdentidadFirebase;
   try {
     identidad = await verificadorFirebase().verificarIdToken(entrada.idToken);
@@ -442,12 +488,46 @@ export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<Da
     terminosVigentes: versionTerminos === VERSION_TERMINOS_VIGENTE,
     versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
   };
-  const tokenRenovacion = await abrirSesion(baseDatos, usuario.id, entrada.dispositivo);
+  const { sesionId, tokenRenovacion, expiraEn } = await abrirSesion(
+    baseDatos,
+    usuario.id,
+    entrada.dispositivo,
+    { cliente },
+  );
   return {
     usuario,
-    tokenAcceso: firmarTokenAcceso(usuario.id),
+    tokenAcceso: firmarTokenAcceso(usuario.id, sesionId),
     tokenRenovacion,
+    expiraEn,
     ...(sincronizado?.resultado === 'OCUPADO' ? { correoOcupado: true as const } : {}),
+  };
+}
+
+// D-40: canjea el ID token de Firebase para la app (30 dias, token en cuerpo). El idToken y el uid
+// nunca se registran (RNF-17).
+export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionFirebase> {
+  const resultado = await canjearFirebaseComun(entrada, 'APP');
+  return {
+    usuario: resultado.usuario,
+    tokenAcceso: resultado.tokenAcceso,
+    tokenRenovacion: resultado.tokenRenovacion,
+    ...(resultado.correoOcupado ? { correoOcupado: true as const } : {}),
+  };
+}
+
+// D-149 (T10.332): canje para el panel web; el token de renovacion se envia solo por cookie.
+export async function canjearFirebasePanel(
+  entrada: EntradaCanjeFirebase,
+): Promise<ResultadoCanjePanel> {
+  const resultado = await canjearFirebaseComun(entrada, 'PANEL');
+  return {
+    datos: {
+      usuario: resultado.usuario,
+      tokenAcceso: resultado.tokenAcceso,
+      ...(resultado.correoOcupado ? { correoOcupado: true as const } : {}),
+    },
+    tokenRenovacion: resultado.tokenRenovacion,
+    expiraEn: resultado.expiraEn,
   };
 }
 
@@ -501,58 +581,236 @@ export async function aceptarTerminos(
   return registrarAceptacionTerminos(usuarioId, actual.versionTerminos, entrada.version);
 }
 
-// D-03 y D-17: rota la sesion. La fila anterior se revoca solo si sigue vigente: de dos
-// renovaciones simultaneas, la segunda espera el bloqueo de la fila y ya no la encuentra vigente.
-export async function renovar(entrada: EntradaTokenSesion): Promise<DatosRenovacion> {
-  const tokenHash = hashTokenRenovacion(entrada.tokenRenovacion);
-  const momento = ahora();
+type ResultadoRenovacionInterno =
+  | { tipo: 'invalida' }
+  | { tipo: 'reutilizado'; usuarioId: string; sesionId: string; cliente: ClienteSesion }
+  | { tipo: 'gracia'; usuarioId: string; sesionId: string }
+  | {
+      tipo: 'rotada';
+      usuarioId: string;
+      sesionId: string;
+      tokenRenovacion: string;
+      expiraEn: Date;
+    };
 
-  const renovada = await baseDatos.$transaction(async (tx) => {
-    const sesion = await tx.tokenRenovacion.findUnique({
+const seleccionTokenRenovacion = {
+  id: true,
+  usuarioId: true,
+  sesionId: true,
+  cliente: true,
+  iniciadaEn: true,
+  expiraEn: true,
+  revocadoEn: true,
+  dispositivo: true,
+  usuario: { select: { activo: true } },
+} as const;
+
+type FilaTokenRenovacion = Prisma.TokenRenovacionGetPayload<{
+  select: typeof seleccionTokenRenovacion;
+}>;
+
+// D-03, D-17 y D-149: rota el token conservando sesionId e iniciadaEn. Bloquea por usuario dentro
+// de la transaccion para serializar renovaciones simultaneas y revocaciones (cerrar-otras/todas).
+// Si el token ya se roto:
+// - con sesion sin fila vigente (cierre o revocacion previa) -> siempre 401;
+// - <= 30 s y sesion vigente: PANEL devuelve token de acceso nuevo sin rotar ni tocar cookie;
+//   APP mantiene 401 sin revocar la sesion;
+// - > 30 s y sesion vigente: token copiado (PANEL y APP) -> revoca toda la sesion y registra aviso.
+async function renovarPorCliente(
+  tokenCrudo: string,
+  cliente: ClienteSesion,
+): Promise<ResultadoRenovacionInterno> {
+  const tokenHash = hashTokenRenovacion(tokenCrudo);
+
+  return baseDatos.$transaction(async (tx): Promise<ResultadoRenovacionInterno> => {
+    const previa = await tx.tokenRenovacion.findUnique({
       where: { tokenHash },
-      select: {
-        id: true,
-        usuarioId: true,
-        dispositivo: true,
-        expiraEn: true,
-        revocadoEn: true,
-        usuario: { select: { activo: true } },
-      },
+      select: { id: true, usuarioId: true, cliente: true },
     });
-    if (!sesion || sesion.revocadoEn || sesion.expiraEn <= momento || !sesion.usuario.activo) {
-      return null;
+    if (!previa || previa.cliente !== cliente) return { tipo: 'invalida' };
+
+    await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${previa.usuarioId}::uuid FOR UPDATE`;
+    const momento = ahora();
+
+    const evaluarRevocada = async (
+      fila: FilaTokenRenovacion,
+    ): Promise<ResultadoRenovacionInterno> => {
+      if (!fila.revocadoEn) return { tipo: 'invalida' };
+      const activa = await tx.tokenRenovacion.findFirst({
+        where: {
+          sesionId: fila.sesionId,
+          cliente,
+          revocadoEn: null,
+          expiraEn: { gt: momento },
+        },
+        select: { id: true },
+      });
+      if (!activa) return { tipo: 'invalida' };
+
+      if (cliente === 'PANEL') {
+        const topeMaximo = new Date(
+          fila.iniciadaEn.getTime() + configuracion.TOKEN_PANEL_MAXIMO_DIAS * DIA_MS,
+        );
+        if (topeMaximo <= momento) {
+          await tx.tokenRenovacion.updateMany({
+            where: { sesionId: fila.sesionId, revocadoEn: null },
+            data: { revocadoEn: momento },
+          });
+          return { tipo: 'invalida' };
+        }
+      }
+
+      const antiguedadMs = momento.getTime() - fila.revocadoEn.getTime();
+      if (antiguedadMs <= VENTANA_GRACIA_ROTACION_MS) {
+        return cliente === 'PANEL'
+          ? { tipo: 'gracia', usuarioId: fila.usuarioId, sesionId: fila.sesionId }
+          : { tipo: 'invalida' };
+      }
+
+      await tx.tokenRenovacion.updateMany({
+        where: { sesionId: fila.sesionId, revocadoEn: null },
+        data: { revocadoEn: momento },
+      });
+      return {
+        tipo: 'reutilizado',
+        usuarioId: fila.usuarioId,
+        sesionId: fila.sesionId,
+        cliente,
+      };
+    };
+
+    const sesion = await tx.tokenRenovacion.findUnique({
+      where: { id: previa.id },
+      select: seleccionTokenRenovacion,
+    });
+    if (!sesion || sesion.cliente !== cliente || !sesion.usuario.activo) {
+      return { tipo: 'invalida' };
+    }
+    if (sesion.revocadoEn) {
+      return evaluarRevocada(sesion);
+    }
+
+    const topeMaximo =
+      cliente === 'PANEL'
+        ? new Date(sesion.iniciadaEn.getTime() + configuracion.TOKEN_PANEL_MAXIMO_DIAS * DIA_MS)
+        : null;
+    if (sesion.expiraEn <= momento || (topeMaximo !== null && topeMaximo <= momento)) {
+      return { tipo: 'invalida' };
     }
 
     const { count } = await tx.tokenRenovacion.updateMany({
       where: { id: sesion.id, revocadoEn: null, expiraEn: { gt: momento } },
       data: { revocadoEn: momento },
     });
-    if (count !== 1) return null;
+    if (count !== 1) {
+      const releida = await tx.tokenRenovacion.findUnique({
+        where: { id: sesion.id },
+        select: seleccionTokenRenovacion,
+      });
+      return releida?.revocadoEn ? evaluarRevocada(releida) : { tipo: 'invalida' };
+    }
 
-    const tokenRenovacion = await abrirSesion(
+    const { tokenRenovacion, expiraEn } = await abrirSesion(
       tx,
       sesion.usuarioId,
       sesion.dispositivo ?? undefined,
+      { cliente, sesionId: sesion.sesionId, iniciadaEn: sesion.iniciadaEn, momento },
     );
-    return { usuarioId: sesion.usuarioId, tokenRenovacion };
+    return {
+      tipo: 'rotada',
+      usuarioId: sesion.usuarioId,
+      sesionId: sesion.sesionId,
+      tokenRenovacion,
+      expiraEn,
+    };
   });
+}
 
-  if (!renovada) throw sesionInvalida();
+function registrarTokenReutilizado(
+  resultado: Extract<ResultadoRenovacionInterno, { tipo: 'reutilizado' }>,
+): void {
+  // RNF-17, D-149: nunca registrar el token ni su hash; solo metadatos de la sesion revocada.
+  registro.warn(
+    {
+      modulo: 'autenticacion',
+      evento: 'token_renovacion_reutilizado',
+      usuarioId: resultado.usuarioId,
+      sesionId: resultado.sesionId,
+      cliente: resultado.cliente,
+    },
+    'Se detecto reutilizacion de un token de renovacion rotado; se revoco la sesion',
+  );
+}
+
+// D-03, D-17 y D-149: renovacion de la app (30 dias, sin cookie).
+export async function renovar(entrada: EntradaTokenSesion): Promise<DatosRenovacion> {
+  const resultado = await renovarPorCliente(entrada.tokenRenovacion, 'APP');
+  if (resultado.tipo === 'reutilizado') {
+    registrarTokenReutilizado(resultado);
+    throw sesionInvalida();
+  }
+  if (resultado.tipo !== 'rotada') throw sesionInvalida();
   return {
-    tokenAcceso: firmarTokenAcceso(renovada.usuarioId),
-    tokenRenovacion: renovada.tokenRenovacion,
+    tokenAcceso: firmarTokenAcceso(resultado.usuarioId, resultado.sesionId),
+    tokenRenovacion: resultado.tokenRenovacion,
   };
 }
 
-// AUT-03 y D-17: revoca solo esa sesion y solo si es del usuario; si no, no hace nada.
+// D-149 (T10.332): renovacion del panel web por cookie HttpOnly.
+export async function renovarPanel(tokenCrudo: string | null): Promise<ResultadoRenovacionPanel> {
+  if (!tokenCrudo) throw sesionInvalida();
+  const resultado = await renovarPorCliente(tokenCrudo, 'PANEL');
+  if (resultado.tipo === 'reutilizado') {
+    registrarTokenReutilizado(resultado);
+    throw sesionInvalida();
+  }
+  if (resultado.tipo === 'gracia') {
+    return {
+      datos: { tokenAcceso: firmarTokenAcceso(resultado.usuarioId, resultado.sesionId) },
+      rotarCookie: false,
+    };
+  }
+  if (resultado.tipo !== 'rotada') throw sesionInvalida();
+  return {
+    datos: { tokenAcceso: firmarTokenAcceso(resultado.usuarioId, resultado.sesionId) },
+    rotarCookie: true,
+    tokenRenovacion: resultado.tokenRenovacion,
+    expiraEn: resultado.expiraEn,
+  };
+}
+
+// AUT-03, D-17 y D-149: revoca toda la sesion de ese token solo si pertenece al usuario.
 export async function cerrarSesion(usuarioId: string, entrada: EntradaTokenSesion): Promise<void> {
-  await baseDatos.tokenRenovacion.updateMany({
-    where: {
-      tokenHash: hashTokenRenovacion(entrada.tokenRenovacion),
-      usuarioId,
-      revocadoEn: null,
-    },
-    data: { revocadoEn: ahora() },
+  const tokenHash = hashTokenRenovacion(entrada.tokenRenovacion);
+  await baseDatos.$transaction(async (tx) => {
+    const fila = await tx.tokenRenovacion.findUnique({
+      where: { tokenHash },
+      select: { usuarioId: true, sesionId: true },
+    });
+    if (!fila || fila.usuarioId !== usuarioId) return;
+    await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${usuarioId}::uuid FOR UPDATE`;
+    await tx.tokenRenovacion.updateMany({
+      where: { sesionId: fila.sesionId, usuarioId, revocadoEn: null },
+      data: { revocadoEn: ahora() },
+    });
+  });
+}
+
+// D-149 (T10.332): cierra la sesion del panel solo con la cookie; si no existe o ya vencio, 204 igual.
+export async function cerrarSesionPanel(tokenCrudo: string | null): Promise<void> {
+  if (!tokenCrudo) return;
+  const tokenHash = hashTokenRenovacion(tokenCrudo);
+  await baseDatos.$transaction(async (tx) => {
+    const fila = await tx.tokenRenovacion.findUnique({
+      where: { tokenHash },
+      select: { usuarioId: true, sesionId: true, cliente: true },
+    });
+    if (!fila || fila.cliente !== 'PANEL') return;
+    await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${fila.usuarioId}::uuid FOR UPDATE`;
+    await tx.tokenRenovacion.updateMany({
+      where: { sesionId: fila.sesionId, revocadoEn: null },
+      data: { revocadoEn: ahora() },
+    });
   });
 }
 
@@ -1269,4 +1527,89 @@ export async function solicitarCambioCorreo(
   });
 
   return { enviado: true };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cerrar sesiones tras cambiar o restablecer contraseña (E4D.BP, D-149, T10.334).
+
+// POST /usuarios/yo/sesiones/cerrar-otras: autenticado + idToken reciente del mismo usuario.
+// Revoca todas las sesiones del usuario salvo la actual y borra sus dispositivos push.
+// Un token de acceso sin `sid` recibe TOKEN_VENCIDO para que el cliente renueve y obtenga uno.
+export async function cerrarOtrasSesiones(
+  usuarioId: string,
+  sesionActualId: string | undefined,
+  entrada: EntradaCerrarSesiones,
+): Promise<void> {
+  if (!sesionActualId) {
+    throw new ErrorNegocio('TOKEN_VENCIDO', 401, 'Tu sesión venció');
+  }
+  const identidad = await verificarReautenticacionReciente(entrada.idToken);
+
+  await baseDatos.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${usuarioId}::uuid FOR UPDATE`;
+    const usuario = await tx.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { activo: true, firebaseUid: true },
+    });
+    if (!usuario?.activo) throw sesionInvalida();
+    if (!usuario.firebaseUid || usuario.firebaseUid !== identidad.uid) {
+      throw reautenticacionRequerida();
+    }
+
+    const momento = ahora();
+    const { count: revocadas } = await tx.tokenRenovacion.updateMany({
+      where: { usuarioId, sesionId: { not: sesionActualId }, revocadoEn: null },
+      data: { revocadoEn: momento },
+    });
+    await tx.dispositivoPush.deleteMany({ where: { usuarioId } });
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: null,
+        actorId: usuarioId,
+        accion: 'CERRAR_OTRAS_SESIONES',
+        tipoEntidad: 'Usuario',
+        entidadId: usuarioId,
+        antes: Prisma.JsonNull,
+        despues: { revocadas },
+      },
+    });
+  });
+}
+
+// POST /autenticacion/cerrar-sesiones: publico con limite por IP + idToken reciente.
+// Revoca todas las sesiones y borra los dispositivos push; responde 204 sin revelar si la cuenta existe.
+export async function cerrarTodasSesiones(entrada: EntradaCerrarSesiones): Promise<void> {
+  const identidad = await verificarReautenticacionReciente(entrada.idToken);
+  const hallado = await baseDatos.usuario.findUnique({
+    where: { firebaseUid: identidad.uid },
+    select: { id: true, activo: true },
+  });
+  if (!hallado?.activo) return;
+
+  await baseDatos.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${hallado.id}::uuid FOR UPDATE`;
+    const actual = await tx.usuario.findUnique({
+      where: { id: hallado.id },
+      select: { activo: true },
+    });
+    if (!actual?.activo) return;
+
+    const momento = ahora();
+    const { count: revocadas } = await tx.tokenRenovacion.updateMany({
+      where: { usuarioId: hallado.id, revocadoEn: null },
+      data: { revocadoEn: momento },
+    });
+    await tx.dispositivoPush.deleteMany({ where: { usuarioId: hallado.id } });
+    await tx.registroAuditoria.create({
+      data: {
+        barberiaId: null,
+        actorId: hallado.id,
+        accion: 'CERRAR_TODAS_SESIONES',
+        tipoEntidad: 'Usuario',
+        entidadId: hallado.id,
+        antes: Prisma.JsonNull,
+        despues: { revocadas },
+      },
+    });
+  });
 }

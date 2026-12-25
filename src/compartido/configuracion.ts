@@ -48,9 +48,11 @@ export const esquemaConfiguracion = z
           .filter(Boolean),
       ),
     ALMACEN_TIPO: z.enum(['local', 'memoria', 's3']),
-    // Sesiones (D-03). Los limites de clave propia se retiraron con D-40.
+    // Sesiones (D-03, D-149). Los limites de clave propia se retiraron con D-40.
     TOKEN_ACCESO_MINUTOS: z.coerce.number().int().min(1).max(60).default(15),
     TOKEN_RENOVACION_DIAS: z.coerce.number().int().min(1).max(90).default(30),
+    TOKEN_PANEL_INACTIVIDAD_HORAS: z.coerce.number().int().min(1).max(168).default(12),
+    TOKEN_PANEL_MAXIMO_DIAS: z.coerce.number().int().min(1).max(90).default(7),
     // D-40: proyecto de Firebase Authentication. verifyIdToken solo necesita el projectId (es
     // publico, va en la app): sin cuenta de servicio ni credenciales.
     FIREBASE_PROYECTO_ID: z

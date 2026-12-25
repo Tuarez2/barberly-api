@@ -5,10 +5,10 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | Código | HTTP | Cuándo |
 | --- | --- | --- |
 | DATOS_INVALIDOS | 422 | Algún campo no cumple su validación |
-| AUTENTICACION_REQUERIDA | 401 | Falta el token o es inválido |
-| TOKEN_VENCIDO | 401 | El token de acceso venció |
-| REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta o cambiar el correo) sin un ID token de Firebase emitido recientemente (D-56, D-139) |
-| ACCESO_DENEGADO | 403 | El rol no permite la acción |
+| AUTENTICACION_REQUERIDA | 401 | Falta el token, es inválido, su sesión (`sid`) fue revocada o venció, o el usuario está inactivo (D-02, D-05, D-149) |
+| TOKEN_VENCIDO | 401 | El token de acceso venció, o `POST /usuarios/yo/sesiones/cerrar-otras` recibió un token heredado sin `sid` para forzar la renovación (D-149) |
+| REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta, cambiar el correo o cerrar sesiones tras cambiar/restablecer contraseña) sin un ID token de Firebase emitido recientemente (`auth_time <= 5 min`) (D-56, D-139, D-149) |
+| ACCESO_DENEGADO | 403 | El rol no permite la acción, o una ruta `/autenticacion/panel/*` llegó sin `Origin` válido de `ORIGENES_CORS` (D-149) |
 | PLAN_PRO_REQUERIDO | 403 | La función está disponible en Pro (D-95) |
 | LIMITE_BARBEROS | 409 | El plan no admite otra activación de barbero (D-96) |
 | TERMINOS_PENDIENTES | 403 | El usuario no ha aceptado la versión vigente de Términos y Política de privacidad (D-53) |

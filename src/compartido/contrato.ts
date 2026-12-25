@@ -296,6 +296,36 @@ export interface DatosSesionFirebase {
   correoOcupado?: true;
 }
 
+// D-149: lo devuelve POST /autenticacion/panel/firebase; el token de renovacion viaja solo en cookie.
+export interface DatosSesionPanel {
+  usuario: UsuarioFirebase;
+  tokenAcceso: string;
+  correoOcupado?: true;
+}
+
+// D-149: lo devuelve POST /autenticacion/panel/renovar; la cookie se rota o se conserva en cabecera.
+export interface DatosRenovacionPanel {
+  tokenAcceso: string;
+}
+
+// D-149: POST /usuarios/yo/sesiones/cerrar-otras y POST /autenticacion/cerrar-sesiones.
+export const esquemaCerrarSesiones = z.strictObject(
+  {
+    idToken: z
+      .string({ error: 'El ID token es obligatorio' })
+      .min(1, 'El ID token es obligatorio')
+      .max(4096, 'El ID token no es válido'),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía el ID token de Firebase',
+  },
+);
+
+export type EntradaCerrarSesiones = z.infer<typeof esquemaCerrarSesiones>;
+
 // D-14, D-40: la forma de la sesion que guardan la app y el panel.
 export interface DatosSesion {
   usuario: UsuarioSesion;

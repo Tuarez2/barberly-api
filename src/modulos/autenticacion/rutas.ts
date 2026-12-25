@@ -2,15 +2,23 @@ import { Router } from 'express';
 
 import {
   limitarCanjeFirebasePorIp,
+  limitarCerrarSesionesPorIp,
   limitarCorreoCuentaPorIp,
   limitarCuentaPorUsuario,
 } from '../../compartido/limites';
-import { autenticar, autenticarSinExigirTerminos, validar } from '../../compartido/middleware';
+import {
+  autenticar,
+  autenticarSinExigirTerminos,
+  sinCache,
+  validar,
+} from '../../compartido/middleware';
+import { exigirOrigenPanel } from '../../compartido/middleware/exigir-origen-panel';
 import * as controlador from './controlador';
 import {
   esquemaAceptarTerminos,
   esquemaCambioCorreo,
   esquemaCanjeFirebase,
+  esquemaCerrarSesiones,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
@@ -25,6 +33,7 @@ export const rutasAutenticacion = Router();
 // D-40, D-15: limite por IP (429, cuenta todas) → validar (422) → servicio (verifyIdToken).
 rutasAutenticacion.post(
   '/firebase',
+  sinCache,
   limitarCanjeFirebasePorIp,
   validar(esquemaCanjeFirebase),
   controlador.canjearFirebase,
@@ -46,7 +55,7 @@ rutasAutenticacion.post(
 );
 
 // D-17: el token de renovacion tiene 256 bits; basta el limite general de app.ts.
-rutasAutenticacion.post('/renovar', validar(esquemaTokenSesion), controlador.renovar);
+rutasAutenticacion.post('/renovar', sinCache, validar(esquemaTokenSesion), controlador.renovar);
 
 // AUT-03, D-53: lista blanca de TERMINOS_PENDIENTES; autenticar (401) → validar (422) → servicio.
 rutasAutenticacion.post(
@@ -54,6 +63,31 @@ rutasAutenticacion.post(
   autenticarSinExigirTerminos,
   validar(esquemaTokenSesion),
   controlador.cerrarSesion,
+);
+
+// D-149 (T10.332): rutas del panel web con cookie HttpOnly y verificacion estricta de Origin.
+rutasAutenticacion.post(
+  '/panel/firebase',
+  sinCache,
+  exigirOrigenPanel,
+  limitarCanjeFirebasePorIp,
+  validar(esquemaCanjeFirebase),
+  controlador.canjearFirebasePanel,
+);
+rutasAutenticacion.post('/panel/renovar', sinCache, exigirOrigenPanel, controlador.renovarPanel);
+rutasAutenticacion.post(
+  '/panel/cerrar-sesion',
+  sinCache,
+  exigirOrigenPanel,
+  controlador.cerrarSesionPanel,
+);
+
+// D-149 (T10.334): cierre de todas las sesiones tras restablecer contraseña (publico, limite por IP).
+rutasAutenticacion.post(
+  '/cerrar-sesiones',
+  limitarCerrarSesionesPorIp,
+  validar(esquemaCerrarSesiones),
+  controlador.cerrarTodasSesiones,
 );
 
 // Montado en /usuarios (D-18).
@@ -92,6 +126,16 @@ rutasUsuarios.post(
   autenticarSinExigirTerminos,
   limitarCuentaPorUsuario,
   controlador.confirmarCorreo,
+);
+
+// D-149 (T10.334): tras cambiar contraseña, revoca todas las demas sesiones del usuario.
+// Lista blanca de TERMINOS_PENDIENTES (accion de seguridad, como cerrar-sesion y eliminar cuenta).
+rutasUsuarios.post(
+  '/yo/sesiones/cerrar-otras',
+  autenticarSinExigirTerminos,
+  limitarCuentaPorUsuario,
+  validar(esquemaCerrarSesiones),
+  controlador.cerrarOtrasSesiones,
 );
 
 // E4B.E (D-56): foto de perfil privada del usuario autenticado (URL temporal firmada).

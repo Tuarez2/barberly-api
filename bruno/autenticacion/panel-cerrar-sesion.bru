@@ -1,0 +1,23 @@
+meta {
+  name: Panel — Cerrar sesión con cookie
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{urlBase}}/autenticacion/panel/cerrar-sesion
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: http://localhost:5173
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  D-149 (T10.332). Exige Origin en ORIGENES_CORS. Funciona solo con la cookie HttpOnly, revoca la sesión si existe, responde 204 y borra siempre la cookie.
+}
