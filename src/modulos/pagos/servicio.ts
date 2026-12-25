@@ -10,7 +10,9 @@ import { configuracion } from '../../compartido/configuracion';
 import {
   calcularMontoAnticipo,
   esquemaPoliticaAnticipo,
+  type AnticipoPrevisto,
   type CuentaPagos,
+  type EntradaConsultaAnticipoPrevisto,
   type EntradaCuentaPagos,
 } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
@@ -28,7 +30,7 @@ import { registro } from '../../compartido/registro';
 import { ahora } from '../../compartido/reloj';
 import type { Prisma } from '../../generado/prisma/client';
 import { avisarCita, avisarPagoTardio } from '../notificaciones/servicio';
-import { eliminarFotosReferencia } from '../reservas/servicio';
+import { eliminarFotosReferencia, preparar } from '../reservas/servicio';
 import {
   anticipoPausadoPorDevoluciones,
   bloquearPausaAnticipo,
@@ -41,6 +43,7 @@ const noEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', 404, 'No encontramo
 const vencido = () =>
   new ErrorNegocio('ANTICIPO_VENCIDO', 409, 'Venció el plazo para pagar el anticipo');
 const transaccion = { timeout: 12000, maxWait: 10000 };
+type ClienteBaseDatos = typeof baseDatos | Prisma.TransactionClient;
 const condiciones =
   'Si cancelas dentro del plazo o cancela la barbería, recibes el anticipo completo. Si cancelas tarde o no llegas, la barbería lo conserva. Se solicita el reverso el mismo día del pago. Si no es posible, la barbería debe devolverte el dinero en cinco días hábiles.';
 
@@ -102,9 +105,10 @@ export async function conectar(barberiaId: string, actorId: string, entrada: Ent
   return estadoCuenta(barberiaId);
 }
 
-// Se ejecuta en la misma transacción de reserva, con los bloqueos de barbero y cliente.
-export async function prepararAnticipo(
-  tx: Prisma.TransactionClient,
+// Decide si a este cliente se le pide anticipo y cuánto. Solo lee: la comparten la reserva y la
+// consulta previa (D-146), así las dos responden lo mismo.
+async function calcularAnticipo(
+  cliente: ClienteBaseDatos,
   barberiaId: string,
   clienteId: string,
   servicioId: string,
@@ -112,9 +116,8 @@ export async function prepararAnticipo(
   inicio: Date,
   instante: Date,
 ) {
-  await bloquearPausaAnticipo(tx, barberiaId);
-  if (await anticipoPausadoPorDevoluciones(tx, barberiaId, ahora())) return null;
-  const reglas = await tx.barberia.findFirstOrThrow({
+  if (await anticipoPausadoPorDevoluciones(cliente, barberiaId, ahora())) return null;
+  const reglas = await cliente.barberia.findFirstOrThrow({
     where: { id: barberiaId },
     select: {
       anticipoActivo: true,
@@ -131,17 +134,19 @@ export async function prepararAnticipo(
   });
   if (!reglas.anticipoActivo || reglas.servicios[0]?.sinAnticipo || precio.isZero()) return null;
   if (reglas.alcanceAnticipo === 'CON_AUSENCIAS') {
-    if (!(await funcionalidadDisponible(barberiaId, 'RIESGO_AUSENCIA', tx, instante))) return null;
-    const cliente = await tx.usuario.findUniqueOrThrow({
+    if (!(await funcionalidadDisponible(barberiaId, 'RIESGO_AUSENCIA', cliente, instante))) {
+      return null;
+    }
+    const usuario = await cliente.usuario.findUniqueOrThrow({
       where: { id: clienteId },
       select: { telefono: true },
     });
-    const cerradas = await tx.cita.findMany({
+    const cerradas = await cliente.cita.findMany({
       where: {
         barberiaId,
         OR: [
           { clienteId },
-          ...(cliente.telefono ? [{ clienteId: null, telefonoCliente: cliente.telefono }] : []),
+          ...(usuario.telefono ? [{ clienteId: null, telefonoCliente: usuario.telefono }] : []),
         ],
         estado: { in: ['COMPLETADA', 'AUSENTE'] },
         iniciaEn: { lt: instante },
@@ -192,6 +197,56 @@ export async function prepararAnticipo(
         inicio.getTime() - reglas.minutosMinCancelacion * 60000,
       ).toISOString(),
     },
+  };
+}
+
+// Se ejecuta en la misma transacción de reserva, con los bloqueos de barbero y cliente.
+export async function prepararAnticipo(
+  tx: Prisma.TransactionClient,
+  barberiaId: string,
+  clienteId: string,
+  servicioId: string,
+  precio: Prisma.Decimal,
+  inicio: Date,
+  instante: Date,
+) {
+  await bloquearPausaAnticipo(tx, barberiaId);
+  return calcularAnticipo(tx, barberiaId, clienteId, servicioId, precio, inicio, instante);
+}
+
+// T10.323, D-146: lo que se le pedirá a quien consulta si reserva ese servicio a esa hora. No
+// escribe ni bloquea y no dice el motivo; al crear la cita sigue decidiendo POST /citas.
+export async function anticipoPrevisto(
+  usuarioId: string,
+  id: string,
+  consulta: EntradaConsultaAnticipoPrevisto,
+): Promise<AnticipoPrevisto> {
+  const instante = ahora();
+  const { barberia, servicioId, precio } = await preparar(baseDatos, id, {
+    servicioId: consulta.servicioId.toLowerCase(),
+  });
+  const anticipo = barberia.anticipoActivo
+    ? await calcularAnticipo(
+        baseDatos,
+        barberia.id,
+        usuarioId,
+        servicioId,
+        precio,
+        new Date(consulta.iniciaEn),
+        instante,
+      )
+    : null;
+  if (!anticipo) return { requiereAnticipo: false };
+  const { monto, devolucionHastaEn } = anticipo.politica;
+  return {
+    requiereAnticipo: true,
+    monto,
+    saldo: precio.minus(monto).toFixed(2),
+    minutosParaPagar: Math.max(
+      1,
+      Math.floor((anticipo.venceEn.getTime() - instante.getTime()) / 60_000),
+    ),
+    devolucionHastaEn,
   };
 }
 

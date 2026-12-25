@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  esquemaAnticipoPrevisto,
   esquemaConsultaDevoluciones,
   esquemaCuentaPagos,
   esquemaInicioAnticipo,
@@ -15,6 +16,7 @@ import {
 } from '../../compartido/documentacion';
 import {
   esquemaAceptarAnticipo,
+  esquemaConsultaAnticipoPrevisto,
   esquemaEntradaCuentaPagos,
   esquemaDecision,
   esquemaEvento,
@@ -33,6 +35,27 @@ export const registrarPagos: RegistrarDocumentacion = (registro) => {
     409: respuestaError('ANTICIPO_NO_DISPONIBLE, ANTICIPO_VENCIDO o TRANSICION_INVALIDA'),
     422: respuestaError('DATOS_INVALIDOS'),
   };
+  registro.registerPath({
+    method: 'get',
+    tags,
+    path: '/barberias/{id}/anticipo-previsto',
+    security: SEGURIDAD_BEARER,
+    summary: 'Si se le pedirá anticipo a quien consulta, antes de reservar (D-146)',
+    description:
+      'Mismo cálculo que al crear la cita, sin escribir ni bloquear nada y sin decir el motivo. Al crear sigue decidiendo POST /citas. Límite de 30 por minuto y usuario.',
+    request: { params, query: esquemaConsultaAnticipoPrevisto },
+    responses: {
+      200: {
+        description: 'Importe, saldo, minutos para pagar y plazo de devolución, o que no se pide',
+        content: json(z.object({ datos: esquemaAnticipoPrevisto })),
+      },
+      ...errores,
+      409: respuestaError(
+        'RECURSO_INACTIVO, BARBERIA_PAUSADA, ANTICIPO_NO_DISPONIBLE o ANTICIPO_VENCIDO',
+      ),
+      429: respuestaError('DEMASIADAS_SOLICITUDES'),
+    },
+  });
   for (const method of ['get', 'put'] as const) {
     registro.registerPath({
       method,

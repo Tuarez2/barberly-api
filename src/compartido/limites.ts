@@ -15,6 +15,7 @@ const almacenCorreoCuentaPorIp = new MemoryStore();
 const almacenInvitacionesPorBarberia = new MemoryStore();
 const almacenLibreHoyPorUsuario = new MemoryStore();
 const almacenClientesPorUsuario = new MemoryStore();
+const almacenAnticipoPrevistoPorUsuario = new MemoryStore();
 const almacenCuentaPorUsuario = new MemoryStore();
 const almacenLecturaPublicaPorIp = new MemoryStore();
 
@@ -110,6 +111,21 @@ export const limitarClientesPorUsuario = rateLimit({
   standardHeaders: false,
   legacyHeaders: false,
   identifier: 'clientes-usuario',
+  keyGenerator: (req) => req.usuario?.id ?? 'anonimo',
+  handler: (_req, _res, next) => {
+    next(demasiadasSolicitudes());
+  },
+});
+
+// T10.323, D-146: la consulta del anticipo calcula el riesgo del cliente; 30 por minuto y usuario.
+export const LIMITE_ANTICIPO_PREVISTO_POR_MINUTO = 30;
+export const limitarAnticipoPrevistoPorUsuario = rateLimit({
+  windowMs: 60 * 1000,
+  limit: LIMITE_ANTICIPO_PREVISTO_POR_MINUTO,
+  store: almacenAnticipoPrevistoPorUsuario,
+  standardHeaders: false,
+  legacyHeaders: false,
+  identifier: 'anticipo-previsto-usuario',
   keyGenerator: (req) => req.usuario?.id ?? 'anonimo',
   handler: (_req, _res, next) => {
     next(demasiadasSolicitudes());
@@ -258,6 +274,7 @@ export function reiniciarLimites(): void {
   void almacenInvitacionesPorBarberia.resetAll();
   void almacenLibreHoyPorUsuario.resetAll();
   void almacenClientesPorUsuario.resetAll();
+  void almacenAnticipoPrevistoPorUsuario.resetAll();
   void almacenLecturaPublicaPorIp.resetAll();
   historialEnviosCorreo.clear();
   historialIntentosAsesor.clear();

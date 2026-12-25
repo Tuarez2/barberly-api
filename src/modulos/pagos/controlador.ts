@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type {
   ConsultaDevoluciones,
+  EntradaConsultaAnticipoPrevisto,
   EntradaCuentaPagos,
   EntradaMarcarDevolucion,
   EntradaResponderDevolucion,
@@ -24,6 +25,14 @@ export async function conectar(req: Request, res: Response) {
     req.validado as EntradaCuentaPagos,
   );
   res.json({ datos });
+}
+export async function anticipoPrevisto(req: Request, res: Response) {
+  const datos = await servicio.anticipoPrevisto(
+    req.usuario!.id,
+    req.params.id as string,
+    req.validado as EntradaConsultaAnticipoPrevisto,
+  );
+  res.set('Cache-Control', 'no-store').json({ datos });
 }
 export async function anticipo(req: Request, res: Response) {
   const id = z.uuid().safeParse(req.params.id);

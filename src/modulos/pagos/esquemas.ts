@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-export { esquemaAceptarAnticipo, esquemaEntradaCuentaPagos } from '../../compartido/contrato';
+export {
+  esquemaAceptarAnticipo,
+  esquemaConsultaAnticipoPrevisto,
+  esquemaEntradaCuentaPagos,
+} from '../../compartido/contrato';
 export const esquemaEvento = z.strictObject({ referencia: z.uuid(), aprobado: z.boolean() });
 // El proveedor añade datos de la tarjeta y del pagador. Descartarlos antes del servicio.
 export const esquemaNotificacion = z.object({
