@@ -30,6 +30,10 @@ El propietario puede preparar en el panel el token y Store ID de una aplicación
 - [Reverso total](https://docs.payphone.app/api-reverse). Ante aprobación tardía se registra la obligación y se pide el reverso por referencia. La tarea de vencimiento recupera errores de transporte durante los primeros cinco minutos del mismo día en Ecuador. La llamada se hace fuera de la transacción y un intento que queda sin finalizar durante 30 segundos pasa a gestión manual como posible reverso hecho. Si el reverso no se consigue, el pago queda fuera de ingresos y se gestiona en el panel como reembolso pendiente (D-91 y D-92).
 - [Configuración de pruebas](https://docs.payphone.app/configuracion-de-ambiente-y-credenciales). Sin cuenta ni despliegue se usan dobles HTTP. Falta verificar con una aplicación de prueba el modo de las credenciales, dominio y redirecciones, entrega y reintentos de avisos, duración y reapertura del formulario, Confirm y reverso. No está acreditada la posibilidad de deducir el modo de un token ni de renovar un enlace caducado con la misma referencia. No habilitar cobros reales.
 
+## Anticipo previsto (T10.323, D-146)
+
+`GET /barberias/:id/anticipo-previsto?servicioId&iniciaEn` dice, antes de reservar, si a quien consulta se le pedirá anticipo, con importe, saldo, minutos para pagar y fecha límite de devolución. Usa el mismo cálculo que la reserva, solo lee, no dice el motivo y admite 30 consultas por minuto y usuario. Al crear la cita sigue decidiendo `POST /citas`.
+
 ## Devoluciones y riesgo de ausencia
 
 - Cancela en plazo una cita pagada desde la app o cancélala como propietario en el panel. Si el cobro fue ese día en Ecuador, revisa el reverso en el detalle. Si el cobro fue otro día, revisa el caso pendiente y su plazo.

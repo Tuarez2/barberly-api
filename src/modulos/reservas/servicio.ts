@@ -1897,6 +1897,10 @@ interface ResultadoReprogramacion {
   fila: FilaCita;
   instante: Date;
   vencidas: Vencidas;
+  barberiaId: string;
+  // D-146: null si el servicio no cambio.
+  servicioAnteriorNombre: string | null;
+  clienteNombreCorto: string | null;
   cambioBarbero: boolean;
   anteriorIniciaEn: Date;
   anteriorUsuarioId: string;
@@ -1919,10 +1923,13 @@ function avisarReprogramacion(
     nuevoUsuarioId: string;
     // D-126: una cita PENDIENTE por anticipo no avisa a nadie al reprogramarse.
     confirmada: boolean;
+    // D-146: el servicio anterior cuando tambien cambio; sigue siendo un solo aviso.
+    servicioAnteriorNombre: string | null;
   },
 ): void {
   const {
     citaId,
+    servicioAnteriorNombre,
     servicioNombre,
     zona,
     anteriorIniciaEn,
@@ -1936,7 +1943,7 @@ function avisarReprogramacion(
   // anteriores de la cita (su «Cita confirmada» ya tiene otra fecha).
   rastrearAvisoSegundoPlano(retirarAvisosDeCita(clienteId, citaId));
   if (!confirmada) return;
-  const detalleAnterior = `${servicioNombre}, ${fechaLocal(anteriorIniciaEn, zona)}`;
+  const detalleAnterior = `${servicioAnteriorNombre ?? servicioNombre}, ${fechaLocal(anteriorIniciaEn, zona)}`;
   const detalleNuevo = `${servicioNombre}, ${fechaLocal(nuevaIniciaEn, zona)}`;
   const envios: Array<
     [
@@ -1944,7 +1951,10 @@ function avisarReprogramacion(
       {
         titulo: string;
         cuerpo: string;
-        datos: { tipo: 'CITA_CREADA' | 'CITA_CANCELADA'; citaId: string };
+        datos: {
+          tipo: 'CITA_CREADA' | 'CITA_CANCELADA' | 'CITA_SERVICIO_CAMBIADO';
+          citaId: string;
+        };
       },
     ]
   > = cambioBarbero
@@ -1969,11 +1979,17 @@ function avisarReprogramacion(
     : [
         [
           nuevoUsuarioId,
-          {
-            titulo: 'Cita reprogramada',
-            cuerpo: detalleNuevo,
-            datos: { tipo: 'CITA_CREADA', citaId },
-          },
+          servicioAnteriorNombre === null
+            ? {
+                titulo: 'Cita reprogramada',
+                cuerpo: detalleNuevo,
+                datos: { tipo: 'CITA_CREADA', citaId },
+              }
+            : {
+                titulo: 'Cita cambiada',
+                cuerpo: `${servicioAnteriorNombre} → ${servicioNombre} · ${fechaLocal(nuevaIniciaEn, zona)}`,
+                datos: { tipo: 'CITA_SERVICIO_CAMBIADO', citaId },
+              },
         ],
       ];
 
@@ -2005,6 +2021,7 @@ export async function reprogramarCita(
   if (!resultadoId.success) throw noEncontrado('No encontramos esa cita');
   const citaId = resultadoId.data.toLowerCase();
   const nuevoInicio = new Date(entrada.iniciaEn);
+  const servicioPedido = entrada.servicioId?.toLowerCase();
 
   for (let intento = 0; ; intento += 1) {
     const previa = await baseDatos.cita.findFirst({
@@ -2072,6 +2089,13 @@ export async function reprogramarCita(
           iniciaEn: true,
           terminaEn: true,
           duracionReserva: true,
+          precioReserva: true,
+          cliente: { select: { nombre: true, activo: true } },
+          servicio: { select: { nombre: true } },
+          pagos: {
+            where: { tipo: 'ANTICIPO', estado: 'APROBADO' },
+            select: { monto: true },
+          },
           barberia: {
             select: {
               id: true,
@@ -2104,6 +2128,10 @@ export async function reprogramarCita(
       ) {
         throw reprogramacionInvalida();
       }
+      // D-146: un servicioId igual al actual no es un cambio. Cambiar de servicio exige CONFIRMADA
+      // (RN-CS-A): la PENDIENTE tiene un cobro en curso por el importe del servicio reservado.
+      const cambiaServicio = servicioPedido !== undefined && servicioPedido !== actual.servicioId;
+      if (cambiaServicio && actual.estado !== 'CONFIRMADA') throw cambioServicioInvalido();
 
       // Plazo de cancelacion de la cita ACTUAL (RN-13, D-71): exacto en el limite vale.
       const limite = actual.iniciaEn.getTime() - plazoCancelacion(actual) * MS_MINUTO;
@@ -2116,10 +2144,9 @@ export async function reprogramarCita(
         );
       }
 
-      if (
-        nuevoInicio.getTime() === actual.iniciaEn.getTime() &&
-        destinoId === actual.perfilBarberoId
-      ) {
+      const cambiaHorario =
+        nuevoInicio.getTime() !== actual.iniciaEn.getTime() || destinoId !== actual.perfilBarberoId;
+      if (!cambiaHorario && !cambiaServicio) {
         throw new ErrorNegocio('DATOS_INVALIDOS', 422, 'Revisa los datos enviados', [
           { campo: 'iniciaEn', mensaje: 'Elige una fecha, hora o barbero diferente' },
         ]);
@@ -2149,53 +2176,79 @@ export async function reprogramarCita(
         select: {
           id: true,
           membresia: { select: { estado: true, usuarioId: true } },
-          servicios: { where: { servicioId: actual.servicioId }, select: { servicioId: true } },
+          servicios: {
+            where: { servicioId: cambiaServicio ? servicioPedido : actual.servicioId },
+            select: { servicioId: true },
+          },
         },
       });
       if (!destino) throw noEncontrado('No encontramos ese barbero');
       if (destino.membresia.estado !== 'ACTIVO') {
         throw new ErrorNegocio('RECURSO_INACTIVO', 409, 'Ese barbero ya no está disponible');
       }
+      const servicioNuevo = cambiaServicio
+        ? await tx.servicio.findFirst({
+            where: { id: servicioPedido, barberiaId: actual.barberiaId },
+            select: {
+              id: true,
+              nombre: true,
+              activo: true,
+              precio: true,
+              duracionMinutos: true,
+            },
+          })
+        : null;
+      if (cambiaServicio && !servicioNuevo) throw noEncontrado('No encontramos ese servicio');
+      if (servicioNuevo && !servicioNuevo.activo) {
+        throw new ErrorNegocio('RECURSO_INACTIVO', 409, 'Ese servicio ya no está disponible');
+      }
       if (destino.servicios.length === 0) {
         throw new ErrorNegocio('SERVICIO_NO_OFRECIDO', 422, 'Ese barbero no ofrece el servicio');
       }
+      if (servicioNuevo) exigirAnticipoCubierto(actual.pagos, servicioNuevo.precio);
 
       // RN-34: cancelar PENDIENTE vencidas del barbero destino antes de validar disponibilidad.
       const vencidas = await cancelarVencidas(tx, instante, [destinoId]);
 
-      validarFecha(actual.barberia, nuevoInicio, instante);
-      const nuevoFin = new Date(nuevoInicio.getTime() + actual.duracionReserva * MS_MINUTO);
-      const local = diaLocal(
-        DateTime.fromJSDate(nuevoInicio, { zone: actual.barberia.zonaHoraria }).startOf('day'),
-      );
-      const finDia = local.dia.plus({ days: 1 }).startOf('day');
-      const datos = await cargarRango(
-        tx,
-        actual.barberiaId,
-        [destinoId],
-        local.dia.toJSDate(),
-        finDia.toJSDate(),
-        instante,
-        citaId,
-      );
-      elegirBarbero([destinoId], local, finDia.toMillis(), datos, {
-        inicio: nuevoInicio.getTime(),
-        fin: nuevoFin.getTime(),
-      });
+      // RN-06 y RN-07 miran la hora nueva: cambiar solo el servicio no las vuelve a pedir.
+      if (cambiaHorario) validarFecha(actual.barberia, nuevoInicio, instante);
+      const duracion = servicioNuevo?.duracionMinutos ?? actual.duracionReserva;
+      const nuevoFin = new Date(nuevoInicio.getTime() + duracion * MS_MINUTO);
+      // Sin moverse y sin alargarse, la cita sigue cabiendo (como en PATCH /citas/:id/servicio).
+      if (cambiaHorario || nuevoFin.getTime() > actual.terminaEn.getTime()) {
+        const local = diaLocal(
+          DateTime.fromJSDate(nuevoInicio, { zone: actual.barberia.zonaHoraria }).startOf('day'),
+        );
+        const finDia = local.dia.plus({ days: 1 }).startOf('day');
+        const datos = await cargarRango(
+          tx,
+          actual.barberiaId,
+          [destinoId],
+          local.dia.toJSDate(),
+          finDia.toJSDate(),
+          instante,
+          citaId,
+        );
+        elegirBarbero([destinoId], local, finDia.toMillis(), datos, {
+          inicio: nuevoInicio.getTime(),
+          fin: nuevoFin.getTime(),
+        });
 
-      // RN-08: cruce con otra cita activa del cliente (excluye esta cita y NO cuenta maxCitasActivas).
-      const cruce = await tx.cita.findFirst({
-        where: {
-          clienteId: usuarioId,
-          id: { not: citaId },
-          iniciaEn: { lt: nuevoFin },
-          terminaEn: { gt: nuevoInicio },
-          ...filtroCitaActiva(instante),
-        },
-        select: { id: true },
-      });
-      if (cruce) {
-        throw new ErrorNegocio('CRUCE_DEL_CLIENTE', 409, 'Ya tienes una cita en ese horario');
+        // RN-08: cruce con otra cita activa del cliente (excluye esta cita y NO cuenta
+        // maxCitasActivas).
+        const cruce = await tx.cita.findFirst({
+          where: {
+            clienteId: usuarioId,
+            id: { not: citaId },
+            iniciaEn: { lt: nuevoFin },
+            terminaEn: { gt: nuevoInicio },
+            ...filtroCitaActiva(instante),
+          },
+          select: { id: true },
+        });
+        if (cruce) {
+          throw new ErrorNegocio('CRUCE_DEL_CLIENTE', 409, 'Ya tienes una cita en ese horario');
+        }
       }
 
       // La aceptacion original se conserva en auditoria. Tras mover la cita se mantiene el
@@ -2229,36 +2282,53 @@ export async function reprogramarCita(
               }
             : {}),
           perfilBarberoId: destinoId,
-          recordatorio24hEnviadoEn: null,
-          recordatorio1hEnviadoEn: null,
+          // RN-02, RN-03: el servicio nuevo congela su precio y duracion; notas, foto y pagos quedan.
+          ...(servicioNuevo
+            ? {
+                servicioId: servicioNuevo.id,
+                precioReserva: servicioNuevo.precio,
+                duracionReserva: servicioNuevo.duracionMinutos,
+              }
+            : {}),
+          ...(cambiaHorario
+            ? { recordatorio24hEnviadoEn: null, recordatorio1hEnviadoEn: null }
+            : {}),
         },
         select: SELECCION_CITA,
       });
 
-      await tx.registroAuditoria.create({
-        data: {
-          barberiaId: actual.barberiaId,
-          actorId: usuarioId,
-          accion: 'CITA_REPROGRAMADA',
-          tipoEntidad: 'Cita',
-          entidadId: citaId,
-          antes: {
-            perfilBarberoId: actual.perfilBarberoId,
-            iniciaEn: actual.iniciaEn.toISOString(),
-            terminaEn: actual.terminaEn.toISOString(),
+      if (cambiaHorario) {
+        await tx.registroAuditoria.create({
+          data: {
+            barberiaId: actual.barberiaId,
+            actorId: usuarioId,
+            accion: 'CITA_REPROGRAMADA',
+            tipoEntidad: 'Cita',
+            entidadId: citaId,
+            antes: {
+              perfilBarberoId: actual.perfilBarberoId,
+              iniciaEn: actual.iniciaEn.toISOString(),
+              terminaEn: actual.terminaEn.toISOString(),
+            },
+            despues: {
+              perfilBarberoId: destinoId,
+              iniciaEn: fila.iniciaEn.toISOString(),
+              terminaEn: fila.terminaEn.toISOString(),
+            },
           },
-          despues: {
-            perfilBarberoId: destinoId,
-            iniciaEn: fila.iniciaEn.toISOString(),
-            terminaEn: fila.terminaEn.toISOString(),
-          },
-        },
-      });
+        });
+      }
+      if (servicioNuevo) await auditarCambioServicio(tx, usuarioId, citaId, actual, fila);
 
       return {
         fila,
         instante,
         vencidas,
+        barberiaId: actual.barberiaId,
+        servicioAnteriorNombre: servicioNuevo ? actual.servicio.nombre : null,
+        clienteNombreCorto: actual.cliente
+          ? formatearNombreCorto(actual.cliente.nombre, actual.cliente.activo)
+          : null,
         cambioBarbero: destinoId !== actual.perfilBarberoId,
         anteriorIniciaEn: actual.iniciaEn,
         anteriorUsuarioId: actual.perfilBarbero.membresia.usuarioId,
@@ -2288,7 +2358,22 @@ export async function reprogramarCita(
         anteriorUsuarioId: resultado.anteriorUsuarioId,
         nuevoUsuarioId: resultado.nuevoUsuarioId,
         confirmada: resultado.fila.estado === 'CONFIRMADA',
+        servicioAnteriorNombre: resultado.servicioAnteriorNombre,
       });
+      if (resultado.servicioAnteriorNombre !== null) {
+        solicitarOfrecerHorariosLiberados();
+        // D-84: el cambio de servicio tambien queda en la bandeja del propietario.
+        avisarCambioServicioPropietario({
+          barberiaId: resultado.barberiaId,
+          citaId,
+          actorId: usuarioId,
+          clienteNombreCorto: resultado.clienteNombreCorto,
+          servicioAnterior: resultado.servicioAnteriorNombre,
+          servicioNuevo: resultado.fila.servicio.nombre,
+          iniciaEn: resultado.fila.iniciaEn,
+          zona: resultado.fila.barberia.zonaHoraria,
+        });
+      }
       return aCita(resultado.fila, resultado.instante);
     } catch (error) {
       if (esCruceDeCitas(error)) throw ERRORES_BARBERO.HORARIO_OCUPADO();
@@ -2322,6 +2407,62 @@ interface ResultadoCambioServicio {
 const cambioServicioInvalido = (
   mensaje = 'Solo puedes cambiar el servicio de una cita confirmada',
 ) => new ErrorNegocio('TRANSICION_INVALIDA', 409, mensaje);
+
+// RN-36 (D-83): el anticipo aprobado se descuenta del nuevo precio; si lo supera, se rechaza.
+function exigirAnticipoCubierto(
+  pagos: { monto: Prisma.Decimal }[],
+  precioNuevo: Prisma.Decimal,
+): void {
+  const anticipoPagado = pagos.reduce((suma, pago) => suma.plus(pago.monto), new Prisma.Decimal(0));
+  if (anticipoPagado.gt(precioNuevo)) {
+    throw new ErrorNegocio(
+      'ANTICIPO_SUPERA_PRECIO',
+      409,
+      'El anticipo pagado supera el precio de ese servicio',
+      { anticipoPagado: anticipoPagado.toFixed(2), precioNuevo: precioNuevo.toFixed(2) },
+    );
+  }
+}
+
+// §11.7 (D-83): auditoria "Cambio de servicio" con valor anterior y nuevo.
+async function auditarCambioServicio(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  citaId: string,
+  antes: {
+    barberiaId: string;
+    servicioId: string;
+    servicio: { nombre: string };
+    precioReserva: Prisma.Decimal;
+    duracionReserva: number;
+    terminaEn: Date;
+  },
+  fila: FilaCita,
+): Promise<void> {
+  await tx.registroAuditoria.create({
+    data: {
+      barberiaId: antes.barberiaId,
+      actorId,
+      accion: 'CITA_SERVICIO_CAMBIADO',
+      tipoEntidad: 'Cita',
+      entidadId: citaId,
+      antes: {
+        servicioId: antes.servicioId,
+        servicioNombre: antes.servicio.nombre,
+        precioReserva: antes.precioReserva.toFixed(2),
+        duracionReserva: antes.duracionReserva,
+        terminaEn: antes.terminaEn.toISOString(),
+      },
+      despues: {
+        servicioId: fila.servicio.id,
+        servicioNombre: fila.servicio.nombre,
+        precioReserva: fila.precioReserva.toFixed(2),
+        duracionReserva: fila.duracionReserva,
+        terminaEn: fila.terminaEn.toISOString(),
+      },
+    },
+  });
+}
 
 // D-105: el personal ya no cambia el servicio desde terminaEn; lo registra al completar la cita.
 const MENSAJE_CITA_TERMINADA = 'La cita ya terminó. Registra el servicio realizado al completarla.';
@@ -2527,22 +2668,7 @@ export async function cambiarServicioCita(
         throw new ErrorNegocio('SERVICIO_NO_OFRECIDO', 422, 'Ese barbero no ofrece el servicio');
       }
 
-      // RN-36 (D-83): el anticipo aprobado se descuenta del nuevo precio; si lo supera, se rechaza.
-      const anticipoPagado = actual.pagos.reduce(
-        (suma, pago) => suma.plus(pago.monto),
-        new Prisma.Decimal(0),
-      );
-      if (anticipoPagado.gt(servicioNuevo.precio)) {
-        throw new ErrorNegocio(
-          'ANTICIPO_SUPERA_PRECIO',
-          409,
-          'El anticipo pagado supera el precio de ese servicio',
-          {
-            anticipoPagado: anticipoPagado.toFixed(2),
-            precioNuevo: servicioNuevo.precio.toFixed(2),
-          },
-        );
-      }
+      exigirAnticipoCubierto(actual.pagos, servicioNuevo.precio);
 
       const nuevoTerminaEn = new Date(
         actual.iniciaEn.getTime() + servicioNuevo.duracionMinutos * MS_MINUTO,
@@ -2607,30 +2733,7 @@ export async function cambiarServicioCita(
         select: SELECCION_CITA,
       });
 
-      // §11.7 (D-83): auditoria "Cambio de servicio" con valor anterior y nuevo.
-      await tx.registroAuditoria.create({
-        data: {
-          barberiaId: actual.barberiaId,
-          actorId: usuarioId,
-          accion: 'CITA_SERVICIO_CAMBIADO',
-          tipoEntidad: 'Cita',
-          entidadId: citaId,
-          antes: {
-            servicioId: actual.servicioId,
-            servicioNombre: actual.servicio.nombre,
-            precioReserva: actual.precioReserva.toFixed(2),
-            duracionReserva: actual.duracionReserva,
-            terminaEn: actual.terminaEn.toISOString(),
-          },
-          despues: {
-            servicioId: servicioNuevo.id,
-            servicioNombre: servicioNuevo.nombre,
-            precioReserva: fila.precioReserva.toFixed(2),
-            duracionReserva: fila.duracionReserva,
-            terminaEn: fila.terminaEn.toISOString(),
-          },
-        },
-      });
+      await auditarCambioServicio(tx, usuarioId, citaId, actual, fila);
 
       return {
         fila,

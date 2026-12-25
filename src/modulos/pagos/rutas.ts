@@ -5,10 +5,12 @@ import {
   esquemaMarcarDevolucion,
   esquemaResponderDevolucion,
 } from '../../compartido/contrato';
+import { limitarAnticipoPrevistoPorUsuario } from '../../compartido/limites';
 import { autenticar, contextoBarberia, exigirRol, validar } from '../../compartido/middleware';
 import * as controlador from './controlador';
 import {
   esquemaAceptarAnticipo,
+  esquemaConsultaAnticipoPrevisto,
   esquemaEntradaCuentaPagos,
   esquemaPagina,
   esquemaRetorno,
@@ -22,6 +24,13 @@ rutasPagos.put(
   ...propietario,
   validar(esquemaEntradaCuentaPagos),
   controlador.conectar,
+);
+rutasPagos.get(
+  '/barberias/:id/anticipo-previsto',
+  autenticar,
+  limitarAnticipoPrevistoPorUsuario,
+  validar(esquemaConsultaAnticipoPrevisto, 'query'),
+  controlador.anticipoPrevisto,
 );
 rutasPagos.post(
   '/citas/:id/anticipo',

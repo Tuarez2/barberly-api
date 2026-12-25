@@ -23,6 +23,7 @@ import { Prisma } from '../../generado/prisma/client';
 import { reglasCompletas, reglasPublicas, SELECCION_REGLAS } from '../administracion/reglas';
 import { primerHorarioLibre, primerosTurnos } from '../reservas/servicio';
 import { proximasAperturas } from './proxima-apertura';
+import { repartirFotos } from './reparto-fotos';
 import type {
   BarberiaListada,
   BarberiaRegistrada,
@@ -717,6 +718,32 @@ export async function quitarFavorita(id: string, usuarioId: string): Promise<voi
   await baseDatos.favorito.deleteMany({ where: { usuarioId, barberiaId: idBarberia(id) } });
 }
 
+// D-146: tope por etiqueta; una barbería puede tener cientos de fotos.
+const FOTOS_POR_ETIQUETA = 20;
+
+// Las más recientes de cada etiqueta, de la más nueva a la más antigua (D-74: solo de perfiles con
+// portafolio público).
+async function fotosDeEtiquetas(barberiaId: string, etiquetas: string[]) {
+  if (etiquetas.length === 0) return [];
+  const perfiles = await baseDatos.perfilBarbero.findMany({
+    where: perfilDePortafolioPublico(barberiaId),
+    select: { id: true },
+  });
+  if (perfiles.length === 0) return [];
+  return baseDatos.$queryRaw<{ estilo: string; clave: string }[]>`
+    SELECT "estilo", "clave"
+    FROM (
+      SELECT "estilo", "clave", "creadaEn", "id",
+        ROW_NUMBER() OVER (PARTITION BY "estilo" ORDER BY "creadaEn" DESC, "id" DESC) AS fila
+      FROM "fotos_portafolio"
+      WHERE "barberiaId" = ${barberiaId}::uuid
+        AND "perfilBarberoId" IN (${Prisma.join(perfiles.map(({ id }) => Prisma.sql`${id}::uuid`))})
+        AND "estilo" IN (${Prisma.join(etiquetas)})
+    ) recientes
+    WHERE fila <= ${FOTOS_POR_ETIQUETA}
+    ORDER BY "creadaEn" DESC, "id" DESC`;
+}
+
 // BUS-06, HU-BUS-02, RN-21: servicios activos por nombre, sin paginar; precio como texto "25.00".
 // Tambien el propietario ve solo los activos (los inactivos son de Gestion).
 export async function listarServicios(
@@ -737,21 +764,10 @@ export async function listarServicios(
     },
   });
   const etiquetas = [...new Set(servicios.flatMap((servicio) => servicio.etiquetasEstilo))];
-  const fotos =
-    etiquetas.length === 0
-      ? []
-      : await baseDatos.fotoPortafolio.findMany({
-          where: {
-            barberiaId,
-            perfilBarbero: perfilDePortafolioPublico(barberiaId),
-            estilo: { in: etiquetas },
-          },
-          orderBy: [{ creadaEn: 'desc' }, { id: 'desc' }],
-          distinct: ['estilo'],
-          select: { estilo: true, clave: true },
-        });
-  const datos = servicios.map(({ etiquetasEstilo, precio, ...servicio }) => {
-    const foto = fotos.find(({ estilo }) => etiquetasEstilo.includes(estilo));
+  const fotos = await fotosDeEtiquetas(barberiaId, etiquetas);
+  const reparto = repartirFotos(servicios, fotos);
+  const datos = servicios.map(({ etiquetasEstilo: _etiquetas, precio, ...servicio }, indice) => {
+    const foto = reparto[indice];
     const urlMiniatura = foto ? urlPublicaArchivo(foto.clave) : null;
     return { ...servicio, precio: precio.toFixed(2), ...(urlMiniatura ? { urlMiniatura } : {}) };
   });

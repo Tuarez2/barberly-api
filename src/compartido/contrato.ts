@@ -2885,14 +2885,38 @@ export const esquemaCrearCita = z.strictObject(
 
 export type EntradaCrearCita = z.infer<typeof esquemaCrearCita>;
 
+// Anticipo antes de reservar, GET /barberias/:id/anticipo-previsto (T10.323, D-146): lo que se le
+// pedirá a quien consulta. No dice el motivo; al crear la cita decide el servidor.
+export const esquemaConsultaAnticipoPrevisto = z.strictObject({
+  servicioId: z.uuid({ error: 'servicioId debe ser un identificador válido' }),
+  iniciaEn: z.iso
+    .datetime({ offset: true, error: 'iniciaEn debe ser fecha y hora ISO 8601 con zona' })
+    .refine(enBloqueDeCita, 'iniciaEn debe caer en un bloque de 15 minutos (:00, :15, :30, :45)'),
+});
+export type EntradaConsultaAnticipoPrevisto = z.infer<typeof esquemaConsultaAnticipoPrevisto>;
+
+export const esquemaAnticipoPrevisto = z.discriminatedUnion('requiereAnticipo', [
+  z.object({ requiereAnticipo: z.literal(false) }),
+  z.object({
+    requiereAnticipo: z.literal(true),
+    monto: z.string().regex(/^\d+\.\d{2}$/),
+    saldo: z.string().regex(/^\d+\.\d{2}$/),
+    minutosParaPagar: z.number().int().positive(),
+    devolucionHastaEn: z.iso.datetime(),
+  }),
+]);
+export type AnticipoPrevisto = z.infer<typeof esquemaAnticipoPrevisto>;
+
 // Reprogramar cita, PATCH /citas/:id/reprogramar (RES-11, E4D.C, D-71). Solo el cliente duenio,
-// dentro del plazo de cancelacion, cambiando fecha/hora y opcionalmente barbero con el mismo servicio.
+// dentro del plazo de cancelacion, cambiando fecha/hora y opcionalmente barbero. Con servicioId
+// (D-146) cambia tambien el servicio de una cita CONFIRMADA, todo o nada.
 export const esquemaReprogramarCita = z.strictObject(
   {
     iniciaEn: z.iso
       .datetime({ offset: true, error: 'iniciaEn debe ser fecha y hora ISO 8601 con zona' })
       .refine(enBloqueDeCita, 'iniciaEn debe caer en un bloque de 15 minutos (:00, :15, :30, :45)'),
     barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+    servicioId: z.uuid({ error: 'servicioId debe ser un identificador válido' }).optional(),
   },
   {
     error: (problema) =>

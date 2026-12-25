@@ -1,12 +1,15 @@
 // Detalle publico, GET /barberias/:id, /barberias/:id/servicios y /barberias/:id/barberos
 // (T2.9, BUS-05 a BUS-08, HU-BUS-02, D-07, D-31, D-32).
 // La especificacion vive en docs/especificaciones/busqueda.md (Detalle, Servicios, Barberos y Dudas 4 a 7).
+import { randomUUID } from 'node:crypto';
+
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../app';
 import { baseDatos } from '../../compartido/base-datos';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
+import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import {
   crearBarberiaDePrueba,
   crearBarberoDePrueba,
@@ -716,6 +719,92 @@ describe('HU-BUS-02: GET /api/v1/barberias/:id/servicios (BUS-06)', () => {
       IDS_PRUEBA.servicioOtra,
     );
     expect(norte.map((servicio: { id: string }) => servicio.id)).toEqual([IDS_PRUEBA.servicioOtra]);
+  });
+});
+
+describe('D-146: fotos de los servicios sin repetir', () => {
+  const EXTRA = idPrueba(690);
+
+  beforeEach(async () => {
+    // «Barba» (fade) y «Corte clasico» (side-part) ya existen; «Afeitado» comparte etiquetas.
+    await baseDatos.servicio.create({
+      data: {
+        id: EXTRA,
+        barberiaId: CENTRO,
+        nombre: 'Corte y barba',
+        precio: '12.00',
+        duracionMinutos: 30,
+        etiquetasEstilo: ['fade', 'side-part'],
+      },
+    });
+  });
+
+  // `minutos` = antigüedad: a menor número, más reciente.
+  const foto = async (estilo: string, minutos: number) => {
+    const clave = `barberos/${IDS_PRUEBA.perfilBarbero}/portafolio-${randomUUID()}.jpg`;
+    await baseDatos.fotoPortafolio.create({
+      data: {
+        perfilBarberoId: IDS_PRUEBA.perfilBarbero,
+        barberiaId: CENTRO,
+        clave,
+        estilo,
+        consentimientoPor: IDS_PRUEBA.barbero,
+        consentimientoEn: AHORA,
+        creadaEn: new Date(AHORA.getTime() - minutos * 60_000),
+      },
+    });
+    return urlPublicaArchivo(clave);
+  };
+
+  const miniaturas = async () =>
+    Object.fromEntries(
+      (datos(await listarServicios(CENTRO)) as { nombre: string; urlMiniatura?: string }[]).map(
+        ({ nombre, urlMiniatura }) => [nombre, urlMiniatura],
+      ),
+    );
+
+  it('con una sola foto de la etiqueta, los dos servicios la comparten', async () => {
+    const unica = await foto('fade', 1);
+
+    const resultado = await miniaturas();
+
+    expect(resultado['Barba']).toBe(unica);
+    expect(resultado['Corte y barba']).toBe(unica);
+  });
+
+  it('con varias fotos cada servicio recibe una distinta, y siempre las mismas', async () => {
+    const reciente = await foto('fade', 1);
+    const anterior = await foto('fade', 2);
+
+    const primera = await miniaturas();
+    const segunda = await miniaturas();
+
+    expect(primera['Barba']).toBe(reciente);
+    expect(primera['Corte y barba']).toBe(anterior);
+    expect(segunda).toEqual(primera);
+  });
+
+  it('reparte para que nadie repita aunque haya que ceder la más reciente', async () => {
+    // «Corte y barba» va después y podría usar fade o side-part; «Corte clasico», solo side-part.
+    const fade = await foto('fade', 3);
+    const sidePart = await foto('side-part', 1);
+    const otroFade = await foto('fade', 4);
+
+    const resultado = await miniaturas();
+
+    expect(resultado['Barba']).toBe(fade);
+    expect(resultado['Corte clasico']).toBe(sidePart);
+    expect(resultado['Corte y barba']).toBe(otroFade);
+  });
+
+  it('el tope por etiqueta no deja sin foto a las etiquetas con pocas', async () => {
+    for (let indice = 1; indice <= 25; indice += 1) await foto('fade', indice);
+    const sidePart = await foto('side-part', 100);
+
+    const resultado = await miniaturas();
+
+    expect(resultado['Corte clasico']).toBe(sidePart);
+    expect(new Set(Object.values(resultado)).size).toBe(3);
   });
 });
 
