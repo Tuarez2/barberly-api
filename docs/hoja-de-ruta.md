@@ -349,6 +349,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.BE | `funcionalidad/tu-cuenta` | T10.275 a T10.281 | Tu cuenta (D-139): celular escrito como 09… en todos lados, Contraseña y Eliminar según cómo entra la cuenta y cambio de correo con enlace propio | — |
 | E4D.BF | `tarea/T10.287-pruebas-ligeras` | T10.287 | Pruebas con menos memoria y sin cuelgues: dos procesos fuera del CI, temporizadores de TanStack Query borrados al terminar y límite de tiempo en cada paso de `verificar.sh`; sin cambios de producto | — |
 | E4D.BG | `funcionalidad/cliente-sin-fallos` | T10.288 a T10.299 | Cliente sin fallos (D-140): buscador por servicios, botones que responden y avisan, tiempos límite, sesión que no se cierra por fallos, ubicación rápida, sin dobles toques y favoritas en orden | — |
+| E4D.BH | `funcionalidad/estados-que-se-leen` | T10.300 a T10.304 | Estados que se leen (D-141): sin aviso falso de dos personas, interruptor propio, paso Barbero claro, botón apagado en gris y «Cambiar de barbero» con disponibilidad; cambio solo en la app | — |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -657,6 +658,11 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.297 | App: Explorar, Ver todas y Mis citas al día al volver | D-138, D-140 | `funcionalidad/cliente-sin-fallos` | — | hecha |
 | T10.298 | Documentación de D-140 | D-140 | `funcionalidad/cliente-sin-fallos` | T10.288 a T10.297 | hecha |
 | T10.299 | App: hallazgos de la revisión (cola de favoritas por sesión, orden y «atrás» desde enlaces) | D-140 | `funcionalidad/cliente-sin-fallos` | T10.298 | hecha |
+| T10.300 | App: unir cajas solapadas y no decir «más de una persona» de lado | D-136, D-141, RN-27 | `funcionalidad/estados-que-se-leen` | T10.299 | hecha |
+| T10.301 | App: interruptor propio en Avisos y en Mi disponibilidad, con cambios en orden | NOT-07, D-141 | `funcionalidad/estados-que-se-leen` | T10.300 | hecha |
+| T10.302 | App: paso Barbero con «Cualquiera» marcada, selección en tinta y «Sus trabajos» | RES-02, D-141 | `funcionalidad/estados-que-se-leen` | T10.301 | hecha |
+| T10.303 | App: botón apagado en gris, y docs de D-141 | D-141 | `funcionalidad/estados-que-se-leen` | T10.302 | hecha |
+| T10.304 | App: «Cambiar de barbero» dice con quién es la cita y quién está libre; foto en Fecha y hora | RES-11, D-101, D-141 | `funcionalidad/estados-que-se-leen` | T10.303 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
