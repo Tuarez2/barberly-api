@@ -1021,6 +1021,7 @@ export async function listarHorarios(
 
 const SELECCION_PERSONAL = {
   id: true,
+  usuarioId: true,
   rol: true,
   estado: true,
   usuario: { select: { nombre: true, correo: true } },
@@ -1030,6 +1031,7 @@ const SELECCION_PERSONAL = {
       nombreVisible: true,
       archivoFoto: true,
       puedeEditarHorario: true,
+      atiende: true,
       servicios: { select: { servicioId: true }, orderBy: { servicioId: 'asc' } },
     },
   },
@@ -1053,9 +1055,12 @@ function filtroCitasFuturas(momento: Date): Prisma.CitaWhereInput {
   };
 }
 
-// El PerfilBarbero que se muestra: ninguno en INVITADO (aunque un ex barbero reinvitado lo conserve).
+// El PerfilBarbero que se muestra: ninguno en INVITADO (aunque un ex barbero reinvitado lo conserve)
+// ni en un PROPIETARIO que no atiende (D-150).
 function perfilVisible(fila: FilaPersonal): FilaPersonal['perfilBarbero'] {
-  return fila.estado === 'INVITADO' ? null : fila.perfilBarbero;
+  if (fila.estado === 'INVITADO') return null;
+  if (fila.rol === 'PROPIETARIO' && !fila.perfilBarbero?.atiende) return null;
+  return fila.perfilBarbero;
 }
 
 async function contarCitasFuturas(
@@ -1235,6 +1240,25 @@ export async function editarPersonal(
   }
 }
 
+async function verificarSinCitasFuturas(
+  tx: Prisma.TransactionClient,
+  perfilBarberoId: string,
+): Promise<void> {
+  const citas = await tx.cita.findMany({
+    where: { perfilBarberoId, ...filtroCitasFuturas(ahora()) },
+    orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
+    select: { id: true, iniciaEn: true },
+  });
+  if (citas.length > 0) {
+    throw new ErrorNegocio(
+      'BARBERO_CON_CITAS',
+      409,
+      'El barbero tiene citas futuras: cancélalas antes de desactivarlo',
+      citas.map((cita) => ({ id: cita.id, iniciaEn: cita.iniciaEn.toISOString() })),
+    );
+  }
+}
+
 // RN-25: desactivar a un barbero ACTIVO con citas futuras; D-08: al ultimo propietario ACTIVO.
 async function verificarDesactivacion(
   tx: Prisma.TransactionClient,
@@ -1254,25 +1278,14 @@ async function verificarDesactivacion(
     }
   }
   if (antes.perfilBarbero) {
-    const citas = await tx.cita.findMany({
-      where: { perfilBarberoId: antes.perfilBarbero.id, ...filtroCitasFuturas(ahora()) },
-      orderBy: [{ iniciaEn: 'asc' }, { id: 'asc' }],
-      select: { id: true, iniciaEn: true },
-    });
-    if (citas.length > 0) {
-      throw new ErrorNegocio(
-        'BARBERO_CON_CITAS',
-        409,
-        'El barbero tiene citas futuras: cancélalas antes de desactivarlo',
-        citas.map((cita) => ({ id: cita.id, iniciaEn: cita.iniciaEn.toISOString() })),
-      );
-    }
+    await verificarSinCitasFuturas(tx, antes.perfilBarbero.id);
   }
 }
 
 function auditablePersonal(fila: FilaPersonal): Record<string, string | boolean | string[] | null> {
   return {
     estado: fila.estado,
+    atiende: fila.perfilBarbero?.atiende ?? false,
     puedeEditarHorario: fila.perfilBarbero?.puedeEditarHorario ?? null,
     nombreVisible: fila.perfilBarbero?.nombreVisible ?? null,
     serviciosIds: fila.perfilBarbero
@@ -1307,6 +1320,28 @@ async function editarPersonalEnTransaccion(
   if (!antes) throw noEncontrado();
   const perfil = perfilVisible(antes);
 
+  // D-150 (T10.336): `atiende` solo aplica a la membresia PROPIETARIO propia de quien pide.
+  if (entrada.atiende !== undefined) {
+    if (antes.rol !== 'PROPIETARIO') {
+      throw personalInvalido('atiende', 'Solo aplica a un propietario');
+    }
+    if (antes.usuarioId !== contexto.usuarioId) {
+      throw new ErrorNegocio(
+        'ACCESO_DENEGADO',
+        403,
+        'Solo puedes activar o desactivar tu propio perfil de barbero',
+      );
+    }
+    if (entrada.atiende === true && entrada.estado === 'INACTIVO') {
+      throw personalInvalido('atiende', 'No puedes activar el perfil al desactivar la membresía');
+    }
+  }
+
+  const duenoAtendera =
+    antes.rol === 'PROPIETARIO' &&
+    (entrada.atiende === true ||
+      (entrada.atiende === undefined && antes.perfilBarbero?.atiende === true));
+
   const actualizaDatosPerfil =
     entrada.puedeEditarHorario !== undefined || entrada.nombreVisible !== undefined;
   const tocaPerfil = actualizaDatosPerfil || entrada.serviciosIds !== undefined;
@@ -1317,8 +1352,14 @@ async function editarPersonalEnTransaccion(
         : entrada.puedeEditarHorario !== undefined
           ? 'puedeEditarHorario'
           : 'nombreVisible';
-    if (antes.rol !== 'BARBERO') throw personalInvalido(campo, 'No aplica a un propietario');
-    if (!perfil) throw personalInvalido(campo, 'Todavía no tiene perfil de barbero');
+    if (antes.rol === 'PROPIETARIO') {
+      if (entrada.puedeEditarHorario !== undefined) {
+        throw personalInvalido('puedeEditarHorario', 'No aplica a un propietario');
+      }
+      if (!duenoAtendera) throw personalInvalido(campo, 'No aplica a un propietario');
+    } else if (!perfil) {
+      throw personalInvalido(campo, 'Todavía no tiene perfil de barbero');
+    }
   }
   if (entrada.estado === 'ACTIVO' && (antes.estado !== 'INACTIVO' || !antes.perfilBarbero)) {
     throw personalInvalido(
@@ -1326,9 +1367,17 @@ async function editarPersonalEnTransaccion(
       'Solo se reactiva a quien ya fue barbero aquí; a los demás invítalos de nuevo',
     );
   }
-  if (entrada.estado === 'ACTIVO' && perfil) {
-    await verificarCupoBarbero(tx, contexto.barberiaId);
-    await tx.perfilBarbero.update({ where: { id: perfil.id }, data: { atiende: true } });
+  if (entrada.estado === 'ACTIVO' && antes.perfilBarbero) {
+    // D-150: reactivar a un PROPIETARIO conserva su `atiende` y pide cupo solo si ya atendia.
+    if (antes.rol === 'BARBERO') {
+      await verificarCupoBarbero(tx, contexto.barberiaId);
+      await tx.perfilBarbero.update({
+        where: { id: antes.perfilBarbero.id },
+        data: { atiende: true },
+      });
+    } else if (antes.perfilBarbero.atiende) {
+      await verificarCupoBarbero(tx, contexto.barberiaId);
+    }
   }
   if (entrada.estado === 'INACTIVO' && antes.estado === 'ACTIVO') {
     await verificarDesactivacion(tx, antes, contexto.barberiaId);
@@ -1344,12 +1393,57 @@ async function editarPersonalEnTransaccion(
     if (existentes.length !== serviciosIds.length) throw noEncontrado();
   }
 
+  let perfilObjetivoId: string | null = perfil?.id ?? null;
+  let perfilCreadoEnEstaPeticion = false;
+
+  if (entrada.atiende === true) {
+    if (antes.perfilBarbero?.atiende === true) {
+      perfilObjetivoId = antes.perfilBarbero.id;
+      if (!antes.perfilBarbero.puedeEditarHorario) {
+        await tx.perfilBarbero.update({
+          where: { id: antes.perfilBarbero.id },
+          data: { puedeEditarHorario: true },
+        });
+      }
+    } else if (antes.perfilBarbero) {
+      await verificarCupoBarbero(tx, contexto.barberiaId);
+      await tx.perfilBarbero.update({
+        where: { id: antes.perfilBarbero.id },
+        data: { atiende: true, puedeEditarHorario: true },
+      });
+      perfilObjetivoId = antes.perfilBarbero.id;
+    } else {
+      await verificarCupoBarbero(tx, contexto.barberiaId);
+      const creado = await tx.perfilBarbero.create({
+        data: {
+          membresiaId: antes.id,
+          barberiaId: contexto.barberiaId,
+          nombreVisible: entrada.nombreVisible ?? antes.usuario.nombre,
+          puedeEditarHorario: true,
+          atiende: true,
+        },
+        select: { id: true },
+      });
+      perfilObjetivoId = creado.id;
+      perfilCreadoEnEstaPeticion = true;
+    }
+  } else if (entrada.atiende === false) {
+    if (antes.perfilBarbero?.atiende === true) {
+      await verificarSinCitasFuturas(tx, antes.perfilBarbero.id);
+      await tx.perfilBarbero.update({
+        where: { id: antes.perfilBarbero.id },
+        data: { atiende: false },
+      });
+    }
+    perfilObjetivoId = null;
+  }
+
   if (entrada.estado !== undefined && entrada.estado !== antes.estado) {
     await tx.membresia.update({ where: { id: antes.id }, data: { estado: entrada.estado } });
   }
-  if (actualizaDatosPerfil && perfil) {
+  if (actualizaDatosPerfil && perfilObjetivoId && !perfilCreadoEnEstaPeticion) {
     await tx.perfilBarbero.update({
-      where: { id: perfil.id },
+      where: { id: perfilObjetivoId },
       data: {
         ...(entrada.puedeEditarHorario !== undefined && {
           puedeEditarHorario: entrada.puedeEditarHorario,
@@ -1358,14 +1452,14 @@ async function editarPersonalEnTransaccion(
       },
     });
   }
-  if (serviciosIds !== undefined && perfil) {
+  if (serviciosIds !== undefined && perfilObjetivoId) {
     await tx.servicioBarbero.deleteMany({
-      where: { perfilBarberoId: perfil.id, barberiaId: contexto.barberiaId },
+      where: { perfilBarberoId: perfilObjetivoId, barberiaId: contexto.barberiaId },
     });
     if (serviciosIds.length > 0) {
       await tx.servicioBarbero.createMany({
         data: serviciosIds.map((servicioId) => ({
-          perfilBarberoId: perfil.id,
+          perfilBarberoId: perfilObjetivoId,
           servicioId,
           barberiaId: contexto.barberiaId,
         })),
@@ -1373,14 +1467,18 @@ async function editarPersonalEnTransaccion(
     }
   }
 
-  if (entrada.estado !== undefined || entrada.serviciosIds !== undefined) {
+  if (
+    entrada.estado !== undefined ||
+    entrada.serviciosIds !== undefined ||
+    entrada.atiende !== undefined
+  ) {
     await recalcularPublicada(tx, contexto.barberiaId);
   }
 
   const despues = await tx.membresia.findFirst({ where: donde, select: SELECCION_PERSONAL });
   if (!despues) throw noEncontrado();
   const campos = (
-    ['estado', 'puedeEditarHorario', 'nombreVisible', 'serviciosIds'] as const
+    ['estado', 'atiende', 'puedeEditarHorario', 'nombreVisible', 'serviciosIds'] as const
   ).filter((campo) => entrada[campo] !== undefined);
   const valoresAntes = auditablePersonal(antes);
   const valoresDespues = auditablePersonal(despues);

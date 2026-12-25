@@ -141,6 +141,8 @@ export async function cargarContexto(
     select: {
       id: true,
       nombreVisible: true,
+      atiende: true,
+      creadoEn: true,
       membresia: {
         select: { id: true, usuarioId: true, rol: true, estado: true, creadoEn: true },
       },
@@ -169,11 +171,14 @@ export async function cargarContexto(
       nombreVisible: fila.nombreVisible,
       membresia: {
         perfilBarberoId: fila.id,
+        barberiaId,
         membresiaId: fila.membresia.id,
         usuarioId: fila.membresia.usuarioId,
         rol: fila.membresia.rol,
         estado: fila.membresia.estado,
         creadoEn: fila.membresia.creadoEn,
+        atiende: fila.atiende,
+        perfilCreadoEn: fila.creadoEn,
       },
       horarios: fila.horariosAtencion,
     })),

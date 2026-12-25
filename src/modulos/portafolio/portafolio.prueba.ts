@@ -318,7 +318,7 @@ describe('D-74: subida de fotos al portafolio (POST)', () => {
     OPCIONES_LENTAS,
   );
 
-  it('permisos: solo el barbero dueno ACTIVO sube (propietario 403, companero/cliente/otra barberia 404, sin sesion 401)', async () => {
+  it('permisos: solo el barbero dueno o propietario en su propio perfil activo sube (ajeno/sin perfil/cliente/otra barberia 404, sin sesion 401)', async () => {
     const sinSesion = await request(app)
       .post(rutaPortafolio(CENTRO, CARLOS))
       .field('estilo', 'fade')
@@ -330,8 +330,8 @@ describe('D-74: subida de fotos al portafolio (POST)', () => {
       estilo: 'fade',
       consentimiento: 'true',
     });
-    expect(propietario.status).toBe(403);
-    expect(propietario.body.error.codigo).toBe('ACCESO_DENEGADO');
+    expect(propietario.status).toBe(404);
+    expect(propietario.body.error.codigo).toBe('NO_ENCONTRADO');
 
     const companero = await peticionSubir(CENTRO, CARLOS, USUARIO_LUIS, {
       estilo: 'fade',
@@ -800,7 +800,7 @@ describe('D-106: edición de una foto (PATCH)', () => {
       .expect(401);
 
     for (const [usuario, fotoId, estado] of [
-      [PROPIETARIO, propia.id, 403],
+      [PROPIETARIO, propia.id, 404],
       [USUARIO_LUIS, propia.id, 404],
       [USUARIO_CARLOS, ajena.id, 404],
       [USUARIO_CARLOS, randomUUID(), 404],

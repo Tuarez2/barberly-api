@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 
-import type { Cita, MisRedes } from '../../compartido/contrato';
+import type { Cita, ConsultaMisRedes, MisRedes, PerfilMisRedes } from '../../compartido/contrato';
 import { ErrorNegocio } from '../../compartido/errores';
 import { leerImagen } from '../../compartido/imagen-subida';
 import type {
@@ -86,14 +86,18 @@ export async function consultarMisRedes(
   req: Request,
   res: Response<RespuestaExito<MisRedes>>,
 ): Promise<void> {
-  res.json({ datos: await redes.consultarMisRedes(contextoDe(req)) });
+  const { perfil } = req.validado as ConsultaMisRedes;
+  res.json({ datos: await redes.consultarMisRedes(contextoDe(req), perfil) });
 }
 
 export async function guardarMisRedes(
   req: Request,
   res: Response<RespuestaExito<MisRedes>>,
 ): Promise<void> {
-  res.json({ datos: await redes.guardarMisRedes(contextoDe(req), req.validado as MisRedes) });
+  const perfil = res.locals.perfilRedes as PerfilMisRedes | undefined;
+  res.json({
+    datos: await redes.guardarMisRedes(contextoDe(req), req.validado as MisRedes, perfil),
+  });
 }
 
 // O4 (D-83): pausar o reactivar la barberia (solo PROPIETARIO).

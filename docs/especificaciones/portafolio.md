@@ -50,9 +50,9 @@ Referencia: DERCAS §9.2 y D-74.
 
 | Método | Ruta | Rol | Éxito |
 | --- | --- | --- | --- |
-| POST | `/api/v1/barberias/:id/barberos/:perfilId/portafolio` | Barbero dueño (`ACTIVO`) | 201 |
+| POST | `/api/v1/barberias/:id/barberos/:perfilId/portafolio` | Barbero dueño o Propietario con perfil propio activo (`ACTIVO`, D-150) | 201 |
 | GET | `/api/v1/barberias/:id/barberos/:perfilId/portafolio` | Autenticado (público o miembro `ACTIVO`) | 200 |
-| PATCH | `/api/v1/barberias/:id/portafolio/:fotoId` | Barbero dueño (`ACTIVO`) | 200 |
+| PATCH | `/api/v1/barberias/:id/portafolio/:fotoId` | Barbero dueño o Propietario con perfil propio activo (`ACTIVO`, D-150) | 200 |
 | DELETE | `/api/v1/barberias/:id/portafolio/:fotoId` | Barbero dueño o Propietario (`ACTIVO`) | 204 |
 | POST | `/api/v1/barberias/:id/portafolio/eliminar` | Barbero dueño o Propietario (`ACTIVO`) | 204 |
 | GET | `/api/v1/asesor-estilo/barberias` | Autenticado | 200 |
@@ -62,7 +62,7 @@ Referencia: DERCAS §9.2 y D-74.
 
 - **`POST /barberias/:id/barberos/:perfilId/portafolio`**:
   - Multipart (`multipart/form-data`, drenado en memoria hasta 10 MB como las demás subidas): `imagen` (JPEG/PNG <= 5 MB), `estilo` (`CodigoEstiloCorte`), `descripcion?` (trim, máx. 120, sin caracteres de control; vacío → `null`), `consentimiento` (debe ser exactamente `"true"`).
-  - Solo el barbero dueño (`rol === 'BARBERO'` y `perfilId === contexto.barberoId`). Propietario → `403 ACCESO_DENEGADO`; otro barbero o barbería ajena → `404 NO_ENCONTRADO`.
+  - Solo el dueño de ese `PerfilBarbero` activo (`BARBERO` o `PROPIETARIO` que atiende, con `perfilId === contexto.barberoId`, D-150). Sin perfil propio activo o sobre otro barbero / barbería ajena → `404 NO_ENCONTRADO`.
   - Dentro de la transacción: `SELECT id FROM perfiles_barbero WHERE id = :perfilId AND "barberiaId" = :id FOR UPDATE`, contar fotos existentes; si `>= 30` → `409 LIMITE_PORTAFOLIO` (borrando el archivo subido al almacén).
   - Auditoría: `PORTAFOLIO_FOTO_SUBIDA` en `RegistroAuditoria`.
   - Respuesta `201`: `{ datos: FotoPortafolioRespuesta }`.
@@ -76,7 +76,7 @@ Referencia: DERCAS §9.2 y D-74.
   - Borra fila y registra auditoría `PORTAFOLIO_FOTO_ELIMINADA` en transacción; tras commit elimina la clave en `AlmacenArchivos` (si falla, `registro.warn` con `clave` sin datos personales y responde `204`).
 - **`PATCH /barberias/:id/portafolio/:fotoId`** (D-106):
   - JSON estricto con al menos un campo de `{ estilo?, descripcion? }`. El estilo pertenece a `ESTILOS_CORTE`. La descripción se recorta, admite hasta 120 caracteres, excluye caracteres de control y se quita con `null` o texto vacío. Entrada inválida → `422 DATOS_INVALIDOS`.
-  - Solo el barbero dueño activo. Propietario → `403 ACCESO_DENEGADO`; foto inexistente, ajena o de otra barbería → `404 NO_ENCONTRADO`.
+  - Solo el dueño activo de ese `PerfilBarbero` (`BARBERO` o `PROPIETARIO` que atiende, D-150). Foto inexistente, de otro barbero o de otra barbería → `404 NO_ENCONTRADO`.
   - Edita los campos enviados y registra `PORTAFOLIO_FOTO_EDITADA` en la misma transacción. Devuelve `{ datos: FotoPortafolioRespuesta }` con la misma imagen y respaldo de consentimiento.
 - **`POST /barberias/:id/portafolio/eliminar`** (D-106):
   - JSON estricto `{ ids }` con 1 a 30 UUID únicos. Las diferencias de mayúsculas no hacen único un UUID. Entrada inválida → `422 DATOS_INVALIDOS`.

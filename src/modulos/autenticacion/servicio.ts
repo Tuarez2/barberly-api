@@ -840,14 +840,17 @@ export async function consultarPerfil(usuarioId: string): Promise<PerfilUsuario>
     terminosVigentes: usuario.versionTerminos === VERSION_TERMINOS_VIGENTE,
     versionTerminosVigente: VERSION_TERMINOS_VIGENTE,
     consentimientoIaEn: consentimientoVigente(usuario.consentimientoIaEn)?.toISOString() ?? null,
-    membresias: usuario.membresias.map((membresia) => ({
-      id: membresia.id,
-      rol: membresia.rol,
-      barberoId: membresia.rol === 'BARBERO' ? (membresia.perfilBarbero?.id ?? null) : null,
-      puedeEditarHorario:
-        membresia.rol === 'BARBERO' ? (membresia.perfilBarbero?.puedeEditarHorario ?? null) : null,
-      barberia: { id: membresia.barberia.id, nombre: membresia.barberia.nombre },
-    })),
+    membresias: usuario.membresias.map((membresia) => {
+      const perfilActivo =
+        membresia.perfilBarbero && membresia.perfilBarbero.atiende ? membresia.perfilBarbero : null;
+      return {
+        id: membresia.id,
+        rol: membresia.rol,
+        barberoId: perfilActivo?.id ?? null,
+        puedeEditarHorario: perfilActivo?.puedeEditarHorario ?? null,
+        barberia: { id: membresia.barberia.id, nombre: membresia.barberia.nombre },
+      };
+    }),
     pruebasIaRestantes: Math.max(0, configuracion.IA_LIMITE_PRUEBATELO_MENSUAL - pruebasMes),
     renuevaEn: renuevaEn.toISOString(),
     limitesIa: {
@@ -872,7 +875,7 @@ function consultarUsuarioPerfil(usuarioId: string) {
         select: {
           id: true,
           rol: true,
-          perfilBarbero: { select: { id: true, puedeEditarHorario: true } },
+          perfilBarbero: { select: { id: true, puedeEditarHorario: true, atiende: true } },
           barberia: { select: { id: true, nombre: true } },
         },
       },
@@ -952,12 +955,16 @@ export async function responderInvitacion(
         select: {
           ...SELECCION_INVITACION,
           barberiaId: true,
-          perfilBarbero: { select: { id: true } },
+          perfilBarbero: { select: { id: true, atiende: true } },
           usuario: { select: { nombre: true } },
         },
       });
       if (!actual) throw invitacionNoEncontrada();
-      if (aceptar) await verificarCupoBarbero(tx, actual.barberiaId);
+      // D-150: un propietario inactivo reinvitado conserva su rol PROPIETARIO; aceptar no crea ni
+      // activa un perfil de barbero, y solo pide cupo si ya tenia uno con atiende=true.
+      const requiereCupo =
+        aceptar && (actual.rol === 'BARBERO' || actual.perfilBarbero?.atiende === true);
+      if (requiereCupo) await verificarCupoBarbero(tx, actual.barberiaId);
 
       const fila = await tx.membresia.update({
         where: { id: actual.id },
@@ -966,23 +973,28 @@ export async function responderInvitacion(
       });
       let barberoId: string | null = null;
       if (aceptar) {
-        barberoId =
-          actual.perfilBarbero?.id ??
-          (
-            await tx.perfilBarbero.create({
-              data: {
-                membresiaId: actual.id,
-                barberiaId: actual.barberiaId,
-                nombreVisible: actual.usuario.nombre,
-                puedeEditarHorario: false,
-              },
-              select: { id: true },
-            })
-          ).id;
-        if (actual.perfilBarbero) {
-          await tx.perfilBarbero.update({ where: { id: barberoId }, data: { atiende: true } });
+        if (actual.rol === 'BARBERO') {
+          barberoId =
+            actual.perfilBarbero?.id ??
+            (
+              await tx.perfilBarbero.create({
+                data: {
+                  membresiaId: actual.id,
+                  barberiaId: actual.barberiaId,
+                  nombreVisible: actual.usuario.nombre,
+                  puedeEditarHorario: false,
+                },
+                select: { id: true },
+              })
+            ).id;
+          if (actual.perfilBarbero) {
+            await tx.perfilBarbero.update({ where: { id: barberoId }, data: { atiende: true } });
+          }
+          await recalcularPublicada(tx, actual.barberiaId);
+        } else if (actual.perfilBarbero?.atiende) {
+          barberoId = actual.perfilBarbero.id;
+          await recalcularPublicada(tx, actual.barberiaId);
         }
-        await recalcularPublicada(tx, actual.barberiaId);
       }
       await tx.registroAuditoria.create({
         data: {

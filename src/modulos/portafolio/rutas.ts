@@ -23,12 +23,12 @@ rutasPortafolio.post(
   controlador.analizarFoto,
 );
 
-// D-74: solo el barbero dueno ACTIVO sube fotos a su portafolio (propietario → 403; ajeno → 404).
+// D-74, D-150: el barbero dueno ACTIVO o propietario que atiende sube fotos solo a su propio perfil.
 rutasPortafolio.post(
   '/:id/barberos/:perfilId/portafolio',
   autenticar,
   contextoBarberia,
-  exigirRol('BARBERO'),
+  exigirRol('PROPIETARIO', 'BARBERO'),
   controlador.subirFoto,
 );
 
@@ -45,7 +45,7 @@ rutasPortafolio.patch(
   '/:id/portafolio/:fotoId',
   autenticar,
   contextoBarberia,
-  exigirRol('BARBERO'),
+  exigirRol('PROPIETARIO', 'BARBERO'),
   validar(esquemaEditarFotoPortafolio),
   controlador.editarFoto,
 );

@@ -8,9 +8,9 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | AUTENTICACION_REQUERIDA | 401 | Falta el token, es inválido, su sesión (`sid`) fue revocada o venció, o el usuario está inactivo (D-02, D-05, D-149) |
 | TOKEN_VENCIDO | 401 | El token de acceso venció, o `POST /usuarios/yo/sesiones/cerrar-otras` recibió un token heredado sin `sid` para forzar la renovación (D-149) |
 | REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta, cambiar el correo o cerrar sesiones tras cambiar/restablecer contraseña) sin un ID token de Firebase emitido recientemente (`auth_time <= 5 min`) (D-56, D-139, D-149) |
-| ACCESO_DENEGADO | 403 | El rol no permite la acción, o una ruta `/autenticacion/panel/*` llegó sin `Origin` válido de `ORIGENES_CORS` (D-149) |
+| ACCESO_DENEGADO | 403 | El rol no permite la acción, una ruta `/autenticacion/panel/*` llegó sin `Origin` válido de `ORIGENES_CORS` (D-149), otro propietario intentó cambiar `atiende` sobre la membresía de un compañero, o un barbero pidió `mis-redes?perfil=propietario` (D-150) |
 | PLAN_PRO_REQUERIDO | 403 | La función está disponible en Pro (D-95) |
-| LIMITE_BARBEROS | 409 | El plan no admite otra activación de barbero (D-96) |
+| LIMITE_BARBEROS | 409 | El plan no admite otra activación de barbero o propietario que atiende, o la suscripción está `SUSPENDIDA` (D-96, D-150) |
 | TERMINOS_PENDIENTES | 403 | El usuario no ha aceptado la versión vigente de Términos y Política de privacidad (D-53) |
 | NO_ENCONTRADO | 404 | Recurso inexistente o de otra barbería |
 | CORREO_REGISTRADO | 409 | El correo ya está vinculado con otra cuenta de Firebase (D-40) |
@@ -38,7 +38,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | LIMITE_PORTAFOLIO | 409 | El perfil del barbero ya alcanzó el máximo de 30 fotos en su portafolio (D-74) |
 | CANCELACION_TARDIA | 409 | Pasó el tiempo límite para cancelar |
 | TRANSICION_INVALIDA | 409 | La cita no puede cambiar a ese estado: estado final, completar o marcar ausencia antes del inicio, o cancelar por el personal una cita ya iniciada (D-41); corregir un pago que no es FINAL APROBADO (D-47); aprobar o rechazar un bloqueo que ya no está PENDIENTE (D-80); cambiar el servicio de una cita que no está `CONFIRMADA` (`PENDIENTE` o estado final, D-83) o que el personal intenta cambiar desde `terminaEn` (D-105) |
-| BARBERO_CON_CITAS | 409 | El barbero tiene citas futuras sin resolver |
+| BARBERO_CON_CITAS | 409 | El barbero (o propietario que deja de atender con `atiende: false`, D-150) tiene citas futuras sin resolver |
 | ULTIMO_PROPIETARIO | 409 | Se intenta desactivar o quitar al último propietario activo (CU-20 A3, D-08) |
 | PROPIETARIO_CON_BARBERIA_ACTIVA | 409 | No se puede eliminar la cuenta mientras sea propietario activo de una barbería activa (D-56) |
 | CUENTA_BARBERO_CON_CITAS | 409 | No se puede eliminar la cuenta mientras tenga citas futuras asignadas como barbero (D-56) |

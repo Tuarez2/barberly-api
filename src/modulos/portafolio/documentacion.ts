@@ -78,7 +78,8 @@ export const registrarPortafolio: RegistrarDocumentacion = (registro) => {
     method: 'post',
     path: '/barberias/{id}/barberos/{perfilId}/portafolio',
     tags: ['portafolio'],
-    summary: 'Subir una foto al portafolio del barbero (solo barbero dueño, máx. 30)',
+    summary:
+      'Subir una foto al portafolio del barbero (barbero dueño o propietario que atiende, máx. 30)',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosPerfil,
@@ -90,8 +91,10 @@ export const registrarPortafolio: RegistrarDocumentacion = (registro) => {
         content: { 'application/json': { schema: esquemaRespuestaFotoPortafolioDoc } },
       },
       401: respuestaError('AUTENTICACION_REQUERIDA o TOKEN_VENCIDO'),
-      403: respuestaError('ACCESO_DENEGADO (rol propietario) o TERMINOS_PENDIENTES'),
-      404: respuestaError('NO_ENCONTRADO (barbería inactiva/ajena o perfil de otro barbero)'),
+      403: respuestaError('TERMINOS_PENDIENTES'),
+      404: respuestaError(
+        'NO_ENCONTRADO (barbería inactiva/ajena, perfil ajeno o sin perfil activo)',
+      ),
       409: respuestaError('LIMITE_PORTAFOLIO (el perfil ya tiene 30 fotos)'),
       422: respuestaError(
         'DATOS_INVALIDOS (consentimiento distinto de "true", estilo, descripción o imagen inválida)',

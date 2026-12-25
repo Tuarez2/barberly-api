@@ -45,7 +45,7 @@ Fuente: DERCAS §4. El backend las aplica siempre. "propuesta" = valor configura
 | RN-22 | El precio es positivo con dos decimales; la duración es múltiplo de 15 entre 15 y 240 minutos. | DATOS_INVALIDOS |
 | RN-23 | Un barbero solo ofrece los servicios que el propietario le asignó. | SERVICIO_NO_OFRECIDO |
 | RN-24 | Cambiar el horario de atención no cancela citas; si una queda fuera, el sistema avisa al propietario con la lista. | — |
-| RN-25 | No se quita a un barbero con citas futuras sin reasignarlas o cancelarlas antes. | BARBERO_CON_CITAS |
+| RN-25 | No se quita a un barbero (ni un propietario deja de atender con `atiende: false`, D-150) con citas futuras sin reasignarlas o cancelarlas antes. | BARBERO_CON_CITAS |
 | RN-26 | Un día libre o bloqueo impide nuevas reservas pero no elimina las existentes. BARBERO_NO_DISPONIBLE cubre también el cierre de toda la barbería. | BARBERO_NO_DISPONIBLE |
 
 ## Asesor de estilo (§4.5)

@@ -129,10 +129,16 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       summary:
         method === 'get' ? 'Consultar mis redes profesionales' : 'Guardar mis redes profesionales',
       description:
-        'Solo la membresía activa del usuario autenticado. El propietario elige si sus redes aparecen en la ficha. Las redes guardadas por un barbero aparecen en su portafolio.',
+        'Solo la membresía activa del usuario autenticado. Con `?perfil=barbero` (D-150), un propietario que atiende lee y guarda las redes de su perfil de barbero sin pisar las de propietario; sin parámetro usa el rol de la membresía. Un barbero que pida `perfil=propietario` recibe 403.',
       security: SEGURIDAD_BEARER,
       request: {
         params: parametrosBarberia,
+        query: z.object({
+          perfil: z
+            .enum(['propietario', 'barbero'])
+            .optional()
+            .meta({ description: 'Objetivo de redes (por defecto según el rol, D-150)' }),
+        }),
         ...(method === 'put'
           ? {
               body: {
@@ -628,7 +634,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     tags: ['administracion'],
     summary: 'Activar, desactivar o editar a una persona del personal (ADM-03, ADM-04, ADM-12)',
     description:
-      'Solo el propietario. Al menos uno de `estado`, `serviciosIds`, `puedeEditarHorario` y `nombreVisible`. `estado` ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación. `serviciosIds` reemplaza el conjunto de servicios del barbero (de la barbería, activos o no; si falta alguno o es de otra barbería: NO_ENCONTRADO; ADM-03, RN-23). `serviciosIds`, `puedeEditarHorario` y `nombreVisible` solo aplican a barberos con PerfilBarbero. Desactivar a un barbero con citas futuras: BARBERO_CON_CITAS con `detalles` = [{ id, iniciaEn }] (RN-25, PO-10); al último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si algo falla no se aplica ningún campo. Si cambia `estado` o `serviciosIds`, recalcula `publicada` (D-07, RN-ADM-B). Audita PERSONAL_EDITADO.',
+      'Solo el propietario. Al menos uno de `estado`, `atiende`, `serviciosIds`, `puedeEditarHorario` y `nombreVisible`. `atiende` aplica solo sobre la propia membresía PROPIETARIO (D-150): `true` crea o reactiva su PerfilBarbero (verificando cupo del plan, con `puedeEditarHorario: true`), `false` lo apaga sin borrarlo si no tiene citas futuras (`BARBERO_CON_CITAS`). `estado` ACTIVO solo desde INACTIVO con PerfilBarbero (en un propietario conserva `atiende`); INACTIVO también cancela una invitación. `serviciosIds` y `nombreVisible` aplican a barberos con PerfilBarbero y a propietarios que atienden; `puedeEditarHorario` solo a barberos. Desactivar con citas futuras: BARBERO_CON_CITAS (RN-25); último propietario ACTIVO: ULTIMO_PROPIETARIO (D-08). Si cambia `estado`, `atiende` o `serviciosIds`, recalcula `publicada` (D-07, RN-ADM-B). Audita PERSONAL_EDITADO.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosPersonal,
