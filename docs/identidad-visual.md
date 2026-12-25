@@ -136,6 +136,12 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
   - Dentro de un formulario («¿Olvidaste tu contraseña?», «Olvidé mi contraseña») va `EnlaceFormulario`: `colorTinta`, subrayado, a la derecha del campo y con 44 puntos de área táctil como mínimo.
 - **`HojaPedirCuenta` (D-116):** `HojaInferior` con título destacado, texto, «Crear cuenta» como único botón primario, «Continuar con Google» secundario con borde `colorBordeSecundario` e `IconoGoogle`, y el enlace de dos tonos; sin «Ahora no». El aviso de Google, si lo hay, va sobre los botones.
 
+### Hoja con pie y desvanecido (D-144)
+
+- **`HojaInferior` con `pie`:** lo que va en `pie` queda fijo bajo el contenido, sobre el margen inferior seguro; solo el contenido se desplaza. Con poco contenido la hoja sigue siendo baja. Se usa cuando la acción de la hoja no puede quedar fuera de la vista: «Ver N barberías» en la hoja de filtros.
+- **`DesplazamientoDesvanecido`:** mientras quede contenido por debajo, los últimos 40 puntos se desvanecen hacia `colorFondo`. Lo usan la hoja con pie y la lista de servicios del barbero.
+- **Hoja de filtros de Explorar:** «Calificación» y «Favoritas» van juntas en «Solo mostrar», con «★ 4 o más» y «Mis favoritas»; en la fila rápida el chip es «★ 4+». El lector de pantalla sigue diciendo «Calificación 4 o más».
+
 ### Reglas de pantalla
 
 - Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
