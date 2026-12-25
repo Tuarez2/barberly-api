@@ -154,7 +154,7 @@ Responden 204 sin cuerpo y son idempotentes. `PUT` hace upsert de `(usuarioId, b
 
 ### GET /barberias/:id/servicios (BUS-06, HU-BUS-02, RN-21)
 
-`urlMiniatura` aparece cuando hay una foto pública del portafolio que coincide con una etiqueta del servicio (D-74, D-99).
+`urlMiniatura` aparece cuando hay una foto pública del portafolio que coincide con una etiqueta del servicio (D-74, D-99). Dos servicios no reciben la misma foto mientras quede otra de sus etiquetas, entre las 20 más recientes de cada una (D-146).
 
 Respuesta 200: `{ "datos": [{ "id", "nombre", "descripcion", "precio": "25.00", "duracionMinutos": 30 }], "meta": { "total": 1 } }`.
 
