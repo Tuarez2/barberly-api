@@ -674,8 +674,8 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.310 | App: cambiar servicio dice cómo quedaría la cita y si cabe | D-83, D-112, D-143 | `funcionalidad/lo-que-toca-hacer` | T10.309 | hecha |
 | T10.312 | App: servicios por precio, cuenta en horas hasta mañana, Ver todas sin conexión y docs de D-143 | D-101, D-143 | `funcionalidad/lo-que-toca-hacer` | T10.310 | hecha |
 | T10.313 | API: `radioKm`, `libreManana`, `calificacionMinima`, orden recomendado y «Mejor valoradas» sin ocultar | BUS-01, BUS-03, BUS-04, D-144 | `funcionalidad/cerca-y-libre` | T10.316 | hecha |
-| T10.314 | App: fila rápida y hoja de filtros con el mismo estado | BUS-03, BUS-04, RN-BUS-A, D-144 | `funcionalidad/cerca-y-libre` | T10.317 | pendiente |
-| T10.315 | App: orden al abrir, aviso de lejanía, sin resultados y hora de la tarjeta | BUS-01, D-144 | `funcionalidad/cerca-y-libre` | T10.314 | pendiente |
+| T10.314 | App: fila rápida y hoja de filtros con el mismo estado | BUS-03, BUS-04, RN-BUS-A, D-144 | `funcionalidad/cerca-y-libre` | T10.317 | hecha |
+| T10.315 | App: orden al abrir, aviso de lejanía, sin resultados y hora de la tarjeta | BUS-01, D-144 | `funcionalidad/cerca-y-libre` | T10.314 | hecha |
 | T10.316 | Docs: D-144, especificación de búsqueda, reglas, pantallas y hoja de ruta | D-144 | `funcionalidad/cerca-y-libre` | T10.312 | hecha |
 | T10.317 | API: aceptación de la política con la fecha límite vigente | PAG-02, D-143, D-144 | `funcionalidad/cerca-y-libre` | T10.313 | hecha |
 
