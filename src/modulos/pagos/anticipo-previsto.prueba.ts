@@ -207,6 +207,14 @@ describe('D-146: anticipo previsto', () => {
     expect(inactivo.body.error.codigo).toBe('RECURSO_INACTIVO');
   });
 
+  it('una barbería sin publicar responde NO_ENCONTRADO', async () => {
+    await baseDatos.barberia.update({ where: { id: barberiaId }, data: { publicada: false } });
+
+    const respuesta = await consultar().expect(404);
+
+    expect(respuesta.body.error.codigo).toBe('NO_ENCONTRADO');
+  });
+
   it('tiene límite por minuto y por usuario', async () => {
     for (let intento = 0; intento < LIMITE_ANTICIPO_PREVISTO_POR_MINUTO; intento += 1) {
       await consultar().expect(200);

@@ -358,4 +358,31 @@ describe('D-146: cambiar servicio y hora a la vez', () => {
     );
     await cambiar(original.id, { iniciaEn: hora('15:00'), servicioId: LARGO }, ANA).expect(404);
   });
+
+  it('RN-13: fuera de plazo no cambia ni la hora ni el servicio', async () => {
+    const original = await cita();
+    fijarAhora(new Date(hora('10:00').getTime() - 60_000));
+
+    const respuesta = await cambiar(original.id, {
+      iniciaEn: hora('15:00'),
+      servicioId: LARGO,
+    }).expect(409);
+
+    expect(respuesta.body.error.codigo).toBe('CANCELACION_TARDIA');
+    expect(await enBase(original.id)).toMatchObject({ servicioId: CORTE, iniciaEn: hora('10:00') });
+  });
+
+  it('RN-04: dos cambios a la vez al mismo hueco, solo entra uno', async () => {
+    const mia = await cita();
+    const ajena = await cita({ clienteId: ANA, iniciaEn: hora('11:00') });
+
+    const respuestas = await Promise.all([
+      cambiar(mia.id, { iniciaEn: hora('15:00'), servicioId: LARGO }),
+      cambiar(ajena.id, { iniciaEn: hora('15:30'), servicioId: LARGO }, ANA),
+    ]);
+
+    expect(respuestas.map((respuesta) => respuesta.status).sort()).toEqual([200, 409]);
+    const rechazada = respuestas.find((respuesta) => respuesta.status === 409)!;
+    expect(rechazada.body.error.codigo).toBe('HORARIO_OCUPADO');
+  });
 });
