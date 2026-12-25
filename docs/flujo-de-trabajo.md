@@ -9,7 +9,7 @@ Cómo avanza Barberly: una rama por tarea y un PR por funcionalidad (AGENTS.md),
 | Usuario (líder y revisor) | Elige la funcionalidad, aprueba el plan, prueba en el teléfono, revisa el PR y lo fusiona en GitHub | Commits o ramas a mano (salvo que quiera) |
 | Claude, sesión principal (`/funcionalidad`, `/tarea`) | Lee la tarea, propone el plan, programa el código y sus pruebas con las skills, verifica, crea las ramas, hace el commit de cada tarea, la une a su funcionalidad, publica la rama y abre el PR | Empezar sin OK, commit o merge en `main`, push a `main` o con `--force`, fusionar el PR |
 | Subagentes (`revisor-seguridad`, `qa-e2e`, `Explore`) | Revisar, verificar de punta a punta o buscar con contexto limpio, según `protocolo-subagente` (D-78) | Programar la tarea, crear ramas, commits, push |
-| CI (GitHub Actions) | Formato, `lint`, `typecheck` y `test` en cada PR | — |
+| CI (GitHub Actions) | Formato, `lint`, `typecheck` y `test` en cada PR (`pull_request`), en `workflow_dispatch` y en la revisión semanal (`schedule`, D-148); en PR solo de documentación valida formato sin `npm ci` | — |
 
 ## Conceptos
 
@@ -20,6 +20,7 @@ Cómo avanza Barberly: una rama por tarea y un PR por funcionalidad (AGENTS.md),
 
 - `main` siempre en verde. Solo entra código por PR con CI verde; nunca commits directos.
 - Un solo PR abierto a la vez.
+- **Un solo push por entrega (D-148):** se sube una sola vez al terminar la entrega y una sola vez por retoque, no por cada commit, para no gastar minutos de CI en ejecuciones intermedias.
 - Claude hace commit solo con `verificar.sh` en verde y `revisor-seguridad` sin Bloqueantes; nunca commit, merge ni push en `main`, ni push con `--force`, ni `gh pr merge` (lo bloquea el hook `proteger`, D-29).
 - Si la tarea no está en la hoja de ruta, primero se agrega.
 
