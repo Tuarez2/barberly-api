@@ -155,7 +155,7 @@ Ninguna abierta. Decidido (para el PR):
   - Personal fuera de plazo (o ya iniciada, aún `CONFIRMADA` y antes de `terminaEn`) → `200`; personal con `ahora = terminaEn` → `TRANSICION_INVALIDA` 409 y a `terminaEn - 1 ms` → `200` (D-105); el cliente no se ve afectado; cita en `PENDIENTE`, `COMPLETADA`, `CANCELADA` o `AUSENTE` (cliente o personal) → `TRANSICION_INVALIDA` 409; otra barbería o barbero no asignado → `NO_ENCONTRADO` 404.
   - Acortar duración libera el tramo y `ofrecerHorariosLiberados()` avisa a inscritos de la lista de espera; foto de referencia y notas intactas; auditoría `CITA_SERVICIO_CAMBIADO` y avisos correctos.
 
-## E4D.AB: Reserva Premium (pasos 3 y 4, D-110)
+## E4D.AB: Reserva Premium (pasos 3 y 4, D-110; ajustada por D-145)
 
 ### Reglas transversales
 - **`EncabezadoPaso` y la barra de progreso no cambian** (conservan su animación y `progresoPaso`, incluido el flujo desde el enlace del barbero de D-109).
@@ -164,17 +164,17 @@ Ninguna abierta. Decidido (para el PR):
 
 ### Paso 3 · Fecha y hora (`(cliente)/barberias/[id]/reserva/fecha-hora`)
 1. Encabezado y barra de pasos actuales; título «¿Cuándo te / *esperamos?*».
-2. **Tarjeta «tu reserva»** (`colorSuperficie`, borde 1 px, `radioOpcion`): avatar con inicial del barbero en latón suave (o su foto si tiene), servicio y duración en `cuerpoFuerte`, «con <barbero> · <barbería>» en `detalle` secundario (con Cualquiera disponible: «con quien esté disponible») y precio a la derecha en Fraunces 600 18 tabular.
+2. **Tarjeta «tu reserva»** (`colorSuperficie`, borde 1 px, `radioOpcion`): avatar con inicial del barbero (o su foto si tiene), nombre del servicio en `cuerpoFuerte`; debajo, en `detalle` secundario, «<duración> · con <barbero>» (con Cualquiera disponible: «<duración> · con quien esté disponible») con la duración sin partir (D-145) y, en otra línea, la barbería; precio a la derecha en Fraunces 600 18 tabular.
 3. **Tarjeta «Lo más pronto»** (borde latón al 45 %, fondo latón al 7–8 %, ícono rayo en `colorAcentoTexto`): etiqueta `bloque` en latón «LO MÁS PRONTO», debajo «Hoy, HH:mm» / «Mañana, HH:mm» / «Mié 23, HH:mm» en Fraunces 20 y botón píldora de contorno «Elegir» (pasa a «Elegida» si coincide con la selección actual) que selecciona ese día y esa hora. Sale del primer día con `libres > 0` y su `primerInicio`; si ningún día tiene huecos, la tarjeta no se muestra.
-4. Cabecera del calendario: mes del día visible en `bloque` secundario a la izquierda y, a la derecha con ícono de reloj, «Horas de la barbería» (`ayuda`).
-5. **Tira horizontal de días** (`DiaCalendario` extendido, 64×88, `radioTarjeta`): día corto arriba («HOY», «LUN»…), número en `numeroDia` e indicador inferior según `libres` y `cerrado`:
-   - `libres ≥ 8`: 3 puntos.
-   - `3 ≤ libres ≤ 7`: 2 puntos.
-   - `1 ≤ libres ≤ 2`: 1 punto en latón (`colorAcento`).
-   - `libres === 0` y `cerrado === false`: texto «Lleno» a opacidad 0,6; seleccionable para mostrar la tarjeta de lista de espera.
-   - `cerrado === true`: texto «Cerrado» a opacidad 0,4; no seleccionable.
-   - Día seleccionado: `coloresDeSeleccion` (los puntos toman el color del contenido). Etiqueta accesible descriptiva («martes 22, 12 horas libres» / «lunes 21, sin horas libres» / «viernes 25, cerrado»). Debajo, leyenda «● Muchos libres» (tinta) y «● Quedan pocos» (latón).
-6. **Bloques horarios del día elegido**: Mañana (antes de 12:00), Tarde (12:00 a 18:00) y Noche (desde 18:00), cada uno con ícono lineal en latón (amanecer, sol, luna), nombre en `bloque`, contador «N libres» / «1 libre» en `detalle` secundario y rejilla de 4 columnas de `ChipHora` (alto 48, `radioHora`, `hora` tabular) con `coloresDeSeleccion`. Solo se muestran los bloques que tienen horas.
+4. Cabecera del calendario: mes del día visible en `bloque` secundario a la izquierda y, a la derecha con ícono de reloj, «Horas de la barbería» (`ayuda`) solo si el reloj del teléfono difiere del de la barbería en la fecha elegida (D-145).
+5. **Tira horizontal de días** (`DiaCalendario` extendido, 64×88, `radioTarjeta`): día corto arriba («HOY», «LUN»…), número en `numeroDia` e indicador inferior según `libres` y `cerrado` (D-145, sin puntos ni leyenda):
+   - `1 ≤ libres ≤ 4`: «1 libre» / «N libres» en `colorAviso` (en el día seleccionado, el color de su texto).
+   - `libres ≥ 5`: nada.
+   - `libres === 0` y `cerrado === false`: texto «Lleno» (o «Tu cita», D-112) a opacidad 0,6; seleccionable para mostrar la tarjeta de lista de espera.
+   - `cerrado === true`: no seleccionable, a opacidad 0,4. `cerrado` significa que ningún candidato atiende: **sin barbero elegido**, texto «Cerrado»; **con barbero elegido**, «No está» si según `horarios` y `cierres` del detalle la barbería sí atiende ese día (le queda un hueco donde quepa el servicio, en bloques de 15 minutos; hoy, desde la anticipación mínima) y «Cerrado» si no.
+   - Si hay días «No está», bajo el calendario: «<nombre> no atiende algunos días.» y el enlace «Puedes elegir otro barbero» al paso Barbero (al reprogramar abre la hoja de barberos; sin enlace con barbero fijo por enlace o sin otro barbero para el servicio).
+   - Día seleccionado: `coloresDeSeleccion`. Etiqueta accesible descriptiva («martes 22 de diciembre, 3 horas libres» / «lunes 21 de diciembre, sin horas libres» / «viernes 25 de diciembre, cerrado» / «sábado 26 de diciembre, Byron Chiluisa no atiende»).
+6. **Bloques horarios del día elegido**: Por la mañana (antes de 12:00), Por la tarde (12:00 a 18:00) y Por la noche (desde 18:00), cada uno con ícono lineal en latón (amanecer, sol, luna), nombre en `bloque`, contador «N libres» / «1 libre» en `detalle` secundario y rejilla de 4 columnas de `ChipHora` (alto 48, `radioHora`, `hora` tabular) con `coloresDeSeleccion`. Solo se muestran los bloques que tienen horas.
 7. **Día lleno** (`cerrado === false && libres === 0`): tarjeta con borde discontinuo, «Este día está lleno» (`tituloEstado`), «{barbero} no tiene horas libres el <día>.» y botón de contorno «Avísame si se libera un horario» (lista de espera existente, confirmación y estado «Ya estás en la lista de espera» en `colorExito`). No se muestra en días `cerrado: true` (incluye hoy sin jornada restante).
 8. **Barra inferior** (`BarraInferior`): «TU CITA» (`bloque` secundario) y debajo fecha y hora en Fraunces 600 20 tabular (o «Elige una hora»), más botón primario «Continuar →» deshabilitado sin hora.
 - Al cambiar de día se borra la hora elegida. Se conservan la preselección por `fecha` (`HORARIO_LIBERADO`), el aviso `HORARIO_OCUPADO` al volver del Resumen, el modo sin conexión, el modo reprogramar y los estados de carga (esqueletos), error y vacío.
@@ -186,9 +186,9 @@ Ninguna abierta. Decidido (para el PR):
    - `Perforado` con dos muescas semicirculares de 24 en los bordes (color de fondo y borde 1 px).
    - Filas separadas por divisor de 1 px: «Servicio» (`ayuda` secundario) con «<servicio> · <duración>» (`cuerpoFuerte`) y «Cambiar»; «Te atiende» con avatar de 36, «<barbero> ★ <promedio> (<total>)» (o «Te asignamos uno al confirmar» con Cualquiera disponible) y «Cambiar».
    - Pie: «Total» y precio en Fraunces 600 26 tabular.
-3. **Avisos sin tarjeta** sobre el fondo con ícono lineal en latón: plazo de cancelación (`puedesCancelar*`) y forma de pago (`pagoEnBarberia` o `pagoPorConfirmar` según el anticipo).
+3. **Avisos sin tarjeta** sobre el fondo con ícono lineal: plazo de cancelación (`puedesCancelar*`) y forma de pago (`pagoEnBarberia` o `pagoPorConfirmar` según el anticipo). El plazo mira la hora actual y se actualiza con la pantalla abierta (D-145, RN-13): vencido, `Aviso` de espera «Con esta hora ya no podrás cancelar ni cambiarla desde la app»; a menos de una hora, «Solo puedes cancelar hasta las HH:mm»; si no, como antes. Si ya se conoce la ubicación y la barbería está a más de 50 km, sobre el ticket va «Esta barbería está a N km de ti.», sin pedir permiso (RN-BUS-A).
 4. **«Para tu barbero»** (`tituloSeccion`) con «Opcional. {barbero} lo verá antes de tu cita.»: campo «Notas» de 96 de alto con contador `0/200` alineado a la derecha, y debajo foto de referencia como botón de borde discontinuo («Agregar foto de referencia» / «Un corte que te guste o tu Pruébatelo»); con foto adjunta muestra miniatura de 56, «Foto adjunta · Se sube al confirmar» y «Quitar». Conserva preselección de Pruébatelo (D-72) y subida tras crear la cita (CU-07 A6).
-5. **Barra inferior**: «TOTAL» (`bloque`) y precio en Fraunces 600 24 a la izquierda, y «Confirmar cita» primario ocupando el resto. Conserva idempotencia (D2), regreso a paso 3 ante `HORARIO_OCUPADO` y demás rechazos.
+5. **Barra inferior**: «TU CITA» (`bloque`) con «Hoy, HH:mm» / «Mañana, HH:mm» / «Mar 29 dic, HH:mm» a la izquierda (el total queda en el ticket, D-145) y «Confirmar cita» primario ocupando el resto. Conserva idempotencia (D2), regreso a paso 3 ante `HORARIO_OCUPADO` y demás rechazos.
 
 ### Navegación «Cambiar» desde el Resumen
 - **Cambiar hora:** vuelve al paso 3 conservando la fecha y la hora seleccionadas.
@@ -201,7 +201,7 @@ Ninguna abierta. Decidido (para el PR):
 - **API día cerrado por horario o bloqueo:** dado un día sin horario de atención (barbería o barbero) o cubierto totalmente por un cierre/bloqueo de día completo, devuelve `disponible: false`, `cerrado: true`, `libres: 0`, `primerInicio: null`.
 - **API hoy con horas ya pasadas:** cuando ya pasaron todas las horas útiles de hoy (considerando `minutosMinAnticipacion` y duración del servicio), hoy devuelve `disponible: false`, `cerrado: true`, `libres: 0`, `primerInicio: null`, de modo que la app no ofrece lista de espera para un día ya terminado.
 - **API Cualquiera disponible:** sin `barberoId`, `libres` cuenta la unión sin duplicados de inicios libres de todos los candidatos activos que ofrecen el servicio, `primerInicio` es el menor inicio de esa unión y `cerrado` es `false` si al menos un candidato tiene jornada restante ese día.
-- **App paso 3:** los umbrales de puntos (`≥ 8`, `3–7`, `1–2`), «Lleno» (muestra tarjeta de lista de espera) y «Cerrado» (deshabilitado) coinciden con el contrato; «Lo más pronto» aparece solo cuando hay algún día con `libres > 0`, selecciona ese día y esa hora y pasa a «Elegida»; cambiar de día borra la hora elegida.
+- **App paso 3:** «N libres» solo con 1 a 4 horas, «Lleno» (muestra tarjeta de lista de espera) y «Cerrado» o «No está» (deshabilitados) según las reglas anteriores (D-145); «Lo más pronto» aparece solo cuando hay algún día con `libres > 0`, selecciona ese día y esa hora y pasa a «Elegida»; cambiar de día borra la hora elegida.
 - **App paso 4 y flujos:** los tres «Cambiar» cumplen las reglas anteriores (sin «Cambiar» barbero desde enlace del barbero); notas muestra contador `0/200`; foto muestra miniatura y «Quitar»; se conservan `HORARIO_OCUPADO`, Pruébatelo y «Quiero este corte».
 
 ## E4D.AD: Cruces propios del cliente en Fecha y hora (D-112)
