@@ -105,6 +105,8 @@ Fraunces solo para títulos cortos y momentos de marca. Nunca en párrafos, boto
 
 En la App 2.0 el precio de una opción y los totales de la barra inferior van en Fraunces 600 con números tabulares: son momentos de marca, no cifras de tablas.
 
+**Contadores (D-143):** DM Sans no trae cifras de ancho fijo (`tnum`; el «1» mide la mitad que el «0»), así que `tabular-nums` no tiene efecto con ella. Todo contador que cambia cada segundo usa `TextoConReloj`: cada cifra centrada en una celda del ancho de la más ancha, los dos puntos aparte, el sitio de la primera cifra conservado al perderla y la frase completa como un solo texto para el lector de pantalla, sin anunciarla cada segundo.
+
 ## 4. Forma y espacio
 
 - **Espaciado** (base 4): `espacio1` 4 · `espacio2` 8 · `espacio3` 12 · `espacio4` 16 · `espacio5` 24 · `espacio6` 32 · `espacio7` 48.
@@ -147,6 +149,8 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
   | `CANCELADA` | `error` | `colorError` (rojo) |
   | `COMPLETADA` | `neutro` | `colorTextoSecundario` |
   | `AUSENTE` | `neutro` | `colorTextoSecundario` |
+
+  Para el cliente, `PENDIENTE` se lee «Falta pagar» (D-143); el barbero ve «Pendiente».
 
 - **Horario del detalle (D-124):** tabla en una tarjeta con `colorSuperficie`, borde `colorBorde` y separadores; la fila de hoy va en negrita con la línea izquierda en `colorTinta` y sin fondo propio; sin latón ni rojo. «Primer turno» usa un punto `colorExito` (turno) o `colorTextoSecundario` (sin turnos) con el texto en `colorTinta`. Horas «09:00 a 20:00» con cifras tabulares. En la tarjeta de barbero, toda la superficie elige al barbero; «Trabajos» queda como botón propio en `colorTextoSecundario`.
 - **Reseñas del detalle (D-125):** tarjeta de resumen con la estrella y «4.8 · 8 reseñas» en `colorTinta`, y filas 5 a 1 con barra `colorAcentoTexto` sobre `colorBorde` (alto 6, proporcional al total) y cantidad en cifras tabulares; con letra grande las barras bajan. «Todas son de citas completadas en Barlis» en `colorTextoSecundario` con check. Filtro con el `Chip` de siempre. Fila de reseña: círculo de 40 (`colorSuperficie`, borde `colorBorde`) con la inicial en `colorTinta` o el ícono `usuario`; fecha a la derecha en `colorTextoSecundario`; estrellas `colorAcentoTexto`; «Tu reseña» en `colorTextoSecundario` con borde `colorBordeSecundario`; «Reservar este corte →» en `colorTinta` negrita (área táctil de 44) y botón de tres puntos de 44 con la hoja de opciones («Eliminar reseña» en `colorError`).

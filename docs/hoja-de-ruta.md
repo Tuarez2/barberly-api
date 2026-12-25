@@ -351,6 +351,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.BG | `funcionalidad/cliente-sin-fallos` | T10.288 a T10.299 | Cliente sin fallos (D-140): buscador por servicios, botones que responden y avisan, tiempos límite, sesión que no se cierra por fallos, ubicación rápida, sin dobles toques y favoritas en orden | — |
 | E4D.BH | `funcionalidad/estados-que-se-leen` | T10.300 a T10.304 | Estados que se leen (D-141): sin aviso falso de dos personas, interruptor propio, paso Barbero claro, botón apagado en gris y «Cambiar de barbero» con disponibilidad; cambio solo en la app | — |
 | E4D.BI | `funcionalidad/carga-y-movimiento` | T10.305 a T10.308 | Carga y movimiento (D-142): barbería al instante, listas sin parpadeo, fila de Contraseña fija, un solo movimiento y hojas que se cierran desde el asa; cambio solo en la app | — |
+| E4D.BJ | `funcionalidad/lo-que-toca-hacer` | T10.309, T10.310 y T10.312 | Lo que toca hacer (D-143): pagar el anticipo como acción principal, cambiar servicio sin sorpresas, servicios por precio y Ver todas sin conexión; cambio solo en la app | — |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -668,6 +669,9 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.306 | App: listas sin parpadeo y cascada de 4 pasos solo en la primera carga | BUS-06, D-142 | `funcionalidad/carga-y-movimiento` | T10.305 | hecha |
 | T10.307 | App: fila de «Contraseña» fija y «Un momento…» para el cliente | AUT-05, D-139, D-142 | `funcionalidad/carga-y-movimiento` | T10.306 | hecha |
 | T10.308 | App: un solo movimiento, cerrar hojas desde el asa, y docs de D-142 | D-26, D-142 | `funcionalidad/carga-y-movimiento` | T10.307 | hecha |
+| T10.309 | App: pagar el anticipo es lo principal del detalle y «Falta pagar» para el cliente | PAG-02, D-89, D-143 | `funcionalidad/lo-que-toca-hacer` | T10.308 | hecha |
+| T10.310 | App: cambiar servicio dice cómo quedaría la cita y si cabe | D-83, D-112, D-143 | `funcionalidad/lo-que-toca-hacer` | T10.309 | hecha |
+| T10.312 | App: servicios por precio, cuenta en horas hasta mañana, Ver todas sin conexión y docs de D-143 | D-101, D-143 | `funcionalidad/lo-que-toca-hacer` | T10.310 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 
