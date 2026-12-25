@@ -115,12 +115,12 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 
 | Pantalla | Nodo | Ruta del panel | Endpoints |
 | --- | --- | --- | --- |
-| Inicio de sesión | 67:172 | `/iniciar-sesion` | Firebase y `POST /autenticacion/firebase` (D-40) |
-| Registro | 67:286 | `/registro` | Firebase y `POST /autenticacion/firebase` con `aceptarTerminos` (D-40, D-53) |
+| Inicio de sesión | 67:172 | `/iniciar-sesion` | Firebase y `POST /autenticacion/panel/firebase` con cookie HttpOnly (D-40, D-147, D-149) |
+| Registro | 67:286 | `/registro` | Firebase y `POST /autenticacion/panel/firebase` con `aceptarTerminos` y cookie HttpOnly (D-40, D-53, D-147, D-149) |
 | Términos de uso (pública) | — | `/terminos` | — (texto legal LOPDP, D-53) |
 | Política de privacidad (pública) | — | `/privacidad` | — (texto legal LOPDP, D-53) |
 | Eliminar cuenta (pública, Google Play) | — | `/eliminar-cuenta` | — (instrucciones de eliminación, D-56) |
-| Acciones de cuenta Firebase (pública, verificación y restablecimiento) | — | `/accion-cuenta` | Firebase `applyActionCode` (también `verifyAndChangeEmail`, D-139), `verifyPasswordResetCode` y `confirmPasswordReset` con la configuración fija del panel (D-81) |
+| Acciones de cuenta Firebase (pública, verificación y restablecimiento) | — | `/accion-cuenta` | Firebase `applyActionCode` (`verifyEmail`, `verifyAndChangeEmail`, D-139), `verifyPasswordResetCode`, `confirmPasswordReset` y `POST /autenticacion/cerrar-sesiones` con la configuración fija del panel (D-81, D-149) |
 | Sin acceso (usuario sin membresía de propietario) | — | `/sin-acceso` | `GET /usuarios/yo` |
 | Registrar barbería | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
@@ -151,7 +151,7 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Pagos | 19:1366 | `/pagos` | `GET /barberias/:id/pagos?desde&hasta&barberoId&metodo` |
 | Corregir pago | 19:1426 | `/pagos/:id` | `PATCH /pagos/:id` (D-47); los datos salen de la lista |
 | Estadísticas | 19:1581 | `/estadisticas` | `GET /barberias/:id/estadisticas`, `GET /barberias/:id/estadisticas/demanda`, `GET /barberias/:id/estadisticas/exportar`, `GET /barberias/:id/estadisticas/resumen-semanal` (D-85) |
-| Perfil | 19:1482 | `/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion` |
+| Perfil | 19:1482 | `/perfil` | `GET /usuarios/yo`, `POST /usuarios/yo/sesiones/cerrar-otras`, `POST /autenticacion/panel/cerrar-sesion` (D-149) |
 | Ficha del cliente (D-82) | — | `/clientes/:clave` | `GET /barberias/:id/clientes/:clave` |
 | Enlace público del QR (D-82) | — | `/b/:barberiaId` | — (pública sin sesión ni API; abre `barlis://barberias/:id` o Google Play) |
 | Enlace público del QR del barbero (D-109) | — | `/b/:barberiaId/barbero/:perfilId` | — (cero llamadas a la API y cero datos. Abre `barlis://barberias/:barberiaId/barberos/:perfilId` o Google Play). |

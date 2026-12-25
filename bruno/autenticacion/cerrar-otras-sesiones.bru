@@ -1,0 +1,29 @@
+meta {
+  name: Cerrar otras sesiones
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{urlBase}}/usuarios/yo/sesiones/cerrar-otras
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebaseReciente}}"
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  D-149 (T10.334). Autenticado + idToken reciente (auth_time <= 5 min) del mismo usuario. Revoca todas las sesiones salvo el sid actual y borra sus dispositivos push.
+}

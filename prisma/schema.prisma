@@ -497,20 +497,31 @@ model Pago {
   @@map("pagos")
 }
 
-// Cada fila es una sesion (D-04); el token se guarda solo como hash.
+// Tipo de cliente de una sesion de renovacion (D-149).
+enum ClienteSesion {
+  APP
+  PANEL
+}
+
+// Cada fila es un token dentro de una sesion identificada por `sesionId` (D-04, D-149); el token se guarda solo como hash.
 model TokenRenovacion {
-  id            String    @id @default(uuid()) @db.Uuid
-  usuarioId     String    @db.Uuid
-  tokenHash     String    @unique @db.Char(64)
-  expiraEn      DateTime  @db.Timestamptz(3)
-  revocadoEn    DateTime? @db.Timestamptz(3)
-  dispositivo   String?   @db.VarChar(100)
-  creadoEn      DateTime  @default(now()) @db.Timestamptz(3)
-  actualizadoEn DateTime  @updatedAt @db.Timestamptz(3)
+  id            String        @id @default(uuid()) @db.Uuid
+  usuarioId     String        @db.Uuid
+  sesionId      String        @default(uuid()) @db.Uuid
+  cliente       ClienteSesion @default(APP)
+  tokenHash     String        @unique @db.Char(64)
+  iniciadaEn    DateTime      @default(now()) @db.Timestamptz(3)
+  expiraEn      DateTime      @db.Timestamptz(3)
+  revocadoEn    DateTime?     @db.Timestamptz(3)
+  dispositivo   String?       @db.VarChar(100)
+  creadoEn      DateTime      @default(now()) @db.Timestamptz(3)
+  actualizadoEn DateTime      @updatedAt @db.Timestamptz(3)
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId])
+  @@index([sesionId])
+  @@index([expiraEn])
   @@map("tokens_renovacion")
 }
 

@@ -1,0 +1,24 @@
+meta {
+  name: Panel — Renovar sesión con cookie
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{urlBase}}/autenticacion/panel/renovar
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: http://localhost:5173
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.tokenAcceso: isString
+}
+
+docs {
+  D-149 (T10.332). Exige Origin en ORIGENES_CORS y la cookie HttpOnly del panel. Rota la cookie (12 h inactividad / 7 d máximo) o entrega tokenAcceso en ventana de gracia de 30 s.
+}

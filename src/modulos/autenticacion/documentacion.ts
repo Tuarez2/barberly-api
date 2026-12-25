@@ -8,6 +8,7 @@ import {
   esquemaAceptarTerminos,
   esquemaCambioCorreo,
   esquemaCanjeFirebase,
+  esquemaCerrarSesiones,
   esquemaCorreoVerificacion,
   esquemaEdicionPerfil,
   esquemaEliminarCuenta,
@@ -24,7 +25,9 @@ import {
   esquemaRespuestaPerfil,
   esquemaRespuestaRecuperacionDoc,
   esquemaRespuestaRenovacion,
+  esquemaRespuestaRenovacionPanel,
   esquemaRespuestaSesionFirebase,
+  esquemaRespuestaSesionPanel,
   esquemaTokenSesion,
 } from './esquemas';
 
@@ -152,7 +155,7 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
     tags: ['autenticacion'],
     summary: 'Cerrar la sesión de este dispositivo (AUT-03)',
     description:
-      'Revoca solo ese token de renovación si es del usuario. Responde 204 también si ya estaba revocado, no existe o es de otro usuario (D-17).',
+      'Revoca solo esa sesión si pertenece al usuario. Responde 204 también si ya estaba revocada, no existe o es de otro usuario (D-17, D-149).',
     security: SEGURIDAD_BEARER,
     request: cuerpoToken,
     responses: {
@@ -161,6 +164,126 @@ export const registrarAutenticacion: RegistrarDocumentacion = (registro) => {
         'AUTENTICACION_REQUERIDA o TOKEN_VENCIDO: falta el token de acceso o no sirve',
       ),
       422: respuestaError('DATOS_INVALIDOS: los detalles dicen qué campo falla'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/autenticacion/panel/firebase',
+    tags: ['autenticacion'],
+    summary: 'Canjear el ID token de Firebase para el panel web con cookie HttpOnly (D-149)',
+    description:
+      'Exige cabecera Origin presente en ORIGENES_CORS. Verifica el ID token igual que /autenticacion/firebase y entrega el token de renovación exclusivamente en una cookie HttpOnly, SameSite=Strict, Path=/api/v1/autenticacion/panel (en producción Secure y nombre __Secure-barlis_panel). Vence a las 12 h de la última renovación y a los 7 días de iniciada, lo que ocurra primero.',
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaCanjeFirebase.meta({ id: 'EntradaCanjeFirebasePanel' }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Sesión del panel abierta (cookie de renovación en Set-Cookie)',
+        content: { 'application/json': { schema: esquemaRespuestaSesionPanel } },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA: token mal formado, vencido, de otro proyecto, o usuario inactivo',
+      ),
+      403: respuestaError(
+        'CORREO_NO_VERIFICADO o ACCESO_DENEGADO (Origin ausente o fuera de ORIGENES_CORS)',
+      ),
+      409: respuestaError(
+        'CORREO_REGISTRADO: ese correo ya está vinculado con otra cuenta de Firebase',
+      ),
+      422: respuestaError('DATOS_INVALIDOS: los detalles dicen qué campo falla'),
+      429: respuestaError('DEMASIADAS_SOLICITUDES: límite de canjes por IP'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/autenticacion/panel/renovar',
+    tags: ['autenticacion'],
+    summary: 'Renovar el token de acceso del panel usando la cookie HttpOnly (D-149)',
+    description:
+      'Exige Origin en ORIGENES_CORS y la cookie de sesión del panel. Rota la cookie conservando sesionId e iniciadaEn (máx. 12 h de inactividad y 7 días absolutos). Si el token fue rotado hace <= 30 s y la sesión sigue vigente, responde con un tokenAcceso nuevo sin rotar ni tocar la cookie; si fue rotado hace > 30 s, revoca toda la sesión.',
+    responses: {
+      200: {
+        description: 'Token de acceso renovado',
+        content: { 'application/json': { schema: esquemaRespuestaRenovacionPanel } },
+      },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA: cookie ausente, vencida, revocada o usuario inactivo (limpia la cookie)',
+      ),
+      403: respuestaError('ACCESO_DENEGADO: Origin ausente o fuera de ORIGENES_CORS'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/autenticacion/panel/cerrar-sesion',
+    tags: ['autenticacion'],
+    summary: 'Cerrar la sesión del panel web con la cookie HttpOnly (D-149)',
+    description:
+      'Exige Origin en ORIGENES_CORS. Funciona solo con la cookie, revoca la sesión si existe, responde 204 y borra siempre la cookie.',
+    responses: {
+      204: { description: 'Sesión del panel cerrada y cookie eliminada' },
+      403: respuestaError('ACCESO_DENEGADO: Origin ausente o fuera de ORIGENES_CORS'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/autenticacion/cerrar-sesiones',
+    tags: ['autenticacion'],
+    summary: 'Revocar todas las sesiones tras restablecer contraseña (D-149)',
+    description:
+      'Ruta pública con límite por IP. Exige un idToken de Firebase reciente (auth_time <= 5 min). Revoca todas las sesiones del usuario y borra sus dispositivos push. Responde 204 sin revelar si la cuenta existe.',
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaCerrarSesiones.meta({ id: 'EntradaCerrarTodasSesiones' }),
+          },
+        },
+      },
+    },
+    responses: {
+      204: { description: 'Sesiones cerradas (respuesta neutra si la cuenta no existe)' },
+      401: respuestaError('REAUTENTICACION_REQUERIDA: idToken inválido o > 5 min'),
+      422: respuestaError('DATOS_INVALIDOS: falta idToken o campo extra'),
+      429: respuestaError('DEMASIADAS_SOLICITUDES: límite por IP'),
+    },
+  });
+
+  registro.registerPath({
+    method: 'post',
+    path: '/usuarios/yo/sesiones/cerrar-otras',
+    tags: ['autenticacion'],
+    summary: 'Cerrar todas las sesiones salvo la actual (D-149)',
+    description:
+      'Autenticado y con idToken reciente del mismo usuario (auth_time <= 5 min). Revoca todas las sesiones del usuario salvo el sid actual y borra sus dispositivos push. Si el token de acceso no lleva sid responde TOKEN_VENCIDO para que el cliente renueve. Lista blanca de TERMINOS_PENDIENTES.',
+    security: SEGURIDAD_BEARER,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: esquemaCerrarSesiones.meta({ id: 'EntradaCerrarOtrasSesiones' }),
+          },
+        },
+      },
+    },
+    responses: {
+      204: { description: 'Demás sesiones revocadas y dispositivos push eliminados' },
+      401: respuestaError(
+        'AUTENTICACION_REQUERIDA, TOKEN_VENCIDO (token vencido o sin sid) o REAUTENTICACION_REQUERIDA',
+      ),
+      422: respuestaError('DATOS_INVALIDOS: falta idToken o campo extra'),
     },
   });
 

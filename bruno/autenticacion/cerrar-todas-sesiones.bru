@@ -1,0 +1,25 @@
+meta {
+  name: Cerrar todas las sesiones (tras restablecer clave)
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{urlBase}}/autenticacion/cerrar-sesiones
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebaseReciente}}"
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  D-149 (T10.334). Público con límite por IP + idToken reciente (auth_time <= 5 min). Revoca todas las sesiones y borra dispositivos push; responde 204 sin revelar si la cuenta existe.
+}

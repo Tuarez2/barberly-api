@@ -1,0 +1,31 @@
+meta {
+  name: Panel — Canjear ID token de Firebase
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{urlBase}}/autenticacion/panel/firebase
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: http://localhost:5173
+}
+
+body:json {
+  {
+    "idToken": "{{idTokenFirebase}}",
+    "dispositivo": "panel web"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.datos.tokenAcceso: isString
+}
+
+docs {
+  D-149 (T10.332). Exige Origin en ORIGENES_CORS. Entrega el token de renovación exclusivamente en cookie HttpOnly (barlis_panel en dev, __Secure-barlis_panel en prod).
+}

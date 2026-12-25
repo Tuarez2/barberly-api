@@ -11,6 +11,7 @@ const UN_MINUTO_MS = 60 * 1000;
 const UNA_HORA_MS = 60 * 60 * 1000;
 
 const almacenCanjeFirebasePorIp = new MemoryStore();
+const almacenCerrarSesionesPorIp = new MemoryStore();
 const almacenCorreoCuentaPorIp = new MemoryStore();
 const almacenInvitacionesPorBarberia = new MemoryStore();
 const almacenLibreHoyPorUsuario = new MemoryStore();
@@ -127,6 +128,20 @@ export const limitarAnticipoPrevistoPorUsuario = rateLimit({
   legacyHeaders: false,
   identifier: 'anticipo-previsto-usuario',
   keyGenerator: (req) => req.usuario?.id ?? 'anonimo',
+  handler: (_req, _res, next) => {
+    next(demasiadasSolicitudes());
+  },
+});
+
+// D-149: limite por IP para POST /autenticacion/cerrar-sesiones (publico).
+export const limitarCerrarSesionesPorIp = rateLimit({
+  windowMs: UNA_HORA_MS,
+  limit: configuracion.FIREBASE_CANJE_LIMITE_POR_IP,
+  store: almacenCerrarSesionesPorIp,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  identifier: 'cerrar-sesiones-ip',
+  keyGenerator: (req) => `ip:${ipKeyGenerator(req.ip ?? 'desconocida')}`,
   handler: (_req, _res, next) => {
     next(demasiadasSolicitudes());
   },
@@ -270,6 +285,7 @@ export const limitarCuentaPorUsuario = rateLimit({
 export function reiniciarLimites(): void {
   void almacenCuentaPorUsuario.resetAll();
   void almacenCanjeFirebasePorIp.resetAll();
+  void almacenCerrarSesionesPorIp.resetAll();
   void almacenCorreoCuentaPorIp.resetAll();
   void almacenInvitacionesPorBarberia.resetAll();
   void almacenLibreHoyPorUsuario.resetAll();
