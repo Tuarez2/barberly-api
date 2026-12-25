@@ -105,6 +105,8 @@ Fraunces solo para títulos cortos y momentos de marca. Nunca en párrafos, boto
 
 En la App 2.0 el precio de una opción y los totales de la barra inferior van en Fraunces 600 con números tabulares: son momentos de marca, no cifras de tablas.
 
+**Contadores (D-143):** DM Sans no trae cifras de ancho fijo (`tnum`; el «1» mide la mitad que el «0»), así que `tabular-nums` no tiene efecto con ella. Todo contador que cambia cada segundo usa `TextoConReloj`: cada cifra centrada en una celda del ancho de la más ancha, los dos puntos aparte, el sitio de la primera cifra conservado al perderla y la frase completa como un solo texto para el lector de pantalla, sin anunciarla cada segundo.
+
 ## 4. Forma y espacio
 
 - **Espaciado** (base 4): `espacio1` 4 · `espacio2` 8 · `espacio3` 12 · `espacio4` 16 · `espacio5` 24 · `espacio6` 32 · `espacio7` 48.
