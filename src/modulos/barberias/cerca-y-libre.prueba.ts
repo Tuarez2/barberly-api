@@ -337,6 +337,26 @@ describe('D-144: libreManana', () => {
   });
 });
 
+describe('D-144: los filtros nuevos no muestran barberías sin publicar o pausadas', () => {
+  it.each([
+    ['radioKm', { ...AQUI, radioKm: 25 }],
+    ['calificacionMinima', { calificacionMinima: 4 }],
+    ['libreManana', { libreManana: 'true' }],
+  ])('%s', async (_, consulta) => {
+    const datos: Datos = { km: 1, resenas: ['4.50', 5] };
+    await barberia('A la vista', datos);
+    const oculta = await barberia('Sin publicar', datos);
+    const pausada = await barberia('Pausada', datos);
+    await baseDatos.barberia.update({ where: { id: oculta.id }, data: { publicada: false } });
+    await baseDatos.barberia.update({
+      where: { id: pausada.id },
+      data: { visibleParaClientes: false },
+    });
+
+    expect(await nombres(consulta)).toEqual(['A la vista']);
+  });
+});
+
 describe('D-144: la hora libre con filtro de servicio', () => {
   const servicios = [
     { nombre: 'Corte', precio: '8.00', duracionMinutos: 30 },

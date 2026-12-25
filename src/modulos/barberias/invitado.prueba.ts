@@ -428,6 +428,18 @@ describe('D-115: límites por IP solo para invitados', () => {
     expect(conSesion.status).toBe(200);
   });
 
+  it('D-144: sin sesión, libreManana comparte con libreHoy el cupo por IP', async () => {
+    configuracion.PROXIES_CONFIABLES = 1;
+    const pedir = (filtro: string) =>
+      request(app).get(`${RUTA}?${filtro}=true`).set('X-Forwarded-For', '198.51.100.7');
+
+    for (let i = 0; i < 30; i += 1) {
+      expect((await pedir(i % 2 ? 'libreHoy' : 'libreManana')).status).toBe(200);
+    }
+
+    expect((await pedir('libreManana')).status).toBe(429);
+  });
+
   it('sin proxies confiables un X-Forwarded-For inventado no cambia de cupo', async () => {
     configuracion.PROXIES_CONFIABLES = 0;
     const libreHoy = (ip: string) =>
