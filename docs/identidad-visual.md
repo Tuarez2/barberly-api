@@ -215,6 +215,8 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 | `resorteSuave` | amortiguación 18, rigidez 180 | Hojas inferiores y tarjetas |
 | `resorteFirme` | amortiguación 20, rigidez 320 | Botones y chips al presionar |
 | `escalonado` | 40 ms entre elementos | Listas que entran en cascada |
+| `pasosCascada` | 4 | Pasos como máximo de una cascada (D-142) |
+| `opacidadAtenuada` | 0,45 | Lista anterior mientras llega la nueva (D-142) |
 | `escalaPresionado`, `opacidadPresionado` | 0,97 · 0,10 | Tacto en Boton, Tarjeta, FilaOpcion y Chip |
 | `perspectivaTicket`, `giroTicket` | 1000 · 75° | Posición inicial del ticket |
 | `giroSello`, `escalaEntradaSello` | −8° · 1,4 | Sello RESERVADO |
@@ -229,6 +231,10 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 - Las cifras de Hoy cuentan desde cero durante `duracionCifras`. Una cita elegible vibra al cruzar 72 puntos hacia cualquier lado y ejecuta la acción al soltarla.
 - Las entradas generales desvanecen y suben 8 px. Reanimated mueve y funde las superficies mediante transformaciones y opacidad.
 - **Carga de pantallas:** esqueletos con un brillo suave en lugar de spinners.
+- **Cascada (D-142):** solo en la primera carga de una lista y con `pasosCascada` pasos como máximo; los demás entran con el último. Al deslizar o filtrar, las tarjetas aparecen sin retraso.
+- **Lista que se actualiza (D-142):** al filtrar o buscar, la anterior queda con `opacidadAtenuada` y sin poder tocarse hasta que llega la nueva, que empieza arriba.
+- **Entre pantallas del cliente (D-142):** un solo movimiento, `slide_from_right`. El detalle de barbería usa su fundido: entra en 240 ms y sale en `duracionRapida`.
+- **Cerrar una hoja (D-142):** se arrastra hacia abajo desde la zona del asa, de 44 puntos de alto. La hoja sigue al dedo, se cierra al pasar 100 puntos o con un tirón, y vuelve con `resorteSuave` si se suelta antes. Mientras guarda no se cierra. Con reducir movimiento vuelve sin rebote.
 - **Botón en espera (D-140):** al instante muestra un indicador giratorio pequeño del color del texto y la acción en curso («Guardando…», «Reservando…»), sin pulso de opacidad y sin cambiar de ancho ni de alto. Sin un texto propio conserva el suyo con el indicador. Con reducir movimiento el indicador queda quieto. El lector de pantalla lo anuncia una vez.
 - **Área táctil (D-140):** fija y sobre todo el botón; la escala de `escalaPresionado` se aplica solo a lo que se ve.
 - **Accesibilidad.** Con reducir movimiento activo, se muestra directamente el estado final. El tono al tocar cambia de inmediato y las vibraciones se mantienen.
