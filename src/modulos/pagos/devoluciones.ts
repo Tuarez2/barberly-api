@@ -362,6 +362,7 @@ async function eventosPorPago(
       accion: { in: ['POLITICA_ANTICIPO_ACEPTADA', 'DEVOLUCION_ANTICIPO', 'ANTICIPO_REEMBOLSADO'] },
     },
     select: { entidadId: true, accion: true, despues: true },
+    orderBy: { creadoEn: 'asc' },
   });
   for (const fila of filas) {
     if (!fila.entidadId) continue;
@@ -374,12 +375,13 @@ async function eventosPorPago(
 
 function aCaso(pago: Caso, eventos: Eventos, instante: Date): Devolucion {
   const filas = eventos.get(pago.id) ?? [];
-  const politicaOriginal = filas.find(
-    (fila) => fila.accion === 'POLITICA_ANTICIPO_ACEPTADA',
-  )?.despues;
+  // D-144: puede haber más de una aceptación (reprogramar); vale la última.
+  const aceptada = filas
+    .filter((fila) => fila.accion === 'POLITICA_ANTICIPO_ACEPTADA')
+    .at(-1)?.despues;
   const politica = esquemaPoliticaAnticipo.safeParse(
-    politicaOriginal && typeof politicaOriginal === 'object' && 'politica' in politicaOriginal
-      ? politicaOriginal.politica
+    aceptada && typeof aceptada === 'object' && 'politica' in aceptada
+      ? aceptada.politica
       : pago.cita.politicaAnticipo,
   );
   const estado = pago.devolucionEstado!;
