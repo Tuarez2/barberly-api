@@ -316,7 +316,7 @@ describe('BUS-04 (RN-BUS-B): mejor valoradas', () => {
     });
   }
 
-  it('A (5.0, 2 resenas), B (4.6, 5) y C (4.9, 3): sale [C, B] y A queda excluida', async () => {
+  it('A (5.0, 2 resenas), B (4.6, 5) y C (4.9, 3): sale [C, B] y A al final, sin ocultarla', async () => {
     await crearABC();
     await valorar(idPrueba(701), '5.00', 2);
     await valorar(idPrueba(702), '4.60', 5);
@@ -324,8 +324,8 @@ describe('BUS-04 (RN-BUS-B): mejor valoradas', () => {
 
     const respuesta = await listar({ orden: 'valoracion' });
 
-    expect(nombres(respuesta)).toEqual(['C Sin pin', 'B Media']);
-    expect(respuesta.body.meta).toEqual({ pagina: 1, limite: 10, total: 2 });
+    expect(nombres(respuesta)).toEqual(['C Sin pin', 'B Media', 'A Cercana']);
+    expect(respuesta.body.meta).toEqual({ pagina: 1, limite: 10, total: 3 });
   });
 
   it('desempata por totalResenas descendente y luego por nombre', async () => {
@@ -360,8 +360,8 @@ describe('BUS-04 (RN-BUS-B): mejor valoradas', () => {
 
     const respuesta = await listar({ orden: 'valoracion', lat: LAT, lng: LNG });
 
-    expect(nombres(respuesta)).toEqual(['B Media', 'A Cercana']);
-    expect(filas(respuesta).map((fila) => fila.distanciaKm)).toEqual([5, 1]);
+    expect(nombres(respuesta)).toEqual(['B Media', 'A Cercana', 'C Sin pin']);
+    expect(filas(respuesta).map((fila) => fila.distanciaKm)).toEqual([5, 1, null]);
   });
 });
 

@@ -36,17 +36,20 @@ La barbería debe estar activa y no pausada. Para una barbería sin publicar, se
 
 Exige `Authorization: Bearer <token de acceso>`; cualquier rol ve el mismo listado. Consulta (`esquemaConsultaBarberias` de `src/compartido/contrato.ts`, sin parámetros extra):
 
-| Parámetro   | Regla                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| `q`         | 1 a 80 caracteres; cada palabra (máximo 6) en el nombre, la dirección o un servicio activo     |
-| `servicio`  | Igual que `q`, contra el nombre de un Servicio activo de la barbería (sin repetir la barbería) |
-| `abierta`   | `true`: solo las abiertas ahora; `false` o ausente: todas                                      |
-| `orden`     | `nombre` (por defecto), `cercania` (exige `lat` y `lng`) o `valoracion` (mínimo 3 reseñas)     |
-| `lat`,`lng` | Siempre juntos, números en `-90..90` y `-180..180`; solo calculan `distanciaKm`                |
-| `favoritas` | `true`: solo las marcadas por el usuario (siguen publicadas y activas)                         |
-| `libreHoy`  | `true`: solo con un horario libre hoy (ver límite abajo)                                       |
-| `pagina`    | Entero desde 1; por defecto 1                                                                  |
-| `limite`    | Entero de 1 a 50; por defecto 10                                                               |
+| Parámetro            | Regla                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `q`                  | 1 a 80 caracteres; cada palabra (máximo 6) en el nombre, la dirección o un servicio activo     |
+| `servicio`           | Igual que `q`, contra el nombre de un Servicio activo de la barbería (sin repetir la barbería) |
+| `abierta`            | `true`: solo las abiertas ahora; `false` o ausente: todas                                      |
+| `orden`              | `nombre` (por defecto), `recomendado`, `cercania` (exige `lat` y `lng`) o `valoracion` (D-144) |
+| `lat`,`lng`          | Siempre juntos, números en `-90..90` y `-180..180`; calculan `distanciaKm`, radio y orden      |
+| `favoritas`          | `true`: solo las marcadas por el usuario (siguen publicadas y activas)                         |
+| `libreHoy`           | `true`: solo con un horario libre hoy (ver límite abajo)                                       |
+| `libreManana`        | `true`: solo con un horario libre mañana; no va junto con `libreHoy` (D-144)                   |
+| `radioKm`            | Entero de 1 a 100; exige `lat` y `lng`; excluye las que no tienen coordenadas                  |
+| `calificacionMinima` | 1 a 5 con un decimal; promedio redondeado a un decimal y 3 reseñas o más                       |
+| `pagina`             | Entero desde 1; por defecto 1                                                                  |
+| `limite`             | Entero de 1 a 50; por defecto 10                                                               |
 
 Respuesta 200:
 
@@ -64,6 +67,7 @@ Respuesta 200:
       "esFavorita": false,
       "distanciaKm": 1.2,
       "proximoHorarioHoy": "2026-12-04T20:30:00.000Z",
+      "proximoHorarioManana": null,
       "abreEn": null,
       "precioDesde": "8.00"
     }
@@ -76,11 +80,11 @@ Respuesta 200:
 - Búsqueda con `unaccent` de PostgreSQL en los dos lados e `ILIKE`; `%`, `_` y `\` del texto se escapan y se buscan literales. La consulta es `$queryRaw` con `Prisma.sql` etiquetada: nunca se concatena el texto.
 - `abierta` (D-31) se calcula en la `zonaHoraria` de cada barbería con el horario general (`perfilBarberoId` nulo) del día de hoy (0 = domingo): apertura inclusive, cierre y pausa exclusivos, y sin un Bloqueo de toda la barbería que cubra el instante. Los horarios y bloqueos de barberos no cuentan.
 - `urlPortada` se genera al leer con `urlPublicaArchivo` de `src/compartido/urls-archivos.ts` y es `null` sin portada; nunca se expone `archivoPortada`. Mientras no exista `AlmacenArchivos`, apunta a `/api/v1/almacen/<clave>`.
-- `q` busca cada palabra en `nombre`, `direccion` y los nombres de servicios activos (D-140). Orden, distancia (Haversine) y paginación de `nombre`, `cercania` y `valoracion` ocurren en SQL (`Prisma.sql`); sin coordenadas van al final (RN-BUS-B). `lat` y `lng` son parámetros de la consulta: no se guardan ni llegan al registro (solo `req.path`) ni a la auditoría (RN-BUS-A); los mensajes de validación no repiten sus valores.
-- `proximoHorarioHoy`: primer hueco de hoy (día local de la barbería) en ISO UTC o `null`, solo para las barberías de la página. Usa `primerHorarioHoy` de `reservas/servicio.ts` (mismo cálculo de disponibilidad, Cualquiera disponible) con el servicio activo más corto de un barbero activo; hasta 5 cálculos en paralelo.
+- `q` busca cada palabra en `nombre`, `direccion` y los nombres de servicios activos (D-140). Orden, distancia (Haversine) y paginación de todos los órdenes ocurren en SQL (`Prisma.sql`). `recomendado`: hasta 25 km, abiertas, cerradas y pausadas, cada grupo por distancia; más lejos, solo por distancia; sin coordenadas, al final por nombre; sin `lat` ni `lng` es `nombre`. `valoracion` no oculta: las de menos de 3 reseñas van al final por nombre (RN-BUS-B). `lat` y `lng` son parámetros de la consulta: no se guardan ni llegan al registro (solo `req.path`) ni a la auditoría (RN-BUS-A); los mensajes de validación no repiten sus valores.
+- `proximoHorarioHoy`: primer hueco de hoy (día local de la barbería) en ISO UTC o `null`, solo para las barberías de la página. Usa `primerHorarioLibre` de `reservas/servicio.ts` (mismo cálculo de disponibilidad, Cualquiera disponible) con el servicio activo más corto de un barbero activo (con `servicio`, el más corto que coincide). `proximoHorarioManana` es lo mismo para mañana y solo llega con `libreManana=true`; hasta 5 cálculos en paralelo.
 - `abreEn` (D-118): próxima apertura (ISO UTC) de una barbería cerrada y visible, o `null` si está abierta, pausada o no abre en 7 días. Lo calcula `proxima-apertura.ts` con el horario general y los bloqueos de toda la barbería de las filas cerradas de la página, con dos consultas por lote; el orden por defecto pone primero las abiertas y al final las pausadas.
-- **Límite de `libreHoy`**: un prefiltro SQL (horario general hoy con cierre por llegar, sin Bloqueo vigente de la barbería y con servicio activo de barbero activo) deja las candidatas en el orden pedido; solo las **100 primeras** pasan por la disponibilidad y la paginación se aplica después. `meta.total` cuenta únicamente las que tienen hueco entre esas 100.
-- **Protección de recursos**: los cálculos de disponibilidad del listado (`proximoHorarioHoy` y `libreHoy`) pasan por un semáforo de módulo de 4 simultáneos en todo el proceso (además de 5 por petición), para no agotar el pool de conexiones. `GET /barberias?libreHoy=true` tiene un límite de tasa por usuario de 30 por minuto (`limitarLibreHoyPorUsuario`, `compartido/limites.ts`; DEMASIADAS_SOLICITUDES 429); sin `libreHoy` no cuenta. No hay caché de resultados (RN-BUS-A).
+- **Límite de `libreHoy` y `libreManana`**: un prefiltro SQL (horario general ese día, hoy con el cierre por llegar, sin Bloqueo de toda la barbería que lo tape y con servicio activo de barbero activo) deja las candidatas en el orden pedido; solo las **100 primeras** pasan por la disponibilidad y la paginación se aplica después. `meta.total` cuenta únicamente las que tienen hueco entre esas 100.
+- **Protección de recursos**: los cálculos de disponibilidad del listado (las horas libres, `libreHoy` y `libreManana`) pasan por un semáforo de módulo de 4 simultáneos en todo el proceso (además de 5 por petición), para no agotar el pool de conexiones. `GET /barberias` con `libreHoy=true` o `libreManana=true` tiene un límite de tasa por usuario de 30 por minuto, compartido (`limitarLibreHoyPorUsuario`, `compartido/limites.ts`; DEMASIADAS_SOLICITUDES 429); sin ellos no cuenta. No hay caché de resultados (RN-BUS-A).
 - Las filas salen de `aBarberiaListada` (`esquemaBarberiaListada`), también usada por `GET /asesor-estilo/barberias` (`listadasPorIds`).
 - Página sin resultados o sin coincidencias: `datos` vacío con el `total` real (no es error).
 
