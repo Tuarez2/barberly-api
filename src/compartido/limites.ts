@@ -91,7 +91,8 @@ export const limitarLibreHoyPorUsuario = rateLimit({
   standardHeaders: false,
   legacyHeaders: false,
   identifier: 'libre-hoy-usuario',
-  skip: (req) => req.query.libreHoy !== 'true',
+  // D-144: libreManana cuesta lo mismo y comparte el contador.
+  skip: (req) => req.query.libreHoy !== 'true' && req.query.libreManana !== 'true',
   keyGenerator: (req) => req.usuario?.id ?? `ip:${ipKeyGenerator(req.ip ?? 'desconocida')}`,
   handler: (_req, _res, next) => {
     next(demasiadasSolicitudes());

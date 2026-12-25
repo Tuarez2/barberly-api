@@ -21,7 +21,7 @@ import { ahora } from '../../compartido/reloj';
 import { urlPublicaArchivo } from '../../compartido/urls-archivos';
 import { Prisma } from '../../generado/prisma/client';
 import { reglasCompletas, reglasPublicas, SELECCION_REGLAS } from '../administracion/reglas';
-import { primerHorarioHoy, primerosTurnos } from '../reservas/servicio';
+import { primerHorarioLibre, primerosTurnos } from '../reservas/servicio';
 import { proximasAperturas } from './proxima-apertura';
 import type {
   BarberiaListada,
@@ -97,8 +97,10 @@ function sqlAbierta(instanteIso: string): Prisma.Sql {
 export const TOPE_CANDIDATAS_LIBRE_HOY = 100;
 // Evaluaciones de disponibilidad en paralelo (cada una hace 7 consultas pequenas).
 const CONCURRENCIA_DISPONIBILIDAD = 5;
-// RN-BUS-B: minimo de resenas para "Mejor valoradas".
+// RN-BUS-B, D-144: minimo de resenas para contar la calificacion (filtro y orden).
 const MINIMO_RESENAS_VALORACION = 3;
+// D-144: lo que se considera cerca en el orden recomendado.
+const RADIO_CERCA_KM = 25;
 
 interface FilaListado {
   id: string;
@@ -188,6 +190,7 @@ export function aBarberiaListada(
   fila: FilaListado,
   proximoHorarioHoy: string | null,
   abreEn: string | null = null,
+  proximoHorarioManana: string | null = null,
 ): BarberiaListada {
   return {
     id: fila.id,
@@ -201,6 +204,7 @@ export function aBarberiaListada(
     esFavorita: fila.esFavorita,
     distanciaKm: fila.distanciaExacta === null ? null : Math.round(fila.distanciaExacta * 10) / 10,
     proximoHorarioHoy: fila.visibleParaClientes ? proximoHorarioHoy : null,
+    proximoHorarioManana: fila.visibleParaClientes ? proximoHorarioManana : null,
     // D-118: solo una barberia cerrada y visible tiene proxima apertura.
     abreEn: fila.visibleParaClientes && !fila.abierta ? abreEn : null,
     precioDesde: new Prisma.Decimal(fila.precioDesde ?? 0).toFixed(2),
@@ -250,9 +254,19 @@ async function enParalelo<T, R>(
   return resultados;
 }
 
+// La barberia b: nombre de servicio que coincide con el filtro (D-144), o cualquiera sin filtro.
+function sqlServicioCoincide(servicio: string | undefined): Prisma.Sql {
+  if (servicio === undefined) return Prisma.sql`TRUE`;
+  return Prisma.sql`unaccent(s."nombre") ILIKE unaccent(${patronContiene(servicio)}) ESCAPE '\\'`;
+}
+
 // D-58: servicio activo mas corto ofrecido por un barbero activo, por barberia (la duracion minima
-// con que se calcula proximoHorarioHoy). Una consulta para todas las ids.
-async function servicioMasCortoPorBarberia(ids: string[]): Promise<Map<string, string>> {
+// con que se calcula la hora libre); con el filtro `servicio`, el mas corto que coincide (D-144).
+// Una consulta para todas las ids.
+async function servicioMasCortoPorBarberia(
+  ids: string[],
+  servicio?: string,
+): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const filas = await baseDatos.$queryRaw<{ barberiaId: string; servicioId: string }[]>`
     SELECT DISTINCT ON (b."id") b."id" AS "barberiaId", s."id" AS "servicioId"
@@ -260,19 +274,26 @@ async function servicioMasCortoPorBarberia(ids: string[]): Promise<Map<string, s
     JOIN "servicios" s ON s."barberiaId" = b."id" AND s."activo"
     WHERE b."id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
       AND ${SQL_BARBERO_ACTIVO_OFRECE}
+      AND ${sqlServicioCoincide(servicio)}
     ORDER BY b."id", s."duracionMinutos" ASC, s."id" ASC`;
   return new Map(filas.map((fila) => [fila.barberiaId, fila.servicioId]));
 }
 
-// proximoHorarioHoy de cada barberia (ISO UTC o null) con el calculo de disponibilidad de reservas,
-// como mucho 5 a la vez.
-async function proximosHorariosHoy(ids: string[]): Promise<Map<string, string | null>> {
-  const servicios = await servicioMasCortoPorBarberia(ids);
+// Primera hora libre (ISO UTC o null) de cada barberia, hoy o `diasDesdeHoy` despues, con el calculo
+// de disponibilidad de reservas, como mucho 5 a la vez.
+async function proximosHorarios(
+  ids: string[],
+  diasDesdeHoy: number,
+  servicio?: string,
+): Promise<Map<string, string | null>> {
+  const servicios = await servicioMasCortoPorBarberia(ids, servicio);
   const evaluados = await enParalelo(ids, CONCURRENCIA_DISPONIBILIDAD, async (id) => {
     const servicioId = servicios.get(id);
     return [
       id,
-      servicioId === undefined ? null : await conSemaforo(() => primerHorarioHoy(id, servicioId)),
+      servicioId === undefined
+        ? null
+        : await conSemaforo(() => primerHorarioLibre(id, servicioId, diasDesdeHoy)),
     ] as const;
   });
   return new Map(evaluados);
@@ -303,7 +324,10 @@ export async function listadasPorIds(
       Prisma.sql`b."id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`,
     ]),
   );
-  const proximos = await proximosHorariosHoy(filas.map((fila) => fila.id));
+  const proximos = await proximosHorarios(
+    filas.map((fila) => fila.id),
+    0,
+  );
   const aperturas = await aperturasDeCerradas(filas);
   return new Map(
     filas.map((fila) => [
@@ -313,13 +337,42 @@ export async function listadasPorIds(
   );
 }
 
+// Desempate por nombre e id: la paginacion es estable. RN-BUS-B (D-144): "Mejor valoradas" no oculta;
+// las de menos de 3 resenas van al final, por nombre. Sin coordenadas, al final en cercania.
+function sqlOrden(
+  orden: ConsultaBarberias['orden'],
+  hayCoordenadas: boolean,
+  conResenas: Prisma.Sql,
+): Prisma.Sql {
+  // D-118: primero las abiertas, luego las cerradas y al final las pausadas.
+  const apertura = Prisma.sql`CASE WHEN c."abierta" THEN 0 WHEN c."visibleParaClientes" THEN 1 ELSE 2 END`;
+  const desempate = Prisma.sql`c."nombre" ASC, c."id" ASC`;
+  if (orden === 'cercania') {
+    return Prisma.sql`c."distanciaExacta" ASC NULLS LAST, ${desempate}`;
+  }
+  if (orden === 'valoracion') {
+    return Prisma.sql`CASE WHEN ${conResenas} THEN 0 ELSE 1 END ASC,
+      CASE WHEN ${conResenas} THEN c."calificacionPromedio" END DESC NULLS LAST,
+      CASE WHEN ${conResenas} THEN c."totalResenas" END DESC NULLS LAST, ${desempate}`;
+  }
+  if (orden === 'recomendado' && hayCoordenadas) {
+    // D-144: hasta 25 km, abiertas primero; mas lejos, solo por distancia; al final, sin coordenadas.
+    const cerca = Prisma.sql`c."distanciaExacta" <= ${RADIO_CERCA_KM}`;
+    return Prisma.sql`CASE WHEN ${cerca} THEN 0 WHEN c."distanciaExacta" IS NOT NULL THEN 1 ELSE 2 END ASC,
+      CASE WHEN ${cerca} THEN ${apertura} ELSE 0 END ASC,
+      c."distanciaExacta" ASC NULLS LAST, ${desempate}`;
+  }
+  return Prisma.sql`${apertura} ASC, ${desempate}`;
+}
+
 // BUS-01 a BUS-04, BUS-09, D-07, D-31, D-58. Consultas etiquetadas (Prisma.sql, sin concatenar texto):
 // - Solo activas y publicadas; el listado es publico, tambien para sus miembros (D-32).
 // - q (cada palabra en el nombre, la direccion o un servicio activo, D-140) y servicio sin tildes
 //   ni mayusculas: unaccent en ambos lados con ILIKE.
 // - abierta en la zona horaria de cada barberia (sqlAbierta).
 // - Orden, distancia y paginacion en SQL; lat y lng solo como parametros (RN-BUS-A).
-// - libreHoy: prefiltro SQL, disponibilidad de las primeras 100 candidatas y paginacion despues.
+// - libreHoy y libreManana (D-144): prefiltro SQL, disponibilidad de las primeras 100 candidatas en el
+//   orden pedido y paginacion despues.
 export async function listar(
   consulta: ConsultaBarberias,
   usuarioId: string | null,
@@ -347,57 +400,86 @@ export async function listar(
     )`);
   }
   if (consulta.favoritas === true) filtros.push(sqlEsFavorita(usuarioId));
-  if (consulta.libreHoy === true) {
-    // Prefiltro barato: horario general con fila hoy y cierre aun por llegar, sin Bloqueo de toda la
-    // barberia vigente y con un servicio activo de un barbero activo.
+  // D-144: 0 = libre hoy, 1 = libre manana, null = sin ese filtro.
+  const diaLibre = consulta.libreHoy === true ? 0 : consulta.libreManana === true ? 1 : null;
+  if (diaLibre !== null) {
+    // Prefiltro barato: horario general ese dia (hoy, con el cierre aun por llegar), sin un Bloqueo
+    // de toda la barberia que lo tape y con un servicio activo (el filtrado) de un barbero activo.
+    const dia = Prisma.sql`(l."momento" + make_interval(days => ${diaLibre}::int))`;
+    const quedaHoy =
+      diaLibre === 0 ? Prisma.sql`AND h."horaCierre"::time > l."momento"::time` : Prisma.empty;
+    const bloqueado =
+      diaLibre === 0
+        ? Prisma.sql`k."iniciaEn" <= ${instanteIso}::timestamptz AND ${instanteIso}::timestamptz < k."terminaEn"`
+        : Prisma.sql`k."iniciaEn" <= (date_trunc('day', ${dia}) AT TIME ZONE b."zonaHoraria")
+          AND k."terminaEn" >= ((date_trunc('day', ${dia}) + interval '1 day') AT TIME ZONE b."zonaHoraria")`;
     filtros.push(Prisma.sql`EXISTS (
       SELECT 1 FROM "horarios_atencion" h
       WHERE h."barberiaId" = b."id" AND h."perfilBarberoId" IS NULL
-        AND h."diaSemana" = EXTRACT(DOW FROM l."momento")::int
-        AND h."horaCierre"::time > l."momento"::time
+        AND h."diaSemana" = EXTRACT(DOW FROM ${dia})::int
+        ${quedaHoy}
     ) AND NOT EXISTS (
       SELECT 1 FROM "bloqueos" k
-      WHERE k."barberiaId" = b."id" AND k."perfilBarberoId" IS NULL
-        AND k."iniciaEn" <= ${instanteIso}::timestamptz AND ${instanteIso}::timestamptz < k."terminaEn"
+      WHERE k."barberiaId" = b."id" AND k."perfilBarberoId" IS NULL AND ${bloqueado}
     ) AND EXISTS (
-      SELECT 1 FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo" AND ${SQL_BARBERO_ACTIVO_OFRECE}
-    )`);
+      SELECT 1 FROM "servicios" s WHERE s."barberiaId" = b."id" AND s."activo"
+        AND ${SQL_BARBERO_ACTIVO_OFRECE} AND ${sqlServicioCoincide(consulta.servicio)}
+    ) AND b."diasMaxAnticipacion" >= ${diaLibre}::int`);
   }
 
-  // O4 (D-83): en favoritas=true (sin libreHoy/abierta que exigen disponibilidad real) se incluyen
-  // barberias pausadas para mostrarlas como "Cerrada temporalmente" sin boton de reservar.
+  // O4 (D-83): en favoritas=true (sin filtros que exigen disponibilidad real) se incluyen barberias
+  // pausadas para mostrarlas como "Cerrada temporalmente" sin boton de reservar.
   const incluirPausadas =
-    consulta.favoritas === true && consulta.libreHoy !== true && consulta.abierta !== true;
+    consulta.favoritas === true && diaLibre === null && consulta.abierta !== true;
   const candidatas = sqlFilasBase(usuarioId, instanteIso, coordenadas, filtros, incluirPausadas);
   const condiciones: Prisma.Sql[] = [];
   if (consulta.abierta === true) condiciones.push(Prisma.sql`c."abierta"`);
-  if (consulta.orden === 'valoracion') {
-    condiciones.push(Prisma.sql`c."totalResenas" >= ${MINIMO_RESENAS_VALORACION}`);
+  if (consulta.radioKm !== undefined) {
+    // Sin redondear y sin las que no tienen coordenadas (NULL nunca cumple).
+    condiciones.push(Prisma.sql`c."distanciaExacta" <= ${consulta.radioKm}`);
+  }
+  const conResenas = Prisma.sql`c."totalResenas" >= ${MINIMO_RESENAS_VALORACION}`;
+  if (consulta.calificacionMinima !== undefined) {
+    // Como se muestra: un decimal. 3.96 se ve «4.0» y entra con 4.
+    condiciones.push(
+      Prisma.sql`${conResenas} AND round(c."calificacionPromedio"::numeric, 1) >= ${String(consulta.calificacionMinima)}::numeric`,
+    );
   }
   const donde =
     condiciones.length > 0 ? Prisma.sql`WHERE ${Prisma.join(condiciones, ' AND ')}` : Prisma.empty;
-  // Desempate por nombre e id: la paginacion es estable. RN-BUS-B: sin coordenadas al final.
-  const ordenSql =
-    consulta.orden === 'cercania'
-      ? Prisma.sql`c."distanciaExacta" ASC NULLS LAST, c."nombre" ASC, c."id" ASC`
-      : consulta.orden === 'valoracion'
-        ? Prisma.sql`c."calificacionPromedio" DESC, c."totalResenas" DESC, c."nombre" ASC, c."id" ASC`
-        : // D-118: primero las abiertas, luego las cerradas y al final las pausadas.
-          Prisma.sql`CASE WHEN c."abierta" THEN 0 WHEN c."visibleParaClientes" THEN 1 ELSE 2 END ASC, c."nombre" ASC, c."id" ASC`;
+  const ordenSql = sqlOrden(consulta.orden, coordenadas !== undefined, conResenas);
 
-  if (consulta.libreHoy === true) {
+  if (diaLibre !== null) {
     const filas = await baseDatos.$queryRaw<FilaListado[]>`
       SELECT c.* FROM (${candidatas}) c ${donde}
       ORDER BY ${ordenSql}
       LIMIT ${TOPE_CANDIDATAS_LIBRE_HOY}`;
-    const proximos = await proximosHorariosHoy(filas.map((fila) => fila.id));
-    const libres = filas.filter((fila) => (proximos.get(fila.id) ?? null) !== null);
+    const delDia = await proximosHorarios(
+      filas.map((fila) => fila.id),
+      diaLibre,
+      consulta.servicio,
+    );
+    const libres = filas.filter((fila) => (delDia.get(fila.id) ?? null) !== null);
     const desplazamiento = (consulta.pagina - 1) * consulta.limite;
     const pagina = libres.slice(desplazamiento, desplazamiento + consulta.limite);
+    // Con libreManana, la hora de hoy solo se calcula para la pagina devuelta.
+    const deHoy =
+      diaLibre === 0
+        ? delDia
+        : await proximosHorarios(
+            pagina.map((fila) => fila.id),
+            0,
+            consulta.servicio,
+          );
     const aperturas = await aperturasDeCerradas(pagina);
     return {
       datos: pagina.map((fila) =>
-        aBarberiaListada(fila, proximos.get(fila.id) ?? null, aperturas.get(fila.id) ?? null),
+        aBarberiaListada(
+          fila,
+          deHoy.get(fila.id) ?? null,
+          aperturas.get(fila.id) ?? null,
+          diaLibre === 1 ? (delDia.get(fila.id) ?? null) : null,
+        ),
       ),
       meta: { pagina: consulta.pagina, limite: consulta.limite, total: libres.length },
     };
@@ -412,9 +494,11 @@ export async function listar(
     baseDatos.$queryRaw<{ total: number }[]>`
       SELECT count(*)::int AS "total" FROM (${candidatas}) c ${donde}`,
   ]);
-  // proximoHorarioHoy solo para la pagina devuelta y solo para barberias que aceptan reservas.
-  const proximos = await proximosHorariosHoy(
+  // La hora de hoy solo para la pagina devuelta y solo para barberias que aceptan reservas.
+  const proximos = await proximosHorarios(
     filas.filter((fila) => fila.visibleParaClientes).map((fila) => fila.id),
+    0,
+    consulta.servicio,
   );
   const aperturas = await aperturasDeCerradas(filas);
   return {

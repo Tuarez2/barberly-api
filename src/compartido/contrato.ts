@@ -652,11 +652,27 @@ export const esquemaConsultaBarberias = z
       abierta: esquemaBanderaConsulta('abierta'),
       // true: solo con un horario libre hoy (T8.18, tope de 100 candidatas, ver busqueda.md).
       libreHoy: esquemaBanderaConsulta('libreHoy'),
+      // D-144: lo mismo para manana (dia local de cada barberia). No va junto con libreHoy.
+      libreManana: esquemaBanderaConsulta('libreManana'),
+      // D-144: solo hasta esta distancia; exige lat y lng.
+      radioKm: z
+        .string({ error: 'radioKm debe ser un número entero' })
+        .regex(/^\d{1,3}$/, 'radioKm debe ser un número entero')
+        .transform(Number)
+        .refine((valor) => valor >= 1 && valor <= 100, 'radioKm debe estar entre 1 y 100')
+        .optional(),
+      // D-144: promedio (redondeado a un decimal) con 3 resenas o mas.
+      calificacionMinima: z
+        .string({ error: 'calificacionMinima debe ser un número' })
+        .regex(/^\d(\.\d)?$/, 'calificacionMinima debe ser un número con un decimal')
+        .transform(Number)
+        .refine((valor) => valor >= 1 && valor <= 5, 'calificacionMinima debe estar entre 1 y 5')
+        .optional(),
       // true: solo las favoritas del usuario (publicadas y activas).
       favoritas: esquemaBanderaConsulta('favoritas'),
       orden: z
-        .enum(['nombre', 'cercania', 'valoracion'], {
-          error: 'El orden debe ser nombre, cercania o valoracion',
+        .enum(['nombre', 'recomendado', 'cercania', 'valoracion'], {
+          error: 'El orden debe ser nombre, recomendado, cercania o valoracion',
         })
         .default('nombre'),
       lat: esquemaCoordenadaConsulta('lat', 90),
@@ -680,6 +696,24 @@ export const esquemaConsultaBarberias = z
         message: 'El orden por cercanía requiere lat y lng',
       });
     }
+    if (
+      consulta.radioKm !== undefined &&
+      consulta.lat === undefined &&
+      consulta.lng === undefined
+    ) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['radioKm'],
+        message: 'radioKm requiere lat y lng',
+      });
+    }
+    if (consulta.libreHoy === true && consulta.libreManana === true) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['libreManana'],
+        message: 'Elige libreHoy o libreManana, no ambos',
+      });
+    }
   });
 
 export type ConsultaBarberias = z.infer<typeof esquemaConsultaBarberias>;
@@ -701,6 +735,8 @@ export const esquemaBarberiaListada = z.object({
   distanciaKm: z.number().nullable(),
   // Primer hueco libre de hoy (hora local de la barberia) en ISO UTC; null si no hay.
   proximoHorarioHoy: z.iso.datetime().nullable(),
+  // D-144: primer hueco de manana, solo con libreManana=true. Opcional: una API anterior no lo envia.
+  proximoHorarioManana: z.iso.datetime().nullable().optional(),
   // D-118: proxima apertura (ISO UTC) de una barberia cerrada y visible; null si esta abierta,
   // pausada o no abre en los proximos 7 dias.
   abreEn: z.iso.datetime().nullable(),

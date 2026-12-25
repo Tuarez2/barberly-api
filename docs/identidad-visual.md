@@ -136,6 +136,12 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
   - Dentro de un formulario («¿Olvidaste tu contraseña?», «Olvidé mi contraseña») va `EnlaceFormulario`: `colorTinta`, subrayado, a la derecha del campo y con 44 puntos de área táctil como mínimo.
 - **`HojaPedirCuenta` (D-116):** `HojaInferior` con título destacado, texto, «Crear cuenta» como único botón primario, «Continuar con Google» secundario con borde `colorBordeSecundario` e `IconoGoogle`, y el enlace de dos tonos; sin «Ahora no». El aviso de Google, si lo hay, va sobre los botones.
 
+### Hoja con pie y desvanecido (D-144)
+
+- **`HojaInferior` con `pie`:** lo que va en `pie` queda fijo bajo el contenido, sobre el margen inferior seguro; solo el contenido se desplaza. Con poco contenido la hoja sigue siendo baja. Se usa cuando la acción de la hoja no puede quedar fuera de la vista: «Ver N barberías» en la hoja de filtros.
+- **`DesplazamientoDesvanecido`:** mientras quede contenido por debajo, los últimos 40 puntos se desvanecen hacia `colorFondo`. Lo usan la hoja con pie y la lista de servicios del barbero.
+- **Hoja de filtros de Explorar:** «Calificación» y «Favoritas» van juntas en «Solo mostrar», con «★ 4 o más» y «Mis favoritas»; en la fila rápida el chip es «★ 4+». El lector de pantalla sigue diciendo «Calificación 4 o más».
+
 ### Reglas de pantalla
 
 - Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
@@ -238,6 +244,7 @@ El movimiento es parte de la marca: rápido, preciso y con peso, como una navaja
 - **Cascada (D-142):** solo en la primera carga de una lista y con `pasosCascada` pasos como máximo; los demás entran con el último. Al deslizar o filtrar, las tarjetas aparecen sin retraso.
 - **Lista que se actualiza (D-142):** al filtrar o buscar, la anterior queda con `opacidadAtenuada` y sin poder tocarse hasta que llega la nueva, que empieza arriba.
 - **Entre pantallas del cliente (D-142):** un solo movimiento, `slide_from_right`. El detalle de barbería usa su fundido: entra en 240 ms y sale en `duracionRapida`.
+- **Sin destellos entre pantallas (D-142, T10.318):** la navegación usa los tokens de la app (`ThemeProvider` con fondo `colorFondo`, tarjeta `colorSuperficie`, texto `colorTinta`, borde `colorBorde`, primario `colorPrimario` y aviso `colorAviso`) y la ventana de Android, `colorFondo`; los dos cambian al cambiar de modo. En las pestañas, la que sale queda opaca y la que entra aparece encima en `duracionRapida`; con reducir movimiento el cambio es directo. Un modal no transparente fija su `backdropColor`.
 - **Cerrar una hoja (D-142):** se arrastra hacia abajo desde la zona del asa, de 44 puntos de alto. La hoja sigue al dedo, se cierra al pasar 100 puntos o con un tirón, y vuelve con `resorteSuave` si se suelta antes. Mientras guarda no se cierra. Con reducir movimiento vuelve sin rebote.
 - **Botón en espera (D-140):** al instante muestra un indicador giratorio pequeño del color del texto y la acción en curso («Guardando…», «Reservando…»), sin pulso de opacidad y sin cambiar de ancho ni de alto. Sin un texto propio conserva el suyo con el indicador. Con reducir movimiento el indicador queda quieto. El lector de pantalla lo anuncia una vez.
 - **Área táctil (D-140):** fija y sobre todo el botón; la escala de `escalaPresionado` se aplica solo a lo que se ve.

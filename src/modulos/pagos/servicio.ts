@@ -254,23 +254,48 @@ export async function iniciarCobro(clienteId: string, citaId: string) {
     const enlace = (url: string) => ({
       url: configuracion.PASARELA_PAGOS === 'payphone' ? enlacePayphone(cobro) : url,
     });
-    if (pago.urlPago) return enlace(pago.urlPago);
+    const registrarAceptacion = async () => {
+      await tx.cita.update({ where: { id: citaId }, data: { anticipoAceptadoEn: instante } });
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: pago.barberiaId,
+          actorId: clienteId,
+          tipoEntidad: 'Pago',
+          entidadId: pago.id,
+          accion: 'POLITICA_ANTICIPO_ACEPTADA',
+          despues: { politica, aceptadoEn: instante.toISOString() },
+        },
+      });
+    };
+    if (pago.urlPago) {
+      // D-144: reprogramar cambia la fecha límite de devolución; se registra lo aceptado ahora, sin
+      // crear otro cobro ni otro enlace.
+      const ultima = await tx.registroAuditoria.findFirst({
+        where: {
+          barberiaId: pago.barberiaId,
+          entidadId: pago.id,
+          tipoEntidad: 'Pago',
+          accion: 'POLITICA_ANTICIPO_ACEPTADA',
+        },
+        orderBy: { creadoEn: 'desc' },
+        select: { despues: true },
+      });
+      if (fechaAceptada(ultima?.despues) !== politica.devolucionHastaEn)
+        await registrarAceptacion();
+      return enlace(pago.urlPago);
+    }
     const url = await pasarelaActual().preparar(cobro);
     if (ahora() >= pago.cita.anticipoVenceEn) throw vencido();
-    await tx.cita.update({ where: { id: citaId }, data: { anticipoAceptadoEn: instante } });
     await tx.pago.update({ where: { id: pago.id }, data: { urlPago: url } });
-    await tx.registroAuditoria.create({
-      data: {
-        barberiaId: pago.barberiaId,
-        actorId: clienteId,
-        tipoEntidad: 'Pago',
-        entidadId: pago.id,
-        accion: 'POLITICA_ANTICIPO_ACEPTADA',
-        despues: { politica, aceptadoEn: instante.toISOString() },
-      },
-    });
+    await registrarAceptacion();
     return enlace(url);
   }, transaccion);
+}
+
+// La fecha límite de devolución de una aceptación guardada en la auditoría.
+function fechaAceptada(despues: Prisma.JsonValue | undefined): string | undefined {
+  const politica = (despues as { politica?: unknown } | null | undefined)?.politica;
+  return esquemaPoliticaAnticipo.safeParse(politica).data?.devolucionHastaEn;
 }
 
 async function procesarAviso(aviso: AvisoPago) {
