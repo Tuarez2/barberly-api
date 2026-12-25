@@ -353,6 +353,7 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | E4D.BI | `funcionalidad/carga-y-movimiento` | T10.305 a T10.308 | Carga y movimiento (D-142): barbería al instante, listas sin parpadeo, fila de Contraseña fija, un solo movimiento y hojas que se cierran desde el asa; cambio solo en la app | — |
 | E4D.BJ | `funcionalidad/lo-que-toca-hacer` | T10.309, T10.310 y T10.312 | Lo que toca hacer (D-143): pagar el anticipo como acción principal, cambiar servicio sin sorpresas, servicios por precio y Ver todas sin conexión; cambio solo en la app | — |
 | E4D.BK | `funcionalidad/cerca-y-libre` | T10.313 a T10.318 | Cerca y libre (D-144): filtros que se suman, orden recomendado, hora libre de mañana, fila y hoja de filtros, aceptación vigente del anticipo y pantallas sin destello | — |
+| E4D.BL | `funcionalidad/reserva-sin-dudas` | T10.319 a T10.322 | Reserva sin dudas (D-145): días que distinguen «No está» de «Cerrado», «N libres», horas claras y un resumen que avisa del plazo y de la distancia | — |
 | E4D.AM | `funcionalidad/historial-premium` | T10.181, T10.182 | Historial con precio y acciones claras (D-121): precio en las completadas, estrella en «Califica tu visita», acciones repartidas izquierda y derecha y estado solo con el filtro «Todas» |
 | E4D.AL | `funcionalidad/mis-citas-premium` | T10.177, T10.178, T10.179, T10.180 | Mis citas premium y un solo sistema de estados (D-120): `tonoEstadoCita` como única fuente (con tono `aviso`), tarjeta destacada con solo la flecha, etiqueta roja solo para hoy y mañana, día completo en la fecha, secciones «Ese mismo día» y «Más adelante», «Reservar otra cita», «Reservar de nuevo» en Historial y recarga solo al deslizar |
 | E4D.AK | `funcionalidad/detalle-cita-premium` | T10.173, T10.174, T10.175, T10.176 | Detalle de cita con un solo acento (D-119): botones `tinta`, `textoNeutro` y `textoTinta`, barra con un solo botón relleno, ticket con fecha completa y sello en tinta, fila de pago con anticipo y foto de referencia con visor propio |
@@ -679,6 +680,10 @@ Mejoras incrementales de alto valor sobre el MVP ya funcional (agenda del barber
 | T10.316 | Docs: D-144, especificación de búsqueda, reglas, pantallas y hoja de ruta | D-144 | `funcionalidad/cerca-y-libre` | T10.312 | hecha |
 | T10.317 | API: aceptación de la política con la fecha límite vigente | PAG-02, D-143, D-144 | `funcionalidad/cerca-y-libre` | T10.313 | hecha |
 | T10.318 | App: sin destello claro al cambiar de pantalla (tema de la navegación, ventana y pestañas) | D-26, D-142 | `funcionalidad/cerca-y-libre` | T10.315 | hecha |
+| T10.319 | App: los días dicen «No está» o «Cerrado» y «N libres» sustituye a los puntos | RES-03, D-110, D-145 | `funcionalidad/reserva-sin-dudas` | T10.318 | hecha |
+| T10.320 | App: bloques por la mañana, tarde y noche, «Horas de la barbería» solo si difiere y tarjeta de la reserva | RES-04, D-145 | `funcionalidad/reserva-sin-dudas` | T10.319 | hecha |
+| T10.321 | App: resumen con el plazo según la hora actual, «Tu cita» en la barra y aviso de distancia | RN-13, RN-BUS-A, D-145 | `funcionalidad/reserva-sin-dudas` | T10.320 | hecha |
+| T10.322 | Docs: D-145, pantallas, identidad visual y hoja de ruta | D-145 | `funcionalidad/reserva-sin-dudas` | T10.321 | hecha |
 
 ## Etapa 5 (semanas 9 y 10). Dinero e inteligencia del negocio
 

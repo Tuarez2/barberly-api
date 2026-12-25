@@ -142,6 +142,12 @@ En la App 2.0 el precio de una opción y los totales de la barra inferior van en
 - **`DesplazamientoDesvanecido`:** mientras quede contenido por debajo, los últimos 40 puntos se desvanecen hacia `colorFondo`. Lo usan la hoja con pie y la lista de servicios del barbero.
 - **Hoja de filtros de Explorar:** «Calificación» y «Favoritas» van juntas en «Solo mostrar», con «★ 4 o más» y «Mis favoritas»; en la fila rápida el chip es «★ 4+». El lector de pantalla sigue diciendo «Calificación 4 o más».
 
+### Reserva sin dudas (D-145)
+
+- **Día de la tira de reserva:** sin puntos ni leyenda. Con 1 a 4 horas libres, «N libres» en `colorAviso` (en el día elegido, el color de su texto); con más, nada. «Lleno», «Tu cita», «Cerrado» y «No está» ocupan la misma línea. La variante con `nota` de Bloquear horario no cambia.
+- **Tarjeta «tu reserva»:** servicio; «30 min · con quien te atiende», con espacio que no parte en la duración; y la barbería en otra línea.
+- **Plazo vencido en el Resumen:** `Aviso` de tipo `espera` (ámbar, con reloj).
+
 ### Reglas de pantalla
 
 - Un título principal y un solo botón primario por pantalla; el resto, secundario gris o texto.
