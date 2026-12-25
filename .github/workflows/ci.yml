@@ -3,8 +3,10 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Lunes 09:07 UTC: mantiene la caché de npm en main y verifica semanalmente sin repetir cada push.
+    - cron: '7 9 * * 1'
 
 permissions:
   contents: read
@@ -56,12 +58,21 @@ jobs:
           done < "$lista"
           echo "solo_documentacion=$solo_documentacion" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v7
+      - name: Preparar Node (solo documentación)
+        if: steps.cambios.outputs.solo_documentacion == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Preparar Node
+        if: steps.cambios.outputs.solo_documentacion != 'true'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - name: Instalar dependencias
+        if: steps.cambios.outputs.solo_documentacion != 'true'
         run: npm ci
 
       - name: Preparar entorno de pruebas
@@ -81,9 +92,22 @@ jobs:
             fi
           done < "$RUNNER_TEMP/cambios-pr"
 
-          if (( ${#archivos[@]} > 0 )); then
-            npx prettier --check --ignore-unknown -- "${archivos[@]}"
+          if (( ${#archivos[@]} == 0 )); then
+            exit 0
           fi
+
+          version_prettier="$(node -e "
+            const fs = require('node:fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const version = pkg.devDependencies?.prettier;
+            if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+              console.error('Error: devDependencies.prettier en package.json debe ser una versión exacta (p. ej. 3.9.10); se encontró: ' + String(version));
+              process.exit(1);
+            }
+            process.stdout.write(version);
+          ")"
+
+          npx --yes "prettier@${version_prettier}" --check --ignore-unknown -- "${archivos[@]}"
 
       - name: Formato
         if: steps.cambios.outputs.solo_documentacion != 'true'
