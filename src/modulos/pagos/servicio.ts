@@ -106,7 +106,7 @@ export async function conectar(barberiaId: string, actorId: string, entrada: Ent
 }
 
 // Decide si a este cliente se le pide anticipo y cuánto. Solo lee: la comparten la reserva y la
-// consulta previa (D-146), así las dos responden lo mismo.
+// consulta previa (D-146). `contarPorTelefono` suma las citas sin cuenta con el teléfono del perfil.
 async function calcularAnticipo(
   cliente: ClienteBaseDatos,
   barberiaId: string,
@@ -115,6 +115,7 @@ async function calcularAnticipo(
   precio: Prisma.Decimal,
   inicio: Date,
   instante: Date,
+  contarPorTelefono: boolean,
 ) {
   if (await anticipoPausadoPorDevoluciones(cliente, barberiaId, ahora())) return null;
   const reglas = await cliente.barberia.findFirstOrThrow({
@@ -137,17 +138,18 @@ async function calcularAnticipo(
     if (!(await funcionalidadDisponible(barberiaId, 'RIESGO_AUSENCIA', cliente, instante))) {
       return null;
     }
-    const usuario = await cliente.usuario.findUniqueOrThrow({
-      where: { id: clienteId },
-      select: { telefono: true },
-    });
+    const telefono = contarPorTelefono
+      ? (
+          await cliente.usuario.findUniqueOrThrow({
+            where: { id: clienteId },
+            select: { telefono: true },
+          })
+        ).telefono
+      : null;
     const cerradas = await cliente.cita.findMany({
       where: {
         barberiaId,
-        OR: [
-          { clienteId },
-          ...(usuario.telefono ? [{ clienteId: null, telefonoCliente: usuario.telefono }] : []),
-        ],
+        OR: [{ clienteId }, ...(telefono ? [{ clienteId: null, telefonoCliente: telefono }] : [])],
         estado: { in: ['COMPLETADA', 'AUSENTE'] },
         iniciaEn: { lt: instante },
       },
@@ -211,7 +213,7 @@ export async function prepararAnticipo(
   instante: Date,
 ) {
   await bloquearPausaAnticipo(tx, barberiaId);
-  return calcularAnticipo(tx, barberiaId, clienteId, servicioId, precio, inicio, instante);
+  return calcularAnticipo(tx, barberiaId, clienteId, servicioId, precio, inicio, instante, true);
 }
 
 // T10.323, D-146: lo que se le pedirá a quien consulta si reserva ese servicio a esa hora. No
@@ -234,6 +236,8 @@ export async function anticipoPrevisto(
         precio,
         new Date(consulta.iniciaEn),
         instante,
+        // D-146: el teléfono no se verifica; contarlo dejaría deducir las ausencias de otro.
+        false,
       )
     : null;
   if (!anticipo) return { requiereAnticipo: false };

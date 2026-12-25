@@ -161,6 +161,80 @@ describe('D-146: anticipo previsto', () => {
     expect(JSON.stringify(respuesta.body)).not.toMatch(/ausenc|riesgo/i);
   });
 
+  const crear = () =>
+    request(app)
+      .post('/api/v1/citas')
+      .set(cabecera(ids.cliente))
+      .send({
+        barberiaId,
+        servicioId: ids.servicioCorte,
+        barberoId: ids.perfilBarbero,
+        iniciaEn,
+        claveIdempotencia: randomUUID(),
+      })
+      .expect(201);
+
+  const ponerTelefono = (telefono: string) =>
+    baseDatos.usuario.update({ where: { id: ids.cliente }, data: { telefono } });
+
+  // Citas que el personal registró sin cuenta, solo con el teléfono.
+  async function ausenciasPorTelefono(telefono: string) {
+    for (let posicion = 1; posicion <= 2; posicion += 1) {
+      await crearCitaDePrueba({
+        barberiaId,
+        servicioId: ids.servicioCorte,
+        perfilBarberoId: ids.perfilBarbero,
+        clienteId: null,
+        nombreCliente: 'Sin cuenta',
+        telefonoCliente: telefono,
+        iniciaEn: new Date(momento.getTime() - posicion * 86_400_000),
+        estado: 'AUSENTE',
+      });
+    }
+  }
+
+  it('las ausencias solo por teléfono no salen en la consulta, pero la reserva sí las cuenta', async () => {
+    await activarAnticipo('CON_AUSENCIAS');
+    await ponerTelefono('0991234567');
+    await ausenciasPorTelefono('0991234567');
+
+    const respuesta = await consultar().expect(200);
+    expect(respuesta.body.datos).toEqual({ requiereAnticipo: false });
+
+    const cita = await crear();
+    expect(cita.body.datos).toMatchObject({
+      estado: 'PENDIENTE',
+      politicaAnticipo: { monto: '2.00' },
+    });
+  });
+
+  it('cambiar el teléfono del perfil no cambia la respuesta de la consulta', async () => {
+    await activarAnticipo('CON_AUSENCIAS');
+    await ausenciasPorTelefono('0991234567');
+
+    const respuestas = [];
+    for (const telefono of ['0987654321', '0991234567']) {
+      await ponerTelefono(telefono);
+      respuestas.push((await consultar().expect(200)).body.datos);
+    }
+
+    expect(respuestas).toEqual([{ requiereAnticipo: false }, { requiereAnticipo: false }]);
+  });
+
+  it('con ausencias en la cuenta, la consulta y la reserva coinciden', async () => {
+    await activarAnticipo('CON_AUSENCIAS');
+    await ausencias(2);
+
+    const respuesta = await consultar().expect(200);
+    expect(respuesta.body.datos).toMatchObject({ requiereAnticipo: true, monto: '2.00' });
+
+    const cita = await crear();
+    expect(cita.body.datos).toMatchObject({
+      estado: 'PENDIENTE',
+      politicaAnticipo: { monto: '2.00' },
+    });
+  });
+
   it('cada usuario consulta lo suyo: las ausencias de otro no cuentan', async () => {
     await activarAnticipo('CON_AUSENCIAS');
     await ausencias(2);
