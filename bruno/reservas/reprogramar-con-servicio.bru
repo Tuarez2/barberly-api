@@ -1,0 +1,26 @@
+meta {
+  name: Cambiar servicio y hora de una cita
+  type: http
+  seq: 30
+}
+
+patch {
+  url: {{urlBase}}/citas/{{citaId}}/reprogramar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAcceso}}
+}
+
+body:json {
+  {
+    "iniciaEn": "{{iniciaEn}}",
+    "servicioId": "{{servicioId}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
