@@ -6,11 +6,19 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { configuracion } from './configuracion';
 import { registro } from './registro';
 
+export interface AdjuntoCorreo {
+  nombreArchivo: string;
+  contenido: Buffer;
+  tipoContenido: string;
+  cid: string;
+}
+
 export interface MensajeCorreo {
   para: string;
   asunto: string;
   html: string;
   texto: string;
+  adjuntos?: readonly AdjuntoCorreo[];
 }
 
 export interface EnvioCorreo {
@@ -48,7 +56,7 @@ const TIMEOUT_CONEXION_MS = 10_000;
 const TIMEOUT_SALUDO_MS = 10_000;
 const TIMEOUT_SOCKET_MS = 15_000;
 
-function crearEnvioCorreoSmtp(): EnvioCorreo {
+export function crearEnvioCorreoSmtp(): EnvioCorreo {
   let transporte: Transporter | null = null;
 
   function obtenerTransporte(): Transporter {
@@ -79,6 +87,17 @@ function crearEnvioCorreoSmtp(): EnvioCorreo {
         subject: mensaje.asunto,
         text: mensaje.texto,
         html: mensaje.html,
+        ...(mensaje.adjuntos?.length
+          ? {
+              attachments: mensaje.adjuntos.map((adjunto) => ({
+                filename: adjunto.nombreArchivo,
+                content: adjunto.contenido,
+                contentType: adjunto.tipoContenido,
+                cid: adjunto.cid,
+                contentDisposition: 'inline' as const,
+              })),
+            }
+          : {}),
       });
     },
   };

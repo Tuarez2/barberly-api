@@ -116,13 +116,15 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Pantalla | Nodo | Ruta del panel | Endpoints |
 | --- | --- | --- | --- |
 | Inicio de sesión | 67:172 | `/iniciar-sesion` | Firebase y `POST /autenticacion/panel/firebase` con cookie HttpOnly (D-40, D-147, D-149) |
-| Registro | 67:286 | `/registro` | Firebase y `POST /autenticacion/panel/firebase` con `aceptarTerminos` y cookie HttpOnly (D-40, D-53, D-147, D-149) |
+| Registro | 67:286 | `/registro` | Firebase y `POST /autenticacion/panel/firebase` con `aceptarTerminos` y cookie HttpOnly; sin barbería lleva directo a `/registrar-barberia` (D-40, D-53, D-147, D-149, D-151) |
+| Verificar correo (marco dividido, cuenta regresiva 60 s, «Abrir Gmail», «Corregirlo» y `BroadcastChannel`, D-151) | — | `/verificar-correo` | `POST /autenticacion/correo-verificacion`, `POST /autenticacion/panel/firebase` (D-81, D-151) |
+| Completa tu perfil (sin teléfono para no propietarios, solo lo que falta; propietario sin teléfono igual, D-151) | — | `/completar-perfil` | `POST /usuarios/yo/aceptar-terminos`, `PATCH /usuarios/yo` (D-40, D-53, D-151) |
 | Términos de uso (pública) | — | `/terminos` | — (texto legal LOPDP, D-53) |
 | Política de privacidad (pública) | — | `/privacidad` | — (texto legal LOPDP, D-53) |
 | Eliminar cuenta (pública, Google Play) | — | `/eliminar-cuenta` | — (instrucciones de eliminación, D-56) |
-| Acciones de cuenta Firebase (pública, verificación y restablecimiento) | — | `/accion-cuenta` | Firebase `applyActionCode` (`verifyEmail`, `verifyAndChangeEmail`, D-139), `verifyPasswordResetCode`, `confirmPasswordReset` y `POST /autenticacion/cerrar-sesiones` con la configuración fija del panel (D-81, D-149) |
-| Sin acceso (usuario sin membresía de propietario) | — | `/sin-acceso` | `GET /usuarios/yo` |
-| Registrar barbería (con pregunta obligatoria «¿Tú también atiendes clientes?», D-150) | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13, D-150) |
+| Acciones de cuenta Firebase (pública, verificación con `BroadcastChannel` y «Continuar» + restablecimiento) | — | `/accion-cuenta` | Firebase `applyActionCode` (`verifyEmail`, `verifyAndChangeEmail`, D-139), `verifyPasswordResetCode`, `confirmPasswordReset`, `POST /autenticacion/panel/renovar` y `POST /autenticacion/cerrar-sesiones` con la configuración fija del panel (D-81, D-149, D-151) |
+| Sin acceso (dos opciones: «Tengo una barbería» y «Soy cliente o barbero» con Google Play, D-151) | — | `/sin-acceso` | `GET /usuarios/yo` |
+| Registrar barbería (marco dividido con paso 2 marcado, mapa opcional con ubicación actual, celular personal opcional, pregunta obligatoria «¿Tú también atiendes clientes?», sin descripción, destino `/configurar`, D-150, D-151) | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13, D-150, D-151) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
 | Editar perfil | 75:831 | `/perfil/editar` | `PATCH /usuarios/yo` |
 | Resumen | 17:990 | `/resumen` (inicio; `/` redirige) | `GET /barberias/:id/resumen`, `GET /barberias/:id/configuracion`, `GET /barberias/:id/agenda` (panel-2.md) |
@@ -137,8 +139,8 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Servicios | 17:1367 | `/servicios` | `GET /barberias/:id/servicios?incluirInactivos=true` |
 | Agregar servicio | 23:2107 | `/servicios/nuevo` | `POST /barberias/:id/servicios` |
 | Editar servicio | 18:1233 | `/servicios/:servicioId` | `PATCH /barberias/:id/servicios/:servicioId` (con `sinAnticipo`, D-62) |
-| Equipo (con «Yo también atiendo clientes», «Propietario · Atiende» y aviso de límite/suscripción, D-150) | 18:1273 | `/equipo` | `GET /barberias/:id/personal`, `PATCH /barberias/:id/personal/:membresiaId`, `GET /barberias/:id/suscripcion` |
-| Detalle de barbero (o propietario que atiende, con «Dejar de atender», D-150) | 18:1315 | `/equipo/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
+| Equipo (con «Yo también atiendo clientes» con borde y redirección al detalle, «Propietario · Atiende», «Sin servicios asignados» único y aviso de límite/suscripción, D-150, D-151) | 18:1273 | `/equipo` | `GET /barberias/:id/personal`, `PATCH /barberias/:id/personal/:membresiaId`, `GET /barberias/:id/suscripcion` |
+| Detalle de barbero (o propietario que atiende, con «Dejar de atender» y aviso de despublicación en confirmaciones según `publicacion.ts`, D-150, D-151) | 18:1315 | `/equipo/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
 | Enlace para reservar del barbero activo (D-109) | 18:1315 (referencia del detalle) | `/equipo/:membresiaId` | QR local a partir del perfil de `GET /barberias/:id/personal`. |
 | Citas futuras de barbero | 23:2168 | `/equipo/:membresiaId/citas` | `GET /barberias/:id/citas`, `PATCH /citas/:id/reasignar` |
 | Invitar barbero | 18:1347 | `/equipo/invitar` | `POST /barberias/:id/personal/invitaciones` |

@@ -476,3 +476,107 @@ describe('§10.7: documentacion de POST /barberias', () => {
     expect(registrar.security).toEqual([{ bearer: [] }]);
   });
 });
+
+describe('D-151 (T10.340): ubicacion y telefonoPropietario en POST /barberias y pin en PATCH', () => {
+  it('guarda latitud y longitud al registrar y permite omitirlas', async () => {
+    const conMapa = await registrarBarberia(
+      datosValidos({ nombre: 'Con Mapa', latitud: -0.180653, longitud: -78.467834 }),
+    ).expect(201);
+
+    const dbConMapa = await baseDatos.barberia.findUniqueOrThrow({
+      where: { id: conMapa.body.datos.id },
+      select: { latitud: true, longitud: true },
+    });
+    expect(Number(dbConMapa.latitud)).toBeCloseTo(-0.180653, 6);
+    expect(Number(dbConMapa.longitud)).toBeCloseTo(-78.467834, 6);
+
+    const sinMapa = await registrarBarberia(datosValidos({ nombre: 'Sin Mapa' })).expect(201);
+    const dbSinMapa = await baseDatos.barberia.findUniqueOrThrow({
+      where: { id: sinMapa.body.datos.id },
+      select: { latitud: true, longitud: true },
+    });
+    expect(dbSinMapa.latitud).toBeNull();
+    expect(dbSinMapa.longitud).toBeNull();
+  });
+
+  it('rechaza una sola coordenada en POST /barberias con 422', async () => {
+    await esperarInvalido(datosValidos({ latitud: -0.18 }), 'latitud');
+    await esperarInvalido(datosValidos({ longitud: -78.46 }), 'latitud');
+  });
+
+  it('guarda telefonoPropietario solo si el usuario no tenia telefono y nunca pisa uno existente', async () => {
+    const sinTelefonoId = idPrueba(91);
+    await crearUsuarioDePrueba({
+      id: sinTelefonoId,
+      nombre: 'Luis Sin Tel',
+      correo: 'luis-sintel@correo.ec',
+      telefono: null,
+    });
+
+    await registrarBarberia(
+      datosValidos({ nombre: 'Barberia Luis', telefonoPropietario: '0987654321' }),
+      sinTelefonoId,
+    ).expect(201);
+
+    const usuarioActualizado = await baseDatos.usuario.findUniqueOrThrow({
+      where: { id: sinTelefonoId },
+      select: { telefono: true },
+    });
+    expect(usuarioActualizado.telefono).toBe('+593987654321');
+
+    // Si ya tiene telefono, telefonoPropietario no lo sobreescribe.
+    await registrarBarberia(
+      datosValidos({ nombre: 'Segunda Barberia Luis', telefonoPropietario: '0911111111' }),
+      sinTelefonoId,
+    ).expect(201);
+
+    const usuarioDespues = await baseDatos.usuario.findUniqueOrThrow({
+      where: { id: sinTelefonoId },
+      select: { telefono: true },
+    });
+    expect(usuarioDespues.telefono).toBe('+593987654321');
+
+    // Un telefono fijo no sirve como telefonoPropietario (exige celular).
+    await esperarInvalido(
+      datosValidos({ telefonoPropietario: '022345678' }),
+      'telefonoPropietario',
+    );
+  });
+
+  it('Ajuste 1: PATCH /barberias/:id rechaza tambienAtiende y telefonoPropietario, pero sigue moviendo y quitando el pin', async () => {
+    const creada = await registrarBarberia(
+      datosValidos({ nombre: 'Pin Editable', latitud: -0.18, longitud: -78.46 }),
+    ).expect(201);
+    const barberiaId = creada.body.datos.id as string;
+
+    // Rechaza tambienAtiende y telefonoPropietario incluso con otro campo válido.
+    await request(app)
+      .patch(`${RUTA}/${barberiaId}`)
+      .set(cabeceraDePrueba(tokenDePrueba(ANA)))
+      .send({ nombre: 'Otro Nombre', tambienAtiende: true })
+      .expect(422);
+    await request(app)
+      .patch(`${RUTA}/${barberiaId}`)
+      .set(cabeceraDePrueba(tokenDePrueba(ANA)))
+      .send({ nombre: 'Otro Nombre', telefonoPropietario: '0987654321' })
+      .expect(422);
+
+    // Mover el pin sigue funcionando.
+    const movido = await request(app)
+      .patch(`${RUTA}/${barberiaId}`)
+      .set(cabeceraDePrueba(tokenDePrueba(ANA)))
+      .send({ latitud: -2.189412, longitud: -79.889066 })
+      .expect(200);
+    expect(movido.body.datos.latitud).toBeCloseTo(-2.189412, 6);
+    expect(movido.body.datos.longitud).toBeCloseTo(-79.889066, 6);
+
+    // Quitar el pin con ambos null sigue funcionando.
+    const quitado = await request(app)
+      .patch(`${RUTA}/${barberiaId}`)
+      .set(cabeceraDePrueba(tokenDePrueba(ANA)))
+      .send({ latitud: null, longitud: null })
+      .expect(200);
+    expect(quitado.body.datos.latitud).toBeNull();
+    expect(quitado.body.datos.longitud).toBeNull();
+  });
+});

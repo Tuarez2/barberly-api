@@ -4,7 +4,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 
 | Código | HTTP | Cuándo |
 | --- | --- | --- |
-| DATOS_INVALIDOS | 422 | Algún campo no cumple su validación |
+| DATOS_INVALIDOS | 422 | Algún campo no cumple su validación (incluye enviar solo una coordenada en `POST`/`PATCH /barberias`, o enviar `tambienAtiende`/`telefonoPropietario` en `PATCH /barberias/:id`, D-150, D-151) |
 | AUTENTICACION_REQUERIDA | 401 | Falta el token, es inválido, su sesión (`sid`) fue revocada o venció, o el usuario está inactivo (D-02, D-05, D-149) |
 | TOKEN_VENCIDO | 401 | El token de acceso venció, o `POST /usuarios/yo/sesiones/cerrar-otras` recibió un token heredado sin `sid` para forzar la renovación (D-149) |
 | REAUTENTICACION_REQUERIDA | 401 | Acción sensible (eliminar cuenta, cambiar el correo o cerrar sesiones tras cambiar/restablecer contraseña) sin un ID token de Firebase emitido recientemente (`auth_time <= 5 min`) (D-56, D-139, D-149) |

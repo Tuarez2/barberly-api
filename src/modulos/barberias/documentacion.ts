@@ -76,7 +76,7 @@ export const registrarBarberias: RegistrarDocumentacion = (registro) => {
     tags: ['barberias'],
     summary: 'Registrar una barbería y quedar como propietario (AUT-10)',
     description:
-      'Crea la barbería sin publicar (D-07) y la membresía PROPIETARIO ACTIVO del usuario en una transacción (D-13). Reglas y zona horaria quedan por defecto. Vuelve a pedir GET /usuarios/yo para ver la membresía nueva.',
+      'Crea la barbería sin publicar (D-07) y la membresía PROPIETARIO ACTIVO del usuario en una transacción (D-13). Acepta opcionalmente tambienAtiende (D-150), latitud y longitud juntas, y telefonoPropietario (se guarda solo si el usuario no tenía teléfono, D-151). Reglas y zona horaria quedan por defecto. Vuelve a pedir GET /usuarios/yo para ver la membresía nueva.',
     security: SEGURIDAD_BEARER,
     request: {
       body: {
