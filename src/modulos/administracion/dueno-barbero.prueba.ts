@@ -514,6 +514,8 @@ describe('D-150 (T10.337) · Publicacion, reserva, portafolio, redes, bloqueos, 
         nombre: 'Barbería Unipersonal',
         direccion: 'Av. Principal 50',
         telefono: '0991112233',
+        latitud: -2.18,
+        longitud: -79.89,
         tambienAtiende: true,
       })
       .expect(201);

@@ -197,6 +197,7 @@ export async function editarBarberia(
   };
 
   return baseDatos.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM barberias WHERE id = ${contexto.barberiaId}::uuid FOR NO KEY UPDATE`;
     const antes = await tx.barberia.findFirst({
       where: { id: contexto.barberiaId, activo: true },
       select: SELECCION_BARBERIA,
@@ -208,11 +209,30 @@ export async function editarBarberia(
     });
     if (!membresia) throw noEncontrado();
 
+    if (
+      antes.publicada &&
+      antes.latitud !== null &&
+      antes.longitud !== null &&
+      entrada.latitud === null
+    ) {
+      throw new ErrorNegocio(
+        'UBICACION_REQUERIDA',
+        409,
+        'Puedes mover el pin de una barbería publicada',
+      );
+    }
+
     const fila = await tx.barberia.update({
       where: { id: antes.id },
       data: cambios,
       select: SELECCION_BARBERIA,
     });
+    const cambioPin =
+      valorAuditado(antes.latitud) !== valorAuditado(fila.latitud) ||
+      valorAuditado(antes.longitud) !== valorAuditado(fila.longitud);
+    const publicada = cambioPin
+      ? await recalcularPublicada(tx, contexto.barberiaId)
+      : fila.publicada;
     const campos = CAMPOS_EDITABLES.filter((campo) => campo in cambios);
     await tx.registroAuditoria.create({
       data: {
@@ -229,6 +249,7 @@ export async function editarBarberia(
     const { archivoPortada, latitud, longitud, redesSociales, ...datos } = fila;
     return {
       ...datos,
+      publicada,
       ...(entrada.redesSociales !== undefined
         ? { redesSociales: redesDisponibles(redesSociales) ?? {} }
         : {}),
@@ -964,7 +985,7 @@ async function ponerHorariosEnTransaccion(
       citasAfectadas: afectadas,
     });
   }
-  if (barberoId === null) await recalcularPublicada(tx, contexto.barberiaId);
+  await recalcularPublicada(tx, contexto.barberiaId);
 
   const auditable = (filas: FilaHorario[]) => filas.map(({ perfilBarberoId: _id, ...dia }) => dia);
   await tx.registroAuditoria.create({
@@ -1503,51 +1524,43 @@ async function editarPersonalEnTransaccion(
 export async function obtenerConfiguracion(
   contexto: ContextoAdministracion,
 ): Promise<ConfiguracionBarberia> {
-  const [evaluacion, barberia, barberos] = await Promise.all([
-    evaluarPublicacion(baseDatos, contexto.barberiaId),
-    baseDatos.barberia.findFirst({
-      where: { id: contexto.barberiaId },
-      select: {
-        archivoPortada: true,
-        latitud: true,
-        longitud: true,
-        visibleParaClientes: true,
-        fechaRegresoEn: true,
-      },
-    }),
-    baseDatos.perfilBarbero.findMany({
-      where: filtroBarberoActivo(contexto.barberiaId),
-      select: { id: true, horariosAtencion: { select: { id: true }, take: 1 } },
-    }),
-  ]);
-  if (!evaluacion || !barberia) throw noEncontrado();
+  const evaluacion = await baseDatos.$transaction(
+    (tx) => evaluarPublicacion(tx, contexto.barberiaId),
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+  if (!evaluacion) throw noEncontrado();
 
-  // D-31: sin horario propio el barbero no recibe citas. Sin barberos activos el paso no esta completo.
-  const sinHorario = barberos.filter((barbero) => barbero.horariosAtencion.length === 0).length;
+  const { barberia } = evaluacion;
   const pasos: PasoConfiguracion[] = [
     { codigo: 'DATOS', requerido: true, completo: evaluacion.datos },
-    { codigo: 'SERVICIOS', requerido: true, completo: evaluacion.servicios },
-    { codigo: 'HORARIO', requerido: true, completo: evaluacion.horario },
-    { codigo: 'EQUIPO', requerido: true, completo: evaluacion.equipo },
-    {
-      codigo: 'HORARIO_BARBEROS',
-      requerido: false,
-      completo: barberos.length > 0 && sinHorario === 0,
-      cantidad: sinHorario,
-    },
-    { codigo: 'PORTADA', requerido: false, completo: barberia.archivoPortada !== null },
     {
       codigo: 'UBICACION',
-      requerido: false,
-      completo: barberia.latitud !== null && barberia.longitud !== null,
+      requerido: !barberia.publicada || evaluacion.ubicacion,
+      completo: evaluacion.ubicacion,
     },
+    { codigo: 'SERVICIOS', requerido: true, completo: evaluacion.servicios },
+    { codigo: 'HORARIO', requerido: true, completo: evaluacion.horario },
+    {
+      codigo: 'EQUIPO',
+      requerido: true,
+      completo: evaluacion.equipo,
+      ...(evaluacion.membresiaEquipo && { membresiaId: evaluacion.membresiaEquipo }),
+    },
+    {
+      codigo: 'HORARIO_BARBEROS',
+      requerido: !barberia.publicada || evaluacion.horarioBarberos,
+      completo: evaluacion.horarioBarberos,
+      cantidad: evaluacion.cantidadSinHorario,
+      ...(evaluacion.membresiaHorario && { membresiaId: evaluacion.membresiaHorario }),
+    },
+    { codigo: 'PORTADA', requerido: false, completo: barberia.archivoPortada !== null },
   ];
   const requeridos = pasos.filter((paso) => paso.requerido);
   return {
-    publicada: evaluacion.publicada, // valor guardado: lo que ven los clientes
+    publicada: barberia.publicada,
     visibleParaClientes: barberia.visibleParaClientes,
     fechaRegresoEn: barberia.fechaRegresoEn ? barberia.fechaRegresoEn.toISOString() : null,
-    activo: evaluacion.activo,
+    activo: barberia.activo,
     progreso: {
       completos: requeridos.filter((paso) => paso.completo).length,
       total: requeridos.length,

@@ -41,13 +41,14 @@ const local = (fecha: string, hora: string) => new Date(`${fecha}T${hora}:00-05:
 
 const CODIGOS = [
   'DATOS',
+  'UBICACION',
   'SERVICIOS',
   'HORARIO',
   'EQUIPO',
   'HORARIO_BARBEROS',
   'PORTADA',
-  'UBICACION',
 ];
+const HISTORICOS = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
 
 interface Paso {
   codigo: string;
@@ -123,7 +124,7 @@ afterAll(async () => {
 });
 
 describe('PNL-03, ADM-13: GET /barberias/:id/configuracion', () => {
-  it('barberia recien creada: solo DATOS completo, progreso 1/4, publicada false', async () => {
+  it('barberia recien creada: solo DATOS completo, progreso 1/6, publicada false', async () => {
     await crearBarberiaDePrueba({
       id: NUEVA,
       propietarioId: PROPIETARIO,
@@ -134,19 +135,19 @@ describe('PNL-03, ADM-13: GET /barberias/:id/configuracion', () => {
     expect(r.status).toBe(200);
     expect(r.body.datos.publicada).toBe(false);
     expect(r.body.datos.activo).toBe(true);
-    expect(r.body.datos.progreso).toEqual({ completos: 1, total: 4 });
+    expect(r.body.datos.progreso).toEqual({ completos: 1, total: 6 });
     expect(paso(r.body, 'DATOS').completo).toBe(true);
     for (const codigo of ['SERVICIOS', 'HORARIO', 'EQUIPO']) {
       expect(paso(r.body, codigo).completo).toBe(false);
     }
   });
 
-  it('D-07: servicio y horario sin barbero da 3/4 con EQUIPO incompleto', async () => {
+  it('D-07: servicio y horario sin barbero da 3/6 con EQUIPO incompleto', async () => {
     await crearBarberiaDePrueba({ id: NUEVA, propietarioId: PROPIETARIO });
     const r = await configuracion(NUEVA);
     expect(r.status).toBe(200);
     expect(r.body.datos.publicada).toBe(false);
-    expect(r.body.datos.progreso).toEqual({ completos: 3, total: 4 });
+    expect(r.body.datos.progreso).toEqual({ completos: 3, total: 6 });
     expect(paso(r.body, 'SERVICIOS').completo).toBe(true);
     expect(paso(r.body, 'HORARIO').completo).toBe(true);
     expect(paso(r.body, 'EQUIPO').completo).toBe(false);
@@ -160,7 +161,7 @@ describe('PNL-03, ADM-13: GET /barberias/:id/configuracion', () => {
     expect(r.body.datos.publicada).toBe(true);
     expect(r.body.datos.publicada).toBe(fila.publicada);
     expect(r.body.datos.progreso).toEqual({ completos: 4, total: 4 });
-    for (const codigo of CODIGOS.slice(0, 4)) expect(paso(r.body, codigo).completo).toBe(true);
+    for (const codigo of HISTORICOS) expect(paso(r.body, codigo).completo).toBe(true);
   });
 
   it('RN-ADM-B: publicada es el valor guardado aunque la regla diga otra cosa', async () => {
@@ -168,15 +169,15 @@ describe('PNL-03, ADM-13: GET /barberias/:id/configuracion', () => {
     const r = await configuracion(CENTRO);
     expect(r.status).toBe(200);
     expect(r.body.datos.publicada).toBe(false);
-    for (const codigo of CODIGOS.slice(0, 4)) expect(paso(r.body, codigo).completo).toBe(true);
-    expect(r.body.datos.progreso).toEqual({ completos: 4, total: 4 });
+    for (const codigo of HISTORICOS) expect(paso(r.body, codigo).completo).toBe(true);
+    expect(r.body.datos.progreso).toEqual({ completos: 4, total: 6 });
   });
 
-  it('devuelve los 7 pasos en orden, solo los 4 primeros requeridos', async () => {
+  it('devuelve los 7 pasos en orden, con 4 requeridos si ya estaba publicada sin pin ni horario propio', async () => {
     const r = await configuracion(CENTRO);
     const pasos = r.body.datos.pasos as Paso[];
     expect(pasos.map((p) => p.codigo)).toEqual(CODIGOS);
-    expect(pasos.map((p) => p.requerido)).toEqual([true, true, true, true, false, false, false]);
+    expect(pasos.map((p) => p.requerido)).toEqual([true, false, true, true, true, false, false]);
   });
 
   it('HORARIO_BARBEROS: incompleto con cantidad de barberos sin horario propio (D-31)', async () => {

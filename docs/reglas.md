@@ -133,7 +133,7 @@ Reglas añadidas al especificar la administración (docs/especificaciones/admini
 | Código | Regla | Error |
 | --- | --- | --- |
 | RN-ADM-A | El horario de un barbero queda dentro del horario de la barbería ese día (RN-05, ADM-06). | FUERA_DE_HORARIO |
-| RN-ADM-B | Toda mutación de servicios, horarios, personal o barbería recalcula `publicada` (D-07). | — |
+| RN-ADM-B | Las mutaciones que afectan la publicación recalculan `publicada` con bloqueo de la barbería (D-07, D-152). Para publicar se requieren datos, pin y horario propio del mismo barbero que ofrece un servicio activo, además de la regla histórica. Una publicada con pin lo puede mover. | UBICACION_REQUERIDA |
 | RN-ADM-C | Un servicio nunca se elimina, solo se desactiva; precio y duración nuevos no cambian las citas existentes (RN-21, RN-02, RN-03). | — |
 | RN-ADM-D | Invitar responde igual exista o no la cuenta y no crea membresía si no existe (CU-20 A1); la invitación liga al `usuarioId`, no al correo (D-40); se limita a 20 invitaciones por hora por barbería (D-15) para frenar la enumeración de correos. | DEMASIADAS_SOLICITUDES |
 

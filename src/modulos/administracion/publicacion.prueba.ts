@@ -1,13 +1,4 @@
-// Estado de publicacion de la barberia (T2.7, ADM-13, HU-AUT-03, D-07, D-32, D-33, RN-ADM-B).
-// Especificacion: docs/especificaciones/administracion.md (linea 42 y criterio D-07) y busqueda.md.
-// Una sola funcion `recalcularPublicada(tx, barberiaId)` evalua D-07 dentro de la transaccion de:
-// - POST /barberias/:id/servicios y PATCH /barberias/:id/servicios/:servicioId (con `activo`)
-// - PUT /barberias/:id/horarios (horario general, sin `barberoId`)
-// - PATCH /barberias/:id/personal/:membresiaId (con `estado` o `serviciosIds`)
-// - PATCH /invitaciones/:id (con `ACEPTAR`)
-// - Desactivacion de la barberia (`activo: false`)
-// No recalculan: invitar, PATCH /barberias/:id, portada, foto, horario propio de barbero, PATCH de
-// servicio sin `activo`, PATCH de personal sin `estado`/`serviciosIds`, RECHAZAR invitacion ni lecturas.
+// D-07 y D-152 (RN-ADM-B, ADM-13): publicación, permanencia y concurrencia.
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -19,6 +10,7 @@ import { recalcularPublicada } from '../../compartido/publicacion';
 import { fijarAhora, restaurarAhora } from '../../compartido/reloj';
 import {
   crearBarberoDePrueba,
+  crearHorarioDePrueba,
   crearUsuarioDePrueba,
   escenarioBase,
   IDS_PRUEBA,
@@ -35,6 +27,9 @@ const BARBA = IDS_PRUEBA.servicioBarba;
 const PROPIETARIO = IDS_PRUEBA.propietario;
 const USUARIO_CARLOS = IDS_PRUEBA.barbero;
 const CLIENTE = IDS_PRUEBA.cliente;
+const CARLOS = IDS_PRUEBA.perfilBarbero;
+const PIN = { latitud: -2.18, longitud: -79.89 };
+const HORARIO = { diaSemana: 1, horaApertura: '09:00', horaCierre: '13:00' };
 
 const HOY = '2026-12-01';
 
@@ -66,11 +61,23 @@ async function membresiaDe(usuarioId: string, barberiaId: string = CENTRO): Prom
   return fila.id;
 }
 
+const comoDueno = cabeceraDePrueba(tokenDePrueba(PROPIETARIO));
+const editar = (cambios: object) =>
+  request(app).patch(`${RUTA}/${CENTRO}`).set(comoDueno).send(cambios);
+const quitarPin = () => editar({ latitud: null, longitud: null });
+const horarioPropio = (usuarioId = PROPIETARIO, simular = false) =>
+  request(app)
+    .put(`${RUTA}/${CENTRO}/horarios${simular ? '?simular=true' : ''}`)
+    .set(cabeceraDePrueba(tokenDePrueba(usuarioId)))
+    .send({ barberoId: CARLOS, horarios: [HORARIO] });
+
 beforeEach(async () => {
   await limpiarBase();
   reiniciarLimites();
   fijarAhora(local(HOY, '10:00'));
   await escenarioBase();
+  await baseDatos.barberia.update({ where: { id: CENTRO }, data: PIN });
+  await crearHorarioDePrueba({ barberiaId: CENTRO, perfilBarberoId: CARLOS });
 });
 
 afterEach(() => {
@@ -243,19 +250,24 @@ describe('D-07, ADM-13: horarios (PUT general vs barbero)', () => {
     expect(await estaEnExplorar(CENTRO)).toBe(true);
   });
 
-  it('PUT /horarios con barberoId no recalcula publicada', async () => {
+  it('D-152: guardar horario propio desde la app publica; simular no publica', async () => {
     await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });
+    await baseDatos.perfilBarbero.update({
+      where: { id: CARLOS },
+      data: { puedeEditarHorario: true },
+    });
+    await baseDatos.horarioAtencion.deleteMany({
+      where: { barberiaId: CENTRO, perfilBarberoId: CARLOS },
+    });
 
-    const respuesta = await request(app)
-      .put(`${RUTA}/${CENTRO}/horarios`)
-      .set(cabeceraDePrueba(tokenDePrueba(PROPIETARIO)))
-      .send({
-        barberoId: IDS_PRUEBA.perfilBarbero,
-        horarios: [{ diaSemana: 1, horaApertura: '09:00', horaCierre: '18:00' }],
-      });
-
-    expect(respuesta.status).toBe(200);
+    expect((await horarioPropio(USUARIO_CARLOS, true)).status).toBe(200);
     expect(await estadoPublicada(CENTRO)).toBe(false);
+    expect(await baseDatos.horarioAtencion.count({ where: { perfilBarberoId: CARLOS } })).toBe(0);
+
+    const respuesta = await horarioPropio(USUARIO_CARLOS);
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.datos).not.toHaveProperty('publicada');
+    expect(await estadoPublicada(CENTRO)).toBe(true);
   });
 });
 
@@ -376,6 +388,7 @@ describe('D-07, HU-AUT-03: flujo completo de configuracion e invitaciones', () =
         nombre: 'Barberia Nueva',
         direccion: 'Av. 9 de Octubre 200',
         telefono: '0991112233',
+        ...PIN,
       });
     expect(registro.status).toBe(201);
     const nuevaId = registro.body.datos.id as string;
@@ -417,7 +430,20 @@ describe('D-07, HU-AUT-03: flujo completo de configuracion e invitaciones', () =
     expect(await estadoPublicada(nuevaId)).toBe(false);
     expect(await estaEnExplorar(nuevaId)).toBe(false);
 
-    // 4. Asignar el servicio activo al barbero → publicada pasa a true; propietario y Explorar lo ven.
+    // El horario propio por sí solo no publica. El servicio asignado es el último requisito.
+    const perfil = await baseDatos.perfilBarbero.findUniqueOrThrow({
+      where: { membresiaId: invitacionId },
+    });
+    expect(
+      (
+        await request(app)
+          .put(`${RUTA}/${nuevaId}/horarios`)
+          .set(cabeceraDePrueba(tokenDePrueba(dueno)))
+          .send({ barberoId: perfil.id, horarios: [{ ...HORARIO, diaSemana: 2 }] })
+      ).status,
+    ).toBe(200);
+    expect(await estadoPublicada(nuevaId)).toBe(false);
+
     const asignar = await request(app)
       .patch(`${RUTA}/${nuevaId}/personal/${invitacionId}`)
       .set(cabeceraDePrueba(tokenDePrueba(dueno)))
@@ -509,5 +535,164 @@ describe('D-07, D-33: desactivacion de barberia, usuario inactivo y lecturas', (
     expect(detalle.body.datos.publicada).toBe(false);
     expect(detalle.body.datos.activo).toBe(true);
     expect(await estadoPublicada(CENTRO)).toBe(false);
+  });
+});
+
+describe('D-152: requisitos de publicación y pin', () => {
+  it.each([
+    'activa',
+    'datos',
+    'horario general',
+    'pin',
+    'atiende',
+    'membresia activa',
+    'servicio activo',
+    'horario propio',
+  ])('no publica sin %s', async (falta) => {
+    await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });
+    switch (falta) {
+      case 'activa':
+        await baseDatos.barberia.update({ where: { id: CENTRO }, data: { activo: false } });
+        break;
+      case 'datos':
+        await baseDatos.barberia.update({ where: { id: CENTRO }, data: { direccion: ' ' } });
+        break;
+      case 'horario general':
+      case 'horario propio':
+        await baseDatos.horarioAtencion.deleteMany({
+          where: {
+            barberiaId: CENTRO,
+            perfilBarberoId: falta === 'horario general' ? null : CARLOS,
+          },
+        });
+        break;
+      case 'pin':
+        await baseDatos.barberia.update({
+          where: { id: CENTRO },
+          data: { latitud: null, longitud: null },
+        });
+        break;
+      case 'atiende':
+        await baseDatos.perfilBarbero.update({ where: { id: CARLOS }, data: { atiende: false } });
+        break;
+      case 'membresia activa':
+        await baseDatos.membresia.update({
+          where: { id: await membresiaDe(USUARIO_CARLOS) },
+          data: { estado: 'INACTIVO' },
+        });
+        break;
+      case 'servicio activo':
+        await baseDatos.servicio.updateMany({
+          where: { barberiaId: CENTRO },
+          data: { activo: false },
+        });
+        break;
+    }
+    expect(await baseDatos.$transaction((tx) => recalcularPublicada(tx, CENTRO))).toBe(false);
+    expect(await estadoPublicada(NORTE)).toBe(true);
+  });
+
+  it('no combina servicio y horario de perfiles distintos y señala al barbero con servicio', async () => {
+    const luis = idPrueba(120);
+    const perfilLuis = idPrueba(320);
+    await crearUsuarioDePrueba({ id: luis, nombre: 'Luis', correo: 'luis@pub.test' });
+    await crearBarberoDePrueba({
+      usuarioId: luis,
+      barberiaId: CENTRO,
+      perfilId: perfilLuis,
+      nombreVisible: 'Luis',
+      servicioIds: [],
+    });
+    await crearHorarioDePrueba({ barberiaId: CENTRO, perfilBarberoId: perfilLuis });
+    await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });
+    await baseDatos.horarioAtencion.deleteMany({ where: { perfilBarberoId: CARLOS } });
+    expect(await baseDatos.$transaction((tx) => recalcularPublicada(tx, CENTRO))).toBe(false);
+    const configuracion = await request(app).get(`${RUTA}/${CENTRO}/configuracion`).set(comoDueno);
+    expect(configuracion.body.datos.pasos).toContainEqual({
+      codigo: 'HORARIO_BARBEROS',
+      requerido: true,
+      completo: false,
+      cantidad: 1,
+      membresiaId: await membresiaDe(USUARIO_CARLOS),
+    });
+    expect((await horarioPropio()).status).toBe(200);
+    expect(await estadoPublicada(CENTRO)).toBe(true);
+  });
+
+  it('publica al marcar el pin; devuelve el valor final, permite moverlo y rechaza quitarlo', async () => {
+    await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });
+    expect((await quitarPin()).body.datos.publicada).toBe(false);
+    const publicado = await editar(PIN);
+    expect(publicado.status).toBe(200);
+    expect(publicado.body.datos.publicada).toBe(true);
+    const quitado = await quitarPin();
+    expect(quitado.status).toBe(409);
+    expect(quitado.body.error.codigo).toBe('UBICACION_REQUERIDA');
+    const movido = await editar({ ...PIN, latitud: -2.19 });
+    expect(movido.status).toBe(200);
+    expect(movido.body.datos).toMatchObject({ latitud: -2.19, publicada: true });
+    expect(await estadoPublicada(NORTE)).toBe(true);
+  });
+
+  it('una publicada antigua sin pin conserva su estado hasta perder la regla anterior', async () => {
+    await baseDatos.barberia.update({
+      where: { id: CENTRO },
+      data: { latitud: null, longitud: null },
+    });
+    const editada = await editar({ nombre: 'Centro nuevo' });
+    expect(editada.status).toBe(200);
+    expect(editada.body.datos.publicada).toBe(true);
+    const sinPin = await editar({ nombre: 'Centro actualizado', latitud: null, longitud: null });
+    expect(sinPin.status).toBe(200);
+    expect(sinPin.body.datos.publicada).toBe(true);
+    const servicio = (activo: boolean) =>
+      request(app).patch(`${RUTA}/${CENTRO}/servicios/${CORTE}`).set(comoDueno).send({ activo });
+    expect((await servicio(false)).status).toBe(200);
+    expect(await estadoPublicada(CENTRO)).toBe(true);
+    expect((await horarioPropio()).status).toBe(200);
+    expect(await estadoPublicada(CENTRO)).toBe(true);
+    await request(app)
+      .patch(`${RUTA}/${CENTRO}/servicios/${BARBA}`)
+      .set(comoDueno)
+      .send({ activo: false })
+      .expect(200);
+    expect(await estadoPublicada(CENTRO)).toBe(false);
+    expect((await servicio(true)).status).toBe(200);
+    expect(await estadoPublicada(CENTRO)).toBe(false);
+    expect((await editar(PIN)).body.datos.publicada).toBe(true);
+  });
+
+  it('serializa quitar el pin y guardar el último requisito en varias rondas', async () => {
+    for (let ronda = 0; ronda < 6; ronda += 1) {
+      await baseDatos.barberia.update({
+        where: { id: CENTRO },
+        data: { ...PIN, publicada: false },
+      });
+      await baseDatos.horarioAtencion.deleteMany({ where: { perfilBarberoId: CARLOS } });
+      const [primera, segunda] =
+        ronda % 2 === 0
+          ? await Promise.all([quitarPin(), horarioPropio()])
+          : await Promise.all([horarioPropio(), quitarPin()]);
+      const [quitar, guardar] = ronda % 2 === 0 ? [primera, segunda] : [segunda, primera];
+      expect(guardar.status).toBe(200);
+      expect([200, 409]).toContain(quitar.status);
+      const barberia = await baseDatos.barberia.findUniqueOrThrow({ where: { id: CENTRO } });
+      expect(barberia.publicada).toBe(quitar.status === 409);
+      expect(barberia.latitud !== null && barberia.longitud !== null).toBe(barberia.publicada);
+    }
+  });
+
+  it('dos guardados complementarios publican en cualquier orden y no alteran otra barbería', async () => {
+    await baseDatos.barberia.update({
+      where: { id: CENTRO },
+      data: { publicada: false, latitud: null, longitud: null },
+    });
+    await baseDatos.horarioAtencion.deleteMany({ where: { perfilBarberoId: CARLOS } });
+    const ajeno = await request(app).patch(`${RUTA}/${NORTE}`).set(comoDueno).send(PIN);
+    expect(ajeno.status).toBe(404);
+    const resultados = await Promise.all([editar(PIN), horarioPropio()]);
+    expect(resultados.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await estadoPublicada(CENTRO)).toBe(true);
+    expect(await estadoPublicada(NORTE)).toBe(true);
   });
 });

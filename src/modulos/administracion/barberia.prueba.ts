@@ -4,7 +4,7 @@
 // Cuerpo `{ nombre?, descripcion?, direccion?, telefono? }` con al menos uno; campo extra →
 // DATOS_INVALIDOS. 200 con la forma del 201 de POST /barberias mas `urlPortada`.
 // Rol P: sin membresia ACTIVO en la barberia → NO_ENCONTRADO (D-18); barbero de la barberia →
-// ACCESO_DENEGADO (§2.4). Audita. No recalcula `publicada` (D-07, RN-ADM-B).
+// ACCESO_DENEGADO (§2.4). Audita y recalcula `publicada` si cambia el pin (D-152, RN-ADM-B).
 // Fuera de esta tarea: reglas de reserva y anticipo en la misma ruta (ADM-10, ADM-15).
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';

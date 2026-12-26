@@ -124,11 +124,11 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Eliminar cuenta (pública, Google Play) | — | `/eliminar-cuenta` | — (instrucciones de eliminación, D-56) |
 | Acciones de cuenta Firebase (pública, verificación con `BroadcastChannel` y «Continuar» + restablecimiento) | — | `/accion-cuenta` | Firebase `applyActionCode` (`verifyEmail`, `verifyAndChangeEmail`, D-139), `verifyPasswordResetCode`, `confirmPasswordReset`, `POST /autenticacion/panel/renovar` y `POST /autenticacion/cerrar-sesiones` con la configuración fija del panel (D-81, D-149, D-151) |
 | Sin acceso (dos opciones: «Tengo una barbería» y «Soy cliente o barbero» con Google Play, D-151) | — | `/sin-acceso` | `GET /usuarios/yo` |
-| Registrar barbería (marco dividido con paso 2 marcado, mapa opcional con ubicación actual, celular personal opcional, pregunta obligatoria «¿Tú también atiendes clientes?», sin descripción, destino `/configurar`, D-150, D-151) | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13, D-150, D-151) |
+| Registrar barbería (marco dividido con paso 2 marcado, mapa opcional con ubicación actual, celular personal directo si el negocio usa un fijo (D-152), pregunta obligatoria «¿Tú también atiendes clientes?», sin descripción, destino `/configurar`, D-150, D-151) | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13, D-150, D-151) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
 | Editar perfil | 75:831 | `/perfil/editar` | `PATCH /usuarios/yo` |
-| Resumen | 17:990 | `/resumen` (inicio; `/` redirige) | `GET /barberias/:id/resumen`, `GET /barberias/:id/configuracion`, `GET /barberias/:id/agenda` (panel-2.md) |
-| Configura tu barbería (pasos y causa de no publicada) | 23:2147 | `/configurar` | `GET /barberias/:id/configuracion` (ADM-13, panel-2.md) |
+| Resumen (lista de publicación si no está publicada y todavía no tiene citas, D-152) | 17:990 | `/resumen` (inicio; `/` redirige) | `GET /barberias/:id/resumen`, `GET /barberias/:id/configuracion`, `GET /barberias/:id/agenda` (panel-2.md) |
+| Configura tu barbería (pasos para publicar, progreso y recomendaciones con destinos a mapa, portada y detalle del barbero, D-152) | 23:2147 | `/configurar` | `GET /barberias/:id/configuracion` (ADM-13, panel-2.md) |
 | Agenda | 17:1068 | `/agenda` | `GET /barberias/:id/agenda`, `GET /barberias/:id/citas` |
 | Detalle de cita (panel lateral) | 17:1190 | `/agenda/citas/:id` | `GET /citas/:id`, `GET /citas/:id/ficha-estilo`, `PATCH /citas/:id/estado` |
 | Cancelar cita (diálogo) | 25:2060 | `/agenda/citas/:id` | `PATCH /citas/:id/cancelar` |
