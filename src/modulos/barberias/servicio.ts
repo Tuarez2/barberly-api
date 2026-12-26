@@ -1117,8 +1117,9 @@ const seleccionBarberia = {
   activo: true,
 } as const;
 
-// D-13: barberia y membresia PROPIETARIO ACTIVO en una sola transaccion. Nace sin publicar (D-07);
-// reglas, zona horaria y anticipo quedan con los valores por defecto del modelo.
+// D-13, D-150: barberia y membresia PROPIETARIO ACTIVO en una sola transaccion. Si tambienAtiende
+// es true, crea tambien su PerfilBarbero (puedeEditarHorario=true, atiende=true) y lo audita.
+// Nace sin publicar (D-07); reglas, zona horaria y anticipo quedan con los valores por defecto.
 export async function registrar(
   usuarioId: string,
   entrada: EntradaRegistroBarberia,
@@ -1140,6 +1141,36 @@ export async function registrar(
       data: { usuarioId, barberiaId: barberia.id, rol: 'PROPIETARIO', estado: 'ACTIVO' },
       select: { id: true, rol: true, estado: true },
     });
+    if (entrada.tambienAtiende === true) {
+      const usuario = await tx.usuario.findUniqueOrThrow({
+        where: { id: usuarioId },
+        select: { nombre: true },
+      });
+      await tx.perfilBarbero.create({
+        data: {
+          membresiaId: membresia.id,
+          barberiaId: barberia.id,
+          nombreVisible: usuario.nombre,
+          puedeEditarHorario: true,
+          atiende: true,
+        },
+      });
+      await tx.registroAuditoria.create({
+        data: {
+          barberiaId: barberia.id,
+          actorId: usuarioId,
+          accion: 'PERSONAL_EDITADO',
+          tipoEntidad: 'Membresia',
+          entidadId: membresia.id,
+          antes: { atiende: false },
+          despues: {
+            atiende: true,
+            nombreVisible: usuario.nombre,
+            puedeEditarHorario: true,
+          },
+        },
+      });
+    }
     return { ...barberia, membresia };
   });
 }

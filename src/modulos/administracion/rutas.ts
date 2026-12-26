@@ -1,5 +1,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { esquemaMisRedes } from '../../compartido/contrato';
+import {
+  esquemaConsultaMisRedes,
+  esquemaMisRedes,
+  type ConsultaMisRedes,
+} from '../../compartido/contrato';
 
 import {
   limitarClientesPorUsuario,
@@ -37,11 +41,17 @@ import {
 // GET /:id/servicios llega aqui solo con incluirInactivos: rutasBarberias le cede la peticion.
 export const rutasAdministracion = Router();
 
+function guardarConsultaPerfilRedes(req: Request, res: Response, next: NextFunction): void {
+  res.locals.perfilRedes = (req.validado as ConsultaMisRedes).perfil;
+  next();
+}
+
 rutasAdministracion.get(
   '/:id/mis-redes',
   autenticar,
   contextoBarberia,
   exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaConsultaMisRedes, 'query'),
   controlador.consultarMisRedes,
 );
 
@@ -50,6 +60,8 @@ rutasAdministracion.put(
   autenticar,
   contextoBarberia,
   exigirRol('PROPIETARIO', 'BARBERO'),
+  validar(esquemaConsultaMisRedes, 'query'),
+  guardarConsultaPerfilRedes,
   validar(esquemaMisRedes),
   controlador.guardarMisRedes,
 );

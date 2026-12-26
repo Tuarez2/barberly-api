@@ -173,10 +173,10 @@ export async function perfilPropioDeBarbero(
     where: {
       id: perfilId,
       barberiaId: contexto.barberiaId,
+      atiende: true,
       membresia: {
         usuarioId: contexto.usuarioId,
         barberiaId: contexto.barberiaId,
-        rol: 'BARBERO',
         estado: 'ACTIVO',
       },
     },
@@ -286,11 +286,11 @@ export async function subirFoto(
         where: {
           id: perfilId,
           barberiaId: contexto.barberiaId,
+          atiende: true,
           barberia: { activo: true },
           membresia: {
             usuarioId: contexto.usuarioId,
             barberiaId: contexto.barberiaId,
-            rol: 'BARBERO',
             estado: 'ACTIVO',
             usuario: { activo: true },
           },
@@ -387,7 +387,7 @@ export async function listarPortafolio(
         });
 
   const esPropietario = membresia?.rol === 'PROPIETARIO';
-  const esBarberoDueno = membresia?.rol === 'BARBERO' && membresia.perfilBarbero?.id === perfilId;
+  const esBarberoDueno = membresia?.perfilBarbero?.id === perfilId;
   const incluirConsentimiento = esPropietario || esBarberoDueno;
 
   const perfilVisible = await baseDatos.perfilBarbero.findFirst({
@@ -514,7 +514,7 @@ async function bloquearFotos(
       AND foto.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
       AND actor.estado = 'ACTIVO'
       AND (
-        (actor.rol = 'BARBERO' AND actor.id = perfil."membresiaId")
+        (actor.id = perfil."membresiaId" AND perfil.atiende = TRUE)
         OR (actor.rol = 'PROPIETARIO' AND ${operacion === 'eliminar'})
       )
     ORDER BY foto.id

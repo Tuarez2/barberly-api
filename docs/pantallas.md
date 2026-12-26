@@ -93,11 +93,11 @@ Editar perfil, Contraseña, Avisos, Invitaciones, Cambiar rol, Ayuda y Eliminar 
 | Registrar cita aquí / Bloquear horario (hoja de un tramo libre, D-107) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/(pestanas)/hoy` | — |
 | Bloquear horario — por horas (Premium, D-113: `ParHoras`, `HojaSelectorHora`, `FranjaDia`, vecinos y `ListaBloqueos`) | 78:1200 | `(barbero)/agenda/bloquear` | `GET /barberias/:id/agenda`, `GET /barberias/:id/bloqueos`, `POST /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId` |
 | Bloquear horario con conflicto — un día o varios días agrupados por día (Premium, D-113) | 78:1277 | `(barbero)/agenda/bloquear` | `POST /barberias/:id/bloqueos`, `PATCH /citas/:id/cancelar` |
-| Mi disponibilidad (Premium, D-113: abierta desde Perfil del barbero; total semanal, tarjeta de 7 días con `FranjaDia` de 8 px, citas afectadas RN-24 y `ListaBloqueos`) | 79:1206 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios?barberoId=` (D-44) |
+| Mi disponibilidad (Premium, D-113, D-150: abierta desde Perfil del barbero; total semanal, tarjeta de 7 días con `FranjaDia` de 8 px, citas afectadas RN-24 y `ListaBloqueos`) | 79:1206 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos?barberoId=`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios` (D-44, D-150) |
 | Perfil Premium (barbero: cambio de rol y cuadrícula de accesos) | 79:1454 | `(barbero)/agenda/(pestanas)/perfil` | `GET /usuarios/yo`, `POST /autenticacion/cerrar-sesion`, `PUT` y `DELETE /usuarios/yo/foto` (D-55, D-56, E4B.N) |
 | Mi enlace (D-109) | 79:1454 (referencia de Perfil) | `(barbero)/agenda/perfil/enlace` (acceso de Perfil con perfil de barbero en la membresía activa) | QR local a partir de la membresía activa de `GET /usuarios/yo`; el nombre público sale de `GET /barberias/:id/barberos/:perfilId` en caché. |
-| Mis trabajos (portafolio) | Perfil → Mis trabajos | `(barbero)/agenda/perfil/trabajos` | `GET` y `POST /barberias/:id/barberos/:perfilId/portafolio`, `PATCH` y `DELETE /barberias/:id/portafolio/:fotoId`, `POST /barberias/:id/portafolio/eliminar` (D-74) |
-| Mis redes («Mis *redes.*») | Sin nodo propio | `(barbero)/agenda/perfil/redes` | `GET` y `PUT /barberias/:id/mis-redes` |
+| Mis trabajos (portafolio) | Perfil → Mis trabajos | `(barbero)/agenda/perfil/trabajos` | `GET` y `POST /barberias/:id/barberos/:perfilId/portafolio`, `PATCH` y `DELETE /barberias/:id/portafolio/:fotoId`, `POST /barberias/:id/portafolio/eliminar` (D-74, D-150) |
+| Mis redes («Mis *redes.*») | Sin nodo propio | `(barbero)/agenda/perfil/redes` | `GET` y `PUT /barberias/:id/mis-redes?perfil=barbero` (D-150) |
 | Cambiar correo (barbero, D-139) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/cambiar-correo` | Igual que el del cliente |
 | Contraseña (barbero, solo proveedor correo) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/cambiar-clave` | Firebase `reauthenticateWithCredential` + `updatePassword` / `sendPasswordResetEmail` (D-56) |
 | Avisos (barbero, NOT-07) | Sin nodo (componentes App 2.0) | `(barbero)/agenda/perfil/notificaciones` | `GET` y `PATCH /usuarios/yo/preferencias-notificaciones` (D-55) |
@@ -106,7 +106,7 @@ Editar perfil, Contraseña, Avisos, Invitaciones, Cambiar rol, Ayuda y Eliminar 
 | Citas sin cerrar | 79:1421 | `(barbero)/agenda/citas-sin-cerrar` | `GET /barberias/:id/agenda`, `PATCH /citas/:id/estado` |
 | Cancelar citas en conflicto (hoja) | 78:1316 | `(barbero)/agenda/bloquear` | `PATCH /citas/:id/cancelar` |
 | Bloquear día completo / «Lo que queda de hoy» y Bloquear varios días (Premium, D-113: `CalendarioRango` hasta 31 días) | 78:1246 | `(barbero)/agenda/bloquear` | `GET /barberias/:id/agenda`, `POST /barberias/:id/bloqueos` |
-| Mi disponibilidad con permiso (Premium, D-113: filas tocables hacia Editar mi día) | 79:1274 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios?barberoId=` (D-44) |
+| Mi disponibilidad con permiso (Premium, D-113, D-150: filas tocables hacia Editar mi día) | 79:1274 | `(barbero)/agenda/disponibilidad` | `GET /barberias/:id/bloqueos?barberoId=`, `DELETE /barberias/:id/bloqueos/:bloqueoId`, `GET /barberias/:id/horarios` (D-44, D-150) |
 | Editar mi día (Premium, D-113: `FranjaDia` en vivo, `ParHoras` + `HojaSelectorHora` filtrada, confirmación `HojaConfirmar` ante otros días fuera de horario) | 79:1363 | `(barbero)/agenda/disponibilidad/[dia]` | `GET` y `PUT /barberias/:id/horarios` con `barberoId` (D-44) |
 
 ## Propietario (panel web, D-10)
@@ -122,7 +122,7 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Eliminar cuenta (pública, Google Play) | — | `/eliminar-cuenta` | — (instrucciones de eliminación, D-56) |
 | Acciones de cuenta Firebase (pública, verificación y restablecimiento) | — | `/accion-cuenta` | Firebase `applyActionCode` (`verifyEmail`, `verifyAndChangeEmail`, D-139), `verifyPasswordResetCode`, `confirmPasswordReset` y `POST /autenticacion/cerrar-sesiones` con la configuración fija del panel (D-81, D-149) |
 | Sin acceso (usuario sin membresía de propietario) | — | `/sin-acceso` | `GET /usuarios/yo` |
-| Registrar barbería | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13) |
+| Registrar barbería (con pregunta obligatoria «¿Tú también atiendes clientes?», D-150) | 22:1922 | `/registrar-barberia` | `POST /barberias` (D-13, D-150) |
 | Elegir barbería | 76:905 | `/elegir-barberia` | `GET /usuarios/yo` |
 | Editar perfil | 75:831 | `/perfil/editar` | `PATCH /usuarios/yo` |
 | Resumen | 17:990 | `/resumen` (inicio; `/` redirige) | `GET /barberias/:id/resumen`, `GET /barberias/:id/configuracion`, `GET /barberias/:id/agenda` (panel-2.md) |
@@ -137,8 +137,8 @@ Rutas de React Router del panel. Los nodos son el diseño móvil: sirven de refe
 | Servicios | 17:1367 | `/servicios` | `GET /barberias/:id/servicios?incluirInactivos=true` |
 | Agregar servicio | 23:2107 | `/servicios/nuevo` | `POST /barberias/:id/servicios` |
 | Editar servicio | 18:1233 | `/servicios/:servicioId` | `PATCH /barberias/:id/servicios/:servicioId` (con `sinAnticipo`, D-62) |
-| Equipo | 18:1273 | `/equipo` | `GET /barberias/:id/personal` |
-| Detalle de barbero | 18:1315 | `/equipo/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
+| Equipo (con «Yo también atiendo clientes», «Propietario · Atiende» y aviso de límite/suscripción, D-150) | 18:1273 | `/equipo` | `GET /barberias/:id/personal`, `PATCH /barberias/:id/personal/:membresiaId`, `GET /barberias/:id/suscripcion` |
+| Detalle de barbero (o propietario que atiende, con «Dejar de atender», D-150) | 18:1315 | `/equipo/:membresiaId` | `PATCH /barberias/:id/personal/:membresiaId`, `PUT` y `DELETE /barberias/:id/barberos/:barberoId/foto` |
 | Enlace para reservar del barbero activo (D-109) | 18:1315 (referencia del detalle) | `/equipo/:membresiaId` | QR local a partir del perfil de `GET /barberias/:id/personal`. |
 | Citas futuras de barbero | 23:2168 | `/equipo/:membresiaId/citas` | `GET /barberias/:id/citas`, `PATCH /citas/:id/reasignar` |
 | Invitar barbero | 18:1347 | `/equipo/invitar` | `POST /barberias/:id/personal/invitaciones` |

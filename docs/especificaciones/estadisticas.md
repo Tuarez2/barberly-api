@@ -26,7 +26,7 @@ RN-27, RN-37, RN-38, RN-EST-A a RN-EST-E y RN-NOT-E. Ver `docs/reglas.md`. Fórm
 
 Referencia: DERCAS §9.2 y D-85.
 
-- Se leen `Cita`, `Pago`, `Servicio`, `PerfilBarbero`, `Membresia`, `HorarioAtencion`, `Bloqueo`, `ConsultaEstilo` y `RegistroAuditoria` (intervalos de actividad del barbero).
+- Se leen `Cita`, `Pago`, `Servicio`, `PerfilBarbero`, `Membresia`, `HorarioAtencion`, `Bloqueo`, `ConsultaEstilo` y `RegistroAuditoria` (intervalos de actividad del barbero; para `PROPIETARIO` que atiende, `actividad-barberos` cruza los tramos `estado = ACTIVO` con los tramos `atiende = true` desde `PerfilBarbero.creadoEn`, respetando pausas para no inflar la ocupación, D-150).
 - Índice nuevo `consultas_estilo (barberiaId, creadoEn)` en lugar de `(barberiaId)`.
 - `ResumenSemanal` (`resumenes_semanales`): `id`, `barberiaId`, `semanaInicio` (`Date`, lunes local), `estado` (`GENERANDO`, `LISTO`), `origen` (`IA`, `PLANTILLA`), `texto` (≤ 600), `recomendacion` (≤ 200), `datos` (`Json`, agregados), `creadoEn`, `actualizadoEn`; único `(barberiaId, semanaInicio)`.
 - Tipo de notificación del panel nuevo: `RESUMEN_SEMANAL` (`{ tipo, barberiaId, semanaInicio }`).

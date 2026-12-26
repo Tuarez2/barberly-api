@@ -308,9 +308,13 @@ export const esquemaEdicionPersonalDoc = z
       description:
         'ACTIVO solo desde INACTIVO con PerfilBarbero; INACTIVO también cancela una invitación',
     }),
+    atiende: z.boolean().meta({
+      description:
+        'Solo sobre la propia membresía PROPIETARIO (D-150): true crea o reactiva el PerfilBarbero con cupo; false lo apaga si no tiene citas futuras',
+    }),
     serviciosIds: z.array(z.uuid()).meta({
       description:
-        'Solo barberos con PerfilBarbero; reemplaza el conjunto ([] lo vacía). Servicios de la barbería, activos o no (ADM-03, RN-23)',
+        'Barberos con PerfilBarbero o propietario que atiende; reemplaza el conjunto ([] lo vacía). Servicios de la barbería, activos o no (ADM-03, RN-23, D-150)',
     }),
     puedeEditarHorario: z
       .boolean()
@@ -319,7 +323,7 @@ export const esquemaEdicionPersonalDoc = z
       .string()
       .min(1)
       .max(80)
-      .meta({ description: 'Solo barberos con PerfilBarbero; se recorta' }),
+      .meta({ description: 'Barberos con PerfilBarbero o propietario que atiende; se recorta' }),
   })
   .partial()
   .meta({ id: 'EntradaEdicionPersonal', description: 'Al menos un campo' });

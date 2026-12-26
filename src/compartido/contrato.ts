@@ -337,8 +337,8 @@ export interface DatosSesion {
 export interface MembresiaUsuario {
   id: string;
   rol: RolMembresia;
-  barberoId: string | null; // PerfilBarbero, solo si rol es BARBERO (§10.1)
-  // D-44, ADM-12: el del PerfilBarbero; null si el rol no es BARBERO. Se lee en cada peticion.
+  barberoId: string | null; // PerfilBarbero activo (BARBERO o PROPIETARIO que atiende); null si no atiende (§10.1, D-18, D-150)
+  // D-44, ADM-12, D-150: el del PerfilBarbero activo; null si no atiende. Se lee en cada peticion.
   puedeEditarHorario: boolean | null;
   barberia: { id: string; nombre: string };
 }
@@ -443,6 +443,8 @@ export const esquemaRegistroBarberia = z.strictObject(
       .regex(SIN_CONTROL, 'La descripción no puede tener caracteres de control')
       .transform((descripcion) => (descripcion === '' ? null : descripcion))
       .optional(),
+    // D-150: si es true, crea tambien el PerfilBarbero del propietario en la misma transaccion.
+    tambienAtiende: z.boolean({ error: 'tambienAtiende debe ser verdadero o falso' }).optional(),
   },
   {
     error: (problema) =>
@@ -567,7 +569,29 @@ export const esquemaMisRedes = z.strictObject({
 export type MisRedes = z.infer<typeof esquemaMisRedes>;
 export const esquemaRespuestaMisRedes = z.object({ datos: esquemaMisRedes });
 
+export const PERFILES_MIS_REDES = ['propietario', 'barbero'] as const;
+export type PerfilMisRedes = (typeof PERFILES_MIS_REDES)[number];
+
+// D-150: permite al propietario que atiende leer/editar las redes de su perfil de barbero
+// (?perfil=barbero) sin pisar las de propietario (?perfil=propietario o sin parametro).
+export const esquemaConsultaMisRedes = z.strictObject(
+  {
+    perfil: z
+      .enum(PERFILES_MIS_REDES, { error: 'El perfil debe ser propietario o barbero' })
+      .optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de la consulta',
+  },
+);
+
+export type ConsultaMisRedes = z.infer<typeof esquemaConsultaMisRedes>;
+
 export const esquemaEdicionBarberia = esquemaRegistroBarberia
+  .omit({ tambienAtiende: true })
   .partial()
   .extend({
     redesSociales: esquemaRedesSociales.optional(),
@@ -2680,6 +2704,7 @@ export const esquemaEdicionPersonal = z
   .strictObject(
     {
       estado: z.enum(ESTADOS_EDICION_PERSONAL, { error: 'El estado debe ser ACTIVO o INACTIVO' }),
+      atiende: z.boolean({ error: 'atiende debe ser verdadero o falso' }),
       serviciosIds: esquemaServiciosIds,
       puedeEditarHorario: z.boolean({ error: 'puedeEditarHorario debe ser verdadero o falso' }),
       nombreVisible: esquemaNombreVisible,
