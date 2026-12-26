@@ -98,7 +98,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     tags: ['administracion'],
     summary: 'Editar los datos de la barbería (ADM-01)',
     description:
-      'Solo el propietario. Actualiza los datos enviados. `redesSociales` reemplaza los enlaces del local y un objeto vacío los elimina. Conserva la publicación y audita BARBERIA_EDITADA.',
+      'Solo el propietario. Actualiza los datos enviados. `redesSociales` reemplaza los enlaces del local y un objeto vacío los elimina. Recalcula la publicación si cambia el pin y devuelve el estado final. Audita BARBERIA_EDITADA (D-152).',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
@@ -115,6 +115,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
       401: ERROR_SESION,
       403: ERROR_ROL,
       404: ERROR_NO_ENCONTRADO,
+      409: respuestaError('UBICACION_REQUERIDA: una barbería publicada con pin puede moverlo'),
       422: respuestaError(
         'DATOS_INVALIDOS: cuerpo vacío, campo extra o un campo que no cumple las reglas de POST /barberias',
       ),
@@ -374,7 +375,7 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     tags: ['administracion'],
     summary: 'Reemplazar el horario general o el de un barbero (ADM-05, ADM-06, HU-ADM-02)',
     description:
-      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Sin `barberoId`, recalcula `publicada` (D-07, RN-ADM-B). Audita HORARIO_ACTUALIZADO. Con `?simular=true` (T9.15, solo `true` o `false`; otro valor da DATOS_INVALIDOS) se ejecuta la misma validación, permisos y cálculo, y se responde la misma forma (`horarios` es lo que quedaría), pero no se guarda nada: ni horario, ni auditoría, ni `publicada`.',
+      'Sin `barberoId`, el horario general (solo el propietario); con él, el de ese barbero (el propietario, o el barbero el suyo con `puedeEditarHorario`, D-44). Reemplaza todo: un día sin fila queda cerrado (D-31). Horas locales HH:mm en bloques de 15 minutos (RN-10). El horario de un barbero debe quedar dentro del general de cada día (RN-05); reducir el general no toca los de los barberos. Responde las citas PENDIENTE (con anticipo vigente) o CONFIRMADA futuras que ya no caben (RN-24): se guarda igual y no se cancela nada. Recalcula `publicada` tanto con el horario general como con el de un barbero (D-152, RN-ADM-B). Audita HORARIO_ACTUALIZADO. Con `?simular=true` (T9.15, solo `true` o `false`; otro valor da DATOS_INVALIDOS) se ejecuta la misma validación, permisos y cálculo, y se responde la misma forma (`horarios` es lo que quedaría), pero no se guarda nada: ni horario, ni auditoría, ni `publicada`.',
     security: SEGURIDAD_BEARER,
     request: {
       params: parametrosBarberia,
@@ -428,9 +429,9 @@ export const registrarAdministracion: RegistrarDocumentacion = (registro) => {
     method: 'get',
     path: '/barberias/{id}/configuracion',
     tags: ['administracion'],
-    summary: 'Pasos para configurar la barbería y causa de "no publicada" (PNL-03, ADM-13)',
+    summary: 'Pasos para configurar la barbería y publicar (PNL-03, ADM-13)',
     description:
-      'Solo el propietario. Siete pasos en orden fijo; los cuatro primeros son la regla D-07 (los mismos que recalculan `publicada`, RN-ADM-B) y `progreso` cuenta solo los requeridos. `HORARIO_BARBEROS` lleva en `cantidad` los barberos ACTIVOS sin horario propio (D-31); con cero barberos activos está incompleto. `PORTADA` y `UBICACION` (D-58) son opcionales.',
+      'Solo el propietario. D-152: Ubicación y Horario del barbero son requeridos para publicar. Cuando faltan en una barbería publicada se recomiendan y no cuentan en el progreso. Equipo y Horario pueden devolver membresiaId. Horario está completo cuando el mismo barbero activo tiene servicio activo y horario propio; cantidad cuenta los barberos activos sin horario.',
     security: SEGURIDAD_BEARER,
     request: { params: parametrosBarberia },
     responses: {

@@ -4593,8 +4593,7 @@ export type EntradaEliminarCuenta = z.infer<typeof esquemaEliminarCuenta>;
 // ---------------------------------------------------------------------------------------------
 // Panel 2 (T9.3, PNL-02, PNL-03, ADM-13, D-07, RN-ADM-B, RN-37, RN-38).
 
-// GET /barberias/:id/configuracion: los 4 primeros pasos son la regla D-07; `progreso` cuenta solo
-// los requeridos. `cantidad` es opcional (por ejemplo, los barberos sin horario propio).
+// GET /barberias/:id/configuracion (D-152): el progreso cuenta los pasos requeridos.
 export const CODIGOS_PASO_CONFIGURACION = [
   'DATOS',
   'SERVICIOS',
@@ -4610,6 +4609,7 @@ export const esquemaPasoConfiguracion = z.object({
   requerido: z.boolean(),
   completo: z.boolean(),
   cantidad: z.number().int().nonnegative().optional(),
+  membresiaId: z.uuid().optional(),
 });
 
 export const esquemaConfiguracionBarberia = z.object({

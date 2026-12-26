@@ -1,5 +1,5 @@
 // Pin de la barberia en PATCH /barberias/:id (T8.18, ADM-01, D-58): latitud y longitud juntas,
-// ambas null quitan el pin, una sola o fuera de rango es DATOS_INVALIDOS y nada cambia.
+// ambas null quitan el pin si no esta publicada (D-152). Una sola o fuera de rango es DATOS_INVALIDOS.
 // Especificacion: docs/especificaciones/administracion.md (criterio ADM-01, D-58) y busqueda.md (Modelo).
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -55,6 +55,7 @@ describe('ADM-01, D-58: latitud y longitud en PATCH /api/v1/barberias/:id', () =
     expect(puesta.body.datos.latitud).toBeCloseTo(-2.17, 6);
     expect(puesta.body.datos.longitud).toBeCloseTo(-79.92, 6);
 
+    await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });
     const quitada = await editar(CENTRO, { latitud: null, longitud: null });
     expect(quitada.status, JSON.stringify(quitada.body)).toBe(200);
     expect(quitada.body.datos.latitud).toBeNull();
@@ -122,6 +123,7 @@ describe('ADM-01, D-58: latitud y longitud en PATCH /api/v1/barberias/:id', () =
   it('con null en ambas quita el pin', async () => {
     expect((await editar(CENTRO, { latitud: -2.17, longitud: -79.92 })).status).toBe(200);
 
+    await baseDatos.barberia.update({ where: { id: CENTRO }, data: { publicada: false } });
     const respuesta = await editar(CENTRO, { latitud: null, longitud: null });
 
     expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);

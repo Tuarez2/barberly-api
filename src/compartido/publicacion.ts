@@ -1,7 +1,3 @@
-// Recalculo del estado de publicacion de una barberia (D-07, D-33, RN-ADM-B, ADM-13, T2.7).
-// Una sola fuente de verdad llamada dentro de la transaccion de cada mutacion que afecta la regla:
-// crear o PATCH de servicio (activo), PUT horarios general, PATCH personal (estado, serviciosIds),
-// PATCH /invitaciones/:id al aceptar y la desactivacion de la barberia.
 import { Prisma } from '../generado/prisma/client';
 import { ErrorNegocio } from './errores';
 import { ahora } from './reloj';
@@ -78,70 +74,91 @@ export function errorBarberiaPausada(
   );
 }
 
-// Los cuatro pasos requeridos de D-07, en el orden de "Configura tu barberia" (PNL-03, ADM-13).
-export interface EvaluacionPublicacion {
-  activo: boolean;
-  publicada: boolean; // valor guardado
-  datos: boolean;
-  servicios: boolean;
-  horario: boolean;
-  equipo: boolean;
-  debePublicarse: boolean;
-}
-
 type ClienteLectura = Pick<
   Prisma.TransactionClient,
   'barberia' | 'servicio' | 'horarioAtencion' | 'perfilBarbero'
 >;
 
-// Barbero con membresia ACTIVO y usuario activo (D-33): la base de EQUIPO y de HORARIO_BARBEROS.
 export const filtroBarberoActivo = (barberiaId: string): Prisma.PerfilBarberoWhereInput => ({
   barberiaId,
   atiende: true,
   membresia: { barberiaId, estado: 'ACTIVO', usuario: { activo: true } },
 });
 
-// D-07: una barberia se publica solo si esta activa y tiene al menos un servicio activo, un dia con
-// HorarioAtencion general (perfilBarberoId nulo) y un barbero con membresia ACTIVO (y usuario
-// activo, D-33) que ofrezca al menos un servicio activo. Unica fuente de la regla: la usan
-// recalcularPublicada y GET /configuracion (ADM-13), asi que nunca discrepan. Devuelve null si la
-// barberia no existe.
-export async function evaluarPublicacion(
-  cliente: ClienteLectura,
-  barberiaId: string,
-): Promise<EvaluacionPublicacion | null> {
+// D-152: la regla de permanencia de D-07 se aplica cuando el estado guardado es publicado.
+export async function evaluarPublicacion(cliente: ClienteLectura, barberiaId: string) {
   const barberia = await cliente.barberia.findUnique({
     where: { id: barberiaId },
-    select: { activo: true, publicada: true, nombre: true, direccion: true, telefono: true },
+    select: {
+      activo: true,
+      publicada: true,
+      nombre: true,
+      direccion: true,
+      telefono: true,
+      latitud: true,
+      longitud: true,
+      archivoPortada: true,
+      visibleParaClientes: true,
+      fechaRegresoEn: true,
+    },
   });
   if (!barberia) return null;
 
-  const [servicioActivo, horarioGeneral, barberoConServicioActivo] = await Promise.all([
+  const [servicioActivo, horarioGeneral, barberos] = await Promise.all([
     cliente.servicio.findFirst({ where: { barberiaId, activo: true }, select: { id: true } }),
     cliente.horarioAtencion.findFirst({
       where: { barberiaId, perfilBarberoId: null },
       select: { id: true },
     }),
-    cliente.perfilBarbero.findFirst({
-      where: {
-        ...filtroBarberoActivo(barberiaId),
-        servicios: { some: { barberiaId, servicio: { barberiaId, activo: true } } },
+    cliente.perfilBarbero.findMany({
+      where: filtroBarberoActivo(barberiaId),
+      orderBy: [{ creadoEn: 'asc' }, { id: 'asc' }],
+      select: {
+        membresiaId: true,
+        servicios: {
+          where: { barberiaId, servicio: { barberiaId, activo: true } },
+          select: { servicioId: true },
+          take: 1,
+        },
+        horariosAtencion: { where: { barberiaId }, select: { id: true }, take: 1 },
       },
-      select: { id: true },
     }),
   ]);
+
+  const datos = [barberia.nombre, barberia.direccion, barberia.telefono].every(
+    (v) => v.trim() !== '',
+  );
+  const ubicacion = barberia.latitud !== null && barberia.longitud !== null;
   const horario = horarioGeneral !== null;
-  const equipo = barberoConServicioActivo !== null;
+  const conServicio = barberos.find((barbero) => barbero.servicios.length > 0);
+  const listo = barberos.find(
+    (barbero) => barbero.servicios.length > 0 && barbero.horariosAtencion.length > 0,
+  );
+  const equipo = conServicio !== undefined;
+  const horarioBarberos = listo !== undefined;
+  const sinHorario = barberos.filter((barbero) => barbero.horariosAtencion.length === 0);
   return {
-    activo: barberia.activo,
-    publicada: barberia.publicada,
-    datos: [barberia.nombre, barberia.direccion, barberia.telefono].every((v) => v.trim() !== ''),
+    barberia,
+    datos,
+    ubicacion,
     servicios: servicioActivo !== null,
     horario,
     equipo,
-    // Un barbero con servicio activo implica un servicio activo: DATOS y SERVICIOS no cambian el
-    // resultado historico (activo, horario general y equipo).
-    debePublicarse: barberia.activo && horario && equipo,
+    horarioBarberos,
+    cantidadSinHorario: sinHorario.length,
+    membresiaEquipo: (barberos.find((barbero) => barbero.servicios.length === 0) ?? conServicio)
+      ?.membresiaId,
+    membresiaHorario: (
+      sinHorario.find((barbero) => barbero.servicios.length > 0) ??
+      sinHorario[0] ??
+      listo ??
+      barberos[0]
+    )?.membresiaId,
+    debePublicarse:
+      barberia.activo &&
+      horario &&
+      equipo &&
+      (barberia.publicada || (datos && ubicacion && horarioBarberos)),
   };
 }
 
@@ -155,7 +172,7 @@ export async function recalcularPublicada(
   const evaluacion = await evaluarPublicacion(tx, barberiaId);
   if (!evaluacion) return false;
 
-  if (evaluacion.debePublicarse !== evaluacion.publicada) {
+  if (evaluacion.debePublicarse !== evaluacion.barberia.publicada) {
     await tx.barberia.update({
       where: { id: barberiaId },
       data: { publicada: evaluacion.debePublicarse },

@@ -29,5 +29,5 @@ assert {
 }
 
 docs {
-  ADM-01. Con la sesión del propietario. Al menos uno de `nombre`, `descripcion`, `direccion` y `telefono` (reglas de POST /barberias); cambia solo los enviados y no recalcula `publicada` (RN-ADM-B). Responde la forma de POST /barberias más `urlPortada`. Un barbero de la barbería: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404 NO_ENCONTRADO.
+  ADM-01. Con la sesión del propietario. Al menos uno de `nombre`, `descripcion`, `direccion` y `telefono` (reglas de POST /barberias); cambia solo los enviados. Recalcula `publicada` si cambia el pin y devuelve el estado final (D-152). Quitar el pin de una publicada que ya lo tiene devuelve 409 UBICACION_REQUERIDA. Responde la forma de POST /barberias más `urlPortada`. Un barbero de la barbería: 403 ACCESO_DENEGADO; sin membresía ACTIVO: 404 NO_ENCONTRADO.
 }

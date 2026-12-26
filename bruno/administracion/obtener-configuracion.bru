@@ -17,9 +17,8 @@ auth:bearer {
 assert {
   res.status: eq 200
   res.body.datos.pasos: isArray
-  res.body.datos.progreso.total: eq 4
 }
 
 docs {
-  PNL-03, ADM-13. Solo el propietario. Siete pasos en orden; los cuatro primeros son la regla D-07 (la misma que recalcula `publicada`, RN-ADM-B) y `progreso` cuenta solo los requeridos. `HORARIO_BARBEROS.cantidad` = barberos ACTIVOS sin horario propio (D-31). Un barbero recibe 403 ACCESO_DENEGADO; sin membresía ACTIVO, 404 NO_ENCONTRADO.
+  PNL-03, ADM-13, D-152. Ubicación y horario propio son requeridos para publicar y se recomiendan si faltan en una barbería publicada. Equipo y horario devuelven membresiaId cuando hay un barbero al que dirigir el paso. El progreso solo cuenta los requeridos.
 }

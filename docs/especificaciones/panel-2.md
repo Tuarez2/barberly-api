@@ -100,19 +100,19 @@ Menú lateral fijo de 240 px en escritorio, colapsable a solo íconos en tablet 
 - Mientras la barbería no esté publicada, Configuración lleva una insignia con el número de pasos requeridos pendientes.
 
 ## Configura tu barbería (PNL-03, ADM-13)
-Tarjeta fija arriba del Resumen mientras falten pasos requeridos, más la página `/configurar` con la lista completa. Cada paso muestra ícono, estado (`CircleCheck` o `Circle`), una línea y el botón que lleva a su pantalla. La barra de progreso cuenta solo los requeridos. Al completar los 4, la tarjeta pasa a "Tu barbería es visible" con `Eye` y se puede ocultar.
+La lista se comparte entre `/configurar` y el inicio de una barbería sin publicar y sin citas. Si ya tiene citas, el Resumen muestra la tarjeta de pasos arriba. Cuando la actividad no aparece en el Resumen, el panel consulta el listado histórico con una fila para confirmar si ya tuvo citas. Si falla el Resumen, una barbería sin publicar muestra la configuración disponible y una publicada muestra el error con «Reintentar». Solo el primer paso requerido pendiente tiene acción roja. Los pasos completos muestran una marca verde y «Editar».
 
-| Orden | Código | Requerido | Completo cuando | Lleva a |
-| --- | --- | --- | --- | --- |
-| 1 | `DATOS` | Sí | nombre, dirección y teléfono (siempre lo están al registrarla) | `/barberia` |
-| 2 | `SERVICIOS` | Sí | al menos un servicio activo | `/servicios/nuevo` |
-| 3 | `HORARIO` | Sí | al menos un día con HorarioAtencion general | `/horarios` |
-| 4 | `EQUIPO` | Sí | al menos un barbero ACTIVO que ofrece un servicio activo | `/equipo` |
-| 5 | `HORARIO_BARBEROS` | No | cada barbero ACTIVO tiene horario propio (sin él no recibe citas, D-31) | `/horarios?barbero=<id>` |
-| 6 | `PORTADA` | No | hay portada | `/barberia` |
-| 7 | `UBICACION` | No | hay latitud y longitud (D-58) | `/barberia` |
+| Orden | Código | Completo cuando | Lleva a |
+| --- | --- | --- | --- |
+| 1 | `DATOS` | nombre, dirección y teléfono | `/barberia#datos` |
+| 2 | `UBICACION` | hay latitud y longitud | `/barberia#ubicacion` |
+| 3 | `SERVICIOS` | al menos un servicio activo | Servicios |
+| 4 | `HORARIO` | al menos un día de horario general | `/horarios` |
+| 5 | `EQUIPO` | al menos un barbero activo atiende y ofrece un servicio activo | Detalle de equipo o invitación |
+| 6 | `HORARIO_BARBEROS` | el mismo barbero cumple Equipo y tiene horario propio | Horario del barbero en su detalle |
+| 7 | `PORTADA` | hay portada | `/barberia#portada` |
 
-Los pasos 1 a 4 son exactamente la regla D-07 (no la cambian). La causa de "no publicada" es la lista de pasos requeridos incompletos, y Gestión deja de decir solo "no publicada".
+La portada es recomendada. Ubicación y horario del barbero son requeridos para publicar; si faltan en una ya publicada, se recomiendan y se excluyen del progreso. Tras completar un paso, el aviso ofrece continuar sin cambiar de pantalla. El navegador celebra la primera publicación que observa por barbería, con un mensaje específico si está en pausa o suspendida.
 
 ## Principios de UI
 1. **Controles guiados en vez de texto libre:**
@@ -183,9 +183,9 @@ Prefijo `/api/v1`. "P" = propietario con membresía ACTIVO y "B" = barbero. Sin 
 | GET | /barberias/:id/disponibilidad | Pub | 200 | Existe (reservas); el panel la usa en Registrar y Reasignar |
 
 ### GET /barberias/:id/configuracion (ADM-13, PNL-03)
-- Responde 200 `{ datos: { publicada, activo, progreso: { completos, total }, pasos: [{ codigo, requerido, completo, cantidad? }] } }`, en el orden de la tabla de "Configura tu barbería".
+- Responde 200 `{ datos: { publicada, activo, progreso: { completos, total }, pasos: [{ codigo, requerido, completo, cantidad?, membresiaId? }] } }`, en el orden de la tabla de "Configura tu barbería".
 - `progreso` cuenta solo los pasos requeridos.
-- `cantidad` es opcional y lleva lo que sirve a la pantalla: por ejemplo, los barberos sin horario en `HORARIO_BARBEROS`.
+- `cantidad` en `HORARIO_BARBEROS` cuenta los barberos activos sin horario propio. `membresiaId` orienta Equipo y Horario al barbero que puede completar el paso.
 - Lee la misma regla que recalcula `publicada` (RN-ADM-B), extraída a una sola función para que nunca discrepen.
 
 ### GET /barberias/:id/resumen `?fecha?` (PNL-02, T8.65)
@@ -377,7 +377,7 @@ Las tomé de `docs/pantallas.md`. Los nodos son del diseño móvil y sirven de r
 
 ## Criterios de aceptación
 **Configuración y Resumen**
-- PNL-03, ADM-13: Dada una barbería con 1 servicio activo y horario pero sin barberos, `GET /configuracion` responde `publicada` false, `progreso { completos: 3, total: 4 }` y `EQUIPO` con `completo` false. Después de que un barbero acepta y se le asigna el servicio, `publicada` es true y los 4 requeridos están completos.
+- PNL-03, ADM-13: Dada una barbería con 1 servicio activo y horario pero sin barberos, `GET /configuracion` responde `publicada` false, `progreso { completos: 3, total: 6 }` y `EQUIPO` con `completo` false. Se publica cuando el barbero acepta, tiene asignado el servicio y horario propio, y el local tiene pin.
 - PNL-02, RN-37: Dado un día con 2 citas COMPLETADAS con Pago FINAL de "10.00" y "15.00" y 1 CONFIRMADA de "20.00", `GET /resumen?fecha=` da `ingresos` "25.00" y `citas.completadas` 2. La CONFIRMADA no suma.
 - PNL-02: Dado un barbero ACTIVO con horario 09:00–13:00 (240 min) y citas por 60 min ese día, `ocupacion` es 25.
 

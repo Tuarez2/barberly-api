@@ -30,6 +30,7 @@ Fuente: DERCAS Anexo B y docs/decisiones.md. Formato de respuesta: §10.1.
 | SERVICIO_NO_OFRECIDO | 422 | El barbero no ofrece ese servicio |
 | RECURSO_INACTIVO | 409 | Servicio, barbero o barbería desactivados |
 | BARBERIA_PAUSADA | 409 | La barbería está cerrada temporalmente (`visibleParaClientes: false`) y no acepta reservas nuevas ni lista de espera (`detalles`: `{ fechaRegresoEn }`, D-83) |
+| UBICACION_REQUERIDA | 409 | Una barbería publicada que ya tiene ubicación puede mover el pin. |
 | ANTICIPO_SUPERA_PRECIO | 409 | El anticipo ya aprobado supera el precio del servicio destino al cambiar el servicio de una cita (`detalles`: `{ anticipoPagado, precioNuevo }`, D-83) |
 | CRUCE_DEL_CLIENTE | 409 | El cliente ya tiene una cita que se solapa |
 | LIMITE_DE_CITAS | 409 | El cliente superó el máximo de citas activas |
