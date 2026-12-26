@@ -1,8 +1,14 @@
-// Plantillas HTML y texto plano en español con la marca Barlis para correos de cuenta (D-81).
+// Plantillas HTML y texto plano en español con la marca Barlis para correos de cuenta (D-81, D-151).
 // El displayName lo escribe el usuario: se escapa en HTML (& < > " ') y se sanea en HTML y texto
 // para impedir etiquetas o enlaces inyectados (el unico enlace del correo es el de URL_PANEL).
-import type { MensajeCorreo } from '../../compartido/envio-correo';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { AdjuntoCorreo, MensajeCorreo } from '../../compartido/envio-correo';
 import { escaparHtml } from '../../compartido/escapar-html';
+
+export const CID_LOGO_CORREO = 'logo-barlis';
 
 const COLORES = {
   fondo: '#F4EFE6',
@@ -10,9 +16,54 @@ const COLORES = {
   tinta: '#1B1A17',
   secundario: '#5C574E',
   borde: '#DDD5C6',
+  bordeSecundario: '#A89F8E',
   primario: '#9E2A2B',
   sobrePrimario: '#F4EFE6',
+  laton: '#B08D57',
+  latonTexto: '#7A5C2E',
 } as const;
+
+const FUENTE_TEXTO = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const FUENTE_TITULO = "Georgia,'Times New Roman',serif";
+
+// Franja superior de barbería (24 segmentos alternando rojo, fondo, latón y fondo).
+const FRANJA_BARBERIA = Array.from(
+  { length: 6 },
+  () =>
+    `<td style="height:6px;line-height:6px;font-size:0;background-color:${COLORES.primario};">&nbsp;</td>` +
+    `<td style="height:6px;line-height:6px;font-size:0;background-color:${COLORES.fondo};">&nbsp;</td>` +
+    `<td style="height:6px;line-height:6px;font-size:0;background-color:${COLORES.laton};">&nbsp;</td>` +
+    `<td style="height:6px;line-height:6px;font-size:0;background-color:${COLORES.fondo};">&nbsp;</td>`,
+).join('');
+
+let logoCorreoCache: Buffer | null = null;
+
+// Resuelve assets/marca/logo-correo.png tanto en desarrollo (src/modulos/autenticacion)
+// como compilado en dist/ (dist/servidor.js).
+function cargarLogoCorreo(): Buffer {
+  if (logoCorreoCache) return logoCorreoCache;
+  const directorioActual = dirname(fileURLToPath(import.meta.url));
+  const candidatas = [
+    resolve(directorioActual, '../../../assets/marca/logo-correo.png'),
+    resolve(directorioActual, '../assets/marca/logo-correo.png'),
+    resolve(process.cwd(), 'assets/marca/logo-correo.png'),
+  ];
+  const ruta = candidatas.find((candidata) => existsSync(candidata));
+  if (!ruta) {
+    throw new Error('No se encontró assets/marca/logo-correo.png para los correos de Barlis');
+  }
+  logoCorreoCache = readFileSync(ruta);
+  return logoCorreoCache;
+}
+
+function adjuntoLogo(): AdjuntoCorreo {
+  return {
+    nombreArchivo: 'logo-barlis.png',
+    contenido: cargarLogoCorreo(),
+    tipoContenido: 'image/png',
+    cid: CID_LOGO_CORREO,
+  };
+}
 
 // Quita caracteres de control, bidi/formato invisibles (\p{Cf}) y cualquier patron auto-enlazable
 // (URLs con o sin esquema, protocol-relative, www., mailto:, correos y dominios) para que ningun
@@ -20,12 +71,12 @@ const COLORES = {
 function neutralizarEnlaces(texto: string): string {
   return texto
     .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
-    .replace(/\b(?:https?|ftp|javascript|data|mailto):\/\/\S*/gi, '')
-    .replace(/\b(?:mailto|javascript|data|https?|ftp):\S*/gi, '')
+    .replace(/(?:https?|ftp|javascript|data|mailto):\/\/\S*/gi, '')
+    .replace(/(?:mailto|javascript|data|https?|ftp):\S*/gi, '')
     .replace(/\/\/\S*/g, '')
-    .replace(/\bwww\.\S*/gi, '')
+    .replace(/(?:^|[^a-z0-9-])www\.\S*/gi, ' ')
     .replace(/\S+@\S+/g, '')
-    .replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/\S*)?\b/gi, '')
+    .replace(/[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}-]+)+(?:\/\S*)?/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
@@ -44,40 +95,68 @@ function sanitizarNombreHtml(nombre: string | undefined): string {
   return limpio ? escaparHtml(limpio) : '';
 }
 
+interface RecuadroNota {
+  rotulo: string;
+  texto: string;
+}
+
 interface DatosPlantilla {
   para: string;
   asunto: string;
-  titulo: string;
+  vistaPrevia: string;
+  rotulo: string;
+  tituloAntes: string;
+  tituloCursiva: string;
+  tituloDespues?: string;
   saludoHtml: string;
   saludoTexto: string;
   parrafos: readonly string[];
   // El aviso de correo cambiado no lleva boton ni enlace.
   boton?: { etiqueta: string; enlace: string };
+  recuadro?: RecuadroNota;
   notaSeguridad: string;
 }
 
 function htmlBoton(boton: { etiqueta: string; enlace: string }): string {
   const enlaceHtml = escaparHtml(boton.enlace);
-  return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0;">
-            <tr>
-              <td style="border-radius:10px;background-color:${COLORES.primario};">
-                <a href="${enlaceHtml}" style="display:inline-block;padding:13px 22px;font-size:15px;font-weight:600;color:${COLORES.sobrePrimario};text-decoration:none;">${escaparHtml(boton.etiqueta)}</a>
-              </td>
-            </tr>
-          </table>
-          <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:${COLORES.secundario};">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
-          <p style="margin:0 0 20px;font-size:12px;line-height:1.5;word-break:break-all;color:${COLORES.tinta};">${enlaceHtml}</p>`;
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 24px;">
+                <tr>
+                  <td style="background-color:${COLORES.primario};border-radius:12px;">
+                    <a href="${enlaceHtml}" style="display:inline-block;padding:15px 28px;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.2;font-weight:600;color:${COLORES.sobrePrimario};text-decoration:none;border-radius:12px;">${escaparHtml(boton.etiqueta)}</a>
+                  </td>
+                </tr>
+              </table>`;
+}
+
+function htmlRecuadro(recuadro: RecuadroNota): string {
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
+                <tr>
+                  <td style="border:1.5px dashed ${COLORES.bordeSecundario};border-radius:12px;padding:14px 16px;">
+                    <div style="font-family:${FUENTE_TEXTO};font-size:11px;line-height:1.3;font-weight:600;letter-spacing:0.09em;color:${COLORES.latonTexto};margin:0 0 4px;">${escaparHtml(recuadro.rotulo)}</div>
+                    <div style="font-family:${FUENTE_TEXTO};font-size:15px;line-height:1.5;color:${COLORES.tinta};">${escaparHtml(recuadro.texto)}</div>
+                  </td>
+                </tr>
+              </table>`;
+}
+
+function htmlEnlaceRespaldo(enlace: string): string {
+  const enlaceHtml = escaparHtml(enlace);
+  return `<div style="font-family:${FUENTE_TEXTO};font-size:12px;line-height:1.5;color:${COLORES.secundario};margin:0 0 18px;">¿El botón no abre? Copia este enlace:<br /><span style="color:${COLORES.tinta};word-break:break-all;">${enlaceHtml}</span></div>`;
 }
 
 function construirCorreo(datos: DatosPlantilla): MensajeCorreo {
-  const tituloHtml = escaparHtml(datos.titulo);
-  const botonHtml = datos.boton ? htmlBoton(datos.boton) : '';
+  const tituloDespues = datos.tituloDespues ?? '.';
+  const tituloTexto = `${datos.tituloAntes}${datos.tituloCursiva}${tituloDespues}`;
+  const tituloHtml = `${escaparHtml(datos.tituloAntes)}<i style="font-style:italic;">${escaparHtml(datos.tituloCursiva)}</i>${escaparHtml(tituloDespues)}`;
   const parrafosHtml = datos.parrafos
     .map(
       (p) =>
-        `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:${COLORES.secundario};">${escaparHtml(p)}</p>`,
+        `<p style="margin:0 0 10px;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.55;color:${COLORES.secundario};">${escaparHtml(p)}</p>`,
     )
     .join('');
+  const botonHtml = datos.boton ? htmlBoton(datos.boton) : '';
+  const recuadroHtml = datos.recuadro ? htmlRecuadro(datos.recuadro) : '';
+  const respaldoHtml = datos.boton ? htmlEnlaceRespaldo(datos.boton.enlace) : '';
 
   const html = `<!doctype html>
 <html lang="es">
@@ -86,20 +165,46 @@ function construirCorreo(datos: DatosPlantilla): MensajeCorreo {
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>${escaparHtml(datos.asunto)}</title>
   </head>
-  <body style="margin:0;padding:24px 16px;background-color:${COLORES.fondo};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${COLORES.tinta};">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;">
+  <body style="margin:0;padding:0;background-color:${COLORES.fondo};font-family:${FUENTE_TEXTO};color:${COLORES.tinta};">
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${COLORES.fondo};mso-hide:all;">${escaparHtml(datos.vistaPrevia)}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${COLORES.fondo};">
       <tr>
-        <td style="padding:0 0 16px;">
-          <span style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;letter-spacing:-0.02em;color:${COLORES.tinta};">Barlis</span>
-        </td>
-      </tr>
-      <tr>
-        <td style="background-color:${COLORES.superficie};border:1px solid ${COLORES.borde};border-radius:14px;padding:28px 24px;">
-          <h1 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:1.25;color:${COLORES.tinta};">${tituloHtml}</h1>
-          <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${COLORES.tinta};">${datos.saludoHtml}</p>
-          ${parrafosHtml}
-          ${botonHtml}
-          <p style="margin:0;padding-top:16px;border-top:1px solid ${COLORES.borde};font-size:12px;line-height:1.5;color:${COLORES.secundario};">${escaparHtml(datos.notaSeguridad)}</p>
+        <td align="center" style="padding:24px 12px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;margin:0 auto;">
+            <tr>
+              <td>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${COLORES.superficie};border:1px solid ${COLORES.borde};border-radius:16px;overflow:hidden;">
+                  <tr>
+                    <td style="background-color:${COLORES.tinta};padding:20px 24px 16px;">
+                      <img src="cid:${CID_LOGO_CORREO}" alt="Barlis" width="94" height="30" style="display:block;border:0;width:94px;height:30px;font-family:${FUENTE_TITULO};font-size:22px;font-weight:700;color:${COLORES.fondo};" />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                        <tr>${FRANJA_BARBERIA}</tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:28px 24px 24px;">
+                      <div style="font-family:${FUENTE_TEXTO};font-size:11px;line-height:1.3;font-weight:600;letter-spacing:0.09em;color:${COLORES.latonTexto};margin:0 0 8px;">${escaparHtml(datos.rotulo)}</div>
+                      <h1 style="margin:0 0 16px;font-family:${FUENTE_TITULO};font-size:28px;line-height:1.15;font-weight:700;color:${COLORES.tinta};">${tituloHtml}</h1>
+                      <p style="margin:0 0 10px;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.5;font-weight:600;color:${COLORES.tinta};">${datos.saludoHtml}</p>
+                      ${parrafosHtml}
+                      ${botonHtml}
+                      ${recuadroHtml}
+                      ${respaldoHtml}
+                      <div style="border-top:1px solid ${COLORES.borde};padding-top:14px;font-family:${FUENTE_TEXTO};font-size:12px;line-height:1.5;color:${COLORES.secundario};">${escaparHtml(datos.notaSeguridad)}</div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:14px 0;font-family:${FUENTE_TEXTO};font-size:12px;line-height:1.4;color:${COLORES.secundario};">Barlis · <span style="font-family:${FUENTE_TITULO};font-style:italic;font-size:13px;">Reserva tu corte</span></td>
+            </tr>
+          </table>
         </td>
       </tr>
     </table>
@@ -109,17 +214,26 @@ function construirCorreo(datos: DatosPlantilla): MensajeCorreo {
   const texto = [
     'Barlis',
     '',
-    datos.titulo,
+    tituloTexto,
     '',
     datos.saludoTexto,
     '',
     ...datos.parrafos,
     '',
     ...(datos.boton ? [`${datos.boton.etiqueta}: ${datos.boton.enlace}`, ''] : []),
+    ...(datos.recuadro ? [`${datos.recuadro.rotulo}: ${datos.recuadro.texto}`, ''] : []),
     datos.notaSeguridad,
+    '',
+    'Barlis · Reserva tu corte',
   ].join('\n');
 
-  return { para: datos.para, asunto: datos.asunto, html, texto };
+  return {
+    para: datos.para,
+    asunto: datos.asunto,
+    html,
+    texto,
+    adjuntos: [adjuntoLogo()],
+  };
 }
 
 export function plantillaVerificarCorreo(entrada: {
@@ -131,34 +245,40 @@ export function plantillaVerificarCorreo(entrada: {
   const nombreTexto = sanitizarNombreTexto(entrada.nombre);
   return construirCorreo({
     para: entrada.para,
-    asunto: 'Verifica tu correo en Barlis',
-    titulo: 'Verifica tu correo',
+    asunto: 'Ya casi entras a Barlis — confirma tu correo',
+    vistaPrevia: 'Solo falta saber que este correo es tuyo. Es un toque y listo.',
+    rotulo: 'TU CUENTA',
+    tituloAntes: 'Ya casi ',
+    tituloCursiva: 'entras',
     saludoHtml: nombreHtml ? `Hola, ${nombreHtml}:` : 'Hola:',
     saludoTexto: nombreTexto ? `Hola, ${nombreTexto}:` : 'Hola:',
-    parrafos: [
-      'Confirma tu dirección de correo para terminar de activar tu cuenta en Barlis.',
-      'Cuando termines, vuelve a la app y toca «Ya verifiqué» (o entra al panel web si eres propietario).',
-    ],
-    boton: { etiqueta: 'Verificar mi correo', enlace: entrada.enlace },
+    parrafos: ['Solo falta saber que este correo es tuyo. Es un toque y listo.'],
+    boton: { etiqueta: 'Confirmar mi correo', enlace: entrada.enlace },
+    recuadro: {
+      rotulo: 'DESPUÉS',
+      texto: 'Vuelve a la pantalla donde creaste tu cuenta. Entrarás automáticamente.',
+    },
     notaSeguridad:
-      'Si no creaste una cuenta en Barlis, puedes ignorar este correo. El enlace es de un solo uso y caduca automáticamente.',
+      '¿No creaste una cuenta en Barlis? Ignora este mensaje y no pasará nada. El enlace sirve una sola vez.',
   });
 }
 
 export function plantillaRecuperarClave(entrada: { para: string; enlace: string }): MensajeCorreo {
   return construirCorreo({
     para: entrada.para,
-    asunto: 'Restablece tu contraseña en Barlis',
-    titulo: 'Crea una nueva contraseña',
+    asunto: 'A cualquiera se le olvida — crea una contraseña nueva en Barlis',
+    vistaPrevia: 'Crea una contraseña nueva y sigue con lo tuyo.',
+    rotulo: 'TU CONTRASEÑA',
+    tituloAntes: 'A cualquiera se le ',
+    tituloCursiva: 'olvida',
     saludoHtml: 'Hola:',
     saludoTexto: 'Hola:',
     parrafos: [
-      'Recibimos una solicitud para restablecer la contraseña de tu cuenta en Barlis.',
-      'Abre el siguiente enlace para elegir una contraseña nueva.',
+      'Crea una contraseña nueva y sigue con lo tuyo.',
+      'Al guardarla cerraremos tu sesión en todos tus dispositivos.',
     ],
-    boton: { etiqueta: 'Crear nueva contraseña', enlace: entrada.enlace },
-    notaSeguridad:
-      'Si no pediste cambiar tu contraseña, puedes ignorar este correo con tranquilidad: tu contraseña actual seguirá funcionando.',
+    boton: { etiqueta: 'Crear contraseña nueva', enlace: entrada.enlace },
+    notaSeguridad: '¿No la pediste? Ignora este correo: tu contraseña actual sigue funcionando.',
   });
 }
 
@@ -172,23 +292,28 @@ export function plantillaCambiarCorreo(entrada: {
   const nombreTexto = sanitizarNombreTexto(entrada.nombre);
   return construirCorreo({
     para: entrada.para,
-    asunto: 'Confirma tu correo nuevo en Barlis',
-    titulo: 'Confirma tu correo nuevo',
+    asunto: 'Correo nuevo en Barlis — confirma esta dirección',
+    vistaPrevia: 'Pediste entrar a Barlis con esta dirección. El cambio se hace al tocar el botón.',
+    rotulo: 'TU CORREO',
+    tituloAntes: 'Correo ',
+    tituloCursiva: 'nuevo',
     saludoHtml: nombreHtml ? `Hola, ${nombreHtml}:` : 'Hola:',
     saludoTexto: nombreTexto ? `Hola, ${nombreTexto}:` : 'Hola:',
-    parrafos: [
-      'Pediste entrar a Barlis con esta dirección de correo.',
-      'El cambio se hace al abrir el enlace. Después, vuelve a la app y toca «Ya lo confirmé».',
-    ],
+    parrafos: ['Pediste entrar a Barlis con esta dirección. El cambio se hace al tocar el botón.'],
     boton: { etiqueta: 'Usar este correo', enlace: entrada.enlace },
+    recuadro: {
+      rotulo: 'DESPUÉS',
+      texto: 'Vuelve a Barlis y toca «Ya lo confirmé».',
+    },
     notaSeguridad:
-      'Si no pediste este cambio, ignora este correo: la cuenta sigue como está. El enlace es de un solo uso y caduca automáticamente.',
+      '¿No pediste este cambio? Ignora este correo: tu cuenta sigue como está. El enlace sirve una sola vez.',
   });
 }
 
 // El correo nuevo nunca se escribe completo.
 function ocultarCorreo(correo: string): string {
-  const [usuario = '', dominio = ''] = correo.split('@');
+  const limpio = correo.replace(/[\p{Cc}\p{Cf}]+/gu, '').trim();
+  const [usuario = '', dominio = ''] = limpio.split('@');
   return `${usuario.slice(0, 1)}•••@${dominio}`;
 }
 
@@ -202,15 +327,22 @@ export function plantillaCorreoCambiado(entrada: {
   const nombreTexto = sanitizarNombreTexto(entrada.nombre);
   return construirCorreo({
     para: entrada.para,
-    asunto: 'El correo de tu cuenta de Barlis cambió',
-    titulo: 'Tu correo de acceso cambió',
+    asunto: 'Tu correo de acceso en Barlis cambió',
+    vistaPrevia: `Ahora entras a Barlis con ${ocultarCorreo(entrada.correoNuevo)}.`,
+    rotulo: 'SEGURIDAD',
+    tituloAntes: 'Tu correo de acceso ',
+    tituloCursiva: 'cambió',
     saludoHtml: nombreHtml ? `Hola, ${nombreHtml}:` : 'Hola:',
     saludoTexto: nombreTexto ? `Hola, ${nombreTexto}:` : 'Hola:',
     parrafos: [
-      `Desde ahora tu cuenta de Barlis usa ${ocultarCorreo(entrada.correoNuevo)} para entrar.`,
+      `Ahora entras a Barlis con ${ocultarCorreo(entrada.correoNuevo)}.`,
       'Si fuiste tú, no tienes que hacer nada.',
     ],
-    notaSeguridad:
-      'Si no fuiste tú: a este correo llega también un aviso de Firebase con un enlace para deshacer el cambio. Después, cambia tu contraseña.',
+    recuadro: {
+      rotulo: 'SI NO FUISTE TÚ',
+      texto:
+        'Busca el aviso de Firebase que llegó a este correo, usa su enlace para deshacer el cambio y luego cambia tu contraseña.',
+    },
+    notaSeguridad: 'Este mensaje no lleva enlaces, por tu seguridad.',
   });
 }

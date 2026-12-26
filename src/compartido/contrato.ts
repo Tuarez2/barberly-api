@@ -417,11 +417,28 @@ export interface DatosRenovacion {
   tokenRenovacion: string;
 }
 
-// Registrar barberia, POST /barberias (AUT-10, D-13). Reglas y zona horaria quedan por defecto.
+// Registrar barberia, POST /barberias (AUT-10, D-13, D-150, D-151). Reglas y zona horaria quedan por defecto.
 // Misma regla que el nombre de Usuario: sin caracteres de control ni de formato (U+202E, U+200B...).
 const SIN_CONTROL = /^[^\p{Cc}\p{Cf}]*$/u;
 
-export const esquemaRegistroBarberia = z.strictObject(
+const esquemaLatitud = z
+  .number({ error: 'La latitud debe ser un número' })
+  .min(-90, 'La latitud debe estar entre -90 y 90')
+  .max(90, 'La latitud debe estar entre -90 y 90');
+
+const esquemaLongitud = z
+  .number({ error: 'La longitud debe ser un número' })
+  .min(-180, 'La longitud debe estar entre -180 y 180')
+  .max(180, 'La longitud debe estar entre -180 y 180');
+
+// D-151: celular personal opcional del propietario al registrar su barbería (solo celular Ecuador).
+const esquemaCelularPropietario = z
+  .string({ error: 'Escribe un celular válido' })
+  .transform(limpiarCelular)
+  .pipe(z.string().regex(/^09\d{8}$/, 'Escribe un celular válido (09XXXXXXXX)'))
+  .transform(normalizarTelefono);
+
+const esquemaBaseRegistroBarberia = z.strictObject(
   {
     nombre: z
       .string({ error: 'El nombre es obligatorio' })
@@ -445,6 +462,10 @@ export const esquemaRegistroBarberia = z.strictObject(
       .optional(),
     // D-150: si es true, crea tambien el PerfilBarbero del propietario en la misma transaccion.
     tambienAtiende: z.boolean({ error: 'tambienAtiende debe ser verdadero o falso' }).optional(),
+    // D-151: pin opcional en el mapa (juntas) y celular personal opcional (solo si no tenía).
+    latitud: esquemaLatitud.optional(),
+    longitud: esquemaLongitud.optional(),
+    telefonoPropietario: esquemaCelularPropietario.optional(),
   },
   {
     error: (problema) =>
@@ -452,6 +473,11 @@ export const esquemaRegistroBarberia = z.strictObject(
         ? `Campos no permitidos: ${problema.keys.join(', ')}`
         : 'Envía los datos de la barbería',
   },
+);
+
+export const esquemaRegistroBarberia = esquemaBaseRegistroBarberia.refine(
+  (barberia) => (barberia.latitud === undefined) === (barberia.longitud === undefined),
+  { message: 'Envía latitud y longitud juntas', path: ['latitud'] },
 );
 
 export type EntradaRegistroBarberia = z.infer<typeof esquemaRegistroBarberia>;
@@ -590,23 +616,13 @@ export const esquemaConsultaMisRedes = z.strictObject(
 
 export type ConsultaMisRedes = z.infer<typeof esquemaConsultaMisRedes>;
 
-export const esquemaEdicionBarberia = esquemaRegistroBarberia
-  .omit({ tambienAtiende: true })
+export const esquemaEdicionBarberia = esquemaBaseRegistroBarberia
+  .omit({ tambienAtiende: true, telefonoPropietario: true, latitud: true, longitud: true })
   .partial()
   .extend({
     redesSociales: esquemaRedesSociales.optional(),
-    latitud: z
-      .number({ error: 'La latitud debe ser un número' })
-      .min(-90, 'La latitud debe estar entre -90 y 90')
-      .max(90, 'La latitud debe estar entre -90 y 90')
-      .nullable()
-      .optional(),
-    longitud: z
-      .number({ error: 'La longitud debe ser un número' })
-      .min(-180, 'La longitud debe estar entre -180 y 180')
-      .max(180, 'La longitud debe estar entre -180 y 180')
-      .nullable()
-      .optional(),
+    latitud: esquemaLatitud.nullable().optional(),
+    longitud: esquemaLongitud.nullable().optional(),
   })
   .refine(
     (barberia) => Object.values(barberia).some((valor) => valor !== undefined),

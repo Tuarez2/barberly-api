@@ -1117,8 +1117,9 @@ const seleccionBarberia = {
   activo: true,
 } as const;
 
-// D-13, D-150: barberia y membresia PROPIETARIO ACTIVO en una sola transaccion. Si tambienAtiende
-// es true, crea tambien su PerfilBarbero (puedeEditarHorario=true, atiende=true) y lo audita.
+// D-13, D-150, D-151: barberia y membresia PROPIETARIO ACTIVO en una sola transaccion. Si
+// tambienAtiende es true, crea tambien su PerfilBarbero (puedeEditarHorario=true, atiende=true) y
+// lo audita. Si viene telefonoPropietario, lo guarda en el usuario solo si no tenia telefono.
 // Nace sin publicar (D-07); reglas, zona horaria y anticipo quedan con los valores por defecto.
 export async function registrar(
   usuarioId: string,
@@ -1131,6 +1132,8 @@ export async function registrar(
         descripcion: entrada.descripcion ?? null,
         direccion: entrada.direccion,
         telefono: entrada.telefono,
+        latitud: entrada.latitud ?? null,
+        longitud: entrada.longitud ?? null,
         suscripcion: { create: nuevaPrueba() },
         publicada: false,
         activo: true,
@@ -1141,6 +1144,12 @@ export async function registrar(
       data: { usuarioId, barberiaId: barberia.id, rol: 'PROPIETARIO', estado: 'ACTIVO' },
       select: { id: true, rol: true, estado: true },
     });
+    if (entrada.telefonoPropietario) {
+      await tx.usuario.updateMany({
+        where: { id: usuarioId, telefono: null },
+        data: { telefono: entrada.telefonoPropietario },
+      });
+    }
     if (entrada.tambienAtiende === true) {
       const usuario = await tx.usuario.findUniqueOrThrow({
         where: { id: usuarioId },
